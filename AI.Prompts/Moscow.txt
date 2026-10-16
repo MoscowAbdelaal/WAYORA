@@ -1,0 +1,59 @@
+# AI Prompt Documentation Log — Moscow
+# Software Project I (Winter 2026) — WAYORA
+#
+# INSTRUCTIONS FOR MOSCOW:
+# Whenever you use a Generative AI tool (ChatGPT, Claude, Gemini, Copilot, etc.)
+# for architectural design, code generation, refactoring, debugging, or documentation,
+# record your prompt here immediately.
+#
+# Use the exact entry format below. Append each new entry at the bottom of this file.
+# Do NOT fabricate prompts or claim AI assistance that was not used.
+#
+# ENTRY TEMPLATE:
+# ================================================
+# Date: YYYY-MM-DD
+# Student: Moscow
+# Tool: Tool Name (e.g. ChatGPT, Claude, Gemini)
+# Related Requirement: REQUIREMENT-ID (e.g. ACC-01, ACC-06, ACC-19)
+# Prompt:
+# Exact prompt submitted to the AI tool.
+#
+# How the output was used:
+# Explain how the output was actually used in the project.
+# ================================================
+
+================================================
+Date: 2026-10-16
+Student: Moscow
+Tool: Antigravity (Gemini 3.8 Flash)
+Related Requirement: GEN-12, GEN-13, GEN-14, ACC-18, ACC-19
+Prompt:
+Inspect the repository's existing files and official project
+documents (Project Description, reviewed requirements workbook,
+execution plan).
+
+Complete the foundational setup including:
+- Backend NestJS configuration (Swagger at /api/docs, health
+  check at /api/health, CORS, global validation pipe,
+  HttpExceptionFilter, safe MongoDB Atlas integration).
+- Frontend Next.js configuration (centralized API client,
+  shared UI foundation, offline font fix).
+- Environment examples (.env.example for root, backend, frontend).
+- GitHub Actions CI workflow for lint, test, and build checks.
+- Architecture and preliminary API documentation in docs/.
+- GitHub issue templates, PR template, and code review checklists.
+- Per-member AI prompt logs in AI.Prompts/.
+- Verify all tests, lints, and builds pass cleanly.
+
+How the output was used:
+Used to:
+- Audit the repository structure and official requirements.
+- Resolve TypeScript 6 and Node 24 ESM test execution errors.
+- Establish backend and frontend shared architectural foundations.
+- Configure global API validation and standardized error handling.
+- Implement the health check endpoint and live Swagger documentation.
+- Create architecture guides and preliminary API contracts in docs/.
+- Set up automated GitHub Actions continuous integration.
+- Verify full build and test readiness before team feature development.
+================================================
+

@@ -1,0 +1,121 @@
+# Local Development Setup Guide — WAYORA
+
+Welcome to the WAYORA development team. Follow this step-by-step guide to configure and run the full stack on your machine.
+
+---
+
+## 1. Prerequisites
+Ensure you have the following installed on your machine:
+- **Node.js**: `v24.x` (or `v20+` LTS)
+- **npm**: `v10+` or `v11+`
+- **Git**: installed and configured with your name and GIU email
+
+Verify versions in terminal:
+```bash
+node -v
+npm -v
+git --version
+```
+
+---
+
+## 2. Clone Repository & Setup Branches
+```bash
+git clone https://github.com/MoscowAbdelaal/WAYORA.git
+cd WAYORA
+
+# Switch to the shared develop integration branch
+git checkout develop
+git pull origin develop
+```
+
+---
+
+## 3. Backend Setup
+
+### Step A: Install Dependencies
+```bash
+cd backend
+npm install
+```
+
+### Step B: Configure Environment Variables
+Copy the example environment file:
+```bash
+cp .env.example .env
+```
+Edit `backend/.env` with your editor:
+- **`PORT`**: Set to `4000` (default)
+- **`FRONTEND_URL`**: `http://localhost:3000`
+- **`MONGODB_URI`**: Paste the shared MongoDB Atlas connection string obtained securely from Moscow (Team Leader).
+- **`JWT_SECRET`**: Set a local random secret string (e.g. 32+ characters).
+
+> [!CAUTION]
+> Never commit `backend/.env` or share your Atlas connection string publicly.
+
+### Step C: Start Backend Development Server
+```bash
+npm run start:dev
+```
+Verify the server starts:
+- API Base URL: `http://localhost:4000/api`
+- Health Check: `http://localhost:4000/api/health`
+- Swagger UI Documentation: `http://localhost:4000/api/docs`
+
+### Step D: Run Backend Automated Checks
+In a new terminal:
+```bash
+cd backend
+npm run lint       # Run oxlint checks
+npm test           # Run unit tests
+npm run build      # Verify TypeScript compilation
+```
+
+---
+
+## 4. Frontend Setup
+
+### Step A: Install Dependencies
+In a new terminal window:
+```bash
+cd frontend
+npm install
+```
+
+### Step B: Configure Environment Variables
+Copy the example file:
+```bash
+cp .env.example .env.local
+```
+By default, `NEXT_PUBLIC_API_URL` is set to `http://localhost:4000/api`.
+
+### Step C: Start Frontend Development Server
+```bash
+npm run dev
+```
+Open your browser at `http://localhost:3000`.
+
+### Step D: Run Frontend Automated Checks
+```bash
+npm run lint       # Run ESLint
+npm run build      # Verify Next.js Turbopack build
+```
+
+---
+
+## 5. Running Both Applications
+During active development, keep two terminal tabs open:
+- **Terminal 1 (Backend)**: `cd backend && npm run start:dev` (runs on `http://localhost:4000`)
+- **Terminal 2 (Frontend)**: `cd frontend && npm run dev` (runs on `http://localhost:3000`)
+
+---
+
+## 6. Common Troubleshooting
+
+| Issue | Cause | Solution |
+| :--- | :--- | :--- |
+| `EADDRINUSE: port 4000` | Another process is using port 4000 | Kill the process or change `PORT` in `backend/.env` |
+| `MongoServerSelectionError` | IP not whitelisted in Atlas or no internet | Ensure your current IP is whitelisted in Atlas by Moscow |
+| `Failed to fetch from backend` | CORS or backend server down | Ensure backend is running and `FRONTEND_URL` in `.env` matches |
+| `ESM / VM Modules error` | Node 24 ESM configuration | Run `npm test` using the configured npm scripts |
+
