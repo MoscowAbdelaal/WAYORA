@@ -31,7 +31,7 @@ export class AppController {
           type: 'object',
           properties: {
             configured: { type: 'boolean', example: false },
-            status: { type: 'string', example: 'disconnected (no URI provided)' },
+            status: { type: 'string', enum: ['connected', 'connecting', 'disconnected'], example: 'disconnected' },
           },
         },
       },

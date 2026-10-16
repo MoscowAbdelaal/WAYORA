@@ -57,3 +57,30 @@ Used to:
 - Verify full build and test readiness before team feature development.
 ================================================
 
+================================================
+Date: 2026-10-16
+Student: Moscow
+Tool: Copilot SDK in VS Code
+Related Requirement: Database health status verification
+Prompt:
+Inspect the existing WAYORA NestJS backend and verify whether its Mongoose connection to MongoDB Atlas is genuinely established.
+
+Requirements:
+
+1. Inspect the current database module, Mongoose configuration, and health endpoint.
+2. Determine whether the health endpoint reports an actual successful database connection or merely that the connection string is configured.
+3. Update the health endpoint so it reports database.status: "connected" only when the Mongoose connection’s readyState is 1. Report "connecting" when it is 2 and "disconnected" otherwise.
+4. Do not expose the MongoDB URI, username, password, or other secrets.
+5. Do not redesign the architecture or modify unrelated files.
+6. Add or update tests for the database status reporting.
+7. Run the relevant tests and ensure the backend builds successfully.
+8. Summarize the files changed and the verification results.
+
+Do not claim the Atlas connection works unless you have verified the actual Mongoose connection state. ( also add the prompt given to u to the prompt file of moscow.txt like the one written before it )
+
+How the output was used:
+Used to:
+- Replace URI-presence health reporting with the injected Mongoose connection readyState.
+- Add coverage for connected, connecting, and disconnected database states.
+- Verify the backend tests and build without exposing database credentials.
+================================================
