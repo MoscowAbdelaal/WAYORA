@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Req,
   Res,
@@ -16,6 +17,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOperation,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
@@ -31,6 +33,7 @@ import { readAuthCookie } from './auth-cookie.util';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -171,6 +174,37 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing, invalid, revoked, or idle.' })
   getCurrentUser(@Req() request: AuthenticatedRequest) {
     return request.authUser;
+  }
+
+  @Patch('change-password')
+  @UseGuards(AccessTokenGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Change the authenticated user password (ACC-08)' })
+  @ApiOkResponse({
+    description: 'Password changed and existing sessions revoked. The user must log in again.',
+    schema: { example: { message: 'Password changed successfully. Please log in again.' } },
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid new password. Validation messages identify the rejected field.',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: ['newPassword must contain at least one letter and one digit'],
+        error: 'Bad Request',
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid, or currentPassword is incorrect.' })
+  @ApiNotFoundResponse({ description: 'The authenticated account no longer exists.' })
+  async changePassword(
+    @Req() request: AuthenticatedRequest,
+    @Body() input: ChangePasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authSessions.changePassword(request.authUser.id, input);
+    this.clearAuthCookies(response);
+    return result;
   }
 
   private setAuthCookies(response: Response, tokens: IssuedTokens): void {

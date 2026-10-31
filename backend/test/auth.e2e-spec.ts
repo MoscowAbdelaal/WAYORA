@@ -36,6 +36,9 @@ describe('Authentication endpoints (e2e)', () => {
         refreshTokenTtlSeconds: 600,
       }),
       logout: jest.fn().mockResolvedValue({ message: 'Logged out successfully' }),
+      changePassword: jest.fn().mockResolvedValue({
+        message: 'Password changed successfully. Please log in again.',
+      }),
       authenticateAccessToken: jest.fn().mockResolvedValue(user),
       getCookieOptions: jest.fn((maxAge) => ({
         httpOnly: true,
@@ -108,6 +111,46 @@ describe('Authentication endpoints (e2e)', () => {
       .set('Cookie', 'access_token=access.jwt.token')
       .expect(200);
     expect(response.body).toEqual(user);
+  });
+
+  it('requires authentication to change a password and clears cookies after success', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/auth/change-password')
+      .send({ currentPassword: 'Travel2026', newPassword: 'NewTravel2027' })
+      .expect(401);
+
+    const response = await request(app.getHttpServer())
+      .patch('/api/auth/change-password')
+      .set('Cookie', 'access_token=access.jwt.token')
+      .send({ currentPassword: 'Travel2026', newPassword: 'NewTravel2027' })
+      .expect(200);
+    expect(sessions.changePassword).toHaveBeenCalledWith('user-1', {
+      currentPassword: 'Travel2026',
+      newPassword: 'NewTravel2027',
+    });
+    expect(response.body).toEqual({
+      message: 'Password changed successfully. Please log in again.',
+    });
+    expect(response.headers['set-cookie']).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^access_token=;/),
+        expect.stringMatching(/^refresh_token=;/),
+      ]),
+    );
+  });
+
+  it('rejects invalid new passwords and attempts to select another account', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/auth/change-password')
+      .set('Cookie', 'access_token=access.jwt.token')
+      .send({ currentPassword: 'Travel2026', newPassword: '12345678' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch('/api/auth/change-password')
+      .set('Cookie', 'access_token=access.jwt.token')
+      .send({ currentPassword: 'Travel2026', newPassword: 'NewTravel2027', userId: 'other-user' })
+      .expect(400);
+    expect(sessions.changePassword).not.toHaveBeenCalled();
   });
 
   it('rotates refresh cookies and clears both cookies on logout', async () => {

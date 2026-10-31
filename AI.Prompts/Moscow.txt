@@ -237,3 +237,80 @@ Used to:
 - Add automated tests for authentication, role handling, lockout, cookies, token rotation, logout, and session expiry.
 - Update the Swagger endpoints and API contract, and prepare manual Swagger cases for Moscow.
 ================================================
+
+================================================
+Date: 2026-10-31
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-08
+Prompt:
+Inspect issue #5 and implement the requirements in its description below. Follow the established WAYORA workflow: inspect the existing project files first, create a new feature branch from develop, implement the changes, and provide test cases I can try through Swagger.
+
+Issue #5 description:
+
+## Overview
+Implement the authenticated password-change functionality required by ACC-08 of the official WAYORA requirements workbook.
+
+Any logged-in user must be able to change their password by providing their current password and a new password that satisfies the required password rules.
+
+## Functional Requirements
+
+### 1. Password Change Endpoint
+- Provide an authenticated endpoint for changing the current user's password.
+- Accept the current password and the requested new password.
+- Identify the account using the authenticated session.
+- Do not allow the client to select another user's account as the target.
+
+### 2. Current Password Verification
+- Verify the submitted current password against the stored password hash.
+- Reject the request if the current password is incorrect.
+- Never expose the stored password hash.
+
+### 3. New Password Validation
+The new password must:
+- Contain at least 8 characters.
+- Include at least one letter.
+- Include at least one digit.
+
+Reject invalid passwords and return appropriate field-level validation errors.
+
+### 4. Password Update
+- Hash the new password using the project's approved password-hashing approach.
+- Store only the resulting salted hash.
+- Never store or log the new password in plaintext.
+- Return a clear success response after the password is changed.
+
+## Acceptance Criteria
+- [ ] An authenticated user can change their password using valid credentials.
+- [ ] An incorrect current password is rejected.
+- [ ] A new password shorter than 8 characters is rejected.
+- [ ] A new password without at least one letter and one digit is rejected.
+- [ ] Unauthenticated requests are rejected.
+- [ ] The endpoint only changes the authenticated user's password.
+- [ ] The new password is stored as a salted hash.
+- [ ] The API never returns password hashes or plaintext passwords.
+- [ ] Automated tests cover successful changes and failure scenarios.
+- [ ] Swagger documentation is updated.
+
+## Dependencies
+- ACC-04: Authentication.
+
+## Implementation Notes
+- Reuse the project's existing authentication and validation mechanisms.
+- Follow the established API response and error-handling conventions.
+- Do not implement email-based password recovery.
+- Do not implement the administrator's temporary-password reset workflow; that is covered by ACC-07a.
+
+## Definition of Done
+- [ ] The password-change endpoint is implemented.
+- [ ] Automated tests pass.
+- [ ] Password validation and hashing work correctly.
+- [ ] The implementation satisfies ACC-08.
+
+How the output was used:
+Used to:
+- Inspect issue #5 and the existing develop-branch authentication, password hashing, validation, Swagger, and API contract conventions.
+- Create feature/ACC-08-password-change from develop.
+- Add authenticated PATCH /api/auth/change-password, current-password verification, new-password validation, salted scrypt hashing, session revocation, and auth-cookie clearing.
+- Add service, controller, and DTO validation tests; update Swagger documentation and provide manual Swagger cases.
+================================================
