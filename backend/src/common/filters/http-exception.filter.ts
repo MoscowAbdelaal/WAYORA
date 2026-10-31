@@ -30,7 +30,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resObj = exceptionResponse as Record<string, unknown>;
         message = (resObj.message as string | string[]) || exception.message;
-        errors = resObj.error || null;
+        errors = resObj.errors || resObj.error || null;
       } else {
         message = exceptionResponse as string;
       }

@@ -84,3 +84,61 @@ Used to:
 - Add coverage for connected, connecting, and disconnected database states.
 - Verify the backend tests and build without exposing database credentials.
 ================================================
+
+================================================
+Date: 2026-10-31
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-01
+Prompt:
+Implement the user registration functionality required by ACC-01 of the official WAYORA requirements workbook.
+
+The system must allow a guest to create an account by providing their name, email, password, and mandatory terms-and-privacy consent.
+
+Requirements:
+
+1. Registration form: collect name, email address, password, and a mandatory terms-and-privacy consent checkbox.
+2. Input validation:
+   - Name must be provided.
+   - Email must have a valid format and be unique across registered accounts.
+   - Password must contain at least 8 characters, at least one letter, and at least one digit.
+   - Terms-and-privacy consent must be provided.
+   - Reject invalid submissions and return appropriate field-level validation errors.
+3. Account creation:
+   - Create the account only after all validation checks pass.
+   - Store the user's password as a salted hash. Never store the password in plaintext.
+   - Prevent duplicate accounts using the same email address.
+   - Return an appropriate response after successful registration.
+   - Never expose password hashes or other sensitive authentication data in API responses.
+4. API documentation: document the registration endpoint in Swagger, including the expected request body, successful response, and validation errors.
+
+Acceptance criteria:
+- A guest can register using valid information.
+- The name, email, password, and consent fields are handled correctly.
+- Invalid email formats and duplicate email addresses are rejected.
+- Passwords shorter than 8 characters or without at least one letter and one digit are rejected.
+- Registration is rejected when terms-and-privacy consent is missing.
+- Validation errors identify the relevant fields.
+- Passwords are stored only as salted hashes.
+- Failed validation does not create an account.
+- The endpoint is documented in Swagger.
+- Automated tests cover successful registration and validation failures.
+
+Dependencies: No explicit prerequisite is listed for ACC-01 in the official requirements workbook.
+
+Implementation notes: Follow the existing NestJS module and API conventions. Reuse the project's established validation and error-handling mechanisms. Do not implement email verification; ACC-02 is a bonus requirement. Do not implement unrelated profile-management or authentication functionality.
+
+Definition of Done:
+- Implementation is committed to the appropriate branch.
+- Automated tests pass.
+- Swagger documentation is updated.
+- No passwords or sensitive credentials are exposed.
+- The implementation satisfies ACC-01 in the official requirements workbook.
+
+How the output was used:
+Used to:
+- Add the POST /api/auth/register endpoint with backend DTO validation and field-specific messages.
+- Persist normalized account records with a unique MongoDB email index and salted scrypt password hashes.
+- Return only safe account fields and document success and error responses in Swagger.
+- Add registration and input-validation tests and verify backend tests, lint, and build.
+================================================
