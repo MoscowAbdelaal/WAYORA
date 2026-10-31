@@ -12,9 +12,11 @@ This document maps the official endpoints specified in Section 8 of the Project 
 | Method | Endpoint | Requirement | Auth / Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/register` | ACC-01, ACC-03 | Guest | Registers a new traveler account with terms consent |
+| `POST` | `/api/auth/login` | ACC-04, ACC-05 | Guest | Authenticates a user, sets access/refresh cookies, and enforces 5-attempt lockout |
+| `POST` | `/api/auth/refresh` | ACC-06 | Refresh cookie | Rotates the refresh cookie and issues a new access cookie |
+| `POST` | `/api/auth/logout` | ACC-06 | Refresh cookie | Revokes the refresh token and clears authentication cookies |
+| `GET` | `/api/auth/me` | ACC-04, ACC-06, ACC-19 | Access cookie | Returns the authenticated profile and extends the 30-minute idle timeout |
 | `GET` | `/api/auth/verify-email` | ACC-02 (Bonus) | Guest | Verifies email token |
-| `POST` | `/api/auth/login` | ACC-04, ACC-05 | Guest | Logs in user, sets httpOnly cookie, lockout after 5 fails |
-| `POST` | `/api/auth/logout` | ACC-06 | Any authenticated | Clears cookies, revokes refresh token |
 | `POST` | `/api/auth/forgot-password` | ACC-07 (Bonus) | Guest | Initiates email reset link |
 | `POST` | `/api/auth/reset-password` | ACC-07 (Bonus) | Guest | Resets password using token |
 | `PATCH` | `/api/auth/change-password` | ACC-08 | Any authenticated | Changes password with current password verification |

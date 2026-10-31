@@ -3,6 +3,19 @@ import { HydratedDocument } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
 
+export enum UserRole {
+  RegisteredUser = 'Registered User',
+  Administrator = 'Administrator',
+  HotelModerator = 'Hotel Moderator',
+  AirlineModerator = 'Airline Moderator',
+}
+
+export enum AccountStatus {
+  Active = 'Active',
+  Suspended = 'Suspended',
+  Deactivated = 'Deactivated',
+}
+
 @Schema({ timestamps: true, versionKey: false })
 export class User {
   @Prop({ required: true, trim: true })
@@ -13,6 +26,18 @@ export class User {
 
   @Prop({ required: true, select: false })
   passwordHash!: string;
+
+  @Prop({ type: String, enum: Object.values(UserRole), default: UserRole.RegisteredUser })
+  role!: UserRole;
+
+  @Prop({ type: String, enum: Object.values(AccountStatus), default: AccountStatus.Active })
+  status!: AccountStatus;
+
+  @Prop({ default: 0, select: false })
+  failedLoginAttempts!: number;
+
+  @Prop({ type: Date, default: null, select: false })
+  lockUntil?: Date | null;
 
   @Prop({ required: true })
   termsAndPrivacyConsent!: boolean;
