@@ -1,19 +1,44 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiCookieAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiOperation,
+  ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import { AccessTokenGuard } from './access-token.guard';
+import type { AuthenticatedRequest } from './access-token.guard';
+import { AuthSessionService, IssuedTokens } from './auth-session.service';
+import { readAuthCookie } from './auth-cookie.util';
 import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly authSessions: AuthSessionService,
+  ) {}
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
@@ -55,5 +80,115 @@ export class AuthController {
   })
   register(@Body() input: RegisterDto) {
     return this.authService.register(input);
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Log in and set secure authentication cookies (ACC-04, ACC-05)' })
+  @ApiOkResponse({
+    description: 'Authenticated user profile. Access and refresh tokens are set as httpOnly cookies.',
+    headers: {
+      'Set-Cookie': {
+        description: 'HttpOnly access_token and refresh_token cookies; Secure in production; SameSite=Strict.',
+        schema: { type: 'string' },
+      },
+    },
+    schema: {
+      example: {
+        id: '6712f8a64ed426807929a123',
+        name: 'Amina Hassan',
+        email: 'amina@example.com',
+        role: 'Registered User',
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({ description: 'Invalid email or password.' })
+  @ApiForbiddenResponse({ description: 'The account is suspended or deactivated.' })
+  @ApiTooManyRequestsResponse({ description: 'The account is locked for 15 minutes after five failed logins.' })
+  @ApiBadRequestResponse({ description: 'Invalid login request fields.' })
+  async login(
+    @Body() input: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authSessions.login(input);
+    this.setAuthCookies(response, result);
+    return result.user;
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth('refreshCookie')
+  @ApiOperation({ summary: 'Rotate the refresh token and issue a new access cookie (ACC-06)' })
+  @ApiOkResponse({
+    description: 'New authentication cookies are set; tokens are not returned in the body.',
+    headers: {
+      'Set-Cookie': {
+        description: 'Rotated HttpOnly access_token and refresh_token cookies.',
+        schema: { type: 'string' },
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({ description: 'The refresh token is invalid, expired, revoked, or idle.' })
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const refreshToken = readAuthCookie(request, 'refresh_token');
+    if (!refreshToken) {
+      this.clearAuthCookies(response);
+      throw new UnauthorizedException('Refresh token required');
+    }
+    try {
+      const result = await this.authSessions.refresh(refreshToken);
+      this.setAuthCookies(response, result);
+      return result.user;
+    } catch (error) {
+      this.clearAuthCookies(response);
+      throw error;
+    }
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth('refreshCookie')
+  @ApiOperation({ summary: 'Revoke the refresh token and clear authentication cookies (ACC-06)' })
+  @ApiOkResponse({ schema: { example: { message: 'Logged out successfully' } } })
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const refreshToken = readAuthCookie(request, 'refresh_token');
+    const result = await this.authSessions.logout(refreshToken);
+    this.clearAuthCookies(response);
+    return result;
+  }
+
+  @Get('me')
+  @UseGuards(AccessTokenGuard)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Get the authenticated user and extend idle activity (ACC-19)' })
+  @ApiOkResponse({ description: 'Authenticated user profile and role, without credentials.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing, invalid, revoked, or idle.' })
+  getCurrentUser(@Req() request: AuthenticatedRequest) {
+    return request.authUser;
+  }
+
+  private setAuthCookies(response: Response, tokens: IssuedTokens): void {
+    response.cookie(
+      'access_token',
+      tokens.accessToken,
+      this.authSessions.getCookieOptions(tokens.accessTokenTtlSeconds),
+    );
+    response.cookie(
+      'refresh_token',
+      tokens.refreshToken,
+      this.authSessions.getCookieOptions(tokens.refreshTokenTtlSeconds),
+    );
+  }
+
+  private clearAuthCookies(response: Response): void {
+    const options = this.authSessions.getClearCookieOptions();
+    response.clearCookie('access_token', options);
+    response.clearCookie('refresh_token', options);
   }
 }

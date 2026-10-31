@@ -54,7 +54,13 @@ async function bootstrap() {
       in: 'cookie',
       name: 'access_token',
       description: 'Secure HTTP-only JWT cookie authentication (ACC-19)',
-    })
+    }, 'accessCookie')
+    .addCookieAuth('refresh_token', {
+      type: 'apiKey',
+      in: 'cookie',
+      name: 'refresh_token',
+      description: 'Rotating HTTP-only refresh JWT cookie (ACC-06)',
+    }, 'refreshCookie')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

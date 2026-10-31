@@ -142,3 +142,98 @@ Used to:
 - Return only safe account fields and document success and error responses in Swagger.
 - Add registration and input-validation tests and verify backend tests, lint, and build.
 ================================================
+
+================================================
+Date: 2026-10-31
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-04, ACC-05, ACC-06, ACC-19
+Prompt:
+Inspect issue #4 and implement the requirements in its description below. Follow the same workflow used for issue #3: inspect the existing project files first, create a new feature branch from develop, implement the changes, and provide test cases I can try through Swagger. You may update the backlog status for this task if appropriate.
+
+Issue #4 description:
+
+## Overview
+Implement login, failed-login protection, logout, and session expiration according to ACC-04, ACC-05, and ACC-06 of the official WAYORA requirements workbook.
+
+The authentication system must support registered users, administrators, hotel moderators, and airline moderators.
+
+## Functional Requirements
+
+### 1. Login — ACC-04
+- Allow registered users, administrators, hotel moderators, and airline moderators to log in using their email address and password.
+- Authenticate credentials against the stored account information.
+- Direct each successfully authenticated user to the appropriate home page for their role.
+- Return a generic "invalid email or password" message when the credentials are incorrect.
+- Display an "account suspended" message when the account is suspended.
+- Reject login attempts for deactivated accounts.
+
+### 2. Failed Login Protection — ACC-05
+- Track consecutive failed login attempts.
+- Lock an account after 5 consecutive failed login attempts.
+- Keep the account locked for 15 minutes.
+- Display an appropriate lockout message.
+- Reset the failed-attempt counter following a successful login.
+- Enforce the lockout on the backend.
+
+### 3. Logout — ACC-06
+- Allow an authenticated user to log out.
+- Clear authentication cookies during logout.
+- Revoke the refresh token on the server.
+- Ensure that a revoked refresh token cannot be used to obtain a new access token.
+- Return an appropriate response after logout.
+
+### 4. Session Expiration — ACC-06
+- A session must expire after 30 minutes without an authenticated request.
+- Once the session expires, the user must authenticate again.
+- Session expiration must be enforced by the backend rather than only by the frontend.
+
+### 5. Security
+- Never return passwords or password hashes in API responses.
+- Never log passwords or authentication tokens.
+- Use the authentication cookie strategy required by ACC-19.
+- Keep authentication and session logic reusable by other protected modules.
+
+## Acceptance Criteria
+- [ ] Registered users can log in with valid credentials.
+- [ ] Administrators can log in with valid credentials.
+- [ ] Hotel moderators can log in with valid credentials.
+- [ ] Airline moderators can log in with valid credentials.
+- [ ] Successful login returns the appropriate role information and supports role-based navigation.
+- [ ] Invalid credentials produce the required generic error.
+- [ ] Suspended accounts receive the required suspension message.
+- [ ] Five consecutive failed login attempts trigger a 15-minute lockout.
+- [ ] A successful login resets the failed-attempt counter.
+- [ ] Logout clears authentication cookies.
+- [ ] Logout revokes the refresh token on the server.
+- [ ] An inactive session expires after 30 minutes.
+- [ ] Expired or revoked sessions cannot be used to access protected endpoints.
+- [ ] Automated tests cover login, lockout, logout, and expiration.
+- [ ] Swagger documentation is updated.
+
+## Dependencies
+- ACC-01: User Registration.
+- NEW-07: Must be implemented and verified before completing the full ACC-06 session-expiration requirement.
+
+## Implementation Notes
+- Use the existing NestJS authentication architecture.
+- Keep role-based authorization separate from authentication itself.
+- Do not implement profile management or password changes in this issue.
+- ACC-19 must also be implemented to satisfy the complete authentication-security requirements.
+- Do not implement bonus email verification or email-based password recovery.
+
+## Definition of Done
+- [ ] All three requirements are implemented.
+- [ ] Automated tests pass.
+- [ ] Session expiration and refresh-token revocation work on the backend.
+- [ ] Authentication failures are handled securely.
+- [ ] The implementation satisfies ACC-04, ACC-05, and ACC-06.
+
+How the output was used:
+Used to:
+- Inspect issue #4, the develop branch authentication module, database, configuration, Swagger, and API conventions before implementation.
+- Create the feature branch feature/ACC-04-auth-session-management from develop.
+- Add role-aware login, five-attempt account lockout, secure cookie sessions, refresh-token rotation and revocation, logout, /auth/me, and a 30-minute backend idle timeout.
+- Add automated tests for authentication, role handling, lockout, cookies, token rotation, logout, and session expiry.
+- Update the Swagger endpoints and API contract, and prepare manual Swagger cases for Moscow.
+================================================

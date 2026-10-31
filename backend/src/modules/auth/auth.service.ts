@@ -5,13 +5,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { randomBytes, scrypt as scryptCallback } from 'node:crypto';
-import { promisify } from 'node:util';
 import { Model } from 'mongoose';
 import { RegisterDto } from './dto/register.dto';
+import { hashPassword } from './password-hasher';
 import { User } from './schemas/user.schema';
-
-const scrypt = promisify(scryptCallback);
 
 @Injectable()
 export class AuthService {
@@ -31,9 +28,7 @@ export class AuthService {
       throw this.duplicateEmailException();
     }
 
-    const salt = randomBytes(16).toString('hex');
-    const derivedKey = (await scrypt(input.password, salt, 64)) as Buffer;
-    const passwordHash = `scrypt$${salt}$${derivedKey.toString('hex')}`;
+    const passwordHash = await hashPassword(input.password);
 
     try {
       const user = await this.users.create({
