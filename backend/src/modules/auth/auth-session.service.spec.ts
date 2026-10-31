@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { AuthSessionService } from './auth-session.service';
-import { hashPassword } from './password-hasher';
+import { hashPassword, verifyPassword } from './password-hasher';
 import { AuthSession } from './schemas/auth-session.schema';
 import { AccountStatus, User, UserRole } from './schemas/user.schema';
 import { verifyAccessToken, verifyRefreshToken } from './auth-token.util';
@@ -41,7 +41,9 @@ describe('AuthSessionService', () => {
         select: jest.fn().mockResolvedValue({ failedLoginAttempts: 1 }),
       }),
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
-      findById: jest.fn().mockResolvedValue(user),
+      findById: jest.fn().mockImplementation(() => Object.assign(user, {
+        select: jest.fn().mockResolvedValue(user),
+      })),
     };
     sessions = {
       create: jest.fn().mockImplementation(async (record) => ({
@@ -58,6 +60,7 @@ describe('AuthSessionService', () => {
         update,
       })),
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+      updateMany: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
     };
     const config = { get: jest.fn((key: string) => settings[key]) };
     service = new AuthSessionService(
@@ -194,6 +197,42 @@ describe('AuthSessionService', () => {
     await expect(service.refresh(result.refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
+  });
+
+  it('changes the authenticated account password to a salted hash and revokes sessions', async () => {
+    const previousHash = user.passwordHash;
+    await expect(service.changePassword(accountId, {
+      currentPassword: 'Travel2026',
+      newPassword: 'NewTravel2027',
+    })).resolves.toEqual({
+      message: 'Password changed successfully. Please log in again.',
+    });
+
+    const savedHash = users.updateOne.mock.calls[0][1].$set.passwordHash as string;
+    expect(savedHash).toMatch(/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
+    expect(savedHash).not.toBe(previousHash);
+    expect(savedHash).not.toContain('NewTravel2027');
+    expect(users.updateOne).toHaveBeenCalledWith(
+      { _id: user._id },
+      { $set: { passwordHash: savedHash } },
+    );
+    expect(sessions.updateMany).toHaveBeenCalledWith(
+      { userId: user._id, revokedAt: null },
+      { $set: { revokedAt: expect.any(Date) } },
+    );
+    expect(await verifyPassword('NewTravel2027', savedHash)).toBe(true);
+    expect(await verifyPassword('Travel2026', savedHash)).toBe(false);
+    expect(JSON.stringify({ message: 'Password changed successfully. Please log in again.' }))
+      .not.toMatch(/passwordHash|NewTravel2027|Travel2026/);
+  });
+
+  it('rejects an incorrect current password without updating the account or sessions', async () => {
+    await expect(service.changePassword(accountId, {
+      currentPassword: 'WrongPass1',
+      newPassword: 'NewTravel2027',
+    })).rejects.toMatchObject({ message: 'Current password is incorrect' });
+    expect(users.updateOne).not.toHaveBeenCalled();
+    expect(sessions.updateMany).not.toHaveBeenCalled();
   });
 
   it('rejects access after the session has been idle for 30 minutes', async () => {

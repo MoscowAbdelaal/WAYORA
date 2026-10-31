@@ -9,6 +9,7 @@ describe('AuthController session endpoints', () => {
     login: jest.Mock;
     refresh: jest.Mock;
     logout: jest.Mock;
+    changePassword: jest.Mock;
     getCookieOptions: jest.Mock;
     getClearCookieOptions: jest.Mock;
   };
@@ -22,6 +23,9 @@ describe('AuthController session endpoints', () => {
       login: jest.fn(),
       refresh: jest.fn(),
       logout: jest.fn().mockResolvedValue({ message: 'Logged out successfully' }),
+      changePassword: jest.fn().mockResolvedValue({
+        message: 'Password changed successfully. Please log in again.',
+      }),
       getCookieOptions: jest.fn((seconds) => ({
         httpOnly: true,
         secure: false,
@@ -105,6 +109,23 @@ describe('AuthController session endpoints', () => {
   it('returns only the authenticated principal from /auth/me', () => {
     const principal = publicUser();
     expect(controller.getCurrentUser({ authUser: principal } as never)).toEqual(principal);
+  });
+
+  it('changes only the authenticated principal password and clears auth cookies', async () => {
+    const principal = publicUser();
+    const result = await controller.changePassword(
+      { authUser: principal } as never,
+      { currentPassword: 'Travel2026', newPassword: 'NewTravel2027' },
+      response as never,
+    );
+    expect(sessions.changePassword).toHaveBeenCalledWith(principal.id, {
+      currentPassword: 'Travel2026',
+      newPassword: 'NewTravel2027',
+    });
+    expect(result).toEqual({ message: 'Password changed successfully. Please log in again.' });
+    expect(JSON.stringify(result)).not.toMatch(/passwordHash|NewTravel2027|Travel2026/);
+    expect(response.clearCookie).toHaveBeenCalledWith('access_token', expect.any(Object));
+    expect(response.clearCookie).toHaveBeenCalledWith('refresh_token', expect.any(Object));
   });
 });
 

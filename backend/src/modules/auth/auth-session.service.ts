@@ -3,6 +3,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  NotFoundException,
   Optional,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -12,6 +13,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { createHash, randomBytes } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import { LoginDto } from './dto/login.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import {
   signAccessToken,
   signRefreshToken,
@@ -193,6 +195,23 @@ export class AuthSessionService {
       );
     }
     return { message: 'Logged out successfully' };
+  }
+
+  async changePassword(userId: string, input: ChangePasswordDto): Promise<{ message: string }> {
+    const { users, sessions } = this.requirePersistence();
+    const user = await users.findById(userId).select('+passwordHash');
+    if (!user) throw new NotFoundException('Authenticated account not found');
+    if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    const passwordHash = await hashPassword(input.newPassword);
+    await users.updateOne({ _id: user._id }, { $set: { passwordHash } });
+    await sessions.updateMany(
+      { userId: user._id, revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+    );
+    return { message: 'Password changed successfully. Please log in again.' };
   }
 
   async authenticateAccessToken(token: string): Promise<AuthenticatedUser> {
