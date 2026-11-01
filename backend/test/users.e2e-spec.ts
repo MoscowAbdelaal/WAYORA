@@ -5,12 +5,15 @@ import { App } from 'supertest/types';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
 import { AuthSessionService } from '../src/modules/auth/auth-session.service';
+import { AccountDeactivationService } from '../src/modules/users/account-deactivation.service';
 import { UserProfileController } from '../src/modules/users/user-profile.controller';
 import { UserProfileService } from '../src/modules/users/user-profile.service';
 
 describe('User profile endpoints (e2e)', () => {
   let app: INestApplication<App>;
   let profiles: Record<string, jest.Mock>;
+  let deactivation: Record<string, jest.Mock>;
+  let authSessions: Record<string, jest.Mock>;
   const profile = {
     id: 'user-1',
     name: 'Amina Hassan',
@@ -25,13 +28,26 @@ describe('User profile endpoints (e2e)', () => {
       getCurrentProfile: jest.fn().mockResolvedValue(profile),
       updateCurrentProfile: jest.fn().mockResolvedValue(profile),
     };
+    deactivation = {
+      deactivate: jest.fn().mockResolvedValue({ message: 'Account deactivated successfully' }),
+    };
+    authSessions = {
+      authenticateAccessToken: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      getClearCookieOptions: jest.fn(() => ({
+        httpOnly: true,
+        secure: false,
+        sameSite: 'strict',
+        path: '/api',
+      })),
+    };
     const moduleFixture = await Test.createTestingModule({
       controllers: [UserProfileController],
       providers: [
         { provide: UserProfileService, useValue: profiles },
+        { provide: AccountDeactivationService, useValue: deactivation },
         {
           provide: AuthSessionService,
-          useValue: { authenticateAccessToken: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+          useValue: authSessions,
         },
         {
           provide: AccessTokenGuard,
@@ -99,6 +115,45 @@ describe('User profile endpoints (e2e)', () => {
       expect.stringContaining('preferredCurrency'),
     ]));
     expect(profiles.updateCurrentProfile).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmation and an authenticated session to deactivate the account', async () => {
+    await request(app.getHttpServer())
+      .delete('/api/users/me')
+      .send({ confirmDeactivation: true })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .delete('/api/users/me')
+      .set('Cookie', 'access_token=access.jwt.token')
+      .send({ confirmDeactivation: false })
+      .expect(400);
+    expect(deactivation.deactivate).not.toHaveBeenCalled();
+
+    const response = await request(app.getHttpServer())
+      .delete('/api/users/me')
+      .set('Cookie', 'access_token=access.jwt.token')
+      .send({ confirmDeactivation: true })
+      .expect(200);
+    expect(deactivation.deactivate).toHaveBeenCalledWith('user-1', {
+      confirmDeactivation: true,
+    });
+    expect(response.body).toEqual({ message: 'Account deactivated successfully' });
+    expect(response.headers['set-cookie']).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^access_token=;/),
+        expect.stringMatching(/^refresh_token=;/),
+      ]),
+    );
+  });
+
+  it('rejects a request that tries to choose another account to deactivate', async () => {
+    await request(app.getHttpServer())
+      .delete('/api/users/me')
+      .set('Cookie', 'access_token=access.jwt.token')
+      .send({ confirmDeactivation: true, userId: 'other-user' })
+      .expect(400);
+    expect(deactivation.deactivate).not.toHaveBeenCalled();
   });
 
   afterEach(async () => app.close());

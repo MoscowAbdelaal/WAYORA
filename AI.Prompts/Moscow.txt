@@ -319,6 +319,93 @@ Used to:
 Date: 2026-11-01
 Student: Moscow
 Tool: Codex
+Related Requirement: ACC-12
+Prompt:
+Inspect issue #7 and prepare the authenticated account-deactivation functionality described below. Use the existing user status and session models. Keep deactivation tied to the authenticated identity, require explicit confirmation, and block it when an upcoming Confirmed flight booking or hotel reservation exists. Preserve booking and payment records. Prepare reusable content-integration helpers for hiding deactivated authors' public posts/itineraries and labeling their comments/reviews as Deleted user. Do not invent booking or content schemas; define integration contracts so the actual domain modules can connect to them.
+
+Issue #7 description:
+
+## Overview
+Implement account deactivation according to ACC-12 of the official WAYORA requirements workbook.
+
+A registered user must be able to deactivate their own account after confirmation, subject to the required booking restrictions and content-visibility rules.
+
+## Functional Requirements
+
+### 1. Deactivation Request
+- Provide an authenticated endpoint that allows a registered user to deactivate their own account.
+- Require confirmation before completing the destructive action.
+- Identify the account through the authenticated session.
+- Do not allow users to deactivate another user's account.
+
+### 2. Booking Restriction
+- Before deactivation, check whether the user has any upcoming bookings with Confirmed status.
+- Block deactivation while at least one upcoming Confirmed booking exists.
+- Return a clear error explaining why deactivation was blocked.
+- Allow deactivation only when the booking restriction is satisfied.
+
+### 3. Account Status
+- Mark the account as deactivated using the project's account-status model.
+- Prevent a deactivated user from logging in.
+- Ensure the deactivated status is enforced by the backend.
+- Do not treat deactivation as deletion of booking or payment records.
+
+### 4. Public Content
+After deactivation:
+- Hide the user's posts.
+- Hide the user's public itineraries.
+- Display the label "Deleted user" for the user's comments.
+- Display the label "Deleted user" for the user's reviews.
+
+### 5. Security and Data Integrity
+- Enforce the operation on the backend.
+- Preserve records that are required for booking, payment, and system integrity.
+- Return clear success and failure responses.
+
+## Acceptance Criteria
+- [ ] An authenticated registered user can request deactivation of their own account.
+- [ ] The operation requires confirmation.
+- [ ] Deactivation is blocked if an upcoming Confirmed booking exists.
+- [ ] The user receives an understandable explanation when deactivation is blocked.
+- [ ] The account is marked as deactivated when the operation succeeds.
+- [ ] A deactivated user cannot log in.
+- [ ] The user's posts are hidden.
+- [ ] The user's public itineraries are hidden.
+- [ ] Their comments and reviews display "Deleted user".
+- [ ] Users cannot deactivate other users' accounts.
+- [ ] Booking and payment records remain intact.
+- [ ] Automated tests cover the permitted and blocked scenarios.
+
+## Dependencies
+- ACC-04: Authentication.
+- NEW-01: Must be verified as implemented before completing the full ACC-12 workflow.
+
+## Implementation Notes
+- Coordinate with the flight-booking, hotel-reservation, itinerary, blog, and review modules.
+- Use the actual booking data and statuses; do not rely on frontend checks.
+- Preserve relationships and records needed by other modules.
+- Do not substitute account deletion for the required deactivation behavior.
+
+## Definition of Done
+- [ ] Account deactivation is implemented.
+- [ ] Booking restrictions are enforced by the backend.
+- [ ] Content visibility follows ACC-12.
+- [ ] Automated tests pass.
+- [ ] The implementation satisfies ACC-12.
+
+How the output was used:
+Used to:
+- Inspect all open and closed repository issues and confirm the booking/content modules are still pending on develop.
+- Create feature/ACC-12-account-deactivation from develop.
+- Add DELETE /api/users/me with confirmation, registered-user ownership checks, account status transition, session revocation, Swagger docs, and automated tests.
+- Define a booking-checker integration contract and reusable public-content visibility/author-label helpers so the actual booking, blog, itinerary and review modules can connect without invented schemas.
+- Document that deactivation remains unavailable until the flight and hotel booking checker is configured; test the permitted and blocked service paths with test doubles.
+================================================
+
+================================================
+Date: 2026-11-01
+Student: Moscow
+Tool: Codex
 Related Requirement: ACC-09
 Prompt:
 Inspect issue #6 and implement the requirements in its description below. Follow the established WAYORA workflow: inspect the existing project files first, create a new feature branch from develop, implement the changes, and provide test cases I can try through Swagger.
