@@ -6,6 +6,8 @@ import { AuthSession, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthSessionService } from './auth-session.service';
 import { AuthService } from './auth.service';
 import { User, UserSchema } from './schemas/user.schema';
+import { UserProfileController } from '../users/user-profile.controller';
+import { UserProfileService } from '../users/user-profile.service';
 
 @Module({})
 export class AuthModule {
@@ -22,8 +24,8 @@ export class AuthModule {
     return {
       module: AuthModule,
       imports,
-      controllers: [AuthController],
-      providers: [AuthService, AuthSessionService, AccessTokenGuard],
+      controllers: [AuthController, UserProfileController],
+      providers: [AuthService, AuthSessionService, AccessTokenGuard, UserProfileService],
     };
   }
 }

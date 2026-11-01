@@ -314,3 +314,78 @@ Used to:
 - Add authenticated PATCH /api/auth/change-password, current-password verification, new-password validation, salted scrypt hashing, session revocation, and auth-cookie clearing.
 - Add service, controller, and DTO validation tests; update Swagger documentation and provide manual Swagger cases.
 ================================================
+
+================================================
+Date: 2026-11-01
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-09
+Prompt:
+Inspect issue #6 and implement the requirements in its description below. Follow the established WAYORA workflow: inspect the existing project files first, create a new feature branch from develop, implement the changes, and provide test cases I can try through Swagger.
+
+Issue #6 description:
+
+## Overview
+Implement profile editing for authenticated users according to ACC-09 of the official WAYORA requirements workbook.
+
+Any logged-in user must be able to update their name, phone number, and preferred currency.
+
+## Functional Requirements
+
+### 1. Retrieve the Current User's Profile
+- Provide the necessary backend functionality to retrieve the authenticated user's profile.
+- Use the authenticated identity to determine which profile is being accessed.
+- Do not allow users to retrieve or modify another user's private profile information without authorization.
+
+### 2. Update Profile Information
+Allow the authenticated user to edit:
+- Name
+- Phone number
+- Preferred currency
+
+### 3. Validation
+- Validate all submitted fields on the backend.
+- Reject invalid values.
+- Return field-level validation errors.
+- Save the changes only when all submitted fields pass validation.
+- Do not partially update the profile when validation fails.
+
+### 4. Data Integrity
+- Update only the permitted profile fields.
+- Do not allow profile updates to change a user's role, account status, or other protected administrative fields.
+- Return an appropriate response after a successful update.
+
+## Acceptance Criteria
+- [ ] An authenticated user can update their name.
+- [ ] An authenticated user can update their phone number.
+- [ ] An authenticated user can update their preferred currency.
+- [ ] Invalid field values are rejected.
+- [ ] The profile is saved only when all submitted fields pass validation.
+- [ ] Failed validation does not leave a partially updated profile.
+- [ ] Unauthenticated requests are rejected.
+- [ ] Users cannot modify another user's profile through unauthorized requests.
+- [ ] Protected administrative fields cannot be modified through the profile endpoint.
+- [ ] Automated tests cover successful updates, validation failures, and authorization.
+- [ ] Swagger documentation is updated.
+
+## Dependencies
+- ACC-04: Authentication.
+
+## Implementation Notes
+- Use the project's existing user model and validation conventions.
+- Use the supported currency reference data defined by the official project requirements.
+- Keep administrative account management separate from ordinary profile editing.
+
+## Definition of Done
+- [ ] Profile editing is implemented.
+- [ ] Validation and authorization are enforced by the backend.
+- [ ] Automated tests pass.
+- [ ] The implementation satisfies ACC-09.
+
+How the output was used:
+Used to:
+- Inspect issue #6 and the existing develop-branch user schema, authentication guard, API contracts, and validation conventions.
+- Create feature/ACC-09-profile-management from develop.
+- Add authenticated GET and PATCH /api/users/me, validate name and international phone number, and restrict preferredCurrency to USD, EUR, GBP, EGP, SAR, and AED as requested while the official workbook list is unavailable.
+- Add safe profile serialization, DTO/service/e2e tests, and Swagger documentation without allowing administrative-field updates.
+================================================

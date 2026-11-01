@@ -21,9 +21,11 @@ This document maps the official endpoints specified in Section 8 of the Project 
 | `POST` | `/api/auth/reset-password` | ACC-07 (Bonus) | Guest | Resets password using token |
 | `PATCH` | `/api/auth/change-password` | ACC-08 | Any authenticated | Changes password with current password verification |
 | `GET` | `/api/auth/me` | ACC-04, ACC-11 | Any authenticated | Returns authenticated user profile and roles |
-| `GET` | `/api/users/me` | ACC-11 | Any authenticated | Returns full user profile details |
+| `GET` | `/api/users/me` | ACC-09, ACC-11 | Any authenticated | Returns the authenticated user's profile details |
 | `PATCH` | `/api/users/me` | ACC-09 | Any authenticated | Updates name, phone number, and preferred currency |
 | `DELETE`| `/api/users/me` | ACC-12 | Registered User | Deactivates account (blocked if upcoming bookings exist) |
+
+The ACC-09 profile endpoints use the access-token cookie to identify the user; they do not accept a target user ID. `PATCH /api/users/me` accepts any non-empty subset of `name`, `phoneNumber`, and `preferredCurrency`. Supported currency values are currently `USD`, `EUR`, `GBP`, `EGP`, `SAR`, and `AED`.
 
 ---
 
