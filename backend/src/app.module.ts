@@ -5,6 +5,7 @@ import { DatabaseModule } from './database/database.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './modules/auth/auth.module';
+import { AuthorizationModule } from './modules/authorization/authorization.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { AuthModule } from './modules/auth/auth.module';
     }),
     DatabaseModule.forRoot(),
     AuthModule.forRoot(),
+    AuthorizationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

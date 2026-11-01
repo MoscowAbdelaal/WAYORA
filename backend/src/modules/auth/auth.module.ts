@@ -24,6 +24,7 @@ export class AuthModule {
 
     return {
       module: AuthModule,
+      global: true,
       imports,
       controllers: [AuthController, UserProfileController],
       providers: [
@@ -33,6 +34,7 @@ export class AuthModule {
         UserProfileService,
         AccountDeactivationService,
       ],
+      exports: [AccessTokenGuard, AuthSessionService],
     };
   }
 }

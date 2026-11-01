@@ -1,0 +1,59 @@
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { UserRole } from '../auth/schemas/user.schema';
+
+export interface AccessActor {
+  id: string;
+  role: UserRole;
+}
+
+export interface ProviderModeratorActor extends AccessActor {
+  /** Resolve this from trusted account/provider data; never accept it from the request body. */
+  assignedProviderId?: string;
+}
+
+@Injectable()
+export class ResourceAccessPolicy {
+  assertOwnBooking(actor: AccessActor, bookingOwnerId: string): void {
+    if (actor.role !== UserRole.RegisteredUser) {
+      throw new ForbiddenException('This booking access is reserved for registered users');
+    }
+    if (actor.id !== bookingOwnerId) throw new NotFoundException('Booking not found');
+  }
+
+  assertAdminBookingAccess(actor: AccessActor): void {
+    if (actor.role !== UserRole.Administrator) {
+      throw new ForbiddenException('Administrator access is required');
+    }
+  }
+
+  assertAirlineModeratorBookingAccess(
+    actor: ProviderModeratorActor,
+    bookingAirlineId: string,
+  ): void {
+    if (actor.role !== UserRole.AirlineModerator) {
+      throw new ForbiddenException('Airline moderator access is required');
+    }
+    if (!actor.assignedProviderId || actor.assignedProviderId !== bookingAirlineId) {
+      throw new NotFoundException('Booking not found');
+    }
+  }
+
+  assertHotelModeratorReservationAccess(
+    actor: ProviderModeratorActor,
+    reservationHotelId: string,
+  ): void {
+    if (actor.role !== UserRole.HotelModerator) {
+      throw new ForbiddenException('Hotel moderator access is required');
+    }
+    if (!actor.assignedProviderId || actor.assignedProviderId !== reservationHotelId) {
+      throw new NotFoundException('Reservation not found');
+    }
+  }
+
+  assertPrivateItineraryAccess(actor: AccessActor, itineraryOwnerId: string): void {
+    if (actor.role !== UserRole.RegisteredUser) {
+      throw new ForbiddenException('Private itineraries are reserved for registered users');
+    }
+    if (actor.id !== itineraryOwnerId) throw new NotFoundException('Itinerary not found');
+  }
+}
