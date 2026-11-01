@@ -144,6 +144,8 @@ Used to:
 ================================================
 
 ================================================
+
+================================================
 Date: 2026-10-31
 Student: Moscow
 Tool: Codex
@@ -475,4 +477,76 @@ Used to:
 - Create feature/ACC-09-profile-management from develop.
 - Add authenticated GET and PATCH /api/users/me, validate name and international phone number, and restrict preferredCurrency to USD, EUR, GBP, EGP, SAR, and AED as requested while the official workbook list is unavailable.
 - Add safe profile serialization, DTO/service/e2e tests, and Swagger documentation without allowing administrative-field updates.
+================================================
+
+================================================
+Date: 2026-11-01
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-11
+Prompt:
+Implement the backend access-control and resource-ownership rules required by ACC-11 of the official WAYORA requirements workbook.
+
+The system must restrict access to bookings and private itineraries based on ownership, with the explicitly defined exceptions for administrators and moderators.
+
+Functional requirements:
+
+1. Authentication and authorization:
+   - Implement or extend reusable backend authorization mechanisms.
+   - Ensure protected endpoints verify the authenticated user's identity.
+   - Enforce permissions based on user role.
+   - Reject requests that do not satisfy the required authorization rules.
+   - Do not rely on frontend visibility or navigation restrictions as security controls.
+2. Booking ownership:
+   - Registered users may access only their own bookings unless an explicit permission allows otherwise.
+   - Administrators may view all bookings through the administrative functionality defined by ACC-17.
+   - Airline moderators may view bookings associated with their own airline as specified by FLT-29.
+   - Hotel moderators may view bookings associated with their own hotel as specified by HTL-22.
+   - Moderators must not access bookings belonging to unrelated providers.
+3. Private itinerary ownership:
+   - Users may access their own private itineraries.
+   - Unauthorized users must not access another user's private itinerary.
+   - Apply the required ownership checks to itinerary retrieval and other protected operations.
+4. Unauthorized requests:
+   - Reject unauthorized requests using appropriate HTTP responses.
+   - Use 403 Forbidden or 404 Not Found where appropriate.
+   - Ensure unauthorized requests do not reveal protected resource information.
+   - Apply the checks on the backend for every relevant endpoint.
+5. Reusable implementation:
+   - Provide reusable guards, decorators, policies, or service-level checks appropriate to the existing NestJS architecture.
+   - Make the authorization behavior consistent across modules.
+   - Provide a clear integration approach for the Flights, Hotels, and Itineraries modules.
+
+Acceptance criteria:
+- Protected endpoints verify authentication.
+- Backend role restrictions are enforced.
+- Users cannot access another user's bookings without explicit permission.
+- Users cannot access another user's private itineraries.
+- Administrators can view all bookings where ACC-17 permits it.
+- Airline moderators are restricted to bookings associated with their own airline.
+- Hotel moderators are restricted to bookings associated with their own hotel.
+- Unauthorized requests receive appropriate error responses.
+- Frontend checks are not treated as the security boundary.
+- Automated tests cover role permissions, ownership, and unauthorized access.
+- The other module owners have a documented way to apply the authorization mechanisms.
+
+Dependencies: ACC-04: Authentication.
+
+Implementation notes: Coordinate with the Flights, Hotels, and Itineraries module owners. This issue establishes shared access-control mechanisms; it does not replace the feature owners' responsibility to apply them to their endpoints. Do not grant permissions beyond the exceptions explicitly defined in the official requirements. Avoid duplicating authorization logic across modules when a reusable mechanism is appropriate.
+
+Definition of Done:
+- Reusable backend authorization mechanisms are implemented.
+- Booking and private-itinerary ownership checks are enforced.
+- Required administrator and moderator exceptions work correctly.
+- Automated tests pass.
+- The implementation satisfies ACC-11.
+
+Issue: #10.
+
+How the output was used:
+Used to:
+- Add a reusable authenticated role guard and `@Authorize()` decorator.
+- Add resource policies for own-booking access, explicitly permitted admin access, provider-scoped moderators, and private itinerary ownership.
+- Add unit and HTTP-level authorization tests.
+- Document how future booking and itinerary endpoints must apply the checks and resolve moderator provider assignments.
 ================================================
