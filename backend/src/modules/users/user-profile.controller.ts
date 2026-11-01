@@ -1,15 +1,22 @@
-import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Req, Res, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { AccessTokenGuard } from '../auth/access-token.guard';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
+import { AuthSessionService } from '../auth/auth-session.service';
+import { AccountDeactivationService } from './account-deactivation.service';
+import { DeactivateAccountDto } from './dto/deactivate-account.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserProfileService } from './user-profile.service';
 
@@ -18,7 +25,11 @@ import { UserProfileService } from './user-profile.service';
 @UseGuards(AccessTokenGuard)
 @ApiCookieAuth('accessCookie')
 export class UserProfileController {
-  constructor(private readonly profiles: UserProfileService) {}
+  constructor(
+    private readonly profiles: UserProfileService,
+    private readonly accountDeactivation: AccountDeactivationService,
+    private readonly authSessions: AuthSessionService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Get the authenticated user profile (ACC-09)' })
@@ -61,5 +72,39 @@ export class UserProfileController {
     @Body() input: UpdateProfileDto,
   ) {
     return this.profiles.updateCurrentProfile(request.authUser.id, input);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Deactivate the authenticated registered user account (ACC-12)' })
+  @ApiOkResponse({
+    description: 'Account deactivated, active sessions revoked, and authentication cookies cleared.',
+    schema: { example: { message: 'Account deactivated successfully' } },
+  })
+  @ApiBadRequestResponse({ description: 'Explicit deactivation confirmation is required.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may deactivate their own accounts.' })
+  @ApiConflictResponse({
+    description: 'Deactivation is blocked by upcoming confirmed bookings or an invalid account status.',
+    schema: {
+      example: {
+        statusCode: 409,
+        message: 'Account cannot be deactivated while upcoming confirmed flight or hotel bookings exist',
+      },
+    },
+  })
+  @ApiNotFoundResponse({ description: 'The authenticated user account was not found.' })
+  @ApiServiceUnavailableResponse({
+    description: 'Database or flight/hotel booking integrations are not configured.',
+  })
+  async deactivateAccount(
+    @Req() request: AuthenticatedRequest,
+    @Body() input: DeactivateAccountDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.accountDeactivation.deactivate(request.authUser.id, input);
+    const options = this.authSessions.getClearCookieOptions();
+    response.clearCookie('access_token', options);
+    response.clearCookie('refresh_token', options);
+    return result;
   }
 }
