@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
+import { SUPPORTED_CURRENCIES } from '../../../common/reference/currencies';
 
 export type UserDocument = HydratedDocument<User>;
 
@@ -20,6 +21,12 @@ export enum AccountStatus {
 export class User {
   @Prop({ required: true, trim: true })
   name!: string;
+
+  @Prop({ type: String, trim: true })
+  phoneNumber?: string;
+
+  @Prop({ type: String, enum: SUPPORTED_CURRENCIES, default: 'USD' })
+  preferredCurrency!: string;
 
   @Prop({ required: true, unique: true, lowercase: true, trim: true })
   email!: string;
