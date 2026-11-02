@@ -34,6 +34,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { AllowForcedPasswordChange } from './allow-forced-password-change.decorator';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -102,6 +103,7 @@ export class AuthController {
         name: 'Amina Hassan',
         email: 'amina@example.com',
         role: 'Registered User',
+        mustChangePassword: false,
       },
     },
   })
@@ -170,7 +172,7 @@ export class AuthController {
   @UseGuards(AccessTokenGuard)
   @ApiCookieAuth('accessCookie')
   @ApiOperation({ summary: 'Get the authenticated user and extend idle activity (ACC-19)' })
-  @ApiOkResponse({ description: 'Authenticated user profile and role, without credentials.' })
+  @ApiOkResponse({ description: 'Authenticated profile, including whether a password change is required.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing, invalid, revoked, or idle.' })
   getCurrentUser(@Req() request: AuthenticatedRequest) {
     return request.authUser;
@@ -178,6 +180,7 @@ export class AuthController {
 
   @Patch('change-password')
   @UseGuards(AccessTokenGuard)
+  @AllowForcedPasswordChange()
   @HttpCode(HttpStatus.OK)
   @ApiCookieAuth('accessCookie')
   @ApiOperation({ summary: 'Change the authenticated user password (ACC-08)' })

@@ -26,6 +26,7 @@ describe('AuthSessionService', () => {
       passwordHash: await hashPassword('Travel2026'),
       role: UserRole.RegisteredUser,
       status: AccountStatus.Active,
+      mustChangePassword: false,
       failedLoginAttempts: 0,
       lockUntil: null,
     };
@@ -79,12 +80,13 @@ describe('AuthSessionService', () => {
       name: 'Amina Hassan',
       email: 'amina@example.com',
       role,
+      mustChangePassword: false,
     });
     expect(result.accessToken).toBeDefined();
     expect(result.refreshToken).toBeDefined();
     expect(verifyAccessToken(result.accessToken, accessSecret).role).toBe(role);
     expect(verifyRefreshToken(result.refreshToken, refreshSecret).sub).toBe(accountId);
-    expect(JSON.stringify(result.user)).not.toMatch(/token|password|hash/i);
+    expect(JSON.stringify(result.user)).not.toMatch(/accessToken|refreshToken|passwordHash|refreshTokenHash/i);
     expect(sessions.create.mock.calls[0][0].refreshTokenHash).not.toBe(result.refreshToken);
   });
 
@@ -214,7 +216,7 @@ describe('AuthSessionService', () => {
     expect(savedHash).not.toContain('NewTravel2027');
     expect(users.updateOne).toHaveBeenCalledWith(
       { _id: user._id },
-      { $set: { passwordHash: savedHash } },
+      { $set: { passwordHash: savedHash, mustChangePassword: false } },
     );
     expect(sessions.updateMany).toHaveBeenCalledWith(
       { userId: user._id, revokedAt: null },
@@ -260,11 +262,35 @@ describe('AuthSessionService', () => {
       name: 'Amina Hassan',
       email: 'amina@example.com',
       role: UserRole.RegisteredUser,
+      mustChangePassword: false,
     });
     expect(sessions.findOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ userId: accountId, revokedAt: null }),
       { $set: { lastActivityAt: expect.any(Date) } },
       { new: true },
+    );
+  });
+
+  it('reports a forced password change at login', async () => {
+    user.mustChangePassword = true;
+
+    const result = await service.login(validCredentials());
+
+    expect(result.user.mustChangePassword).toBe(true);
+    expect(JSON.stringify(result.user)).not.toMatch(/accessToken|refreshToken|passwordHash|refreshTokenHash/i);
+  });
+
+  it('clears the forced password-change flag after a valid password change', async () => {
+    user.mustChangePassword = true;
+
+    await service.changePassword(accountId, {
+      currentPassword: 'Travel2026',
+      newPassword: 'NewTravel2027',
+    });
+
+    expect(users.updateOne).toHaveBeenCalledWith(
+      { _id: user._id },
+      { $set: { passwordHash: expect.any(String), mustChangePassword: false } },
     );
   });
 

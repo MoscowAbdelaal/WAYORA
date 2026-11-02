@@ -31,6 +31,8 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 
 `GET /api/admin/bookings` is restricted to administrators and is read-only. It accepts optional `bookingType` (`flight` or `hotel`), source-defined `status`, inclusive ISO 8601 `dateFrom` and `dateTo` bounds, `page` (default `1`), and `limit` (default `20`, maximum `100`). Date bounds filter bookings whose service dates overlap the range. The response contains booking reference, booking type, user and provider identifiers/names, service dates, amount/currency, source status, and the same `pagination` metadata as the account listing. Flight and hotel modules supply read-only adapters over their existing records; missing adapters fail closed with `503` rather than returning a partial list.
 
+`POST /api/admin/users/:id/reset-password` is restricted to administrators. It accepts `{ "temporaryPassword": "TempPass2026" }`, requires at least 8 characters with at least one letter and one digit, and supports registered users, hotel moderators, and airline moderators. Success returns a message only; the temporary credential is never included in the response. The target account is marked `mustChangePassword: true`. Login responses expose this boolean so clients can route the account holder to `PATCH /api/auth/change-password`; the usual protected endpoints return `403` until a valid new password is set. The change-password endpoint accepts both ordinary sessions and forced-change sessions, verifies the current password, enforces the same minimum password rules, clears the flag, revokes existing sessions, and requires login again.
+
 ---
 
 ## 2. Platform Administration (Owner: Moscow)

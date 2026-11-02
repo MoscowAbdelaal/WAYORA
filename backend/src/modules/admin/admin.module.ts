@@ -5,6 +5,8 @@ import { AdminAccountsController } from './admin-accounts.controller';
 import { AdminAccountsService } from './admin-accounts.service';
 import { AdminBookingsController } from './admin-bookings.controller';
 import { AdminBookingsService } from './admin-bookings.service';
+import { AdminPasswordResetController } from './admin-password-reset.controller';
+import { AdminPasswordResetService } from './admin-password-reset.service';
 
 @Module({})
 export class AdminModule {
@@ -17,8 +19,13 @@ export class AdminModule {
           : []),
         ...(options.imports ?? []),
       ],
-      controllers: [AdminAccountsController, AdminBookingsController],
-      providers: [AdminAccountsService, AdminBookingsService, ...(options.providers ?? [])],
+      controllers: [AdminAccountsController, AdminBookingsController, AdminPasswordResetController],
+      providers: [
+        AdminAccountsService,
+        AdminBookingsService,
+        AdminPasswordResetService,
+        ...(options.providers ?? []),
+      ],
     };
   }
 }
