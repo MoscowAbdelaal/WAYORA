@@ -636,3 +636,70 @@ Used to:
 - Document how to run the command without printing the password.
 - Remove the one-time seed command and its configuration after the administrator account was seeded.
 ================================================
+
+
+================================================
+Date: 2026-11-02
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-17
+Prompt:
+Implement the administrative booking-list functionality required by ACC-17 of the official WAYORA requirements workbook.
+
+Administrators must be able to view all flight bookings and hotel bookings in a read-only list, with filtering by booking type, status, and date range.
+
+Functional requirements:
+
+1. Authorization:
+   - Only authenticated administrators may access the administrative booking list.
+   - Reject requests from guests, registered users, hotel moderators, and airline moderators unless another explicit requirement permits them.
+   - Enforce authorization on the backend.
+2. Booking data:
+   - Include booking reference, user, provider, dates, amount, and status.
+   - Use existing flight-booking and hotel-reservation records; do not create another source of truth.
+3. Filtering:
+   - Support booking type, booking status, and date range.
+   - Apply filters consistently to the relevant records.
+4. Read-only behavior:
+   - Allow viewing and filtering only.
+   - Do not expose edit, cancellation, or delete operations.
+   - Keep booking changes in their feature-specific workflows.
+5. Pagination and responses:
+   - Use shared pagination conventions and return pagination information.
+   - Handle empty results and both flight and hotel data.
+
+Acceptance criteria:
+- Administrators can view flight bookings and hotel bookings.
+- The list includes booking reference, user, provider, dates, amount, and status.
+- Booking type, status, and date-range filters work.
+- The endpoint is read-only.
+- Unauthorized users cannot access the endpoint.
+- The endpoint uses existing booking records.
+- Pagination and empty results are handled correctly.
+- Automated tests cover retrieval, filtering, read-only behavior, and authorization.
+- Swagger documentation is updated.
+
+Dependencies:
+- FLT-23: Flight booking functionality.
+- HTL-17: Hotel reservation functionality.
+- ACC-04: Authentication.
+
+Implementation notes: Coordinate with Flights and Hotels owners to confirm schemas and status definitions. Do not invent statuses or lifecycle transitions. Do not implement BON-01 analytics.
+
+Definition of Done:
+- Flight and hotel bookings appear in the administrative list.
+- Required fields and filters work.
+- Backend authorization is enforced.
+- Automated tests pass.
+- ACC-17 is satisfied.
+
+Issue: #12.
+
+How the output was used:
+Used to:
+- Verify that FLT-23 (#29), HTL-17 (#54), and their booking creation/hold prerequisites remain open and that their modules are absent from develop.
+- Add an administrator-only read endpoint, source-neutral read adapter contracts, status/date filters, and pagination across flight and hotel sources.
+- Fail closed when source adapters are not registered, avoiding fabricated schemas, statuses, or partial results.
+- Document the adapter contract for the Flights and Hotels module owners.
+- Add unit and HTTP-level tests for aggregation, filtering, pagination, empty results, read-only routes, and authorization.
+================================================
