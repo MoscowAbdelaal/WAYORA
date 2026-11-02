@@ -27,6 +27,8 @@ This document maps the official endpoints specified in Section 8 of the Project 
 
 The ACC-09 profile endpoints use the access-token cookie to identify the user; they do not accept a target user ID. `PATCH /api/users/me` accepts any non-empty subset of `name`, `phoneNumber`, and `preferredCurrency`. Supported currency values are currently `USD`, `EUR`, `GBP`, `EGP`, `SAR`, and `AED`.
 
+`GET /api/admin/accounts` is restricted to administrators. It accepts optional `search` (case-insensitive name or email), `role`, `status`, `page` (default `1`), and `limit` (default `20`, maximum `100`) query parameters. Search, role, and status filters are combined. The response contains `accounts` with only `name`, `email`, `role`, `status`, and `registrationDate`, plus `pagination` metadata (`page`, `limit`, `total`, `totalPages`, `hasNextPage`, and `hasPreviousPage`).
+
 ---
 
 ## 2. Platform Administration (Owner: Moscow)

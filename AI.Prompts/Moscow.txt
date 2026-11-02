@@ -550,3 +550,89 @@ Used to:
 - Add unit and HTTP-level authorization tests.
 - Document how future booking and itinerary endpoints must apply the checks and resolve moderator provider assignments.
 ================================================
+
+
+================================================
+Date: 2026-11-02
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-14
+Prompt:
+Implement the administrator account-management listing required by ACC-14 of the official WAYORA requirements workbook.
+
+Administrators must be able to view all accounts in a paginated list, search by name or email, and filter by role and account status.
+
+Functional requirements:
+
+1. Authorization:
+   - Only authenticated administrators may access the account listing.
+   - Reject unauthorized requests from guests, registered users, hotel moderators, and airline moderators.
+   - Enforce authorization on the backend.
+2. Account listing:
+   - Return name, email, role, status, and registration date for each account.
+   - Include all relevant account types managed by the system.
+3. Pagination:
+   - Paginate the account listing and support navigating between pages.
+   - Return sufficient pagination metadata for the frontend.
+   - Follow shared pagination conventions where available.
+4. Search:
+   - Allow administrators to search by name or email on the backend.
+   - Handle empty search input appropriately.
+5. Filtering:
+   - Support filtering by role and account status.
+   - Allow search and filters to work together.
+6. Data protection:
+   - Return only information required for account administration.
+   - Never return password hashes, authentication tokens, or temporary passwords.
+   - Do not expose sensitive account information unnecessarily.
+
+Acceptance criteria:
+- Administrators can retrieve a list of accounts with name, email, role, status, and registration date.
+- The list supports pagination.
+- Search by name and email works.
+- Filtering by role and account status works.
+- Search and filters can be combined.
+- Unauthorized users cannot access the listing.
+- Password hashes and authentication credentials are never returned.
+- Automated tests cover listing, search, filters, pagination, and authorization.
+- Swagger documentation is updated.
+
+Dependencies: ACC-04: Authentication.
+
+Implementation notes: Use the existing user model and account-status definitions. Reuse shared pagination conventions where available. Do not implement account suspension, reactivation, or password reset in this issue.
+
+Definition of Done:
+- Account listing, search, and filters are implemented.
+- Pagination works correctly.
+- Backend authorization is enforced.
+- Automated tests pass.
+- The implementation satisfies ACC-14.
+
+Issue: #9.
+
+How the output was used:
+Used to:
+- Add administrator-only GET /api/admin/accounts with validated search, role, status, page, and limit query parameters.
+- Apply combined case-insensitive name/email search and role/status filters in MongoDB with stable paginated ordering.
+- Return only required account fields and pagination metadata; omit credentials and authentication data.
+- Document the endpoint in Swagger and the API contract.
+- Add DTO, service, and HTTP-level tests for filtering, search, pagination, data exposure, and authorization.
+================================================
+
+
+================================================
+Date: 2026-11-02
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-14 test setup
+Prompt:
+Can you seed an admin account?
+
+How the output was used:
+Used to:
+- Add an idempotent administrator bootstrap command that reads its initial credentials from backend/.env.
+- Hash the password with the existing salted scrypt hasher and create an active administrator account.
+- Refuse to promote another account or reset the password of an existing administrator.
+- Document how to run the command without printing the password.
+- Remove the one-time seed command and its configuration after the administrator account was seeded.
+================================================
