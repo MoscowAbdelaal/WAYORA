@@ -29,6 +29,8 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 
 `GET /api/admin/accounts` is restricted to administrators. It accepts optional `search` (case-insensitive name or email), `role`, `status`, `page` (default `1`), and `limit` (default `20`, maximum `100`) query parameters. Search, role, and status filters are combined. The response contains `accounts` with only `name`, `email`, `role`, `status`, and `registrationDate`, plus `pagination` metadata (`page`, `limit`, `total`, `totalPages`, `hasNextPage`, and `hasPreviousPage`).
 
+`GET /api/admin/bookings` is restricted to administrators and is read-only. It accepts optional `bookingType` (`flight` or `hotel`), source-defined `status`, inclusive ISO 8601 `dateFrom` and `dateTo` bounds, `page` (default `1`), and `limit` (default `20`, maximum `100`). Date bounds filter bookings whose service dates overlap the range. The response contains booking reference, booking type, user and provider identifiers/names, service dates, amount/currency, source status, and the same `pagination` metadata as the account listing. Flight and hotel modules supply read-only adapters over their existing records; missing adapters fail closed with `503` rather than returning a partial list.
+
 ---
 
 ## 2. Platform Administration (Owner: Moscow)
