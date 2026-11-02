@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { Reflector } from '@nestjs/core';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
@@ -17,6 +18,7 @@ describe('Authentication endpoints (e2e)', () => {
     name: 'Amina Hassan',
     email: 'amina@example.com',
     role: UserRole.RegisteredUser,
+    mustChangePassword: false,
   };
 
   beforeEach(async () => {
@@ -62,9 +64,9 @@ describe('Authentication endpoints (e2e)', () => {
         { provide: AuthSessionService, useValue: sessions },
         {
           provide: AccessTokenGuard,
-          useFactory: (authSessions: AuthSessionService) =>
-            new AccessTokenGuard(authSessions),
-          inject: [AuthSessionService],
+          useFactory: (authSessions: AuthSessionService, reflector: Reflector) =>
+            new AccessTokenGuard(authSessions, reflector),
+          inject: [AuthSessionService, Reflector],
         },
       ],
     }).compile();
@@ -93,7 +95,7 @@ describe('Authentication endpoints (e2e)', () => {
       .expect(200);
 
     expect(response.body).toEqual(user);
-    expect(JSON.stringify(response.body)).not.toMatch(/accessToken|refreshToken|password/i);
+    expect(JSON.stringify(response.body)).not.toMatch(/accessToken|refreshToken|passwordHash|refreshTokenHash/i);
     expect(response.headers['set-cookie']).toEqual(
       expect.arrayContaining([
         expect.stringContaining('access_token=access.jwt.token'),
@@ -111,6 +113,31 @@ describe('Authentication endpoints (e2e)', () => {
       .set('Cookie', 'access_token=access.jwt.token')
       .expect(200);
     expect(response.body).toEqual(user);
+  });
+
+  it('blocks normal protected routes for temporary-password sessions but allows password change', async () => {
+    sessions.authenticateAccessToken.mockResolvedValueOnce({
+      ...user,
+      mustChangePassword: true,
+    });
+    await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Cookie', 'access_token=temporary.jwt.token')
+      .expect(403);
+
+    sessions.authenticateAccessToken.mockResolvedValueOnce({
+      ...user,
+      mustChangePassword: true,
+    });
+    await request(app.getHttpServer())
+      .patch('/api/auth/change-password')
+      .set('Cookie', 'access_token=temporary.jwt.token')
+      .send({ currentPassword: 'TempPass2026', newPassword: 'NewPass2027' })
+      .expect(200);
+    expect(sessions.changePassword).toHaveBeenCalledWith('user-1', {
+      currentPassword: 'TempPass2026',
+      newPassword: 'NewPass2027',
+    });
   });
 
   it('requires authentication to change a password and clears cookies after success', async () => {

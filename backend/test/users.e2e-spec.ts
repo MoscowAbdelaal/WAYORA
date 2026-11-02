@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { Reflector } from '@nestjs/core';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
@@ -51,8 +52,9 @@ describe('User profile endpoints (e2e)', () => {
         },
         {
           provide: AccessTokenGuard,
-          useFactory: (authSessions: AuthSessionService) => new AccessTokenGuard(authSessions),
-          inject: [AuthSessionService],
+          useFactory: (authSessions: AuthSessionService, reflector: Reflector) =>
+            new AccessTokenGuard(authSessions, reflector),
+          inject: [AuthSessionService, Reflector],
         },
       ],
     }).compile();

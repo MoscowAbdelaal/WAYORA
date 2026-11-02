@@ -703,3 +703,69 @@ Used to:
 - Document the adapter contract for the Flights and Hotels module owners.
 - Add unit and HTTP-level tests for aggregation, filtering, pagination, empty results, read-only routes, and authorization.
 ================================================
+
+
+================================================
+Date: 2026-11-02
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-07a
+Prompt:
+Implement administrator-initiated password resets according to ACC-07a of the official WAYORA requirements workbook.
+
+An administrator must be able to reset a registered user's or moderator's password to a temporary password. The account holder must set a new compliant password at their next login.
+
+Functional requirements:
+
+1. Authorization:
+   - Only authenticated administrators may initiate password resets for other accounts.
+   - Reject requests from registered users, hotel moderators, airline moderators, and guests.
+   - Enforce authorization on the backend.
+2. Supported accounts:
+   - Allow resets for registered users, hotel moderators, and airline moderators.
+   - Target the selected account without modifying another account.
+3. Temporary password:
+   - Store the temporary password only as a salted hash.
+   - Never expose password hashes, temporary passwords, or credentials in responses or logs.
+   - Mark the target account so its next login requires a password change.
+4. Forced password change:
+   - Require the account holder to set a new password after logging in with the temporary password.
+   - Enforce at least 8 characters, including one letter and one digit.
+   - Block normal protected functionality until the password change succeeds.
+   - Clear the forced-change state only after setting a valid new password.
+5. Validation and errors:
+   - Validate the target account and request data.
+   - Return appropriate field-level validation and account errors.
+
+Acceptance criteria:
+- Admins can reset registered users and both moderator account types.
+- Non-admins cannot reset other accounts.
+- Temporary passwords are salted hashes and are not exposed.
+- Forced password change is enforced at the next login; normal protected routes remain blocked until completion.
+- The replacement password meets the official rules and successful change clears the forced state.
+- Automated tests cover authorization, temporary-password handling, and the forced-change workflow.
+- Swagger documents the endpoint.
+
+Dependencies:
+- ACC-04: Authentication.
+- ACC-14: Account listing, search, and filtering.
+
+Implementation notes: Reuse authentication validation and hashing. Keep this workflow distinct from ordinary ACC-08 password changes. Do not implement bonus email-based password recovery under ACC-07.
+
+Definition of Done:
+- Administrator password resets work for users and moderators.
+- Forced password change, authorization, validation, and hashing are enforced.
+- Automated tests pass.
+- ACC-07a is satisfied.
+
+Issue: #13.
+
+How the output was used:
+Used to:
+- Add an administrator-only `POST /api/admin/users/:id/reset-password` endpoint that accepts a compliant temporary password and updates only registered-user or moderator accounts.
+- Store the temporary password using the existing salted scrypt hasher and mark the account as requiring a password change.
+- Include `mustChangePassword` in the safe authenticated profile and login response.
+- Block ordinary protected routes for forced-change sessions while allowing the authenticated password-change endpoint; clear the flag and revoke sessions after a valid change.
+- Document the request, response, and forced-change behavior in Swagger and the API contracts.
+- Add service, DTO, guard, and HTTP-level tests for supported roles, validation, authorization, hash safety, and forced-change access restrictions.
+================================================

@@ -63,7 +63,7 @@ describe('AuthController session endpoints', () => {
     );
 
     expect(result).toEqual(user);
-    expect(JSON.stringify(result)).not.toMatch(/accessToken|refreshToken|password/i);
+    expect(JSON.stringify(result)).not.toMatch(/accessToken|refreshToken|passwordHash|refreshTokenHash/i);
     expect(response.cookie).toHaveBeenNthCalledWith(
       1,
       'access_token',
@@ -135,5 +135,6 @@ function publicUser() {
     name: 'Amina Hassan',
     email: 'amina@example.com',
     role: UserRole.RegisteredUser,
+    mustChangePassword: false,
   };
 }

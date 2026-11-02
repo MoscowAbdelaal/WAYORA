@@ -33,6 +33,7 @@ export interface AuthenticatedUser {
   name: string;
   email: string;
   role: UserRole;
+  mustChangePassword: boolean;
 }
 
 export interface IssuedTokens {
@@ -206,7 +207,10 @@ export class AuthSessionService {
     }
 
     const passwordHash = await hashPassword(input.newPassword);
-    await users.updateOne({ _id: user._id }, { $set: { passwordHash } });
+    await users.updateOne(
+      { _id: user._id },
+      { $set: { passwordHash, mustChangePassword: false } },
+    );
     await sessions.updateMany(
       { userId: user._id, revokedAt: null },
       { $set: { revokedAt: new Date() } },
@@ -351,5 +355,6 @@ function toPublicUser(user: UserDocument): AuthenticatedUser {
     name: user.name,
     email: user.email,
     role: user.role ?? UserRole.RegisteredUser,
+    mustChangePassword: Boolean(user.mustChangePassword),
   };
 }

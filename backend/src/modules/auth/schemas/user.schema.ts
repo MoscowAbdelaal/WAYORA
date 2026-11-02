@@ -46,6 +46,9 @@ export class User {
   @Prop({ type: Date, default: null, select: false })
   lockUntil?: Date | null;
 
+  @Prop({ type: Boolean, default: false })
+  mustChangePassword!: boolean;
+
   @Prop({ required: true })
   termsAndPrivacyConsent!: boolean;
 }
