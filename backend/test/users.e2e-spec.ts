@@ -109,7 +109,7 @@ describe('User profile endpoints (e2e)', () => {
     const response = await request(app.getHttpServer())
       .patch('/api/users/me')
       .set('Cookie', 'access_token=access.jwt.token')
-      .send({ name: 'Amina Updated', phoneNumber: 'bad-number', preferredCurrency: 'JPY' })
+      .send({ name: 'Amina Updated', phoneNumber: 'bad-number', preferredCurrency: 'JP1' })
       .expect(400);
 
     expect(response.body.message).toEqual(expect.arrayContaining([
