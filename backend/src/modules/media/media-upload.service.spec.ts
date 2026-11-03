@@ -1,0 +1,171 @@
+import { ServiceUnavailableException, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Model, Types } from 'mongoose';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { MediaEntityType, MAX_IMAGE_SIZE_BYTES, UploadedMediaFile } from './media.constants';
+import { MediaUploadService } from './media-upload.service';
+import { MediaAsset } from './schemas/media-asset.schema';
+
+describe('MediaUploadService', () => {
+  let service: MediaUploadService;
+  let assets: Record<string, jest.Mock>;
+  let stored: Array<Record<string, unknown>>;
+  let storageDir: string;
+
+  beforeEach(async () => {
+    storageDir = await mkdtemp(join(tmpdir(), 'wayora-media-test-'));
+    stored = [];
+    assets = {
+      create: jest.fn(async (data: Record<string, unknown>) => {
+        const duplicateSlot = stored.some((item) =>
+          item.entityType === data.entityType && item.entityId === data.entityId && item.slot === data.slot,
+        );
+        if (duplicateSlot) throw { code: 11000 };
+        const asset = { ...data, _id: new Types.ObjectId() };
+        stored.push(asset);
+        return asset;
+      }),
+      updateOne: jest.fn(async (filter: Record<string, unknown>, update: Record<string, any>) => {
+        const asset = stored.find((item) => item._id === filter._id);
+        if (!asset) return { matchedCount: 0 };
+        Object.assign(asset, update.$set);
+        for (const key of Object.keys(update.$unset ?? {})) delete asset[key];
+        return { matchedCount: 1 };
+      }),
+      deleteOne: jest.fn(async (filter: Record<string, unknown>) => {
+        stored = stored.filter((item) => item._id !== filter._id);
+        return { deletedCount: 1 };
+      }),
+      findById: jest.fn(async (id: string) => stored.find((item) => String(item._id) === id) ?? null),
+      findOne: jest.fn(async (filter: Record<string, unknown>) => stored.find((item) =>
+        item.storageName === filter.storageName && item.status === filter.status,
+      ) ?? null),
+    };
+    const config = {
+      get: jest.fn((key: string) => key === 'media.storageDir' ? storageDir : 'http://localhost:4000'),
+    };
+    service = new MediaUploadService(config as unknown as ConfigService, assets as unknown as Model<MediaAsset>);
+  });
+
+  afterEach(async () => rm(storageDir, { recursive: true, force: true }));
+
+  it('stores verified PNG content, associates it to the requested entity, and returns a usable URL', async () => {
+    const result = await service.upload(MediaEntityType.Hotel, 'hotel-1', 'owner-1', [pngFile()]);
+    const [image] = result.images;
+
+    expect(image).toEqual(expect.objectContaining({
+      entityType: MediaEntityType.Hotel,
+      entityId: 'hotel-1',
+      mimeType: 'image/png',
+      url: expect.stringMatching(/^http:\/\/localhost:4000\/api\/media\/files\/[0-9a-f-]{36}\.png$/),
+    }));
+    expect(stored[0]).toEqual(expect.objectContaining({ ownerId: 'owner-1', slot: 0, status: 'ready' }));
+    const storageName = image.url.split('/').at(-1)!;
+    expect((await service.read(storageName)).mimeType).toBe('image/png');
+    expect(await readFile(join(storageDir, storageName))).toEqual(pngFile().buffer);
+  });
+
+  it('accepts JPEG signature data and stores it with a server-selected JPG extension', async () => {
+    const jpeg: UploadedMediaFile = {
+      buffer: Buffer.from([0xff, 0xd8, 0xff, 0x00]),
+      mimetype: 'image/jpeg',
+      size: 4,
+    };
+    const result = await service.upload(MediaEntityType.AirlineLogo, 'airline-1', 'admin-1', [jpeg]);
+
+    expect(result.images[0].mimeType).toBe('image/jpeg');
+    expect(result.images[0].url).toMatch(/\.jpg$/);
+    expect(stored[0]).toEqual(expect.objectContaining({ slot: 0, entityType: MediaEntityType.AirlineLogo }));
+  });
+
+  it('validates actual file signatures and declared MIME type rather than filename extensions', async () => {
+    const invalidSignature = { ...pngFile(), buffer: Buffer.from('not an image'), size: 12 };
+    await expect(service.upload(MediaEntityType.BlogPost, 'post-1', 'owner-1', [invalidSignature]))
+      .rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.upload(MediaEntityType.BlogPost, 'post-1', 'owner-1', [{
+      ...pngFile(), mimetype: 'image/jpeg',
+    }])).rejects.toBeInstanceOf(BadRequestException);
+    expect(assets.create).not.toHaveBeenCalled();
+  });
+
+  it('validates all files before reserving any entity slots', async () => {
+    const invalid = { ...pngFile(), buffer: Buffer.from('not an image'), size: 12 };
+    await expect(service.upload(MediaEntityType.Hotel, 'hotel-1', 'owner-1', [pngFile(), invalid]))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(assets.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects images larger than 5 MB', async () => {
+    const oversized = { ...pngFile(), buffer: Buffer.alloc(MAX_IMAGE_SIZE_BYTES + 1), size: MAX_IMAGE_SIZE_BYTES + 1 };
+    await expect(service.upload(MediaEntityType.Hotel, 'hotel-1', 'owner-1', [oversized]))
+      .rejects.toMatchObject({ response: { errors: [{ field: 'files' }] } });
+    expect(assets.create).not.toHaveBeenCalled();
+  });
+
+  it('enforces the single airline-logo limit', async () => {
+    await expect(service.upload(MediaEntityType.AirlineLogo, 'airline-1', 'owner-1', [pngFile(), pngFile()]))
+      .rejects.toMatchObject({ response: { errors: [{ field: 'files' }] } });
+    expect(assets.create).not.toHaveBeenCalled();
+  });
+
+  it('enforces the five-image entity limit under concurrent slot conflicts', async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await service.upload(MediaEntityType.BlogPost, 'post-1', 'owner-1', [pngFile()]);
+    }
+    await expect(service.upload(MediaEntityType.BlogPost, 'post-1', 'owner-1', [pngFile()]))
+      .rejects.toMatchObject({ response: { errors: [{ field: 'files' }] } });
+    expect(stored).toHaveLength(5);
+  });
+
+  it('rolls back earlier reservations when a multi-image request exceeds the remaining entity slots', async () => {
+    for (let index = 0; index < 4; index += 1) {
+      await service.upload(MediaEntityType.Hotel, 'hotel-1', 'owner-1', [pngFile()]);
+    }
+    await expect(service.upload(MediaEntityType.Hotel, 'hotel-1', 'owner-1', [pngFile(), pngFile()]))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(stored).toHaveLength(4);
+  });
+
+  it('removes an image only for its uploader', async () => {
+    const [{ id }] = (await service.upload(MediaEntityType.ItineraryActivity, 'activity-1', 'owner-1', [pngFile()])).images;
+    await expect(service.remove(id, 'other-user')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.remove(id, 'owner-1')).resolves.toEqual({ message: 'Image removed successfully' });
+    expect(stored).toHaveLength(0);
+  });
+
+  it('allows an owning feature to remove an associated image after its own authorization check', async () => {
+    const [{ id }] = (await service.upload(MediaEntityType.Hotel, 'hotel-1', 'admin-1', [pngFile()])).images;
+    await expect(service.removeForEntity(id, MediaEntityType.Hotel, 'hotel-1')).resolves.toEqual({
+      message: 'Image removed successfully',
+    });
+    expect(stored).toHaveLength(0);
+  });
+
+  it('does not let an owning feature removal call cross entity associations', async () => {
+    const [{ id }] = (await service.upload(MediaEntityType.Hotel, 'hotel-1', 'admin-1', [pngFile()])).images;
+    await expect(service.removeForEntity(id, MediaEntityType.Hotel, 'hotel-2'))
+      .rejects.toBeInstanceOf(NotFoundException);
+    expect(stored).toHaveLength(1);
+  });
+
+  it('returns not found for malformed or unknown image filenames', async () => {
+    await expect(service.read('../secret.png')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.read(`${new Types.ObjectId()}.png`)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('fails safely if database persistence is not configured', async () => {
+    const unavailable = new MediaUploadService({ get: jest.fn() } as unknown as ConfigService);
+    await expect(unavailable.upload(MediaEntityType.Hotel, 'hotel-1', 'owner-1', [pngFile()]))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});
+
+function pngFile(): UploadedMediaFile {
+  return {
+    buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
+    mimetype: 'image/png',
+    size: 9,
+  };
+}

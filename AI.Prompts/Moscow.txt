@@ -650,22 +650,6 @@ Used to:
 ================================================
 
 
-================================================
-Date: 2026-11-02
-Student: Moscow
-Tool: Codex
-Related Requirement: ACC-14 test setup
-Prompt:
-Can you seed an admin account?
-
-How the output was used:
-Used to:
-- Add an idempotent administrator bootstrap command that reads its initial credentials from backend/.env.
-- Hash the password with the existing salted scrypt hasher and create an active administrator account.
-- Refuse to promote another account or reset the password of an existing administrator.
-- Document how to run the command without printing the password.
-- Remove the one-time seed command and its configuration after the administrator account was seeded.
-================================================
 
 
 ================================================
@@ -798,4 +782,28 @@ Used to:
 - Block ordinary protected routes for forced-change sessions while allowing the authenticated password-change endpoint; clear the flag and revoke sessions after a valid change.
 - Document the request, response, and forced-change behavior in Swagger and the API contracts.
 - Add service, DTO, guard, and HTTP-level tests for supported roles, validation, authorization, hash safety, and forced-change access restrictions.
+================================================
+
+
+================================================
+Date: 2026-11-03
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-08
+Prompt:
+Start on issue #37, Implement the shared backend media-upload functionality required
+by airline profiles, hotels, blog posts, and itinerary activities. Build a reusable
+service that accepts JPG and PNG images up to 5 MB, enforces the required per-entity
+image limits, stores accepted files, associates them with their entities, returns
+usable URLs, and supports removal through the owning feature. Validate file contents
+on the server, return clear errors, document the API in Swagger, and add automated
+coverage for file types, sizes, limits, and failure cases.
+
+How the output was used:
+Used to:
+- Add a reusable media module with authenticated upload and removal endpoints and URLs for retrieving uploaded images.
+- Validate file signatures and MIME types, enforce the 5 MB per-file and entity image-count limits, and store generated filenames with MongoDB association metadata.
+- Add media storage configuration, Swagger/API contracts, feature integration guidance, and unit and end-to-end coverage.
+- Verify the backend build and lint, 21 unit-test suites (130 tests), and 8 end-to-end suites (30 tests).
+- Document that owning feature modules must authorize their entities and associate uploaded asset references with their records.
 ================================================

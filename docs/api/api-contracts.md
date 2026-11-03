@@ -231,3 +231,13 @@ export enum UserRole {
 }
 ```
 
+## 11. Shared Media Uploads (GEN-08)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/media/:entityType/:entityId` | Access cookie | Uploads and associates JPG/PNG images for an airline logo, hotel, blog post, or itinerary activity |
+| `GET` | `/api/media/files/:storageName` | Public URL | Retrieves a stored image using its generated filename |
+| `DELETE` | `/api/media/:assetId` | Access cookie | Removes an image uploaded by the authenticated user |
+
+The upload endpoint accepts multipart form data with a `files` array. Each image must be JPG or PNG based on its file signature, match its declared MIME type, and be no larger than 5 MB. Hotels, blog posts, and itinerary activities accept up to five images each; airlines accept one logo. Files use generated server filenames. Each stored media record associates the URL with the entity type, entity ID, and authenticated uploader. Storage directory and public base URL are configured with `MEDIA_STORAGE_DIR` and `MEDIA_PUBLIC_BASE_URL`.
+
