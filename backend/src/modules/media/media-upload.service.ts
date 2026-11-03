@@ -1,0 +1,270 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ConfigService } from '@nestjs/config';
+import { HydratedDocument, Model, Types } from 'mongoose';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { basename, isAbsolute, join, resolve } from 'node:path';
+import { MediaEntityType, MEDIA_ENTITY_LIMITS, MAX_IMAGE_SIZE_BYTES, UploadedMediaFile, ValidatedMediaFile } from './media.constants';
+import { MediaAsset, MediaAssetStatus } from './schemas/media-asset.schema';
+
+export interface UploadedMediaAsset {
+  id: string;
+  entityType: MediaEntityType;
+  entityId: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
+
+export interface MediaFileContents {
+  buffer: Buffer;
+  mimeType: string;
+}
+
+@Injectable()
+export class MediaUploadService {
+  constructor(
+    private readonly config: ConfigService,
+    @Optional() @InjectModel(MediaAsset.name) private readonly assets?: Model<MediaAsset>,
+  ) {}
+
+  async upload(
+    entityType: MediaEntityType,
+    entityId: string,
+    ownerId: string,
+    files: UploadedMediaFile[],
+  ): Promise<{ images: UploadedMediaAsset[] }> {
+    const assets = this.requireAssets();
+    const normalizedEntityId = entityId.trim();
+    if (!normalizedEntityId) this.invalid('entityId', 'entityId must not be empty');
+    if (!files?.length) this.invalid('files', 'At least one image file is required');
+
+    const entityLimit = MEDIA_ENTITY_LIMITS[entityType];
+    if (!entityLimit || files.length > entityLimit) {
+      this.invalid('files', `This entity accepts at most ${entityLimit || 0} image file(s)`);
+    }
+    const validatedFiles = files.map((file) => validateImage(file));
+
+    const directory = this.storageDirectory();
+    const reservations: Array<{ asset: HydratedDocument<MediaAsset>; path: string }> = [];
+
+    try {
+      await mkdir(directory, { recursive: true });
+      for (const file of validatedFiles) {
+        const reservation = await this.reserveSlot(
+          entityType,
+          normalizedEntityId,
+          ownerId,
+          file,
+          entityLimit,
+        );
+        reservations.push(reservation);
+      }
+
+      for (let index = 0; index < validatedFiles.length; index += 1) {
+        const file = validatedFiles[index];
+        const reservation = reservations[index];
+        await writeFile(reservation.path, file.buffer, { flag: 'wx' });
+        const update = await assets.updateOne(
+          { _id: reservation.asset._id, status: MediaAssetStatus.Pending },
+          {
+            $set: { status: MediaAssetStatus.Ready },
+            $unset: { pendingUntil: 1 },
+          },
+        );
+        if (update.matchedCount === 0) {
+          throw new ServiceUnavailableException('Image metadata could not be finalized');
+        }
+      }
+
+      return {
+        images: reservations.map(({ asset }) => ({
+          id: asset._id.toString(),
+          entityType: asset.entityType,
+          entityId: asset.entityId,
+          mimeType: asset.mimeType,
+          size: asset.size,
+          url: asset.url,
+        })),
+      };
+    } catch (error) {
+      await Promise.all(reservations.map(async ({ asset, path }) => {
+        await unlink(path).catch(() => undefined);
+        await assets.deleteOne({ _id: asset._id }).catch(() => undefined);
+      }));
+      if (error instanceof BadRequestException || error instanceof ServiceUnavailableException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Images could not be stored. Please try again.');
+    }
+  }
+
+  async remove(assetId: string, ownerId: string): Promise<{ message: string }> {
+    const assets = this.requireAssets();
+    if (!Types.ObjectId.isValid(assetId)) this.invalid('assetId', 'assetId must be a valid media ID');
+    const asset = await assets.findById(assetId);
+    if (!asset) throw new NotFoundException('Image not found');
+    if (asset.ownerId !== ownerId) throw new ForbiddenException('You cannot remove this image');
+
+    await this.removeAsset(asset);
+    return { message: 'Image removed successfully' };
+  }
+
+  /** Owning feature modules call this only after their own entity authorization succeeds. */
+  async removeForEntity(
+    assetId: string,
+    entityType: MediaEntityType,
+    entityId: string,
+  ): Promise<{ message: string }> {
+    const assets = this.requireAssets();
+    if (!Types.ObjectId.isValid(assetId)) this.invalid('assetId', 'assetId must be a valid media ID');
+    const asset = await assets.findById(assetId);
+    if (!asset || asset.entityType !== entityType || asset.entityId !== entityId) {
+      throw new NotFoundException('Image not found for this entity');
+    }
+
+    await this.removeAsset(asset);
+    return { message: 'Image removed successfully' };
+  }
+
+  private async removeAsset(asset: HydratedDocument<MediaAsset>): Promise<void> {
+    const assets = this.requireAssets();
+
+    const path = this.filePath(asset.storageName);
+    await unlink(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw new ServiceUnavailableException('The image could not be removed');
+    });
+    await assets.deleteOne({ _id: asset._id });
+  }
+
+  async read(storageName: string): Promise<MediaFileContents> {
+    const assets = this.requireAssets();
+    if (!isSafeStorageName(storageName)) throw new NotFoundException('Image not found');
+    const asset = await assets.findOne({ storageName, status: MediaAssetStatus.Ready });
+    if (!asset) throw new NotFoundException('Image not found');
+    try {
+      return { buffer: await readFile(this.filePath(asset.storageName)), mimeType: asset.mimeType };
+    } catch {
+      throw new NotFoundException('Image not found');
+    }
+  }
+
+  private async reserveSlot(
+    entityType: MediaEntityType,
+    entityId: string,
+    ownerId: string,
+    file: ValidatedMediaFile,
+    limit: number,
+  ): Promise<{ asset: HydratedDocument<MediaAsset>; path: string }> {
+    const assets = this.requireAssets();
+    const storageName = `${randomUUID()}.${file.extension}`;
+    const baseUrl = this.config.get<string>('media.publicBaseUrl') ?? 'http://localhost:4000';
+    const url = `${baseUrl.replace(/\/$/, '')}/api/media/files/${storageName}`;
+
+    for (let slot = 0; slot < limit; slot += 1) {
+      try {
+        const asset = await assets.create({
+          entityType,
+          entityId,
+          ownerId,
+          storageName,
+          mimeType: file.mimeType,
+          size: file.buffer.byteLength,
+          url,
+          slot,
+          status: MediaAssetStatus.Pending,
+          pendingUntil: new Date(Date.now() + 10 * 60 * 1000),
+        });
+        return { asset, path: this.filePath(storageName) };
+      } catch (error) {
+        if (isDuplicateKeyError(error)) continue;
+        throw error;
+      }
+    }
+
+    this.invalid('files', `This entity already has the maximum of ${limit} image file(s)`);
+  }
+
+  private storageDirectory(): string {
+    const configured = this.config.get<string>('media.storageDir') ?? 'uploads';
+    return isAbsolute(configured) ? configured : resolve(process.cwd(), configured);
+  }
+
+  private filePath(storageName: string): string {
+    if (!isSafeStorageName(storageName)) throw new NotFoundException('Image not found');
+    return join(this.storageDirectory(), basename(storageName));
+  }
+
+  private requireAssets(): Model<MediaAsset> {
+    if (!this.assets) {
+      throw new ServiceUnavailableException('Media uploads require a configured database');
+    }
+    return this.assets;
+  }
+
+  private invalid(field: string, message: string): never {
+    throw new BadRequestException({
+      message: [message],
+      errors: [{ field, messages: [message] }],
+    });
+  }
+}
+
+function validateImage(file: UploadedMediaFile): ValidatedMediaFile {
+  if (!file || !Buffer.isBuffer(file.buffer)) {
+    return validationError('files', 'Each uploaded image must contain file data');
+  }
+  if (file.buffer.byteLength > MAX_IMAGE_SIZE_BYTES) {
+    return validationError('files', 'Each image must be 5 MB or smaller');
+  }
+
+  const mimeType = detectImageMimeType(file.buffer);
+  if (!mimeType) {
+    return validationError('files', 'Only valid JPG and PNG image files are accepted');
+  }
+  if (file.mimetype !== mimeType) {
+    return validationError('files', 'The declared image type does not match the file content');
+  }
+
+  return {
+    ...file,
+    mimeType,
+    extension: mimeType === 'image/jpeg' ? 'jpg' : 'png',
+  };
+}
+
+function detectImageMimeType(buffer: Buffer): ValidatedMediaFile['mimeType'] | undefined {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return 'image/png';
+  }
+  return undefined;
+}
+
+function validationError(field: string, message: string): never {
+  throw new BadRequestException({
+    message: [message],
+    errors: [{ field, messages: [message] }],
+  });
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
+
+function isSafeStorageName(storageName: string): boolean {
+  return /^[0-9a-f-]{36}\.(jpg|png)$/.test(storageName);
+}

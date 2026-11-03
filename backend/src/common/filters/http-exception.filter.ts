@@ -25,7 +25,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let message: string | string[] = 'Internal server error';
     let errors: unknown = null;
 
-    if (exception instanceof HttpException) {
+    if (isMulterError(exception)) {
+      if (exception.code === 'LIMIT_FILE_SIZE') {
+        response.status(HttpStatus.PAYLOAD_TOO_LARGE);
+        message = ['Each image must be 5 MB or smaller'];
+        errors = [{ field: 'files', messages: ['Each image must be 5 MB or smaller'] }];
+      } else {
+        response.status(HttpStatus.BAD_REQUEST);
+        message = ['Upload no more than five image files at a time using the files field'];
+        errors = [{ field: 'files', messages: ['Upload no more than five image files at a time using the files field'] }];
+      }
+    } else if (exception instanceof HttpException) {
       const exceptionResponse = exception.getResponse();
       if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resObj = exceptionResponse as Record<string, unknown>;
@@ -39,13 +49,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message = 'An unexpected server error occurred';
     }
 
-    response.status(status).json({
-      statusCode: status,
+    const responseStatus = isMulterError(exception)
+      ? exception.code === 'LIMIT_FILE_SIZE' ? HttpStatus.PAYLOAD_TOO_LARGE : HttpStatus.BAD_REQUEST
+      : status;
+    response.status(responseStatus).json({
+      statusCode: responseStatus,
       timestamp: new Date().toISOString(),
       path: request.url,
       message,
       ...(errors ? { error: errors } : {}),
     });
   }
+}
+
+function isMulterError(exception: unknown): exception is { name: string; code: string } {
+  return typeof exception === 'object' && exception !== null &&
+    'name' in exception && exception.name === 'MulterError' &&
+    'code' in exception && typeof exception.code === 'string';
 }
 

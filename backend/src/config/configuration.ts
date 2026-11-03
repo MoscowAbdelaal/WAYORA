@@ -17,5 +17,9 @@ export default () => ({
   fxrates: {
     apiKey: process.env.FXRATES_API_KEY || '',
   },
+  media: {
+    storageDir: process.env.MEDIA_STORAGE_DIR || 'uploads',
+    publicBaseUrl: process.env.MEDIA_PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || '4000'}`,
+  },
 });
 
