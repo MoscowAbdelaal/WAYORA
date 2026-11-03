@@ -9,6 +9,7 @@ import { User, UserSchema } from './schemas/user.schema';
 import { UserProfileController } from '../users/user-profile.controller';
 import { UserProfileService } from '../users/user-profile.service';
 import { AccountDeactivationService } from '../users/account-deactivation.service';
+import { Country, CountrySchema } from '../../common/reference/country.schema';
 
 @Module({})
 export class AuthModule {
@@ -18,6 +19,7 @@ export class AuthModule {
           MongooseModule.forFeature([
             { name: User.name, schema: UserSchema },
             { name: AuthSession.name, schema: AuthSessionSchema },
+            { name: Country.name, schema: CountrySchema },
           ]),
         ]
       : [];

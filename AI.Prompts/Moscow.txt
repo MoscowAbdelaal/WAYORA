@@ -318,6 +318,36 @@ Used to:
 ================================================
 
 ================================================
+Date: 2026-11-03
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-09 rework (issue #6)
+Prompt:
+Review reopened issue #6 and compare its updated requirements with the existing ACC-09 implementation.
+
+Required changes:
+1. Remove the hard-coded preferred-currency allowlist.
+2. Validate currency codes against the canonical `currency` values in seeded `Countries.csv` reference records from issue #39.
+3. Normalize submitted codes by trimming whitespace and converting them to uppercase.
+4. Reject unsupported codes with a field-level validation error.
+5. Fail safely when country reference data is not configured, readable, or seeded. Never fall back to a static list.
+6. Preserve profile authorization, permitted-field-only updates, and atomic validation.
+
+Verification and documentation:
+- Add tests for seeded valid and invalid currency codes.
+- Add tests for missing, unseeded, and unreadable country reference data.
+- Update Swagger and the API contract to describe the seeded reference-data source.
+
+How the output was used:
+Used to:
+- Confirm issue #39 is still open and that country models, seed data, and CSVs are not present on develop.
+- Add a shared canonical Country schema contract for the `countries` collection using the official `code`, `name`, and `currency` fields, ready for the issue #39 seeder to use.
+- Replace static enum validation with runtime validation against seeded country currency values; fail with 503 when the reference data is unavailable and with a `preferredCurrency` field-level 400 when a code is absent.
+- Keep normalization, write only after full validation, and allow name/phone-only updates when currency references are unavailable.
+- Update schema, Swagger/API contracts, and tests for seeded currency acceptance/rejection and unavailable references.
+================================================
+
+================================================
 Date: 2026-11-01
 Student: Moscow
 Tool: Codex

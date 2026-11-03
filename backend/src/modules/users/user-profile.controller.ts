@@ -60,10 +60,16 @@ export class UserProfileController {
     schema: {
       example: {
         statusCode: 400,
-        message: ['preferredCurrency must be one of: USD, EUR, GBP, EGP, SAR, AED'],
-        error: 'Bad Request',
+        message: ['preferredCurrency must match a currency code in the seeded Countries reference data'],
+        error: [{
+          field: 'preferredCurrency',
+          messages: ['preferredCurrency must match a currency code in the seeded Countries reference data'],
+        }],
       },
     },
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'Currency updates are unavailable until seeded Countries.csv reference data can be read.',
   })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiNotFoundResponse({ description: 'The authenticated user profile no longer exists.' })

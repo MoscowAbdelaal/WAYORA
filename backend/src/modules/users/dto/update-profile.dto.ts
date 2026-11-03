@@ -1,8 +1,6 @@
 import { Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsPhoneNumber, IsString, Matches, ValidateIf } from 'class-validator';
-import { SUPPORTED_CURRENCIES } from '../../../common/reference/currencies';
-import type { SupportedCurrency } from '../../../common/reference/currencies';
+import { IsNotEmpty, IsPhoneNumber, IsString, Matches, ValidateIf } from 'class-validator';
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({ example: 'Amina Hassan' })
@@ -21,14 +19,15 @@ export class UpdateProfileDto {
 
   @ApiPropertyOptional({
     example: 'EGP',
-    enum: SUPPORTED_CURRENCIES,
-    description: 'Supported values: USD, EUR, GBP, EGP, SAR, AED.',
+    minLength: 3,
+    maxLength: 3,
+    description: 'Three-letter currency code present in the seeded Countries.csv reference records.',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(({ value }) => typeof value === 'string' ? value.trim().toUpperCase() : value)
   @IsString()
-  @IsIn(SUPPORTED_CURRENCIES, {
-    message: `preferredCurrency must be one of: ${SUPPORTED_CURRENCIES.join(', ')}`,
+  @Matches(/^[A-Z]{3}$/, {
+    message: 'preferredCurrency must be a three-letter currency code',
   })
-  preferredCurrency?: SupportedCurrency;
+  preferredCurrency?: string;
 }
