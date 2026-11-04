@@ -39,6 +39,9 @@ describe('MediaUploadService', () => {
         return { deletedCount: 1 };
       }),
       findById: jest.fn(async (id: string) => stored.find((item) => String(item._id) === id) ?? null),
+      find: jest.fn(async (filter: Record<string, unknown>) => stored.filter((item) =>
+        item.entityType === filter.entityType && item.entityId === filter.entityId,
+      )),
       findOne: jest.fn(async (filter: Record<string, unknown>) => stored.find((item) =>
         item.storageName === filter.storageName && item.status === filter.status,
       ) ?? null),
@@ -148,6 +151,35 @@ describe('MediaUploadService', () => {
     await expect(service.removeForEntity(id, MediaEntityType.Hotel, 'hotel-2'))
       .rejects.toBeInstanceOf(NotFoundException);
     expect(stored).toHaveLength(1);
+  });
+
+  it('replaces an entity image, removing the previous file and metadata', async () => {
+    const [previous] = (await service.upload(MediaEntityType.AirlineLogo, 'airline-1', 'admin-1', [pngFile()])).images;
+    const jpeg: UploadedMediaFile = { buffer: Buffer.from([0xff, 0xd8, 0xff, 0x00]), mimetype: 'image/jpeg', size: 4 };
+
+    const [replacement] = (await service.replaceEntityImages(
+      MediaEntityType.AirlineLogo,
+      'airline-1',
+      'moderator-1',
+      [jpeg],
+    )).images;
+
+    expect(replacement.id).not.toBe(previous.id);
+    expect(replacement.url).toMatch(/\.jpg$/);
+    expect(stored).toEqual([expect.objectContaining({ ownerId: 'moderator-1', slot: 0, status: 'ready' })]);
+    await expect(readFile(join(storageDir, previous.url.split('/').at(-1)!))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('keeps the existing entity image when the replacement is invalid', async () => {
+    await service.upload(MediaEntityType.AirlineLogo, 'airline-1', 'admin-1', [pngFile()]);
+    const invalid = { ...pngFile(), buffer: Buffer.from('not an image'), size: 12 };
+
+    await expect(service.replaceEntityImages(MediaEntityType.AirlineLogo, 'airline-1', 'moderator-1', [invalid]))
+      .rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.replaceEntityImages(MediaEntityType.AirlineLogo, 'airline-1', 'moderator-1', [pngFile(), pngFile()]))
+      .rejects.toMatchObject({ response: { errors: [{ field: 'files' }] } });
+    expect(assets.deleteOne).not.toHaveBeenCalled();
+    expect(stored).toEqual([expect.objectContaining({ ownerId: 'admin-1' })]);
   });
 
   it('returns not found for malformed or unknown image filenames', async () => {

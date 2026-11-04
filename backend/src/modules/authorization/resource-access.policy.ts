@@ -38,6 +38,16 @@ export class ResourceAccessPolicy {
     }
   }
 
+  /** Airline profiles are public, so a mismatch is a 403 rather than a concealing 404 (FLT-01). */
+  assertAirlineModeratorProfileAccess(actor: ProviderModeratorActor, airlineId: string): void {
+    if (actor.role !== UserRole.AirlineModerator) {
+      throw new ForbiddenException('Airline moderator access is required');
+    }
+    if (!actor.assignedProviderId || actor.assignedProviderId !== airlineId) {
+      throw new ForbiddenException('Airline moderators can edit only their own airline profile');
+    }
+  }
+
   assertHotelModeratorReservationAccess(
     actor: ProviderModeratorActor,
     reservationHotelId: string,

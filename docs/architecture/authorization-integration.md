@@ -38,7 +38,7 @@ Apply the same check to reads, edits, deletes, and other protected operations. F
 - Airline moderators: call `assertAirlineModeratorBookingAccess(actor, booking.airlineId)`.
 - Hotel moderators: call `assertHotelModeratorReservationAccess(actor, reservation.hotelId)`.
 
-Provider moderator actors require `assignedProviderId`. Resolve that value from trusted persisted account/provider association data. Never populate it from a request field. The association is not present in the current user schema, so the airline/hotel module integration must connect it to the project's provider assignment model when that work is available. Until then, moderator access should fail closed.
+Provider moderator actors require `assignedProviderId`. Resolve that value from trusted persisted account/provider association data. Never populate it from a request field. The association is stored as `User.assignedProviderId`, which is interpreted by role (airline for Airline Moderators, hotel for Hotel Moderators) and written by ACC-13. Load it from the database for the authenticated user. A moderator without an assignment fails closed. Airline profile edits use `assertAirlineModeratorProfileAccess(actor, airlineId)`. Airline profiles are public, so this check returns `403` rather than `404` (see `airline-profile-integration.md`).
 
 ## Integration status
 

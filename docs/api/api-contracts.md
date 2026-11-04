@@ -72,6 +72,19 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 | `GET` | `/api/flights/:id/bookings` | FLT-29 | Airline Mod | Views bookings for assigned airline's flight |
 | `GET` | `/api/flights/:id/passengers/export` | FLT-29 | Airline Mod | Exports flight passenger manifest as CSV |
 
+The FLT-01 airline profile endpoints use multipart form data. Text fields are `name` and `code`, and the logo goes in the GEN-08 `files` field (exactly one JPG/PNG, 5 MB maximum). Responses are `{ id, name, code, logo: { assetId, url } }`.
+- **`POST /api/airlines`**: administrators only (`403` for every other role, `401` without a session). `name`, `code`, and a logo are all required.
+  - `name` is trimmed and must not be blank.
+  - `code` must be a two-character IATA airline code (letters or digits). It is normalized to uppercase, and a code already used by another airline returns `409`.
+  - The logo is stored through `MediaUploadService` and associated with the new airline ID.
+- **`GET /api/airlines/:id`**: public. Returns `404` for unknown or malformed IDs.
+- **`PATCH /api/airlines/:id`**: airline moderators only. Administrators get `403`, as the contract assigns edits to the airline moderator.
+  - Ownership is checked against the moderator's persisted `assignedProviderId` (set by ACC-13), never against request data. Editing any other airline, or having no assignment, returns `403`.
+  - Send any non-empty subset of `name`, `code`, and a replacement logo. A request with none of them returns `400`.
+  - A new logo replaces the old one only after it passes GEN-08 validation. An invalid file leaves the current logo in place.
+
+There is no airline deletion endpoint.
+
 `GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
 
 ---

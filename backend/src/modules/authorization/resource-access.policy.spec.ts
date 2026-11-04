@@ -32,6 +32,21 @@ describe('ResourceAccessPolicy', () => {
     )).toThrow(NotFoundException);
   });
 
+  it('allows airline moderators to edit only their assigned airline profile', () => {
+    const moderator = providerActor('airline-mod-1', UserRole.AirlineModerator, 'airline-1');
+    expect(() => policy.assertAirlineModeratorProfileAccess(moderator, 'airline-1')).not.toThrow();
+    expect(() => policy.assertAirlineModeratorProfileAccess(moderator, 'airline-2'))
+      .toThrow(ForbiddenException);
+    expect(() => policy.assertAirlineModeratorProfileAccess(
+      providerActor('airline-mod-2', UserRole.AirlineModerator),
+      'airline-1',
+    )).toThrow(ForbiddenException);
+    expect(() => policy.assertAirlineModeratorProfileAccess(
+      providerActor('admin-1', UserRole.Administrator, 'airline-1'),
+      'airline-1',
+    )).toThrow(ForbiddenException);
+  });
+
   it('allows hotel moderators to access reservations for their assigned hotel only', () => {
     const moderator = providerActor('hotel-mod-1', UserRole.HotelModerator, 'hotel-1');
     expect(() => policy.assertHotelModeratorReservationAccess(moderator, 'hotel-1')).not.toThrow();
