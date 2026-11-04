@@ -833,7 +833,7 @@ Used to:
 Date: 2026-11-04
 Student: Moscow
 Tool: Codex
-Related Requirement: GEN-09
+Related Requirement: GEN-01
 Prompt:
 Implement the shared backend notification system for WAYORA. Add reusable notification
 persistence and creation services for booking confirmations, booking cancellations,
