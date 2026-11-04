@@ -37,6 +37,10 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 
 ---
 
+The account status endpoints accept no request body and return `{ id, status }`. They support registered users and hotel/airline moderators. Only `Active` accounts can be suspended and only `Suspended` accounts can be reactivated; administrators and deactivated accounts cannot be changed through these routes. Suspensions create an in-app account notification and an append-only administrative audit record. Existing sessions are rejected by the authentication service while an account is suspended, and existing bookings/content are not changed.
+
+Provider status endpoints accept `type` (`airline` or `hotel`) and a provider ID, with no request body. They set the provider's persisted `status` to `Deactivated` or `Active`, notify assigned moderators on deactivation, and append an administrative audit record. A legacy provider with no `status` is treated as `Active`. See `docs/architecture/provider-status-integration.md` for the remaining search and booking integration requirement.
+
 ## 2. Platform Administration (Owner: Moscow)
 
 | Method | Endpoint | Requirement | Role | Description |
@@ -45,6 +49,8 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 | `GET` | `/api/admin/accounts` | ACC-14 | Admin | Paginated list of accounts with search/filter |
 | `PATCH` | `/api/admin/accounts/:id/suspend` | ACC-15, ACC-16 | Admin | Suspends user or moderator account |
 | `PATCH` | `/api/admin/accounts/:id/reactivate`| ACC-15, ACC-16 | Admin | Reactivates user or moderator account |
+| `PATCH` | `/api/admin/providers/:type/:id/deactivate` | ACC-15 | Admin | Deactivates an airline or hotel provider |
+| `PATCH` | `/api/admin/providers/:type/:id/reactivate` | ACC-15 | Admin | Reactivates an airline or hotel provider |
 | `GET` | `/api/admin/bookings` | ACC-17 | Admin | Read-only list of all flight & hotel bookings |
 | `GET` | `/api/admin/reports` | GEN-09, GEN-10 | Admin | Paginated list of open content reports |
 | `PATCH` | `/api/admin/reports/:id` | GEN-10 | Admin | Resolves report (dismiss, hide, or delete) |

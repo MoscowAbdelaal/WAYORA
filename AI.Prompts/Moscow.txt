@@ -886,4 +886,107 @@ Used to:
 - Add tests for exact attraction loading, rerun safety, unknown-city rejection, and
   distinct normalized currency-code derivation.
 - Verify the backend build, lint, and reference seeder test suites.
+
+================================================
+Date: 2026-11-05
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-15, ACC-16, GEN-01, GEN-07
+Prompt:
+## Overview
+Implement administrator controls for suspending and reactivating moderator accounts, suspending and reactivating registered users, and deactivating and reactivating hotels and airlines.
+
+This issue covers ACC-15 and ACC-16 of the official WAYORA requirements workbook.
+
+## Functional Requirements
+
+### 1. Moderator Suspension and Reactivation — ACC-15
+- Allow an administrator to suspend a moderator account.
+- Allow an administrator to reactivate a suspended moderator account.
+- A suspended moderator must not be able to log in.
+- Enforce the account status in the backend authentication flow.
+
+### 2. Provider Deactivation and Reactivation — ACC-15
+Allow an administrator to deactivate and reactivate:
+- Hotels
+- Airlines
+
+When a provider is deactivated:
+- Its listings must be hidden from search.
+- New bookings for the provider must not be allowed.
+- Existing Confirmed bookings must remain valid.
+- Affected parties must receive an in-app notification.
+
+When the provider is reactivated:
+- Its active listings may become available again according to the provider's existing status and availability.
+- The system must not modify existing bookings merely because the provider was reactivated.
+
+### 3. Registered-User Suspension and Reactivation — ACC-16
+- Allow an administrator to suspend a registered user.
+- Allow an administrator to reactivate a suspended registered user.
+- A suspended user must not be able to log in.
+- Existing bookings must remain valid.
+- Existing content must remain visible unless it is hidden through GEN-10.
+
+### 4. Authorization
+- Only administrators may perform these operations.
+- Reject unauthorized requests.
+- Validate that the target account or provider exists.
+- Prevent invalid status transitions.
+
+### 5. Notifications
+- Generate the required in-app notifications for affected parties when accounts or providers are suspended or deactivated.
+- Integrate with the shared notification functionality defined by GEN-01.
+
+### 6. Auditability
+- Ensure administrative suspension and related actions can be recorded by the audit-log functionality required by GEN-07.
+
+## Acceptance Criteria
+- [ ] Administrators can suspend moderator accounts.
+- [ ] Administrators can reactivate moderator accounts.
+- [ ] Suspended moderators cannot log in.
+- [ ] Administrators can suspend registered users.
+- [ ] Administrators can reactivate registered users.
+- [ ] Suspended registered users cannot log in.
+- [ ] Existing bookings remain valid after user suspension.
+- [ ] Existing user content remains visible unless hidden through GEN-10.
+- [ ] Administrators can deactivate and reactivate hotels.
+- [ ] Administrators can deactivate and reactivate airlines.
+- [ ] Deactivated providers' listings are hidden from search.
+- [ ] New bookings for deactivated providers are rejected.
+- [ ] Existing Confirmed bookings remain valid.
+- [ ] Affected parties receive the required in-app notifications.
+- [ ] Only administrators can perform these operations.
+- [ ] Relevant administrative actions can be recorded by the audit log.
+- [ ] Automated tests cover suspension, reactivation, provider status, notifications, and authorization.
+
+## Dependencies
+- ACC-13: Moderator account creation.
+- ACC-14: Account listing.
+- GEN-01: In-app notifications.
+
+## Implementation Notes
+- Coordinate with the Flights and Hotels module owners to ensure deactivated providers cannot appear in search or receive new bookings.
+- Coordinate with the authentication owner to enforce suspended-account restrictions.
+- Coordinate with the notification owner for the required in-app notifications.
+- Do not cancel existing Confirmed bookings solely because a user or provider is suspended or deactivated.
+- Keep user suspension, moderator suspension, and provider deactivation behavior distinct.
+
+## Definition of Done
+- [ ] Moderator suspension and reactivation work.
+- [ ] Registered-user suspension and reactivation work.
+- [ ] Provider deactivation and reactivation work.
+- [ ] Booking and content behavior follows the official requirements.
+- [ ] Required notifications and audit logging are integrated.
+- [ ] Automated tests pass.
+- [ ] ACC-15 and ACC-16 are satisfied.
+
+How the output was used:
+Used to:
+- Add administrator-only account suspend/reactivate endpoints, transition checks, session revocation, suspension notifications, and audit records.
+- Add administrator-only airline/hotel status endpoints, assigned-moderator deactivation notifications, and audit records.
+- Add service and HTTP tests, API contract updates, and provider integration guidance.
+- Verify the build and lint, 233 backend unit tests, and 82 backend e2e tests.
+- Document that listing/booking enforcement, booking-party notifications, and the GEN-07 audit-log read endpoint remain pending because those modules are absent from develop.
+================================================
 ================================================

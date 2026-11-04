@@ -1,12 +1,18 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { AccountStatus, User, UserRole } from '../auth/schemas/user.schema';
+import { AuthSession } from '../auth/schemas/auth-session.schema';
+import { NotificationService } from '../notifications/notification.service';
+import { AdminAuditLogService } from './admin-audit-log.service';
 import { ListAccountsQueryDto } from './dto/list-accounts-query.dto';
 import { AdminAccountsService } from './admin-accounts.service';
 
 describe('AdminAccountsService', () => {
   let service: AdminAccountsService;
-  let users: { find: jest.Mock; countDocuments: jest.Mock };
+  let users: { find: jest.Mock; countDocuments: jest.Mock; findById: jest.Mock; updateOne: jest.Mock };
+  let notificationService: { createNotification: jest.Mock };
+  let auditLog: { record: jest.Mock };
+  let authSessions: { updateMany: jest.Mock };
   let queryBuilder: Record<string, jest.Mock>;
 
   const records = [
@@ -32,8 +38,18 @@ describe('AdminAccountsService', () => {
     users = {
       find: jest.fn().mockReturnValue(queryBuilder),
       countDocuments: jest.fn().mockResolvedValue(45),
+      findById: jest.fn(),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     };
-    service = new AdminAccountsService(users as unknown as Model<User>);
+    notificationService = { createNotification: jest.fn().mockResolvedValue({}) };
+    auditLog = { record: jest.fn().mockResolvedValue({}) };
+    authSessions = { updateMany: jest.fn().mockResolvedValue({ modifiedCount: 1 }) };
+    service = new AdminAccountsService(
+      users as unknown as Model<User>,
+      notificationService as unknown as NotificationService,
+      auditLog as unknown as AdminAuditLogService,
+      authSessions as unknown as Model<AuthSession>,
+    );
   });
 
   it('returns the default page with only the administration fields', async () => {
@@ -129,5 +145,82 @@ describe('AdminAccountsService', () => {
   it('requires a configured user model', async () => {
     await expect(new AdminAccountsService().listAccounts(new ListAccountsQueryDto()))
       .rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  describe('account status controls', () => {
+    const activeAccount = { _id: '6712f8a64ed426807929a123', role: UserRole.RegisteredUser, status: AccountStatus.Active };
+    let accountQuery: { select: jest.Mock };
+
+    beforeEach(() => {
+      accountQuery = { select: jest.fn().mockResolvedValue(activeAccount) };
+      users.findById.mockReturnValue(accountQuery);
+    });
+
+    it.each([UserRole.RegisteredUser, UserRole.AirlineModerator, UserRole.HotelModerator])(
+      'suspends %s accounts, notifies the target, and preserves other records',
+      async (role) => {
+        accountQuery.select.mockResolvedValue({ ...activeAccount, role });
+
+        const result = await service.suspendAccount(activeAccount._id, 'admin-id');
+
+        expect(users.updateOne).toHaveBeenCalledWith(
+          { _id: activeAccount._id, role, $or: [{ status: AccountStatus.Active }, { status: { $exists: false } }] },
+          { $set: { status: AccountStatus.Suspended } },
+        );
+        expect(notificationService.createNotification).toHaveBeenCalledWith(activeAccount._id, expect.objectContaining({
+          type: 'account_suspension',
+          category: 'account',
+        }));
+        expect(auditLog.record).toHaveBeenCalledWith('admin-id', 'account_suspended', 'account', activeAccount._id);
+        expect(authSessions.updateMany).toHaveBeenCalledWith(
+          { userId: activeAccount._id, revokedAt: null },
+          { $set: { revokedAt: expect.any(Date) } },
+        );
+        expect(result).toEqual({ id: activeAccount._id, status: AccountStatus.Suspended });
+      },
+    );
+
+    it('reactivates only a suspended account and does not create a suspension notification', async () => {
+      accountQuery.select.mockResolvedValue({ ...activeAccount, status: AccountStatus.Suspended });
+
+      await expect(service.reactivateAccount(activeAccount._id, 'admin-id')).resolves.toEqual({
+        id: activeAccount._id,
+        status: AccountStatus.Active,
+      });
+      expect(users.updateOne).toHaveBeenCalledWith(
+        { _id: activeAccount._id, role: activeAccount.role, status: AccountStatus.Suspended },
+        { $set: { status: AccountStatus.Active } },
+      );
+      expect(notificationService.createNotification).not.toHaveBeenCalled();
+      expect(auditLog.record).toHaveBeenCalledWith('admin-id', 'account_reactivated', 'account', activeAccount._id);
+      expect(authSessions.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects malformed and unknown IDs', async () => {
+      await expect(service.suspendAccount('bad-id', 'admin-id')).rejects.toBeInstanceOf(BadRequestException);
+      users.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(null) });
+      await expect(service.suspendAccount('6712f8a64ed426807929a123', 'admin-id')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it.each([
+      ['administrator', UserRole.Administrator, AccountStatus.Active, 'suspend'],
+      ['deactivated', UserRole.RegisteredUser, AccountStatus.Deactivated, 'suspend'],
+      ['already active', UserRole.RegisteredUser, AccountStatus.Active, 'reactivate'],
+    ])('rejects invalid %s status transitions', async (_label, role, status, action) => {
+      accountQuery.select.mockResolvedValue({ ...activeAccount, role, status });
+      const operation = action === 'suspend'
+        ? service.suspendAccount(activeAccount._id, 'admin-id')
+        : service.reactivateAccount(activeAccount._id, 'admin-id');
+      await expect(operation).rejects.toBeInstanceOf(action === 'suspend' && role === UserRole.Administrator
+        ? BadRequestException
+        : ConflictException);
+      expect(users.updateOne).not.toHaveBeenCalled();
+    });
+
+    it('rejects a concurrent status change without sending a notification', async () => {
+      users.updateOne.mockResolvedValue({ matchedCount: 0 });
+      await expect(service.suspendAccount(activeAccount._id, 'admin-id')).rejects.toBeInstanceOf(ConflictException);
+      expect(notificationService.createNotification).not.toHaveBeenCalled();
+    });
   });
 });

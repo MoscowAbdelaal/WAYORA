@@ -15,7 +15,7 @@ import { RoleGuard } from '../src/modules/authorization/role.guard';
 describe('Admin account listing (e2e)', () => {
   let app: INestApplication<App>;
   let authSessions: { authenticateAccessToken: jest.Mock };
-  let accounts: { listAccounts: jest.Mock };
+  let accounts: { listAccounts: jest.Mock; suspendAccount: jest.Mock; reactivateAccount: jest.Mock };
 
   beforeEach(async () => {
     authSessions = {
@@ -44,6 +44,8 @@ describe('Admin account listing (e2e)', () => {
           hasPreviousPage: false,
         },
       })),
+      suspendAccount: jest.fn(async (id: string) => ({ id, status: AccountStatus.Suspended })),
+      reactivateAccount: jest.fn(async (id: string) => ({ id, status: AccountStatus.Active })),
     };
     const fixture = await Test.createTestingModule({
       controllers: [AdminAccountsController],
@@ -124,6 +126,32 @@ describe('Admin account listing (e2e)', () => {
       expect.stringContaining('limit'),
     ]));
     expect(accounts.listAccounts).not.toHaveBeenCalled();
+  });
+
+  it('restricts account suspension and reactivation to administrators', async () => {
+    await request(app.getHttpServer()).patch('/api/admin/accounts/6712f8a64ed426807929a123/suspend').expect(401);
+    for (const token of ['registered-user', 'hotel-moderator', 'airline-moderator']) {
+      await request(app.getHttpServer())
+        .patch('/api/admin/accounts/6712f8a64ed426807929a123/reactivate')
+        .set('Cookie', `access_token=${token}`)
+        .expect(403);
+    }
+    expect(accounts.suspendAccount).not.toHaveBeenCalled();
+    expect(accounts.reactivateAccount).not.toHaveBeenCalled();
+  });
+
+  it('lets administrators suspend and reactivate an account', async () => {
+    const id = '6712f8a64ed426807929a123';
+    await request(app.getHttpServer())
+      .patch(`/api/admin/accounts/${id}/suspend`)
+      .set('Cookie', 'access_token=administrator')
+      .expect(200, { id, status: AccountStatus.Suspended });
+    await request(app.getHttpServer())
+      .patch(`/api/admin/accounts/${id}/reactivate`)
+      .set('Cookie', 'access_token=administrator')
+      .expect(200, { id, status: AccountStatus.Active });
+    expect(accounts.suspendAccount).toHaveBeenCalledWith(id, 'administrator-id');
+    expect(accounts.reactivateAccount).toHaveBeenCalledWith(id, 'administrator-id');
   });
 
   afterEach(async () => app.close());
