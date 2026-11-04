@@ -72,6 +72,8 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 | `GET` | `/api/flights/:id/bookings` | FLT-29 | Airline Mod | Views bookings for assigned airline's flight |
 | `GET` | `/api/flights/:id/passengers/export` | FLT-29 | Airline Mod | Exports flight passenger manifest as CSV |
 
+`GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
+
 ---
 
 ## 4. Flight Booking & Tickets (Owner: Azzazy)

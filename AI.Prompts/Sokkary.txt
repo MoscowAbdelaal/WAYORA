@@ -22,3 +22,117 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-04
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-02 (issue #15), GEN-12 (issue #39)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement the predefined, read-only airport reference data required by FLT-02 of the official WAYORA requirements workbook. Flight creation and flight search must be able to validate airports against this data. Do NOT implement flight creation or flight search themselves in this issue.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-02 requirement and this issue's description.
+3. Locate the existing seeding implementation from GEN-12 (GitHub issue #39: "Implement Seed Data for Airports, Cities, Countries, Attractions and Currencies") and the supplied Airports.csv, Cities.csv, and Countries.csv datasets. Determine whether airports are already seeded and how.
+4. Identify the existing modules, shared types, authentication guards, validation patterns, and coding conventions.
+5. Check whether NEW-05 (the official prerequisite for FLT-02) has a corresponding GitHub issue or existing implementation, and report what you find.
+6. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Airport data requirements:
+
+* Source every airport record from the project's supplied Airports.csv via the GEN-12 seeding. Do not create, hardcode, or maintain a competing airport dataset.
+* Each airport must preserve these fields exactly as supplied:
+  * iata_code: the canonical airport identifier
+  * name
+  * city_id: a reference to the seeded Cities.csv record
+  * country_code: a reference to the seeded Countries.csv code
+  * time_zone: an IANA time-zone identifier (store it as is, never convert it to a fixed UTC offset)
+* Resolve city and country display names through the shared seeded datasets. Do not hardcode airport names, city names, country names, or time zones in flight logic.
+
+Setup and seeding requirements:
+
+* Load the airport data during application setup, reusing or extending the existing seeding mechanism rather than duplicating it.
+* Make seeding idempotent: rerunning setup must not create duplicate airport records (for example, upsert by iata_code and enforce a unique index).
+* Make the airport data available to the Flights module.
+
+Read-only behavior requirements:
+
+* Provide a way for the application to retrieve the airport list (for example, a read-only service method and a GET endpoint, following existing conventions).
+* Do not implement airport creation, editing, or deletion through any application API.
+* Provide a reusable airport-reference validator (for example, a service method and/or a custom class-validator decorator) that rejects unknown IATA codes. Flight creation and flight search will use it later.
+* Make each airport's IANA time zone retrievable for flight-time conversion and display.
+
+Implementation requirements:
+
+* Follow the existing project architecture.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Validate incoming data.
+* Apply any authorization rules required by the official specification.
+* Return appropriate HTTP status codes and error responses.
+* Document any new endpoints and DTOs with Swagger.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * seeding loads all airports with all required fields
+  * rerunning seeding creates no duplicates
+  * airport list retrieval
+  * reference validation accepting valid IATA codes and rejecting invalid ones
+  * the absence of any create, update, or delete access to airports
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Work on a new feature branch created from dev, following the repository's branch naming convention.
+* Open the pull request against dev, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task's prompt and the work done in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+
+Acceptance criteria:
+
+* Airport reference data is loaded during setup.
+* Each airport includes an IATA code, name, city, country, and IANA time zone.
+* Airport data can be retrieved by the application.
+* Ordinary users cannot modify airport reference data.
+* Invalid airport references can be rejected by flight creation and flight search through the shared validator.
+* Rerunning setup creates no duplicate airport records.
+* Automated tests cover airport retrieval, seeding, and reference validation.
+* Swagger documentation is updated where applicable.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- "you will find the moke data in D:\wayora use it"
+- Selected options: seed Countries + Cities + Airports through a shared GEN-12 seed mechanism (attractions left to #39); use mongodb-memory-server for the rerun/no-duplicates test.
+- "make sure before the pr i need to test manually using swagger and make sure u write the prompt in ai.prompt in sokkarys file"
+
+How the output was used:
+Used to:
+- Confirm that issue #39 (GEN-12) is still open and that no seed scripts or CSV datasets exist on develop; that no GitHub issue maps to NEW-05 (issue #59 notes it is a requirement ID, not an issue number); and that the integration branch is `develop`, not `dev`.
+- Export the Airports.csv, Cities.csv, and Countries.csv sheets from the official Mock Data.xlsx unchanged into backend/src/database/seeds/data/.
+- Add the shared Airport and City reference schemas next to the existing Country contract, with unique indexes on iata_code and city_id.
+- Add an idempotent `npm run seed` setup step: strict CSV header and field checks; cross-dataset reference checks (airport/city/country) and IANA time-zone checks before any write; then upserts by canonical identifier, parents first.
+- Add FlightsModule with the public, read-only GET /api/airports endpoint (city and country names resolved from seeded records; 503 when the data is unavailable or unseeded) and Swagger DTOs.
+- Add the shared AirportReferenceService validator (requireAirports/requireAirport/getTimeZone: field-level 400 for unknown codes) and an @IsAirportCode() DTO format decorator for FLT-03 and FLT-11.
+- Add unit tests (seeding against an in-memory MongoDB, rerun without duplicates, unique index, validation, retrieval) and e2e tests (public listing, 503, no write routes). Update the API contract, local setup guide, and the airport integration guide.
+- Verify lint, unit tests, e2e tests, and build. Smoke-test the real seed and app against a throwaway in-memory database before the manual Swagger check.
+================================================
+

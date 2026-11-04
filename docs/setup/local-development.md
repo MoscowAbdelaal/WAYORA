@@ -53,7 +53,14 @@ Edit `backend/.env` with your editor:
 > [!CAUTION]
 > Never commit `backend/.env` or share your Atlas connection string publicly.
 
-### Step C: Start Backend Development Server
+### Step C: Seed Reference Data
+Load the official Countries, Cities, and Airports reference datasets (GEN-12, FLT-02):
+```bash
+npm run seed
+```
+The seed is idempotent: rerunning it upserts by canonical identifier (`code`, `city_id`, `iata_code`) and never creates duplicates. It validates every cross-dataset reference and IANA time zone before writing. See `docs/architecture/airport-reference-integration.md`.
+
+### Step D: Start Backend Development Server
 ```bash
 npm run start:dev
 ```
@@ -62,7 +69,7 @@ Verify the server starts:
 - Health Check: `http://localhost:4000/api/health`
 - Swagger UI Documentation: `http://localhost:4000/api/docs`
 
-### Step D: Run Backend Automated Checks
+### Step E: Run Backend Automated Checks
 In a new terminal:
 ```bash
 cd backend
