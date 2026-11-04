@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { AuthorizationModule } from './modules/authorization/authorization.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { MediaModule } from './modules/media/media.module';
+import { FlightsModule } from './modules/flights/flights.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { MediaModule } from './modules/media/media.module';
     AuthorizationModule,
     AdminModule.forRoot(),
     MediaModule.forRoot(),
+    FlightsModule.forRoot(),
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,0 +1,146 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose, { Connection, Model } from 'mongoose';
+import { Airport, AirportSchema } from '../../common/reference/airport.schema';
+import { City, CitySchema } from '../../common/reference/city.schema';
+import { Country, CountrySchema } from '../../common/reference/country.schema';
+import { parseCsv } from './reference-csv';
+import {
+  REFERENCE_DATA_DIR,
+  ReferenceDatasets,
+  ReferenceModels,
+  isIanaTimeZone,
+  loadReferenceDatasets,
+  seedReferenceData,
+  validateReferenceDatasets,
+} from './reference-data.seeder';
+
+jest.setTimeout(120_000);
+
+describe('Reference data seeder (GEN-12, FLT-02)', () => {
+  let mongo: MongoMemoryServer;
+  let connection: Connection;
+  let models: ReferenceModels;
+  let datasets: ReferenceDatasets;
+  let officialAirportRows: string[][];
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create();
+    connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-seed-test' }).asPromise();
+    models = {
+      countries: connection.model(Country.name, CountrySchema) as Model<Country>,
+      cities: connection.model(City.name, CitySchema) as Model<City>,
+      airports: connection.model(Airport.name, AirportSchema) as Model<Airport>,
+    };
+    officialAirportRows = parseCsv(await readFile(join(REFERENCE_DATA_DIR, 'Airports.csv'), 'utf8')).slice(1);
+  });
+
+  beforeEach(async () => {
+    await connection.dropDatabase();
+    datasets = await loadReferenceDatasets();
+  });
+
+  afterAll(async () => {
+    await connection?.close();
+    await mongo?.stop();
+  });
+
+  it('loads every official airport with all required fields preserved exactly', async () => {
+    await seedReferenceData(models, datasets);
+
+    const stored = await models.airports
+      .find({}, { _id: 0, iata_code: 1, name: 1, city_id: 1, country_code: 1, time_zone: 1 })
+      .sort({ iata_code: 1 })
+      .lean();
+    const expected = officialAirportRows
+      .map(([iata_code, name, city_id, country_code, time_zone]) => ({ iata_code, name, city_id, country_code, time_zone }))
+      .sort((a, b) => a.iata_code.localeCompare(b.iata_code));
+
+    expect(officialAirportRows).toHaveLength(8);
+    expect(stored).toEqual(expected);
+    expect(stored.find((airport) => airport.iata_code === 'FRA')?.time_zone).toBe('Europe/Berlin');
+    expect(await models.cities.countDocuments()).toBe(datasets.cities.length);
+    expect(await models.countries.countDocuments()).toBe(datasets.countries.length);
+  });
+
+  it('creates no duplicate records when seeding is rerun', async () => {
+    const first = await seedReferenceData(models, datasets);
+    const second = await seedReferenceData(models, await loadReferenceDatasets());
+
+    expect(first.find((result) => result.dataset === 'airports')).toMatchObject({ records: 8, inserted: 8 });
+    expect(second.every((result) => result.inserted === 0 && result.updated === 0)).toBe(true);
+    expect(await models.airports.countDocuments()).toBe(8);
+    expect(await models.cities.countDocuments()).toBe(8);
+    expect(await models.countries.countDocuments()).toBe(8);
+  });
+
+  it('enforces a unique index on iata_code', async () => {
+    await seedReferenceData(models, datasets);
+
+    const indexes = await models.airports.collection.indexes();
+    expect(indexes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: { iata_code: 1 }, unique: true }),
+    ]));
+    await expect(models.airports.collection.insertOne({ ...datasets.airports[0] }))
+      .rejects.toMatchObject({ code: 11000 });
+  });
+
+  it('restores drifted reference values from the official dataset on rerun', async () => {
+    await seedReferenceData(models, datasets);
+    await models.airports.updateOne({ iata_code: 'CAI' }, { $set: { time_zone: 'Europe/London' } });
+
+    const rerun = await seedReferenceData(models, datasets);
+
+    expect(rerun.find((result) => result.dataset === 'airports')).toMatchObject({ inserted: 0, updated: 1 });
+    expect(await models.airports.findOne({ iata_code: 'CAI' }).lean()).toMatchObject({ time_zone: 'Africa/Cairo' });
+  });
+
+  it('rejects invalid datasets before writing anything', async () => {
+    datasets.airports[0] = { ...datasets.airports[0], city_id: 'atlantis' };
+
+    await expect(seedReferenceData(models, datasets)).rejects.toThrow(/unknown city_id atlantis/);
+    expect(await models.countries.countDocuments()).toBe(0);
+    expect(await models.airports.countDocuments()).toBe(0);
+  });
+});
+
+describe('validateReferenceDatasets', () => {
+  const valid = (): ReferenceDatasets => ({
+    countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }, { code: 'AE', name: 'United Arab Emirates', currency: 'AED' }],
+    cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
+    airports: [{ iata_code: 'CAI', name: 'Cairo International Airport', city_id: 'cairo', country_code: 'EG', time_zone: 'Africa/Cairo' }],
+  });
+
+  it('accepts consistent datasets', () => {
+    expect(() => validateReferenceDatasets(valid())).not.toThrow();
+  });
+
+  it('rejects duplicate IATA codes', () => {
+    const datasets = valid();
+    datasets.airports.push({ ...datasets.airports[0] });
+    expect(() => validateReferenceDatasets(datasets)).toThrow(/duplicate iata_code CAI/);
+  });
+
+  it('rejects unknown country references and city/country mismatches', () => {
+    const datasets = valid();
+    datasets.airports[0].country_code = 'AE';
+    datasets.cities.push({ city_id: 'atlantis', name: 'Atlantis', country_code: 'XX' });
+    expect(() => validateReferenceDatasets(datasets)).toThrow(/does not match city cairo/);
+    expect(() => validateReferenceDatasets(datasets)).toThrow(/unknown country_code XX/);
+  });
+
+  it('rejects time zones that are not IANA identifiers', () => {
+    const datasets = valid();
+    datasets.airports[0].time_zone = '+02:00';
+    expect(() => validateReferenceDatasets(datasets)).toThrow(/not an IANA time-zone identifier/);
+  });
+
+  it.each(['Africa/Cairo', 'America/New_York', 'Europe/Berlin'])('recognizes %s as IANA', (zone) => {
+    expect(isIanaTimeZone(zone)).toBe(true);
+  });
+
+  it.each(['+02:00', 'UTC+2', 'GMT', 'Mars/Olympus_Mons', ''])('rejects %p', (zone) => {
+    expect(isIanaTimeZone(zone)).toBe(false);
+  });
+});
