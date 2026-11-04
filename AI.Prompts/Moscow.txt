@@ -830,3 +830,32 @@ Used to:
 - Update Swagger, API contracts, and moderator integration guidance; add DTO, service, and HTTP-level tests.
 - Verify lint and build, all 28 unit suites (210 tests), and all 11 e2e suites (75 tests).
 ================================================
+Date: 2026-11-04
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-09
+Prompt:
+Implement the shared backend notification system for WAYORA. Add reusable notification
+persistence and creation services for booking confirmations, booking cancellations,
+refund updates, flight schedule changes, account suspensions, and provider suspensions.
+Provide authenticated endpoints to list the current user's notifications, retrieve the
+unread count, and mark an owned notification as read. Use a consistent notification
+schema with typed categories and optional event or booking associations. Enforce
+ownership so users cannot access or update another user's notifications, return clear
+not-found and unauthorized responses, document the endpoints and schemas in Swagger,
+and add unit and HTTP-level tests for creation, listing, unread counts, read-state
+updates, invalid identifiers, and authorization. Do not add email notifications.
+
+How the output was used:
+Used to:
+- Add a reusable NotificationModule, NotificationService, typed schema, and creation
+  contract that feature services can call without embedding notification persistence
+  in booking, refund, flight, or account business logic.
+- Add authenticated GET /api/notifications, GET /api/notifications/unread-count, and
+  PATCH /api/notifications/:notificationId/read endpoints with user-scoped queries.
+- Store optional eventId and bookingId associations, enforce type/category consistency,
+  and preserve unread state until an owned notification is marked read.
+- Add service and HTTP-level tests covering creation, list isolation, unread counts,
+  read-state updates, invalid IDs, and missing authentication.
+- Verify the backend build, lint, unit tests, and notification e2e tests.
+================================================

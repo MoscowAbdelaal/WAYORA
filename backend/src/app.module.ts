@@ -10,6 +10,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
+import { NotificationModule } from './modules/notifications/notification.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { AirlinesModule } from './modules/airlines/airlines.module';
     MediaModule.forRoot(),
     FlightsModule.forRoot(),
     AirlinesModule.forRoot(),
+    NotificationModule.forRoot(),
   ],
   controllers: [AppController],
   providers: [AppService],
