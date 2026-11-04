@@ -859,3 +859,31 @@ Used to:
   read-state updates, invalid IDs, and missing authentication.
 - Verify the backend build, lint, unit tests, and notification e2e tests.
 ================================================
+Date: 2026-11-05
+Student: Moscow
+Tool: GitHub Copilot
+Related Requirement: GEN-12
+Prompt:
+Implement setup-time seeding of WAYORA's official shared reference data. Load and
+idempotently upsert the supplied Countries.csv, Cities.csv, Airports.csv, and
+Attractions.csv datasets using their exact canonical identifiers and fields. Validate
+country, city, airport, and attraction relationships before writing; derive supported
+currency codes from the currency values in Countries.csv rather than maintaining a
+separate currency list; expose the attraction reference schema to the seed context;
+document the local seed command; and add automated coverage for exact record loading,
+cross-dataset validation, currency derivation, and repeat seeding without duplicates.
+Do not invent records, replace the official datasets with a reduced substitute, make
+attractions bookable, or add unrelated reference data.
+
+How the output was used:
+Used to:
+- Create the canonical Attraction schema and include Attractions.csv in the existing
+  parent-first seed module.
+- Extend the shared reference dataset loader, validation, and idempotent upsert flow
+  to attractions using attraction_id, while preserving city_id relationships.
+- Add getSupportedCurrencyCodes so supported currencies are derived from official
+  country records and update setup and architecture documentation.
+- Add tests for exact attraction loading, rerun safety, unknown-city rejection, and
+  distinct normalized currency-code derivation.
+- Verify the backend build, lint, and reference seeder test suites.
+================================================

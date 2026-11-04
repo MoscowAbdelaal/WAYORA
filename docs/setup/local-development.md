@@ -54,11 +54,11 @@ Edit `backend/.env` with your editor:
 > Never commit `backend/.env` or share your Atlas connection string publicly.
 
 ### Step C: Seed Reference Data
-Load the official Countries, Cities, and Airports reference datasets (GEN-12, FLT-02):
+Load the official Countries, Cities, Airports, and Attractions reference datasets (GEN-12, FLT-02):
 ```bash
 npm run seed
 ```
-The seed is idempotent: rerunning it upserts by canonical identifier (`code`, `city_id`, `iata_code`) and never creates duplicates. It validates every cross-dataset reference and IANA time zone before writing. See `docs/architecture/airport-reference-integration.md`.
+The seed is idempotent: rerunning it upserts by canonical identifier (`code`, `city_id`, `iata_code`, `attraction_id`) and never creates duplicates. It validates every cross-dataset reference and IANA time zone before writing. Supported currency codes are derived from the `currency` values in `Countries.csv`; no separate currency list is maintained. See `docs/architecture/airport-reference-integration.md`.
 
 ### Step D: Start Backend Development Server
 ```bash
@@ -125,4 +125,3 @@ During active development, keep two terminal tabs open:
 | `MongoServerSelectionError` | IP not whitelisted in Atlas or no internet | Ensure your current IP is whitelisted in Atlas by Moscow |
 | `Failed to fetch from backend` | CORS or backend server down | Ensure backend is running and `FRONTEND_URL` in `.env` matches |
 | `ESM / VM Modules error` | Node 24 ESM configuration | Run `npm test` using the configured npm scripts |
-

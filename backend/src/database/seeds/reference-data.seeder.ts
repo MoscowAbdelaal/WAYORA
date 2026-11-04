@@ -3,6 +3,7 @@ import { Model } from 'mongoose';
 import { Airport } from '../../common/reference/airport.schema';
 import { City } from '../../common/reference/city.schema';
 import { Country } from '../../common/reference/country.schema';
+import { Attraction } from '../../common/reference/attraction.schema';
 import { readReferenceCsv } from './reference-csv';
 
 /** Directory holding the official reference CSVs exported unchanged from the project mock-data workbook. */
@@ -11,17 +12,20 @@ export const REFERENCE_DATA_DIR = join(__dirname, 'data');
 const COUNTRY_COLUMNS = ['code', 'name', 'currency'] as const;
 const CITY_COLUMNS = ['city_id', 'name', 'country_code'] as const;
 const AIRPORT_COLUMNS = ['iata_code', 'name', 'city_id', 'country_code', 'time_zone'] as const;
+const ATTRACTION_COLUMNS = ['attraction_id', 'name', 'city_id'] as const;
 
 export interface ReferenceDatasets {
   countries: Country[];
   cities: City[];
   airports: Airport[];
+  attractions: Attraction[];
 }
 
 export interface ReferenceModels {
   countries: Model<Country>;
   cities: Model<City>;
   airports: Model<Airport>;
+  attractions: Model<Attraction>;
 }
 
 export interface SeedResult {
@@ -32,16 +36,17 @@ export interface SeedResult {
 }
 
 export async function loadReferenceDatasets(dir = REFERENCE_DATA_DIR): Promise<ReferenceDatasets> {
-  const [countries, cities, airports] = await Promise.all([
+  const [countries, cities, airports, attractions] = await Promise.all([
     readReferenceCsv(join(dir, 'Countries.csv'), COUNTRY_COLUMNS),
     readReferenceCsv(join(dir, 'Cities.csv'), CITY_COLUMNS),
     readReferenceCsv(join(dir, 'Airports.csv'), AIRPORT_COLUMNS),
+    readReferenceCsv(join(dir, 'Attractions.csv'), ATTRACTION_COLUMNS),
   ]);
-  return { countries, cities, airports };
+  return { countries, cities, airports, attractions };
 }
 
 /** Rejects duplicate identifiers, broken cross-dataset references, and non-IANA time zones. */
-export function validateReferenceDatasets({ countries, cities, airports }: ReferenceDatasets): void {
+export function validateReferenceDatasets({ countries, cities, airports, attractions }: ReferenceDatasets): void {
   const errors: string[] = [];
   const countryCodes = uniqueKeys(countries, 'code', 'Countries.csv', errors);
   const cityCountries = new Map(cities.map((city) => [city.city_id, city.country_code]));
@@ -51,6 +56,12 @@ export function validateReferenceDatasets({ countries, cities, airports }: Refer
   for (const city of cities) {
     if (!countryCodes.has(city.country_code)) {
       errors.push(`Cities.csv ${city.city_id} references unknown country_code ${city.country_code}`);
+    }
+  }
+  uniqueKeys(attractions, 'attraction_id', 'Attractions.csv', errors);
+  for (const attraction of attractions) {
+    if (!cityCountries.has(attraction.city_id)) {
+      errors.push(`Attractions.csv ${attraction.attraction_id} references unknown city_id ${attraction.city_id}`);
     }
   }
   for (const airport of airports) {
@@ -88,7 +99,19 @@ export async function seedReferenceData(
     await upsertAll('countries', models.countries, datasets.countries, 'code'),
     await upsertAll('cities', models.cities, datasets.cities, 'city_id'),
     await upsertAll('airports', models.airports, datasets.airports, 'iata_code'),
+    await upsertAll('attractions', models.attractions, datasets.attractions, 'attraction_id'),
   ];
+}
+
+/** Returns the distinct supported currency codes from the official country dataset. */
+export function getSupportedCurrencyCodes(countries: Country[]): string[] {
+  return [
+    ...new Set(
+      countries
+        .map((country) => country.currency?.trim().toUpperCase())
+        .filter((currency): currency is string => Boolean(currency)),
+    ),
+  ].sort();
 }
 
 async function upsertAll<T extends object>(
