@@ -1,24 +1,8 @@
-# AI Prompt Documentation Log — Ritaj
-# Software Project I (Winter 2026) — WAYORA
-#
-# INSTRUCTIONS FOR RITAJ:
-# Whenever you use a Generative AI tool (ChatGPT, Claude, Gemini, Copilot, etc.)
-# for blog posts, drafts/publishing, comments, likes, tags, reports, or documentation,
-# record your prompt here immediately.
-#
-# Use the exact entry format below. Append each new entry at the bottom of this file.
-# Do NOT fabricate prompts or claim AI assistance that was not used.
-#
-# ENTRY TEMPLATE:
-# ================================================
-# Date: YYYY-MM-DD
-# Student: Ritaj
-# Tool: Tool Name (e.g. ChatGPT, Claude, Gemini)
-# Related Requirement: REQUIREMENT-ID (e.g. BLG-01, BLG-05, BLG-06, BLG-08, GEN-09)
-# Prompt:
-# Exact prompt submitted to the AI tool.
-#
-# How the output was used:
-# Explain how the output was actually used in the project.
-# ================================================
-
+Date: 2026-11-04
+Student: Ritaj Mohamed
+Tool: Gemini
+Related Requirement: BLG-01 (#42)
+Prompt:
+Can you act as my technical tutor and help me analyze how blog post schemas, state management for drafts versus published posts, and role-based validation should be structured in NestJS and Mongoose? Can you review my architectural design and explain the best practices for validating tags, images, and author ownership?
+How the output was used:
+Used the tutor's explanations, architectural review, and conceptual breakdown to understand how to design the schema and service methods correctly.
