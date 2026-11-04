@@ -5,6 +5,7 @@ import mongoose, { Connection, Model } from 'mongoose';
 import { Airport, AirportSchema } from '../../common/reference/airport.schema';
 import { City, CitySchema } from '../../common/reference/city.schema';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
+import { Attraction, AttractionSchema } from '../../common/reference/attraction.schema';
 import { parseCsv } from './reference-csv';
 import {
   REFERENCE_DATA_DIR,
@@ -14,6 +15,7 @@ import {
   loadReferenceDatasets,
   seedReferenceData,
   validateReferenceDatasets,
+  getSupportedCurrencyCodes,
 } from './reference-data.seeder';
 
 jest.setTimeout(120_000);
@@ -24,6 +26,7 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
   let models: ReferenceModels;
   let datasets: ReferenceDatasets;
   let officialAirportRows: string[][];
+  let officialAttractionRows: string[][];
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
@@ -32,8 +35,10 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
       countries: connection.model(Country.name, CountrySchema) as Model<Country>,
       cities: connection.model(City.name, CitySchema) as Model<City>,
       airports: connection.model(Airport.name, AirportSchema) as Model<Airport>,
+      attractions: connection.model(Attraction.name, AttractionSchema) as Model<Attraction>,
     };
     officialAirportRows = parseCsv(await readFile(join(REFERENCE_DATA_DIR, 'Airports.csv'), 'utf8')).slice(1);
+    officialAttractionRows = parseCsv(await readFile(join(REFERENCE_DATA_DIR, 'Attractions.csv'), 'utf8')).slice(1);
   });
 
   beforeEach(async () => {
@@ -62,6 +67,14 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
     expect(stored.find((airport) => airport.iata_code === 'FRA')?.time_zone).toBe('Europe/Berlin');
     expect(await models.cities.countDocuments()).toBe(datasets.cities.length);
     expect(await models.countries.countDocuments()).toBe(datasets.countries.length);
+    const storedAttractions = await models.attractions
+      .find({}, { _id: 0, attraction_id: 1, name: 1, city_id: 1 })
+      .sort({ attraction_id: 1 })
+      .lean();
+    const expectedAttractions = officialAttractionRows
+      .map(([attraction_id, name, city_id]) => ({ attraction_id, name, city_id }))
+      .sort((a, b) => a.attraction_id.localeCompare(b.attraction_id));
+    expect(storedAttractions).toEqual(expectedAttractions);
   });
 
   it('creates no duplicate records when seeding is rerun', async () => {
@@ -73,6 +86,7 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
     expect(await models.airports.countDocuments()).toBe(8);
     expect(await models.cities.countDocuments()).toBe(8);
     expect(await models.countries.countDocuments()).toBe(8);
+    expect(await models.attractions.countDocuments()).toBe(8);
   });
 
   it('enforces a unique index on iata_code', async () => {
@@ -103,6 +117,16 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
     expect(await models.countries.countDocuments()).toBe(0);
     expect(await models.airports.countDocuments()).toBe(0);
   });
+
+  it('rejects attractions that reference an unknown city', () => {
+    const invalid = {
+      countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }],
+      cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
+      airports: [{ iata_code: 'CAI', name: 'Cairo International Airport', city_id: 'cairo', country_code: 'EG', time_zone: 'Africa/Cairo' }],
+      attractions: [{ attraction_id: 'att-1', name: 'Unknown', city_id: 'atlantis' }],
+    };
+    expect(() => validateReferenceDatasets(invalid)).toThrow(/unknown city_id atlantis/);
+  });
 });
 
 describe('validateReferenceDatasets', () => {
@@ -110,6 +134,7 @@ describe('validateReferenceDatasets', () => {
     countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }, { code: 'AE', name: 'United Arab Emirates', currency: 'AED' }],
     cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
     airports: [{ iata_code: 'CAI', name: 'Cairo International Airport', city_id: 'cairo', country_code: 'EG', time_zone: 'Africa/Cairo' }],
+    attractions: [{ attraction_id: 'att-1', name: 'Pyramids', city_id: 'cairo' }],
   });
 
   it('accepts consistent datasets', () => {
@@ -142,5 +167,13 @@ describe('validateReferenceDatasets', () => {
 
   it.each(['+02:00', 'UTC+2', 'GMT', 'Mars/Olympus_Mons', ''])('rejects %p', (zone) => {
     expect(isIanaTimeZone(zone)).toBe(false);
+  });
+
+  it('derives distinct supported currency codes from country records', () => {
+    expect(getSupportedCurrencyCodes([
+      { code: 'EG', name: 'Egypt', currency: ' egp ' },
+      { code: 'US', name: 'United States', currency: 'USD' },
+      { code: 'FR', name: 'France', currency: 'usd' },
+    ])).toEqual(['EGP', 'USD']);
   });
 });

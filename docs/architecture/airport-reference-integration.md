@@ -18,9 +18,9 @@ The seed runs only when you start it; it does not run on every application start
    - every city's `country_code` exists in Countries;
    - every airport's `city_id` exists in Cities, its `country_code` exists in Countries, and the two match the city's country;
    - every `time_zone` is a region-based IANA identifier (fixed offsets such as `+02:00` are rejected).
-3. Creates the unique indexes (`countries.code`, `cities.city_id`, `airports.iata_code`), then upserts countries, then cities, then airports by those keys.
+3. Creates the unique indexes (`countries.code`, `cities.city_id`, `airports.iata_code`, `attractions.attraction_id`), then upserts countries, cities, airports, and attractions by those keys.
 
-Rerunning the seed inserts nothing new. It restores any changed values to the official dataset values. `Attractions.csv` is out of scope for FLT-02 and remains with #39. That issue should add it to the same seeder.
+Rerunning the seed inserts nothing new. It restores any changed values to the official dataset values. `Attractions.csv` is seeded by GEN-12 as read-only reference data; attractions are not bookable inventory.
 
 ## Stored shape
 
@@ -28,6 +28,8 @@ Rerunning the seed inserts nothing new. It restores any changed values to the of
 | --- | --- | --- |
 | `airports` | `iata_code`, `name`, `city_id`, `country_code`, `time_zone` | `iata_code` |
 | `cities` | `city_id`, `name`, `country_code` | `city_id` |
+| `countries` | `code`, `name`, `currency` | `code` |
+| `attractions` | `attraction_id`, `name`, `city_id` | `attraction_id` |
 | `countries` | `code`, `name`, `currency` | `code` |
 
 Schemas live in `backend/src/common/reference/`. Flight records should reference airports by `iata_code`.

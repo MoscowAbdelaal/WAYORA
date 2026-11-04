@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { getModelToken } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Airport } from '../../common/reference/airport.schema';
+import { Attraction } from '../../common/reference/attraction.schema';
 import { City } from '../../common/reference/city.schema';
 import { Country } from '../../common/reference/country.schema';
 import { loadReferenceDatasets, seedReferenceData } from './reference-data.seeder';
@@ -23,6 +24,7 @@ async function seed() {
         countries: app.get<Model<Country>>(getModelToken(Country.name)),
         cities: app.get<Model<City>>(getModelToken(City.name)),
         airports: app.get<Model<Airport>>(getModelToken(Airport.name)),
+        attractions: app.get<Model<Attraction>>(getModelToken(Attraction.name)),
       },
       await loadReferenceDatasets(),
     );
