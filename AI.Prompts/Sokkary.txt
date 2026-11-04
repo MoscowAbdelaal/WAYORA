@@ -136,3 +136,118 @@ Used to:
 - Verify lint, unit tests, e2e tests, and build. Smoke-test the real seed and app against a throwaway in-memory database before the manual Swagger check.
 ================================================
 
+================================================
+Date: 2026-11-04
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-01 (issue #14)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement airline profile management according to FLT-01 of the official WAYORA requirements workbook. Administrators can create airline profiles, and airline moderators can edit only the profile of their own airline. Keep airline profile management separate from flight creation and cabin management, and do not implement either in this issue.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-01 requirement and this issue's description.
+3. Locate the shared image-upload implementation from GEN-08 and understand how it is used: its upload flow, file type and size restrictions, and how a stored image is referenced.
+4. Identify the existing user and role model, in particular how the administrator and airline moderator roles are represented and how a moderator is linked to their airline. If no such link exists yet, report this and propose an approach before implementing.
+5. Identify the existing modules, shared types, authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+6. Check whether any airline schema, module, or endpoint already exists, and report what you find.
+7. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Airline profile requirements:
+
+* Each airline profile contains a name, a code, and a logo.
+* Validate all required fields on the backend and reject invalid or incomplete submissions.
+* If the official specification defines a format for the airline code (for example, a 2-character IATA airline code) or requires uniqueness for the name or code, enforce it. If it does not, identify this as unclear instead of inventing a rule.
+* Store the profile correctly in the database.
+
+Create airline profile requirements:
+
+* Only an administrator can create an airline profile.
+* Reject creation attempts by any other role with the appropriate status code.
+
+Edit airline profile requirements:
+
+* An airline moderator can update the name, code, and logo of their own airline's profile.
+* An airline moderator must not be able to edit another airline's profile. Determine ownership from the authenticated user's airline association on the backend, never from a client-supplied value alone.
+* Enforce all permissions on the backend.
+* Do not grant administrators edit rights unless the official specification requires it. If this is unclear, identify it.
+
+Logo handling requirements:
+
+* Use the shared GEN-08 image-upload functionality. Do not implement a separate upload mechanism.
+* Ensure uploaded logos comply with the project's image-upload restrictions.
+* Store the logo reference with the airline profile, in the same way other modules store image references.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Reuse the project's validation, error-handling, and API response conventions.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for unauthorized roles or editing another airline's profile, and 404 for a missing airline).
+* Document all endpoints and DTOs with Swagger, including the auth requirements and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * an administrator creating a valid airline profile
+  * creation with missing or invalid fields being rejected
+  * a non-administrator being unable to create a profile
+  * an airline moderator editing their own airline's profile
+  * an airline moderator being unable to edit another airline's profile
+  * unauthenticated requests being rejected
+  * logo handling going through the GEN-08 upload functionality
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Work on a new feature branch created from dev, following the repository's branch naming convention.
+* Open the pull request against dev, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task's prompt and the work done in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+
+Acceptance criteria:
+
+* An administrator can create an airline profile.
+* An airline profile contains a name, code, and logo.
+* An airline moderator can edit their own airline's profile.
+* An airline moderator cannot edit another airline's profile.
+* Invalid profile data is rejected.
+* Logo uploads follow GEN-08.
+* Authorization is enforced by the backend.
+* Automated tests cover profile creation, editing, validation, and authorization.
+* API endpoints are documented in Swagger.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: link moderators through User.assignedProviderId; airline code is a unique 2-character IATA code (per the workbook); add a replace method to the GEN-08 media service for logo swaps.
+- Supplied an existing administrator account for manual Swagger testing (credentials omitted from this log).
+
+How the output was used:
+Used to:
+- Confirm that no airline schema, module, or endpoint existed on develop, and that the user model had no moderator-to-airline link (ACC-11 docs required moderator access to fail closed until one exists). Confirm that ACC-13 (#8) depends on FLT-01 and will set the link, and that api-contracts.md assigns PATCH to airline moderators only, so administrators get no edit rights.
+- Add User.assignedProviderId (one provider per moderator, interpreted by role) and ResourceAccessPolicy.assertAirlineModeratorProfileAccess(), which checks the moderator's persisted assignment and never request data.
+- Add AirlinesModule: an administrator-only multipart POST /api/airlines, a public GET /api/airlines/:id, and a PATCH /api/airlines/:id limited to the assigned moderator. Validation covers a required trimmed name, a unique uppercase 2-character IATA code (409 on conflict), and a required logo. Swagger documents the auth requirements and all error responses.
+- Reuse GEN-08 for logos: MediaFilesInterceptor plus MediaUploadService on create (the logo is rolled back if the insert fails), and a new MediaUploadService.replaceEntityImages() that validates the replacement before removing the current logo.
+- Add tests: service tests against an in-memory MongoDB, policy and media tests, and full e2e tests with real guards, the real service, and real GEN-08 storage (201/400/401/403/404/409/413, logo replacement, no delete route). Fix a latent type error in the FLT-02 spec found by type-checking the whole project.
+- Update the API contract plus the authorization, media, and airline integration guides. Verify lint, unit tests, e2e tests, type checking, and build, then smoke-test the running app end to end against a throwaway database.
+================================================
+

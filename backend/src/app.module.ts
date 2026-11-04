@@ -9,6 +9,7 @@ import { AuthorizationModule } from './modules/authorization/authorization.modul
 import { AdminModule } from './modules/admin/admin.module';
 import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
+import { AirlinesModule } from './modules/airlines/airlines.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { FlightsModule } from './modules/flights/flights.module';
     AdminModule.forRoot(),
     MediaModule.forRoot(),
     FlightsModule.forRoot(),
+    AirlinesModule.forRoot(),
   ],
   controllers: [AppController],
   providers: [AppService],

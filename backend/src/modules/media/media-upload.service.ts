@@ -107,6 +107,33 @@ export class MediaUploadService {
     }
   }
 
+  /**
+   * Replaces every image associated with an entity (e.g. an airline's single logo).
+   * New files are fully validated before any existing image is removed, so an invalid replacement
+   * never leaves the entity without its current images. Owning feature modules call this only after
+   * their own entity authorization succeeds.
+   */
+  async replaceEntityImages(
+    entityType: MediaEntityType,
+    entityId: string,
+    ownerId: string,
+    files: UploadedMediaFile[],
+  ): Promise<{ images: UploadedMediaAsset[] }> {
+    const assets = this.requireAssets();
+    const normalizedEntityId = entityId.trim();
+    if (!normalizedEntityId) this.invalid('entityId', 'entityId must not be empty');
+    if (!files?.length) this.invalid('files', 'At least one image file is required');
+    const entityLimit = MEDIA_ENTITY_LIMITS[entityType];
+    if (!entityLimit || files.length > entityLimit) {
+      this.invalid('files', `This entity accepts at most ${entityLimit || 0} image file(s)`);
+    }
+    files.forEach((file) => validateImage(file));
+
+    const existing = await assets.find({ entityType, entityId: normalizedEntityId });
+    for (const asset of existing) await this.removeAsset(asset);
+    return this.upload(entityType, normalizedEntityId, ownerId, files);
+  }
+
   async remove(assetId: string, ownerId: string): Promise<{ message: string }> {
     const assets = this.requireAssets();
     if (!Types.ObjectId.isValid(assetId)) this.invalid('assetId', 'assetId must be a valid media ID');

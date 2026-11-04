@@ -34,7 +34,7 @@ Example response:
 }
 ```
 
-`GET /api/media/files/:storageName` serves stored bytes with the verified image content type and `X-Content-Type-Options: nosniff`. `DELETE /api/media/:assetId` removes an asset uploaded by the authenticated user. Owning feature modules should perform their normal entity authorization before calling `MediaUploadService.removeForEntity(assetId, entityType, entityId)` as part of a feature-specific removal flow.
+`GET /api/media/files/:storageName` serves stored bytes with the verified image content type and `X-Content-Type-Options: nosniff`. `DELETE /api/media/:assetId` removes an asset uploaded by the authenticated user. Owning feature modules should perform their normal entity authorization before calling `MediaUploadService.removeForEntity(assetId, entityType, entityId)` as part of a feature-specific removal flow. To swap an entity's images, for example to replace an airline's single logo, call `MediaUploadService.replaceEntityImages(entityType, entityId, ownerId, files)` after authorization. It validates the new files first, removes the entity's existing images only if they pass, and then stores the replacements.
 
 ## Storage configuration
 

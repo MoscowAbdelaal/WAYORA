@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
 
@@ -50,6 +50,13 @@ export class User {
 
   @Prop({ required: true })
   termsAndPrivacyConsent!: boolean;
+
+  /**
+   * The single provider a moderator is assigned to (ACC-13), interpreted by role: an airline for
+   * Airline Moderators, a hotel for Hotel Moderators. Set only by administrators; never from requests.
+   */
+  @Prop({ type: Types.ObjectId, default: null })
+  assignedProviderId?: Types.ObjectId | null;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

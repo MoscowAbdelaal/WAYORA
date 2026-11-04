@@ -19,8 +19,14 @@ const seededCountries: Pick<Country, 'code' | 'name'>[] = [
 ];
 
 /** Builds a chainable query mock resolving to `result` from `.exec()`. */
-function query<T>(result: T | Promise<T>) {
-  const chain = {
+interface QueryMock<T> {
+  sort: jest.Mock<QueryMock<T>>;
+  lean: jest.Mock<QueryMock<T>>;
+  exec: jest.Mock<Promise<T>>;
+}
+
+function query<T>(result: T | Promise<T>): QueryMock<T> {
+  const chain: QueryMock<T> = {
     sort: jest.fn(() => chain),
     lean: jest.fn(() => chain),
     exec: jest.fn(() => Promise.resolve(result)),
