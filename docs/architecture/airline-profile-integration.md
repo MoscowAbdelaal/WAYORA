@@ -21,7 +21,7 @@ Collection `airlines`:
 - A moderator without an assignment cannot edit any airline (fails closed).
 - FLT-29 and other airline-moderator features should resolve `assignedProviderId` the same way before calling the existing `ResourceAccessPolicy` booking checks.
 
-Until ACC-13 ships, link a test moderator manually. Register the account, then in MongoDB set `role: "Airline Moderator"` and `assignedProviderId: ObjectId("<airline id>")`.
+Use `POST /api/admin/moderators` to create and assign airline moderator accounts once ACC-13 is merged. Before that endpoint is available in the target environment, test accounts may still be linked manually by setting `role: "Airline Moderator"` and `assignedProviderId: ObjectId("<airline id>")` in MongoDB.
 
 ## Logo handling (GEN-08)
 
