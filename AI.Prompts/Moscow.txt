@@ -807,3 +807,26 @@ Used to:
 - Verify the backend build and lint, 21 unit-test suites (130 tests), and 8 end-to-end suites (30 tests).
 - Document that owning feature modules must authorize their entities and associate uploaded asset references with their records.
 ================================================
+
+================================================
+Date: 2026-11-04
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-13
+Prompt:
+Start on issue #8. Implement administrator-only creation of hotel and airline
+moderator accounts using the existing account and provider models. Validate required
+fields, email uniqueness, role-specific provider existence, and the temporary
+password. Store only a salted hash, require a password change after first login, and
+keep the account linked to exactly one provider. Update Swagger and API guidance, and
+cover creation, validation, authorization, and forced password changes with tests.
+
+How the output was used:
+Used to:
+- Confirm `develop` was current, review its modules and conventions, and create `feature/ACC-13-moderator-account-creation`.
+- Add administrator-only `POST /api/admin/moderators` with role-specific provider validation and a single persisted `assignedProviderId`.
+- Use the existing airline schema and check hotel IDs in the `hotels` collection without introducing an unconfirmed hotel profile schema.
+- Hash temporary passwords with the existing salted scrypt mechanism and set `mustChangePassword` so the access guard enforces the first-login change.
+- Update Swagger, API contracts, and moderator integration guidance; add DTO, service, and HTTP-level tests.
+- Verify lint and build, all 28 unit suites (210 tests), and all 11 e2e suites (75 tests).
+================================================
