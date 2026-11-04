@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
+import { ProviderStatus } from '../../../common/provider-status';
 
 export type AirlineDocument = HydratedDocument<Airline>;
 
@@ -27,6 +28,9 @@ export class Airline {
 
   @Prop({ type: AirlineLogoSchema, required: true })
   logo!: AirlineLogo;
+
+  @Prop({ type: String, enum: Object.values(ProviderStatus), default: ProviderStatus.Active, index: true })
+  status!: ProviderStatus;
 }
 
 export const AirlineSchema = SchemaFactory.createForClass(Airline);
