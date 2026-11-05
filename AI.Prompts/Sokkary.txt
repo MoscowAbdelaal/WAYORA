@@ -396,3 +396,165 @@ Used to:
 - Update the API contract and add the flight-creation integration guide. Verify lint, unit tests, e2e tests, and build; the only type-check error is pre-existing on develop.
 ================================================
 
+================================================
+Date: 2026-11-05
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-04 (issue #17)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement per-flight cabin configuration according to FLT-04 of the official WAYORA requirements workbook. An airline moderator defines cabin categories for their own airline's flights, each with a seat count, price, and baggage allowance.
+
+The project description maps these endpoints to FLT-04:
+
+* POST /api/flights/:id/cabins (FLT-04)
+* PATCH /api/flights/:id/cabins/:cabinId (FLT-04, FLT-05)
+* PUT /api/airlines/:id/baggage-policy (FLT-04, FLT-08)
+
+Out of scope for this issue:
+
+* seat selection (a bonus requirement)
+* extra baggage pricing (FLT-08)
+* flight schedule modification and the rules for changing cabins after bookings exist (FLT-05)
+* inventory holds and booking (FLT-22 and later)
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-04 requirement and this issue's description.
+3. Locate the existing flight model, flight creation (FLT-03), and the Moderator Assignment that links an airline moderator to exactly one airline (FLT-01). If any of these is missing or incomplete, report it before implementing anything.
+4. Locate the PAY-04 implementation (GitHub issue #40), the single platform currency, and find out how prices are represented elsewhere in the project, for example the number type and whether amounts are stored in minor units.
+5. Check whether any cabin schema, cabin-category enum, or baggage-policy model already exists, and reuse it instead of creating a competing one.
+6. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Decide how cabins are stored: embedded in the flight document, which suits bounded, flight-owned data, or as a separate collection that references the flight. Justify the choice.
+8. Explain the scope of each endpoint, especially:
+   * how much of PATCH /api/flights/:id/cabins/:cabinId belongs to FLT-04 and how much to FLT-05
+   * whether PUT /api/airlines/:id/baggage-policy is needed for FLT-04, given that the free baggage allowance is stored per cabin
+   If either is unclear from the specification, report it.
+9. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Supported cabin categories:
+
+* Support exactly these four fixed categories: Economy, Premium Economy, Business, and First.
+* Define them once as a shared enum or constant so that search, booking, and other modules can reuse them.
+* Reject any category outside this set.
+
+Cabin configuration requirements:
+
+* For each cabin, store:
+  * cabin category
+  * seat count
+  * price
+  * free baggage allowance, as a bag count
+  * maximum weight per bag, in kilograms
+* Associate every cabin configuration with its flight.
+
+Validation requirements:
+
+* Seat count must be a whole number greater than zero.
+* Price must be greater than zero.
+* The free baggage allowance must be a whole number. If the specification does not say whether zero is allowed, identify this as unclear.
+* The maximum weight per bag must be a valid positive number of kilograms. If the specification does not define an upper limit, identify this as unclear instead of inventing one.
+* Each cabin category may appear at most once per flight. Reject duplicate categories, both within a single request and against cabins that already exist on the flight.
+* Enforce the uniqueness of a category per flight at the database level, or with an atomic update condition, so that concurrent requests cannot create duplicates.
+* Validate all required fields before saving.
+* Reject invalid configurations without saving any part of them. If a request contains several cabins, save all of them or none of them.
+
+Currency requirements:
+
+* Store cabin prices in the single platform currency defined by PAY-04.
+* Do not add a currency field per cabin, accept a client-supplied currency, or perform any currency conversion.
+* Represent prices in the same way that bookings, payments, and refunds do.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can configure cabins, and only for flights that belong to their own airline.
+* Determine ownership on the backend by comparing the flight's airline with the airline in the moderator's Moderator Assignment. Never trust a client-supplied airline ID.
+* Reject requests from guests, registered users, administrators, and moderators of other airlines with the appropriate status code, unless the official specification says otherwise.
+* Return 404 if the flight or cabin does not exist.
+
+Downstream access requirements:
+
+* Make cabin information retrievable by the future flight-search and booking modules, for example through a service method or by including cabins in the flight data returned by the Flights module.
+* Store the seat count in a way that later inventory, hold, and booking logic can build on. Do not implement holds or availability tracking in this issue.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing flight data model.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Return field-level validation errors following the project's conventions.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for another airline's flight or an unauthorized role, 404 for a missing flight or cabin, and 409 for a duplicate category).
+* Document the endpoints and DTOs with Swagger, including the cabin category enum values, units (bags and kg), the platform currency, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a moderator configuring valid cabins for their own airline's flight
+  * all four categories being accepted
+  * a category outside the predefined set being rejected
+  * a duplicate category within one request being rejected
+  * a category that already exists on the flight being rejected
+  * a seat count of zero, a negative seat count, or a non-integer seat count being rejected
+  * a price of zero or a negative price being rejected
+  * invalid baggage allowance and invalid maximum weight per bag being rejected
+  * a request with one invalid cabin among several saving nothing
+  * a moderator of another airline being rejected
+  * unauthenticated requests and other roles being rejected
+  * a missing flight returning 404
+  * cabin information being retrievable through the method that downstream modules will use
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-04-cabin-configuration.
+* Use Conventional Commit messages that reference FLT-04, for example: feat(flights): add cabin configuration (FLT-04).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-04 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-04), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* All four supported cabin categories are available.
+* Each category can be configured at most once per flight.
+* Seat count must be a whole number greater than zero.
+* Price must be greater than zero.
+* Free baggage allowance is stored as a bag count.
+* Maximum weight per bag is stored in kilograms.
+* Unauthorized users cannot configure cabins.
+* Invalid configurations are rejected without partial saves.
+* Flight-search and booking modules can retrieve cabin information.
+* Automated tests cover valid configurations, duplicate categories, invalid values, and authorization.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: implement only POST /api/flights/:id/cabins (PATCH left to FLT-05, PUT baggage-policy left to FLT-08); store prices as integer minor units; allow a free baggage allowance of 0; block deactivated airlines (403) and allow only Scheduled flights (409).
+
+How the output was used:
+Used to:
+- Confirm that FLT-03 and the ACC-13 moderator assignment are merged, and that PAY-04 (#40) is still open, with no platform-currency configuration or minor-units convention in code. Confirm that no cabin schema or enum existed in code, but that api-contracts.md §10.B already defines the four CabinType values and database-conventions.md specifies cabins embedded in Flight (cabins.type / cabins.totalSeats, used by the FLT-22 hold example).
+- Add the shared CabinType enum and an embedded Cabin subdocument on Flight (type, totalSeats, price in minor units, freeBaggageAllowance in bags, maxBaggageWeightKg), with schema validators that repeat the DTO rules.
+- Add POST /api/flights/:id/cabins for airline moderators. Ownership comes from the persisted assignment (FLT-03's resolveOwnAirline is reused). The responses are 403 for another airline's flight or a deactivated airline, 404 for a missing flight, and 409 for a non-Scheduled flight or an existing category. Validation covers DTO rules for categories, values, and duplicates within a request; numeric fields keep their raw JSON values so the global implicit conversion cannot turn "150" or true into numbers. A single atomic findOneAndUpdate ($nin on cabins.type plus $push/$each) makes each request all-or-nothing and prevents concurrent duplicate categories.
+- Add FlightCabinsService.getFlightCabins() for downstream search and booking modules.
+- Add tests: service tests against in-memory MongoDB (concurrency races included) and e2e tests through the real guards with the production ValidationPipe settings. Smoke-test the running app through the full chain (seed, airline, ACC-13 moderator, FLT-03 flight, cabins, ACC-15 deactivation).
+- Update the API contract (with PATCH and PUT deferred to FLT-05 and FLT-08) and add the cabin integration guide. Verify lint, unit tests, e2e tests, and build; the only type-check error is pre-existing on develop.
+================================================
+

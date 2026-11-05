@@ -12,6 +12,7 @@
 | `departureTime`, `arrivalTime` | UTC instants (`Date`) |
 | `departureLocalDate` | Departure airport's local calendar date (`yyyy-MM-dd`), the duplicate-detection key |
 | `status` | `FlightStatus`; new flights are `Scheduled` |
+| `cabins` | Embedded cabin categories, added by FLT-04 (see `flight-cabin-integration.md`) |
 
 A unique index on `{ airlineId, flightNumber, departureLocalDate }` guarantees one flight number per airline per local departure date, even when requests run concurrently. The service also checks before inserting so the normal case gets a clear `409`.
 

@@ -1,0 +1,30 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { CabinType } from '../cabin-type';
+
+/**
+ * A cabin category embedded in its flight (FLT-04, database-conventions.md §2). Field names match the
+ * FLT-22 seat-hold contract (`cabins.type`, `cabins.totalSeats`); booked/held counters are added there.
+ */
+@Schema({ _id: true, versionKey: false })
+export class Cabin {
+  @Prop({ type: String, enum: Object.values(CabinType), required: true })
+  type!: CabinType;
+
+  /** Total sellable seats in this cabin; a whole number greater than zero. */
+  @Prop({ required: true, min: 1, validate: Number.isInteger })
+  totalSeats!: number;
+
+  /** Price per seat in minor units (e.g. cents) of the single platform currency (PAY-04). */
+  @Prop({ required: true, min: 1, validate: Number.isInteger })
+  price!: number;
+
+  /** Free checked baggage, as a number of bags (0 allowed). */
+  @Prop({ required: true, min: 0, validate: Number.isInteger })
+  freeBaggageAllowance!: number;
+
+  /** Maximum weight per bag in kilograms; also the limit for FLT-08 extra bags. */
+  @Prop({ required: true, validate: (value: number) => Number.isFinite(value) && value > 0 })
+  maxBaggageWeightKg!: number;
+}
+
+export const CabinSchema = SchemaFactory.createForClass(Cabin);
