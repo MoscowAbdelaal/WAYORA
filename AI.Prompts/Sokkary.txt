@@ -1,0 +1,398 @@
+# AI Prompt Documentation Log — Sokkary
+# Software Project I (Winter 2026) — WAYORA
+#
+# INSTRUCTIONS FOR SOKKARY:
+# Whenever you use a Generative AI tool (ChatGPT, Claude, Gemini, Copilot, etc.)
+# for flight management, cabin inventory, search/filter algorithms, or documentation,
+# record your prompt here immediately.
+#
+# Use the exact entry format below. Append each new entry at the bottom of this file.
+# Do NOT fabricate prompts or claim AI assistance that was not used.
+#
+# ENTRY TEMPLATE:
+# ================================================
+# Date: YYYY-MM-DD
+# Student: Sokkary
+# Tool: Tool Name (e.g. ChatGPT, Claude, Gemini)
+# Related Requirement: REQUIREMENT-ID (e.g. FLT-01, FLT-03, FLT-11)
+# Prompt:
+# Exact prompt submitted to the AI tool.
+#
+# How the output was used:
+# Explain how the output was actually used in the project.
+# ================================================
+
+================================================
+Date: 2026-11-04
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-02 (issue #15), GEN-12 (issue #39)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement the predefined, read-only airport reference data required by FLT-02 of the official WAYORA requirements workbook. Flight creation and flight search must be able to validate airports against this data. Do NOT implement flight creation or flight search themselves in this issue.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-02 requirement and this issue's description.
+3. Locate the existing seeding implementation from GEN-12 (GitHub issue #39: "Implement Seed Data for Airports, Cities, Countries, Attractions and Currencies") and the supplied Airports.csv, Cities.csv, and Countries.csv datasets. Determine whether airports are already seeded and how.
+4. Identify the existing modules, shared types, authentication guards, validation patterns, and coding conventions.
+5. Check whether NEW-05 (the official prerequisite for FLT-02) has a corresponding GitHub issue or existing implementation, and report what you find.
+6. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Airport data requirements:
+
+* Source every airport record from the project's supplied Airports.csv via the GEN-12 seeding. Do not create, hardcode, or maintain a competing airport dataset.
+* Each airport must preserve these fields exactly as supplied:
+  * iata_code: the canonical airport identifier
+  * name
+  * city_id: a reference to the seeded Cities.csv record
+  * country_code: a reference to the seeded Countries.csv code
+  * time_zone: an IANA time-zone identifier (store it as is, never convert it to a fixed UTC offset)
+* Resolve city and country display names through the shared seeded datasets. Do not hardcode airport names, city names, country names, or time zones in flight logic.
+
+Setup and seeding requirements:
+
+* Load the airport data during application setup, reusing or extending the existing seeding mechanism rather than duplicating it.
+* Make seeding idempotent: rerunning setup must not create duplicate airport records (for example, upsert by iata_code and enforce a unique index).
+* Make the airport data available to the Flights module.
+
+Read-only behavior requirements:
+
+* Provide a way for the application to retrieve the airport list (for example, a read-only service method and a GET endpoint, following existing conventions).
+* Do not implement airport creation, editing, or deletion through any application API.
+* Provide a reusable airport-reference validator (for example, a service method and/or a custom class-validator decorator) that rejects unknown IATA codes. Flight creation and flight search will use it later.
+* Make each airport's IANA time zone retrievable for flight-time conversion and display.
+
+Implementation requirements:
+
+* Follow the existing project architecture.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Validate incoming data.
+* Apply any authorization rules required by the official specification.
+* Return appropriate HTTP status codes and error responses.
+* Document any new endpoints and DTOs with Swagger.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * seeding loads all airports with all required fields
+  * rerunning seeding creates no duplicates
+  * airport list retrieval
+  * reference validation accepting valid IATA codes and rejecting invalid ones
+  * the absence of any create, update, or delete access to airports
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Work on a new feature branch created from dev, following the repository's branch naming convention.
+* Open the pull request against dev, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task's prompt and the work done in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+
+Acceptance criteria:
+
+* Airport reference data is loaded during setup.
+* Each airport includes an IATA code, name, city, country, and IANA time zone.
+* Airport data can be retrieved by the application.
+* Ordinary users cannot modify airport reference data.
+* Invalid airport references can be rejected by flight creation and flight search through the shared validator.
+* Rerunning setup creates no duplicate airport records.
+* Automated tests cover airport retrieval, seeding, and reference validation.
+* Swagger documentation is updated where applicable.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- "you will find the moke data in D:\wayora use it"
+- Selected options: seed Countries + Cities + Airports through a shared GEN-12 seed mechanism (attractions left to #39); use mongodb-memory-server for the rerun/no-duplicates test.
+- "make sure before the pr i need to test manually using swagger and make sure u write the prompt in ai.prompt in sokkarys file"
+
+How the output was used:
+Used to:
+- Confirm that issue #39 (GEN-12) is still open and that no seed scripts or CSV datasets exist on develop; that no GitHub issue maps to NEW-05 (issue #59 notes it is a requirement ID, not an issue number); and that the integration branch is `develop`, not `dev`.
+- Export the Airports.csv, Cities.csv, and Countries.csv sheets from the official Mock Data.xlsx unchanged into backend/src/database/seeds/data/.
+- Add the shared Airport and City reference schemas next to the existing Country contract, with unique indexes on iata_code and city_id.
+- Add an idempotent `npm run seed` setup step: strict CSV header and field checks; cross-dataset reference checks (airport/city/country) and IANA time-zone checks before any write; then upserts by canonical identifier, parents first.
+- Add FlightsModule with the public, read-only GET /api/airports endpoint (city and country names resolved from seeded records; 503 when the data is unavailable or unseeded) and Swagger DTOs.
+- Add the shared AirportReferenceService validator (requireAirports/requireAirport/getTimeZone: field-level 400 for unknown codes) and an @IsAirportCode() DTO format decorator for FLT-03 and FLT-11.
+- Add unit tests (seeding against an in-memory MongoDB, rerun without duplicates, unique index, validation, retrieval) and e2e tests (public listing, 503, no write routes). Update the API contract, local setup guide, and the airport integration guide.
+- Verify lint, unit tests, e2e tests, and build. Smoke-test the real seed and app against a throwaway in-memory database before the manual Swagger check.
+================================================
+
+================================================
+Date: 2026-11-04
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-01 (issue #14)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement airline profile management according to FLT-01 of the official WAYORA requirements workbook. Administrators can create airline profiles, and airline moderators can edit only the profile of their own airline. Keep airline profile management separate from flight creation and cabin management, and do not implement either in this issue.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-01 requirement and this issue's description.
+3. Locate the shared image-upload implementation from GEN-08 and understand how it is used: its upload flow, file type and size restrictions, and how a stored image is referenced.
+4. Identify the existing user and role model, in particular how the administrator and airline moderator roles are represented and how a moderator is linked to their airline. If no such link exists yet, report this and propose an approach before implementing.
+5. Identify the existing modules, shared types, authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+6. Check whether any airline schema, module, or endpoint already exists, and report what you find.
+7. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Airline profile requirements:
+
+* Each airline profile contains a name, a code, and a logo.
+* Validate all required fields on the backend and reject invalid or incomplete submissions.
+* If the official specification defines a format for the airline code (for example, a 2-character IATA airline code) or requires uniqueness for the name or code, enforce it. If it does not, identify this as unclear instead of inventing a rule.
+* Store the profile correctly in the database.
+
+Create airline profile requirements:
+
+* Only an administrator can create an airline profile.
+* Reject creation attempts by any other role with the appropriate status code.
+
+Edit airline profile requirements:
+
+* An airline moderator can update the name, code, and logo of their own airline's profile.
+* An airline moderator must not be able to edit another airline's profile. Determine ownership from the authenticated user's airline association on the backend, never from a client-supplied value alone.
+* Enforce all permissions on the backend.
+* Do not grant administrators edit rights unless the official specification requires it. If this is unclear, identify it.
+
+Logo handling requirements:
+
+* Use the shared GEN-08 image-upload functionality. Do not implement a separate upload mechanism.
+* Ensure uploaded logos comply with the project's image-upload restrictions.
+* Store the logo reference with the airline profile, in the same way other modules store image references.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Reuse the project's validation, error-handling, and API response conventions.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for unauthorized roles or editing another airline's profile, and 404 for a missing airline).
+* Document all endpoints and DTOs with Swagger, including the auth requirements and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * an administrator creating a valid airline profile
+  * creation with missing or invalid fields being rejected
+  * a non-administrator being unable to create a profile
+  * an airline moderator editing their own airline's profile
+  * an airline moderator being unable to edit another airline's profile
+  * unauthenticated requests being rejected
+  * logo handling going through the GEN-08 upload functionality
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Work on a new feature branch created from dev, following the repository's branch naming convention.
+* Open the pull request against dev, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task's prompt and the work done in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+
+Acceptance criteria:
+
+* An administrator can create an airline profile.
+* An airline profile contains a name, code, and logo.
+* An airline moderator can edit their own airline's profile.
+* An airline moderator cannot edit another airline's profile.
+* Invalid profile data is rejected.
+* Logo uploads follow GEN-08.
+* Authorization is enforced by the backend.
+* Automated tests cover profile creation, editing, validation, and authorization.
+* API endpoints are documented in Swagger.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: link moderators through User.assignedProviderId; airline code is a unique 2-character IATA code (per the workbook); add a replace method to the GEN-08 media service for logo swaps.
+- Supplied an existing administrator account for manual Swagger testing (credentials omitted from this log).
+
+How the output was used:
+Used to:
+- Confirm that no airline schema, module, or endpoint existed on develop, and that the user model had no moderator-to-airline link (ACC-11 docs required moderator access to fail closed until one exists). Confirm that ACC-13 (#8) depends on FLT-01 and will set the link, and that api-contracts.md assigns PATCH to airline moderators only, so administrators get no edit rights.
+- Add User.assignedProviderId (one provider per moderator, interpreted by role) and ResourceAccessPolicy.assertAirlineModeratorProfileAccess(), which checks the moderator's persisted assignment and never request data.
+- Add AirlinesModule: an administrator-only multipart POST /api/airlines, a public GET /api/airlines/:id, and a PATCH /api/airlines/:id limited to the assigned moderator. Validation covers a required trimmed name, a unique uppercase 2-character IATA code (409 on conflict), and a required logo. Swagger documents the auth requirements and all error responses.
+- Reuse GEN-08 for logos: MediaFilesInterceptor plus MediaUploadService on create (the logo is rolled back if the insert fails), and a new MediaUploadService.replaceEntityImages() that validates the replacement before removing the current logo.
+- Add tests: service tests against an in-memory MongoDB, policy and media tests, and full e2e tests with real guards, the real service, and real GEN-08 storage (201/400/401/403/404/409/413, logo replacement, no delete route). Fix a latent type error in the FLT-02 spec found by type-checking the whole project.
+- Update the API contract plus the authorization, media, and airline integration guides. Verify lint, unit tests, e2e tests, type checking, and build, then smoke-test the running app end to end against a throwaway database.
+================================================
+
+================================================
+Date: 2026-11-05
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-03 (issue #16)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight creation according to FLT-03 of the official WAYORA requirements workbook, using the endpoint POST /api/flights. An airline moderator can create flights that belong to their own airline, with valid airports and departure and arrival date-times. Keep cabin configuration separate: it belongs to FLT-04 and must not be implemented here.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-03 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * FLT-01, airline profile management: the airline schema, and the Moderator Assignment that links an airline moderator to exactly one airline.
+   * FLT-02 (GitHub issue #15) and GEN-12 (GitHub issue #39): the seeded airport reference data from Airports.csv, and any shared airport-validation service or validator.
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Check whether a flight schema, a flight status definition, or a Flights module already exists. Reuse the established flight model and status definitions; do not create competing ones.
+5. Check whether a date-time or time-zone library is already used in the project (for example, Luxon, date-fns-tz, or Day.js), and prefer it over adding a new dependency.
+6. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Flight information requirements:
+
+* A flight must contain:
+  * flight number
+  * departure airport
+  * arrival airport
+  * departure date and time
+  * arrival date and time
+  * associated airline
+  * flight status
+* If the official specification defines a format for the flight number, enforce it. If it does not, identify this as unclear instead of inventing a rule.
+* Set the initial flight status according to the established status definitions. If the initial status is not defined, identify it.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can create flights, and only for their own airline.
+* Reject requests from guests, registered users, administrators, and any other role with the appropriate status code, unless the official specification says otherwise.
+* Set the flight's airline from the authenticated moderator's Moderator Assignment on the backend. Never trust an airline ID supplied by the client.
+* Enforce authorization on the backend.
+
+Airport validation requirements:
+
+* Accept departure and arrival airports only as iata_code values, validated against the canonical airport records seeded from Airports.csv. Reuse the FLT-02 validator if it exists.
+* Reject unknown departure or arrival airport codes.
+* Reject a flight whose departure and arrival airports are identical.
+* Do not accept free-text airport, city, or country values as substitutes for identifiers.
+* Do not duplicate airport reference data, such as names, cities, countries, or time zones, inside flight records beyond the airport identifiers.
+
+Date and time requirements:
+
+* Accept the departure date-time in the local time of the departure airport and the arrival date-time in the local time of the arrival airport. Use a local date-time format without a UTC offset, for example 2026-12-01T14:30.
+* Convert each date-time to UTC using the IANA time_zone of its airport from the reference record, and store the UTC values.
+* Handle daylight-saving transitions correctly. If a submitted local time does not exist or is ambiguous in that time zone, identify how the specification wants it handled, or report it as unclear.
+* Reject the flight if its arrival is not later than its departure when compared in UTC. Never compare local-time strings directly.
+* Reject a flight whose departure time is in the past.
+
+Duplicate flight validation requirements:
+
+* Reject a flight whose flight number already exists for the same airline on the same departure date.
+* Define the departure date as the local date at the departure airport, unless the official specification says otherwise, and state this assumption.
+* Perform duplicate validation on the backend, and back it with a database-level guarantee (for example, a unique compound index) so that concurrent requests cannot create duplicates.
+* Return a clear validation error when a duplicate is detected (for example, 409 Conflict, or the project's established convention).
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Validate all required fields and return field-level validation errors following the project's conventions.
+* Prevent invalid flight records from being saved.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for unauthorized roles, and 409 for duplicates).
+* Document the endpoint and DTOs with Swagger, including the local date-time format, the auth requirements, and the error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * an airline moderator successfully creating a flight for their own airline
+  * the stored airline coming from the moderator's assignment, not from the request
+  * unauthenticated and unauthorized requests being rejected
+  * unknown departure or arrival airports being rejected
+  * identical departure and arrival airports being rejected
+  * correct local-to-UTC conversion for airports in different time zones, including one with daylight saving time
+  * arrival not later than departure in UTC being rejected, including a case where the local strings alone would compare incorrectly
+  * a past departure being rejected
+  * a duplicate flight number for the same airline on the same departure date being rejected
+  * the same flight number being allowed for a different airline or a different date
+  * missing or invalid fields being rejected with no record saved
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-03-flight-creation.
+* Use Conventional Commit messages that reference FLT-03, for example: feat(flights): implement flight creation (FLT-03).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-03 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-03), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An authorized airline moderator can create a flight for their airline.
+* Unauthorized users cannot create flights.
+* Departure and arrival airports must exist in the predefined airport list.
+* Identical departure and arrival airports are rejected.
+* Departure and arrival times are entered in the appropriate airport-local times.
+* Date-times are stored in UTC.
+* Arrival must be later than departure when compared in UTC.
+* Flights departing in the past are rejected.
+* Duplicate flight numbers for the same airline and departure date are rejected.
+* Invalid submissions do not create flight records.
+* Automated tests cover successful creation and validation failures.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: the flight number is the airline code followed by 1-4 digits (per the workbook); reject local times that are skipped or repeated by daylight saving; block flight creation for deactivated airlines with 403.
+- "add luxon but do all the nessary checks to make sure everything is working correctly"
+
+How the output was used:
+Used to:
+- Confirm on develop that FLT-01, the ACC-13 moderator assignment (User.assignedProviderId), FLT-02/GEN-12 airport reference data, and the shared airport validator were merged. Confirm that no flight schema, status enum, or date/time library existed, and that the documented flight statuses (FLT-30, database-conventions.md) start at Scheduled.
+- Add Luxon 3.7.2 and an airport-time helper that converts airport-local yyyy-MM-ddTHH:mm times to UTC with the seeded IANA zone. It explicitly checks all candidate offsets to reject times skipped or repeated by daylight saving, which Luxon would otherwise shift or guess, and rejects T24:00 roll-overs. DST transition dates were verified against the runtime's time-zone data.
+- Add the FlightStatus enum, the Flight schema (UTC instants, IATA codes only, departureLocalDate, and a unique index on airline + flight number + local departure date), and POST /api/flights restricted to airline moderators. The airline comes from the persisted assignment, and unassigned, orphaned, or deactivated airlines get 403. Validation covers the airline-code prefix, seeded and distinct airports, UTC chronology, future departure, field-level 400 errors reported together, and 409 for duplicates. Swagger documents all of this.
+- Add tests: time-helper unit tests (zones, DST gaps and overlaps, formats), service tests against MongoDB seeded with the official CSVs (including a concurrent-duplicate race), and e2e tests through the real guards. Smoke-test the running app end to end with ACC-13 moderator creation, the forced password change, and ACC-15 deactivation.
+- Update the API contract and add the flight-creation integration guide. Verify lint, unit tests, e2e tests, and build; the only type-check error is pre-existing on develop.
+================================================
+

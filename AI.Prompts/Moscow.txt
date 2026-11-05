@@ -1,0 +1,992 @@
+# AI Prompt Documentation Log — Moscow
+# Software Project I (Winter 2026) — WAYORA
+#
+# INSTRUCTIONS FOR MOSCOW:
+# Whenever you use a Generative AI tool (ChatGPT, Claude, Gemini, Copilot, etc.)
+# for architectural design, code generation, refactoring, debugging, or documentation,
+# record your prompt here immediately.
+#
+# Use the exact entry format below. Append each new entry at the bottom of this file.
+# Do NOT fabricate prompts or claim AI assistance that was not used.
+#
+# ENTRY TEMPLATE:
+# ================================================
+# Date: YYYY-MM-DD
+# Student: Moscow
+# Tool: Tool Name (e.g. ChatGPT, Claude, Gemini)
+# Related Requirement: REQUIREMENT-ID (e.g. ACC-01, ACC-06, ACC-19)
+# Prompt:
+# Exact prompt submitted to the AI tool.
+#
+# How the output was used:
+# Explain how the output was actually used in the project.
+# ================================================
+
+================================================
+Date: 2026-10-16
+Student: Moscow
+Tool: Antigravity (Gemini 3.8 Flash)
+Related Requirement: GEN-12, GEN-13, GEN-14, ACC-18, ACC-19
+Prompt:
+Inspect the repository's existing files and official project
+documents (Project Description, reviewed requirements workbook,
+execution plan).
+
+Complete the foundational setup including:
+- Backend NestJS configuration (Swagger at /api/docs, health
+  check at /api/health, CORS, global validation pipe,
+  HttpExceptionFilter, safe MongoDB Atlas integration).
+- Frontend Next.js configuration (centralized API client,
+  shared UI foundation, offline font fix).
+- Environment examples (.env.example for root, backend, frontend).
+- GitHub Actions CI workflow for lint, test, and build checks.
+- Architecture and preliminary API documentation in docs/.
+- GitHub issue templates, PR template, and code review checklists.
+- Per-member AI prompt logs in AI.Prompts/.
+- Verify all tests, lints, and builds pass cleanly.
+
+How the output was used:
+Used to:
+- Audit the repository structure and official requirements.
+- Resolve TypeScript 6 and Node 24 ESM test execution errors.
+- Establish backend and frontend shared architectural foundations.
+- Configure global API validation and standardized error handling.
+- Implement the health check endpoint and live Swagger documentation.
+- Create architecture guides and preliminary API contracts in docs/.
+- Set up automated GitHub Actions continuous integration.
+- Verify full build and test readiness before team feature development.
+================================================
+
+================================================
+Date: 2026-10-16
+Student: Moscow
+Tool: Copilot SDK in VS Code
+Related Requirement: Database health status verification
+Prompt:
+Inspect the existing WAYORA NestJS backend and verify whether its Mongoose connection to MongoDB Atlas is genuinely established.
+
+Requirements:
+
+1. Inspect the current database module, Mongoose configuration, and health endpoint.
+2. Determine whether the health endpoint reports an actual successful database connection or merely that the connection string is configured.
+3. Update the health endpoint so it reports database.status: "connected" only when the Mongoose connection’s readyState is 1. Report "connecting" when it is 2 and "disconnected" otherwise.
+4. Do not expose the MongoDB URI, username, password, or other secrets.
+5. Do not redesign the architecture or modify unrelated files.
+6. Add or update tests for the database status reporting.
+7. Run the relevant tests and ensure the backend builds successfully.
+8. Summarize the files changed and the verification results.
+
+Do not claim the Atlas connection works unless you have verified the actual Mongoose connection state. ( also add the prompt given to u to the prompt file of moscow.txt like the one written before it )
+
+How the output was used:
+Used to:
+- Replace URI-presence health reporting with the injected Mongoose connection readyState.
+- Add coverage for connected, connecting, and disconnected database states.
+- Verify the backend tests and build without exposing database credentials.
+================================================
+
+================================================
+Date: 2026-10-31
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-01
+Prompt:
+Implement the user registration functionality required by ACC-01 of the official WAYORA requirements workbook.
+
+The system must allow a guest to create an account by providing their name, email, password, and mandatory terms-and-privacy consent.
+
+Requirements:
+
+1. Registration form: collect name, email address, password, and a mandatory terms-and-privacy consent checkbox.
+2. Input validation:
+   - Name must be provided.
+   - Email must have a valid format and be unique across registered accounts.
+   - Password must contain at least 8 characters, at least one letter, and at least one digit.
+   - Terms-and-privacy consent must be provided.
+   - Reject invalid submissions and return appropriate field-level validation errors.
+3. Account creation:
+   - Create the account only after all validation checks pass.
+   - Store the user's password as a salted hash. Never store the password in plaintext.
+   - Prevent duplicate accounts using the same email address.
+   - Return an appropriate response after successful registration.
+   - Never expose password hashes or other sensitive authentication data in API responses.
+4. API documentation: document the registration endpoint in Swagger, including the expected request body, successful response, and validation errors.
+
+Acceptance criteria:
+- A guest can register using valid information.
+- The name, email, password, and consent fields are handled correctly.
+- Invalid email formats and duplicate email addresses are rejected.
+- Passwords shorter than 8 characters or without at least one letter and one digit are rejected.
+- Registration is rejected when terms-and-privacy consent is missing.
+- Validation errors identify the relevant fields.
+- Passwords are stored only as salted hashes.
+- Failed validation does not create an account.
+- The endpoint is documented in Swagger.
+- Automated tests cover successful registration and validation failures.
+
+Dependencies: No explicit prerequisite is listed for ACC-01 in the official requirements workbook.
+
+Implementation notes: Follow the existing NestJS module and API conventions. Reuse the project's established validation and error-handling mechanisms. Do not implement email verification; ACC-02 is a bonus requirement. Do not implement unrelated profile-management or authentication functionality.
+
+Definition of Done:
+- Implementation is committed to the appropriate branch.
+- Automated tests pass.
+- Swagger documentation is updated.
+- No passwords or sensitive credentials are exposed.
+- The implementation satisfies ACC-01 in the official requirements workbook.
+
+How the output was used:
+Used to:
+- Add the POST /api/auth/register endpoint with backend DTO validation and field-specific messages.
+- Persist normalized account records with a unique MongoDB email index and salted scrypt password hashes.
+- Return only safe account fields and document success and error responses in Swagger.
+- Add registration and input-validation tests and verify backend tests, lint, and build.
+================================================
+
+================================================
+
+================================================
+Date: 2026-10-31
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-04, ACC-05, ACC-06, ACC-19
+Prompt:
+Inspect issue #4 and implement the requirements in its description below. Follow the same workflow used for issue #3: inspect the existing project files first, create a new feature branch from develop, implement the changes, and provide test cases I can try through Swagger. You may update the backlog status for this task if appropriate.
+
+Issue #4 description:
+
+## Overview
+Implement login, failed-login protection, logout, and session expiration according to ACC-04, ACC-05, and ACC-06 of the official WAYORA requirements workbook.
+
+The authentication system must support registered users, administrators, hotel moderators, and airline moderators.
+
+## Functional Requirements
+
+### 1. Login — ACC-04
+- Allow registered users, administrators, hotel moderators, and airline moderators to log in using their email address and password.
+- Authenticate credentials against the stored account information.
+- Direct each successfully authenticated user to the appropriate home page for their role.
+- Return a generic "invalid email or password" message when the credentials are incorrect.
+- Display an "account suspended" message when the account is suspended.
+- Reject login attempts for deactivated accounts.
+
+### 2. Failed Login Protection — ACC-05
+- Track consecutive failed login attempts.
+- Lock an account after 5 consecutive failed login attempts.
+- Keep the account locked for 15 minutes.
+- Display an appropriate lockout message.
+- Reset the failed-attempt counter following a successful login.
+- Enforce the lockout on the backend.
+
+### 3. Logout — ACC-06
+- Allow an authenticated user to log out.
+- Clear authentication cookies during logout.
+- Revoke the refresh token on the server.
+- Ensure that a revoked refresh token cannot be used to obtain a new access token.
+- Return an appropriate response after logout.
+
+### 4. Session Expiration — ACC-06
+- A session must expire after 30 minutes without an authenticated request.
+- Once the session expires, the user must authenticate again.
+- Session expiration must be enforced by the backend rather than only by the frontend.
+
+### 5. Security
+- Never return passwords or password hashes in API responses.
+- Never log passwords or authentication tokens.
+- Use the authentication cookie strategy required by ACC-19.
+- Keep authentication and session logic reusable by other protected modules.
+
+## Acceptance Criteria
+- [ ] Registered users can log in with valid credentials.
+- [ ] Administrators can log in with valid credentials.
+- [ ] Hotel moderators can log in with valid credentials.
+- [ ] Airline moderators can log in with valid credentials.
+- [ ] Successful login returns the appropriate role information and supports role-based navigation.
+- [ ] Invalid credentials produce the required generic error.
+- [ ] Suspended accounts receive the required suspension message.
+- [ ] Five consecutive failed login attempts trigger a 15-minute lockout.
+- [ ] A successful login resets the failed-attempt counter.
+- [ ] Logout clears authentication cookies.
+- [ ] Logout revokes the refresh token on the server.
+- [ ] An inactive session expires after 30 minutes.
+- [ ] Expired or revoked sessions cannot be used to access protected endpoints.
+- [ ] Automated tests cover login, lockout, logout, and expiration.
+- [ ] Swagger documentation is updated.
+
+## Dependencies
+- ACC-01: User Registration.
+- NEW-07: Must be implemented and verified before completing the full ACC-06 session-expiration requirement.
+
+## Implementation Notes
+- Use the existing NestJS authentication architecture.
+- Keep role-based authorization separate from authentication itself.
+- Do not implement profile management or password changes in this issue.
+- ACC-19 must also be implemented to satisfy the complete authentication-security requirements.
+- Do not implement bonus email verification or email-based password recovery.
+
+## Definition of Done
+- [ ] All three requirements are implemented.
+- [ ] Automated tests pass.
+- [ ] Session expiration and refresh-token revocation work on the backend.
+- [ ] Authentication failures are handled securely.
+- [ ] The implementation satisfies ACC-04, ACC-05, and ACC-06.
+
+How the output was used:
+Used to:
+- Inspect issue #4, the develop branch authentication module, database, configuration, Swagger, and API conventions before implementation.
+- Create the feature branch feature/ACC-04-auth-session-management from develop.
+- Add role-aware login, five-attempt account lockout, secure cookie sessions, refresh-token rotation and revocation, logout, /auth/me, and a 30-minute backend idle timeout.
+- Add automated tests for authentication, role handling, lockout, cookies, token rotation, logout, and session expiry.
+- Update the Swagger endpoints and API contract, and prepare manual Swagger cases for Moscow.
+================================================
+
+================================================
+Date: 2026-10-31
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-08
+Prompt:
+Inspect issue #5 and implement the requirements in its description below. Follow the established WAYORA workflow: inspect the existing project files first, create a new feature branch from develop, implement the changes, and provide test cases I can try through Swagger.
+
+Issue #5 description:
+
+## Overview
+Implement the authenticated password-change functionality required by ACC-08 of the official WAYORA requirements workbook.
+
+Any logged-in user must be able to change their password by providing their current password and a new password that satisfies the required password rules.
+
+## Functional Requirements
+
+### 1. Password Change Endpoint
+- Provide an authenticated endpoint for changing the current user's password.
+- Accept the current password and the requested new password.
+- Identify the account using the authenticated session.
+- Do not allow the client to select another user's account as the target.
+
+### 2. Current Password Verification
+- Verify the submitted current password against the stored password hash.
+- Reject the request if the current password is incorrect.
+- Never expose the stored password hash.
+
+### 3. New Password Validation
+The new password must:
+- Contain at least 8 characters.
+- Include at least one letter.
+- Include at least one digit.
+
+Reject invalid passwords and return appropriate field-level validation errors.
+
+### 4. Password Update
+- Hash the new password using the project's approved password-hashing approach.
+- Store only the resulting salted hash.
+- Never store or log the new password in plaintext.
+- Return a clear success response after the password is changed.
+
+## Acceptance Criteria
+- [ ] An authenticated user can change their password using valid credentials.
+- [ ] An incorrect current password is rejected.
+- [ ] A new password shorter than 8 characters is rejected.
+- [ ] A new password without at least one letter and one digit is rejected.
+- [ ] Unauthenticated requests are rejected.
+- [ ] The endpoint only changes the authenticated user's password.
+- [ ] The new password is stored as a salted hash.
+- [ ] The API never returns password hashes or plaintext passwords.
+- [ ] Automated tests cover successful changes and failure scenarios.
+- [ ] Swagger documentation is updated.
+
+## Dependencies
+- ACC-04: Authentication.
+
+## Implementation Notes
+- Reuse the project's existing authentication and validation mechanisms.
+- Follow the established API response and error-handling conventions.
+- Do not implement email-based password recovery.
+- Do not implement the administrator's temporary-password reset workflow; that is covered by ACC-07a.
+
+## Definition of Done
+- [ ] The password-change endpoint is implemented.
+- [ ] Automated tests pass.
+- [ ] Password validation and hashing work correctly.
+- [ ] The implementation satisfies ACC-08.
+
+How the output was used:
+Used to:
+- Inspect issue #5 and the existing develop-branch authentication, password hashing, validation, Swagger, and API contract conventions.
+- Create feature/ACC-08-password-change from develop.
+- Add authenticated PATCH /api/auth/change-password, current-password verification, new-password validation, salted scrypt hashing, session revocation, and auth-cookie clearing.
+- Add service, controller, and DTO validation tests; update Swagger documentation and provide manual Swagger cases.
+================================================
+
+================================================
+Date: 2026-11-03
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-09 rework (issue #6)
+Prompt:
+Review reopened issue #6 and compare its updated requirements with the existing ACC-09 implementation.
+
+Required changes:
+1. Remove the hard-coded preferred-currency allowlist.
+2. Validate currency codes against the canonical `currency` values in seeded `Countries.csv` reference records from issue #39.
+3. Normalize submitted codes by trimming whitespace and converting them to uppercase.
+4. Reject unsupported codes with a field-level validation error.
+5. Fail safely when country reference data is not configured, readable, or seeded. Never fall back to a static list.
+6. Preserve profile authorization, permitted-field-only updates, and atomic validation.
+
+Verification and documentation:
+- Add tests for seeded valid and invalid currency codes.
+- Add tests for missing, unseeded, and unreadable country reference data.
+- Update Swagger and the API contract to describe the seeded reference-data source.
+
+How the output was used:
+Used to:
+- Confirm issue #39 is still open and that country models, seed data, and CSVs are not present on develop.
+- Add a shared canonical Country schema contract for the `countries` collection using the official `code`, `name`, and `currency` fields, ready for the issue #39 seeder to use.
+- Replace static enum validation with runtime validation against seeded country currency values; fail with 503 when the reference data is unavailable and with a `preferredCurrency` field-level 400 when a code is absent.
+- Keep normalization, write only after full validation, and allow name/phone-only updates when currency references are unavailable.
+- Update schema, Swagger/API contracts, and tests for seeded currency acceptance/rejection and unavailable references.
+================================================
+
+================================================
+Date: 2026-11-01
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-12
+Prompt:
+Inspect issue #7 and prepare the authenticated account-deactivation functionality described below. Use the existing user status and session models. Keep deactivation tied to the authenticated identity, require explicit confirmation, and block it when an upcoming Confirmed flight booking or hotel reservation exists. Preserve booking and payment records. Prepare reusable content-integration helpers for hiding deactivated authors' public posts/itineraries and labeling their comments/reviews as Deleted user. Do not invent booking or content schemas; define integration contracts so the actual domain modules can connect to them.
+
+Issue #7 description:
+
+## Overview
+Implement account deactivation according to ACC-12 of the official WAYORA requirements workbook.
+
+A registered user must be able to deactivate their own account after confirmation, subject to the required booking restrictions and content-visibility rules.
+
+## Functional Requirements
+
+### 1. Deactivation Request
+- Provide an authenticated endpoint that allows a registered user to deactivate their own account.
+- Require confirmation before completing the destructive action.
+- Identify the account through the authenticated session.
+- Do not allow users to deactivate another user's account.
+
+### 2. Booking Restriction
+- Before deactivation, check whether the user has any upcoming bookings with Confirmed status.
+- Block deactivation while at least one upcoming Confirmed booking exists.
+- Return a clear error explaining why deactivation was blocked.
+- Allow deactivation only when the booking restriction is satisfied.
+
+### 3. Account Status
+- Mark the account as deactivated using the project's account-status model.
+- Prevent a deactivated user from logging in.
+- Ensure the deactivated status is enforced by the backend.
+- Do not treat deactivation as deletion of booking or payment records.
+
+### 4. Public Content
+After deactivation:
+- Hide the user's posts.
+- Hide the user's public itineraries.
+- Display the label "Deleted user" for the user's comments.
+- Display the label "Deleted user" for the user's reviews.
+
+### 5. Security and Data Integrity
+- Enforce the operation on the backend.
+- Preserve records that are required for booking, payment, and system integrity.
+- Return clear success and failure responses.
+
+## Acceptance Criteria
+- [ ] An authenticated registered user can request deactivation of their own account.
+- [ ] The operation requires confirmation.
+- [ ] Deactivation is blocked if an upcoming Confirmed booking exists.
+- [ ] The user receives an understandable explanation when deactivation is blocked.
+- [ ] The account is marked as deactivated when the operation succeeds.
+- [ ] A deactivated user cannot log in.
+- [ ] The user's posts are hidden.
+- [ ] The user's public itineraries are hidden.
+- [ ] Their comments and reviews display "Deleted user".
+- [ ] Users cannot deactivate other users' accounts.
+- [ ] Booking and payment records remain intact.
+- [ ] Automated tests cover the permitted and blocked scenarios.
+
+## Dependencies
+- ACC-04: Authentication.
+- NEW-01: Must be verified as implemented before completing the full ACC-12 workflow.
+
+## Implementation Notes
+- Coordinate with the flight-booking, hotel-reservation, itinerary, blog, and review modules.
+- Use the actual booking data and statuses; do not rely on frontend checks.
+- Preserve relationships and records needed by other modules.
+- Do not substitute account deletion for the required deactivation behavior.
+
+## Definition of Done
+- [ ] Account deactivation is implemented.
+- [ ] Booking restrictions are enforced by the backend.
+- [ ] Content visibility follows ACC-12.
+- [ ] Automated tests pass.
+- [ ] The implementation satisfies ACC-12.
+
+How the output was used:
+Used to:
+- Inspect all open and closed repository issues and confirm the booking/content modules are still pending on develop.
+- Create feature/ACC-12-account-deactivation from develop.
+- Add DELETE /api/users/me with confirmation, registered-user ownership checks, account status transition, session revocation, Swagger docs, and automated tests.
+- Define a booking-checker integration contract and reusable public-content visibility/author-label helpers so the actual booking, blog, itinerary and review modules can connect without invented schemas.
+- Document that deactivation remains unavailable until the flight and hotel booking checker is configured; test the permitted and blocked service paths with test doubles.
+================================================
+
+================================================
+Date: 2026-11-01
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-09
+Prompt:
+Inspect issue #6 and implement the requirements in its description below. Follow the established WAYORA workflow: inspect the existing project files first, create a new feature branch from develop, implement the changes, and provide test cases I can try through Swagger.
+
+Issue #6 description:
+
+## Overview
+Implement profile editing for authenticated users according to ACC-09 of the official WAYORA requirements workbook.
+
+Any logged-in user must be able to update their name, phone number, and preferred currency.
+
+## Functional Requirements
+
+### 1. Retrieve the Current User's Profile
+- Provide the necessary backend functionality to retrieve the authenticated user's profile.
+- Use the authenticated identity to determine which profile is being accessed.
+- Do not allow users to retrieve or modify another user's private profile information without authorization.
+
+### 2. Update Profile Information
+Allow the authenticated user to edit:
+- Name
+- Phone number
+- Preferred currency
+
+### 3. Validation
+- Validate all submitted fields on the backend.
+- Reject invalid values.
+- Return field-level validation errors.
+- Save the changes only when all submitted fields pass validation.
+- Do not partially update the profile when validation fails.
+
+### 4. Data Integrity
+- Update only the permitted profile fields.
+- Do not allow profile updates to change a user's role, account status, or other protected administrative fields.
+- Return an appropriate response after a successful update.
+
+## Acceptance Criteria
+- [ ] An authenticated user can update their name.
+- [ ] An authenticated user can update their phone number.
+- [ ] An authenticated user can update their preferred currency.
+- [ ] Invalid field values are rejected.
+- [ ] The profile is saved only when all submitted fields pass validation.
+- [ ] Failed validation does not leave a partially updated profile.
+- [ ] Unauthenticated requests are rejected.
+- [ ] Users cannot modify another user's profile through unauthorized requests.
+- [ ] Protected administrative fields cannot be modified through the profile endpoint.
+- [ ] Automated tests cover successful updates, validation failures, and authorization.
+- [ ] Swagger documentation is updated.
+
+## Dependencies
+- ACC-04: Authentication.
+
+## Implementation Notes
+- Use the project's existing user model and validation conventions.
+- Use the supported currency reference data defined by the official project requirements.
+- Keep administrative account management separate from ordinary profile editing.
+
+## Definition of Done
+- [ ] Profile editing is implemented.
+- [ ] Validation and authorization are enforced by the backend.
+- [ ] Automated tests pass.
+- [ ] The implementation satisfies ACC-09.
+
+How the output was used:
+Used to:
+- Inspect issue #6 and the existing develop-branch user schema, authentication guard, API contracts, and validation conventions.
+- Create feature/ACC-09-profile-management from develop.
+- Add authenticated GET and PATCH /api/users/me, validate name and international phone number, and restrict preferredCurrency to USD, EUR, GBP, EGP, SAR, and AED as requested while the official workbook list is unavailable.
+- Add safe profile serialization, DTO/service/e2e tests, and Swagger documentation without allowing administrative-field updates.
+================================================
+
+================================================
+Date: 2026-11-01
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-11
+Prompt:
+Implement the backend access-control and resource-ownership rules required by ACC-11 of the official WAYORA requirements workbook.
+
+The system must restrict access to bookings and private itineraries based on ownership, with the explicitly defined exceptions for administrators and moderators.
+
+Functional requirements:
+
+1. Authentication and authorization:
+   - Implement or extend reusable backend authorization mechanisms.
+   - Ensure protected endpoints verify the authenticated user's identity.
+   - Enforce permissions based on user role.
+   - Reject requests that do not satisfy the required authorization rules.
+   - Do not rely on frontend visibility or navigation restrictions as security controls.
+2. Booking ownership:
+   - Registered users may access only their own bookings unless an explicit permission allows otherwise.
+   - Administrators may view all bookings through the administrative functionality defined by ACC-17.
+   - Airline moderators may view bookings associated with their own airline as specified by FLT-29.
+   - Hotel moderators may view bookings associated with their own hotel as specified by HTL-22.
+   - Moderators must not access bookings belonging to unrelated providers.
+3. Private itinerary ownership:
+   - Users may access their own private itineraries.
+   - Unauthorized users must not access another user's private itinerary.
+   - Apply the required ownership checks to itinerary retrieval and other protected operations.
+4. Unauthorized requests:
+   - Reject unauthorized requests using appropriate HTTP responses.
+   - Use 403 Forbidden or 404 Not Found where appropriate.
+   - Ensure unauthorized requests do not reveal protected resource information.
+   - Apply the checks on the backend for every relevant endpoint.
+5. Reusable implementation:
+   - Provide reusable guards, decorators, policies, or service-level checks appropriate to the existing NestJS architecture.
+   - Make the authorization behavior consistent across modules.
+   - Provide a clear integration approach for the Flights, Hotels, and Itineraries modules.
+
+Acceptance criteria:
+- Protected endpoints verify authentication.
+- Backend role restrictions are enforced.
+- Users cannot access another user's bookings without explicit permission.
+- Users cannot access another user's private itineraries.
+- Administrators can view all bookings where ACC-17 permits it.
+- Airline moderators are restricted to bookings associated with their own airline.
+- Hotel moderators are restricted to bookings associated with their own hotel.
+- Unauthorized requests receive appropriate error responses.
+- Frontend checks are not treated as the security boundary.
+- Automated tests cover role permissions, ownership, and unauthorized access.
+- The other module owners have a documented way to apply the authorization mechanisms.
+
+Dependencies: ACC-04: Authentication.
+
+Implementation notes: Coordinate with the Flights, Hotels, and Itineraries module owners. This issue establishes shared access-control mechanisms; it does not replace the feature owners' responsibility to apply them to their endpoints. Do not grant permissions beyond the exceptions explicitly defined in the official requirements. Avoid duplicating authorization logic across modules when a reusable mechanism is appropriate.
+
+Definition of Done:
+- Reusable backend authorization mechanisms are implemented.
+- Booking and private-itinerary ownership checks are enforced.
+- Required administrator and moderator exceptions work correctly.
+- Automated tests pass.
+- The implementation satisfies ACC-11.
+
+Issue: #10.
+
+How the output was used:
+Used to:
+- Add a reusable authenticated role guard and `@Authorize()` decorator.
+- Add resource policies for own-booking access, explicitly permitted admin access, provider-scoped moderators, and private itinerary ownership.
+- Add unit and HTTP-level authorization tests.
+- Document how future booking and itinerary endpoints must apply the checks and resolve moderator provider assignments.
+================================================
+
+
+================================================
+Date: 2026-11-02
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-14
+Prompt:
+Implement the administrator account-management listing required by ACC-14 of the official WAYORA requirements workbook.
+
+Administrators must be able to view all accounts in a paginated list, search by name or email, and filter by role and account status.
+
+Functional requirements:
+
+1. Authorization:
+   - Only authenticated administrators may access the account listing.
+   - Reject unauthorized requests from guests, registered users, hotel moderators, and airline moderators.
+   - Enforce authorization on the backend.
+2. Account listing:
+   - Return name, email, role, status, and registration date for each account.
+   - Include all relevant account types managed by the system.
+3. Pagination:
+   - Paginate the account listing and support navigating between pages.
+   - Return sufficient pagination metadata for the frontend.
+   - Follow shared pagination conventions where available.
+4. Search:
+   - Allow administrators to search by name or email on the backend.
+   - Handle empty search input appropriately.
+5. Filtering:
+   - Support filtering by role and account status.
+   - Allow search and filters to work together.
+6. Data protection:
+   - Return only information required for account administration.
+   - Never return password hashes, authentication tokens, or temporary passwords.
+   - Do not expose sensitive account information unnecessarily.
+
+Acceptance criteria:
+- Administrators can retrieve a list of accounts with name, email, role, status, and registration date.
+- The list supports pagination.
+- Search by name and email works.
+- Filtering by role and account status works.
+- Search and filters can be combined.
+- Unauthorized users cannot access the listing.
+- Password hashes and authentication credentials are never returned.
+- Automated tests cover listing, search, filters, pagination, and authorization.
+- Swagger documentation is updated.
+
+Dependencies: ACC-04: Authentication.
+
+Implementation notes: Use the existing user model and account-status definitions. Reuse shared pagination conventions where available. Do not implement account suspension, reactivation, or password reset in this issue.
+
+Definition of Done:
+- Account listing, search, and filters are implemented.
+- Pagination works correctly.
+- Backend authorization is enforced.
+- Automated tests pass.
+- The implementation satisfies ACC-14.
+
+Issue: #9.
+
+How the output was used:
+Used to:
+- Add administrator-only GET /api/admin/accounts with validated search, role, status, page, and limit query parameters.
+- Apply combined case-insensitive name/email search and role/status filters in MongoDB with stable paginated ordering.
+- Return only required account fields and pagination metadata; omit credentials and authentication data.
+- Document the endpoint in Swagger and the API contract.
+- Add DTO, service, and HTTP-level tests for filtering, search, pagination, data exposure, and authorization.
+================================================
+
+
+
+
+================================================
+Date: 2026-11-02
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-17
+Prompt:
+Implement the administrative booking-list functionality required by ACC-17 of the official WAYORA requirements workbook.
+
+Administrators must be able to view all flight bookings and hotel bookings in a read-only list, with filtering by booking type, status, and date range.
+
+Functional requirements:
+
+1. Authorization:
+   - Only authenticated administrators may access the administrative booking list.
+   - Reject requests from guests, registered users, hotel moderators, and airline moderators unless another explicit requirement permits them.
+   - Enforce authorization on the backend.
+2. Booking data:
+   - Include booking reference, user, provider, dates, amount, and status.
+   - Use existing flight-booking and hotel-reservation records; do not create another source of truth.
+3. Filtering:
+   - Support booking type, booking status, and date range.
+   - Apply filters consistently to the relevant records.
+4. Read-only behavior:
+   - Allow viewing and filtering only.
+   - Do not expose edit, cancellation, or delete operations.
+   - Keep booking changes in their feature-specific workflows.
+5. Pagination and responses:
+   - Use shared pagination conventions and return pagination information.
+   - Handle empty results and both flight and hotel data.
+
+Acceptance criteria:
+- Administrators can view flight bookings and hotel bookings.
+- The list includes booking reference, user, provider, dates, amount, and status.
+- Booking type, status, and date-range filters work.
+- The endpoint is read-only.
+- Unauthorized users cannot access the endpoint.
+- The endpoint uses existing booking records.
+- Pagination and empty results are handled correctly.
+- Automated tests cover retrieval, filtering, read-only behavior, and authorization.
+- Swagger documentation is updated.
+
+Dependencies:
+- FLT-23: Flight booking functionality.
+- HTL-17: Hotel reservation functionality.
+- ACC-04: Authentication.
+
+Implementation notes: Coordinate with Flights and Hotels owners to confirm schemas and status definitions. Do not invent statuses or lifecycle transitions. Do not implement BON-01 analytics.
+
+Definition of Done:
+- Flight and hotel bookings appear in the administrative list.
+- Required fields and filters work.
+- Backend authorization is enforced.
+- Automated tests pass.
+- ACC-17 is satisfied.
+
+Issue: #12.
+
+How the output was used:
+Used to:
+- Verify that FLT-23 (#29), HTL-17 (#54), and their booking creation/hold prerequisites remain open and that their modules are absent from develop.
+- Add an administrator-only read endpoint, source-neutral read adapter contracts, status/date filters, and pagination across flight and hotel sources.
+- Fail closed when source adapters are not registered, avoiding fabricated schemas, statuses, or partial results.
+- Document the adapter contract for the Flights and Hotels module owners.
+- Add unit and HTTP-level tests for aggregation, filtering, pagination, empty results, read-only routes, and authorization.
+================================================
+
+
+================================================
+Date: 2026-11-02
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-07a
+Prompt:
+Implement administrator-initiated password resets according to ACC-07a of the official WAYORA requirements workbook.
+
+An administrator must be able to reset a registered user's or moderator's password to a temporary password. The account holder must set a new compliant password at their next login.
+
+Functional requirements:
+
+1. Authorization:
+   - Only authenticated administrators may initiate password resets for other accounts.
+   - Reject requests from registered users, hotel moderators, airline moderators, and guests.
+   - Enforce authorization on the backend.
+2. Supported accounts:
+   - Allow resets for registered users, hotel moderators, and airline moderators.
+   - Target the selected account without modifying another account.
+3. Temporary password:
+   - Store the temporary password only as a salted hash.
+   - Never expose password hashes, temporary passwords, or credentials in responses or logs.
+   - Mark the target account so its next login requires a password change.
+4. Forced password change:
+   - Require the account holder to set a new password after logging in with the temporary password.
+   - Enforce at least 8 characters, including one letter and one digit.
+   - Block normal protected functionality until the password change succeeds.
+   - Clear the forced-change state only after setting a valid new password.
+5. Validation and errors:
+   - Validate the target account and request data.
+   - Return appropriate field-level validation and account errors.
+
+Acceptance criteria:
+- Admins can reset registered users and both moderator account types.
+- Non-admins cannot reset other accounts.
+- Temporary passwords are salted hashes and are not exposed.
+- Forced password change is enforced at the next login; normal protected routes remain blocked until completion.
+- The replacement password meets the official rules and successful change clears the forced state.
+- Automated tests cover authorization, temporary-password handling, and the forced-change workflow.
+- Swagger documents the endpoint.
+
+Dependencies:
+- ACC-04: Authentication.
+- ACC-14: Account listing, search, and filtering.
+
+Implementation notes: Reuse authentication validation and hashing. Keep this workflow distinct from ordinary ACC-08 password changes. Do not implement bonus email-based password recovery under ACC-07.
+
+Definition of Done:
+- Administrator password resets work for users and moderators.
+- Forced password change, authorization, validation, and hashing are enforced.
+- Automated tests pass.
+- ACC-07a is satisfied.
+
+Issue: #13.
+
+How the output was used:
+Used to:
+- Add an administrator-only `POST /api/admin/users/:id/reset-password` endpoint that accepts a compliant temporary password and updates only registered-user or moderator accounts.
+- Store the temporary password using the existing salted scrypt hasher and mark the account as requiring a password change.
+- Include `mustChangePassword` in the safe authenticated profile and login response.
+- Block ordinary protected routes for forced-change sessions while allowing the authenticated password-change endpoint; clear the flag and revoke sessions after a valid change.
+- Document the request, response, and forced-change behavior in Swagger and the API contracts.
+- Add service, DTO, guard, and HTTP-level tests for supported roles, validation, authorization, hash safety, and forced-change access restrictions.
+================================================
+
+
+================================================
+Date: 2026-11-03
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-08
+Prompt:
+Start on issue #37, Implement the shared backend media-upload functionality required
+by airline profiles, hotels, blog posts, and itinerary activities. Build a reusable
+service that accepts JPG and PNG images up to 5 MB, enforces the required per-entity
+image limits, stores accepted files, associates them with their entities, returns
+usable URLs, and supports removal through the owning feature. Validate file contents
+on the server, return clear errors, document the API in Swagger, and add automated
+coverage for file types, sizes, limits, and failure cases.
+
+How the output was used:
+Used to:
+- Add a reusable media module with authenticated upload and removal endpoints and URLs for retrieving uploaded images.
+- Validate file signatures and MIME types, enforce the 5 MB per-file and entity image-count limits, and store generated filenames with MongoDB association metadata.
+- Add media storage configuration, Swagger/API contracts, feature integration guidance, and unit and end-to-end coverage.
+- Verify the backend build and lint, 21 unit-test suites (130 tests), and 8 end-to-end suites (30 tests).
+- Document that owning feature modules must authorize their entities and associate uploaded asset references with their records.
+================================================
+
+================================================
+Date: 2026-11-04
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-13
+Prompt:
+Start on issue #8. Implement administrator-only creation of hotel and airline
+moderator accounts using the existing account and provider models. Validate required
+fields, email uniqueness, role-specific provider existence, and the temporary
+password. Store only a salted hash, require a password change after first login, and
+keep the account linked to exactly one provider. Update Swagger and API guidance, and
+cover creation, validation, authorization, and forced password changes with tests.
+
+How the output was used:
+Used to:
+- Confirm `develop` was current, review its modules and conventions, and create `feature/ACC-13-moderator-account-creation`.
+- Add administrator-only `POST /api/admin/moderators` with role-specific provider validation and a single persisted `assignedProviderId`.
+- Use the existing airline schema and check hotel IDs in the `hotels` collection without introducing an unconfirmed hotel profile schema.
+- Hash temporary passwords with the existing salted scrypt mechanism and set `mustChangePassword` so the access guard enforces the first-login change.
+- Update Swagger, API contracts, and moderator integration guidance; add DTO, service, and HTTP-level tests.
+- Verify lint and build, all 28 unit suites (210 tests), and all 11 e2e suites (75 tests).
+================================================
+Date: 2026-11-04
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-01
+Prompt:
+Implement the shared backend notification system for WAYORA. Add reusable notification
+persistence and creation services for booking confirmations, booking cancellations,
+refund updates, flight schedule changes, account suspensions, and provider suspensions.
+Provide authenticated endpoints to list the current user's notifications, retrieve the
+unread count, and mark an owned notification as read. Use a consistent notification
+schema with typed categories and optional event or booking associations. Enforce
+ownership so users cannot access or update another user's notifications, return clear
+not-found and unauthorized responses, document the endpoints and schemas in Swagger,
+and add unit and HTTP-level tests for creation, listing, unread counts, read-state
+updates, invalid identifiers, and authorization. Do not add email notifications.
+
+How the output was used:
+Used to:
+- Add a reusable NotificationModule, NotificationService, typed schema, and creation
+  contract that feature services can call without embedding notification persistence
+  in booking, refund, flight, or account business logic.
+- Add authenticated GET /api/notifications, GET /api/notifications/unread-count, and
+  PATCH /api/notifications/:notificationId/read endpoints with user-scoped queries.
+- Store optional eventId and bookingId associations, enforce type/category consistency,
+  and preserve unread state until an owned notification is marked read.
+- Add service and HTTP-level tests covering creation, list isolation, unread counts,
+  read-state updates, invalid IDs, and missing authentication.
+- Verify the backend build, lint, unit tests, and notification e2e tests.
+================================================
+Date: 2026-11-05
+Student: Moscow
+Tool: GitHub Copilot
+Related Requirement: GEN-12
+Prompt:
+Implement setup-time seeding of WAYORA's official shared reference data. Load and
+idempotently upsert the supplied Countries.csv, Cities.csv, Airports.csv, and
+Attractions.csv datasets using their exact canonical identifiers and fields. Validate
+country, city, airport, and attraction relationships before writing; derive supported
+currency codes from the currency values in Countries.csv rather than maintaining a
+separate currency list; expose the attraction reference schema to the seed context;
+document the local seed command; and add automated coverage for exact record loading,
+cross-dataset validation, currency derivation, and repeat seeding without duplicates.
+Do not invent records, replace the official datasets with a reduced substitute, make
+attractions bookable, or add unrelated reference data.
+
+How the output was used:
+Used to:
+- Create the canonical Attraction schema and include Attractions.csv in the existing
+  parent-first seed module.
+- Extend the shared reference dataset loader, validation, and idempotent upsert flow
+  to attractions using attraction_id, while preserving city_id relationships.
+- Add getSupportedCurrencyCodes so supported currencies are derived from official
+  country records and update setup and architecture documentation.
+- Add tests for exact attraction loading, rerun safety, unknown-city rejection, and
+  distinct normalized currency-code derivation.
+- Verify the backend build, lint, and reference seeder test suites.
+
+================================================
+Date: 2026-11-05
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-15, ACC-16, GEN-01, GEN-07
+Prompt:
+## Overview
+Implement administrator controls for suspending and reactivating moderator accounts, suspending and reactivating registered users, and deactivating and reactivating hotels and airlines.
+
+This issue covers ACC-15 and ACC-16 of the official WAYORA requirements workbook.
+
+## Functional Requirements
+
+### 1. Moderator Suspension and Reactivation — ACC-15
+- Allow an administrator to suspend a moderator account.
+- Allow an administrator to reactivate a suspended moderator account.
+- A suspended moderator must not be able to log in.
+- Enforce the account status in the backend authentication flow.
+
+### 2. Provider Deactivation and Reactivation — ACC-15
+Allow an administrator to deactivate and reactivate:
+- Hotels
+- Airlines
+
+When a provider is deactivated:
+- Its listings must be hidden from search.
+- New bookings for the provider must not be allowed.
+- Existing Confirmed bookings must remain valid.
+- Affected parties must receive an in-app notification.
+
+When the provider is reactivated:
+- Its active listings may become available again according to the provider's existing status and availability.
+- The system must not modify existing bookings merely because the provider was reactivated.
+
+### 3. Registered-User Suspension and Reactivation — ACC-16
+- Allow an administrator to suspend a registered user.
+- Allow an administrator to reactivate a suspended registered user.
+- A suspended user must not be able to log in.
+- Existing bookings must remain valid.
+- Existing content must remain visible unless it is hidden through GEN-10.
+
+### 4. Authorization
+- Only administrators may perform these operations.
+- Reject unauthorized requests.
+- Validate that the target account or provider exists.
+- Prevent invalid status transitions.
+
+### 5. Notifications
+- Generate the required in-app notifications for affected parties when accounts or providers are suspended or deactivated.
+- Integrate with the shared notification functionality defined by GEN-01.
+
+### 6. Auditability
+- Ensure administrative suspension and related actions can be recorded by the audit-log functionality required by GEN-07.
+
+## Acceptance Criteria
+- [ ] Administrators can suspend moderator accounts.
+- [ ] Administrators can reactivate moderator accounts.
+- [ ] Suspended moderators cannot log in.
+- [ ] Administrators can suspend registered users.
+- [ ] Administrators can reactivate registered users.
+- [ ] Suspended registered users cannot log in.
+- [ ] Existing bookings remain valid after user suspension.
+- [ ] Existing user content remains visible unless hidden through GEN-10.
+- [ ] Administrators can deactivate and reactivate hotels.
+- [ ] Administrators can deactivate and reactivate airlines.
+- [ ] Deactivated providers' listings are hidden from search.
+- [ ] New bookings for deactivated providers are rejected.
+- [ ] Existing Confirmed bookings remain valid.
+- [ ] Affected parties receive the required in-app notifications.
+- [ ] Only administrators can perform these operations.
+- [ ] Relevant administrative actions can be recorded by the audit log.
+- [ ] Automated tests cover suspension, reactivation, provider status, notifications, and authorization.
+
+## Dependencies
+- ACC-13: Moderator account creation.
+- ACC-14: Account listing.
+- GEN-01: In-app notifications.
+
+## Implementation Notes
+- Coordinate with the Flights and Hotels module owners to ensure deactivated providers cannot appear in search or receive new bookings.
+- Coordinate with the authentication owner to enforce suspended-account restrictions.
+- Coordinate with the notification owner for the required in-app notifications.
+- Do not cancel existing Confirmed bookings solely because a user or provider is suspended or deactivated.
+- Keep user suspension, moderator suspension, and provider deactivation behavior distinct.
+
+## Definition of Done
+- [ ] Moderator suspension and reactivation work.
+- [ ] Registered-user suspension and reactivation work.
+- [ ] Provider deactivation and reactivation work.
+- [ ] Booking and content behavior follows the official requirements.
+- [ ] Required notifications and audit logging are integrated.
+- [ ] Automated tests pass.
+- [ ] ACC-15 and ACC-16 are satisfied.
+
+How the output was used:
+Used to:
+- Add administrator-only account suspend/reactivate endpoints, transition checks, session revocation, suspension notifications, and audit records.
+- Add administrator-only airline/hotel status endpoints, assigned-moderator deactivation notifications, and audit records.
+- Add service and HTTP tests, API contract updates, and provider integration guidance.
+- Verify the build and lint, 233 backend unit tests, and 82 backend e2e tests.
+- Document that listing/booking enforcement, booking-party notifications, and the GEN-07 audit-log read endpoint remain pending because those modules are absent from develop.
+================================================
+================================================

@@ -1,0 +1,284 @@
+# WAYORA Preliminary API Contracts
+
+This document maps the official endpoints specified in Section 8 of the Project Description to requirement IDs in `Final_ SP1_Reviewed_Requirements.xlsx`.
+
+> [!NOTE]
+> Exact field names, limits, and request/response payloads not explicitly defined in the official requirements sheet are marked as **[PROPOSED — TEAM APPROVAL REQUIRED]** to guide alignment before feature development begins.
+
+---
+
+## 1. Authentication & Accounts (Owner: Moscow)
+
+| Method | Endpoint | Requirement | Auth / Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | ACC-01, ACC-03 | Guest | Registers a new traveler account with terms consent |
+| `POST` | `/api/auth/login` | ACC-04, ACC-05 | Guest | Authenticates a user, sets access/refresh cookies, and enforces 5-attempt lockout |
+| `POST` | `/api/auth/refresh` | ACC-06 | Refresh cookie | Rotates the refresh cookie and issues a new access cookie |
+| `POST` | `/api/auth/logout` | ACC-06 | Refresh cookie | Revokes the refresh token and clears authentication cookies |
+| `GET` | `/api/auth/me` | ACC-04, ACC-06, ACC-19 | Access cookie | Returns the authenticated profile and extends the 30-minute idle timeout |
+| `GET` | `/api/auth/verify-email` | ACC-02 (Bonus) | Guest | Verifies email token |
+| `POST` | `/api/auth/forgot-password` | ACC-07 (Bonus) | Guest | Initiates email reset link |
+| `POST` | `/api/auth/reset-password` | ACC-07 (Bonus) | Guest | Resets password using token |
+| `PATCH` | `/api/auth/change-password` | ACC-08 | Any authenticated | Changes password with current password verification |
+| `GET` | `/api/auth/me` | ACC-04, ACC-11 | Any authenticated | Returns authenticated user profile and roles |
+| `GET` | `/api/users/me` | ACC-09, ACC-11 | Any authenticated | Returns the authenticated user's profile details |
+| `PATCH` | `/api/users/me` | ACC-09 | Any authenticated | Updates name, phone number, and preferred currency |
+| `DELETE`| `/api/users/me` | ACC-12 | Registered User | Deactivates the authenticated account after confirmation; blocks upcoming Confirmed bookings |
+
+The ACC-09 profile endpoints use the access-token cookie to identify the user; they do not accept a target user ID. `PATCH /api/users/me` accepts any non-empty subset of `name`, `phoneNumber`, and `preferredCurrency`. Currency codes are normalized to uppercase and validated against the distinct `currency` values in the seeded `countries` reference collection, sourced from the official `Countries.csv` dataset (#39). The API does not publish a static currency enum. An unsupported code returns a field-level `400`; currency updates return `503` if the country reference collection is unavailable or has not been seeded. Name-only and phone-only updates do not depend on country reference data.
+
+`GET /api/admin/accounts` is restricted to administrators. It accepts optional `search` (case-insensitive name or email), `role`, `status`, `page` (default `1`), and `limit` (default `20`, maximum `100`) query parameters. Search, role, and status filters are combined. The response contains `accounts` with only `name`, `email`, `role`, `status`, and `registrationDate`, plus `pagination` metadata (`page`, `limit`, `total`, `totalPages`, `hasNextPage`, and `hasPreviousPage`).
+
+`GET /api/admin/bookings` is restricted to administrators and is read-only. It accepts optional `bookingType` (`flight` or `hotel`), source-defined `status`, inclusive ISO 8601 `dateFrom` and `dateTo` bounds, `page` (default `1`), and `limit` (default `20`, maximum `100`). Date bounds filter bookings whose service dates overlap the range. The response contains booking reference, booking type, user and provider identifiers/names, service dates, amount/currency, source status, and the same `pagination` metadata as the account listing. Flight and hotel modules supply read-only adapters over their existing records; missing adapters fail closed with `503` rather than returning a partial list.
+
+`POST /api/admin/users/:id/reset-password` is restricted to administrators. It accepts `{ "temporaryPassword": "TempPass2026" }`, requires at least 8 characters with at least one letter and one digit, and supports registered users, hotel moderators, and airline moderators. Success returns a message only; the temporary credential is never included in the response. The target account is marked `mustChangePassword: true`. Login responses expose this boolean so clients can route the account holder to `PATCH /api/auth/change-password`; the usual protected endpoints return `403` until a valid new password is set. The change-password endpoint accepts both ordinary sessions and forced-change sessions, verifies the current password, enforces the same minimum password rules, clears the flag, revokes existing sessions, and requires login again.
+
+`POST /api/admin/moderators` is restricted to administrators. It accepts `name`, `email`, `role` (`Hotel Moderator` or `Airline Moderator`), `providerId`, and `temporaryPassword`. The role determines which provider `providerId` must identify; the request cannot assign both provider types. The server confirms the provider exists, stores its ID in the single role-interpreted `assignedProviderId` field, normalizes the email, rejects duplicate addresses, and hashes the temporary password with the shared salted scrypt hasher. The account is active and marked `mustChangePassword: true`. The success response contains safe account fields only; the temporary password and hash are never returned. The hotel lookup checks only the `_id` in the conventional `hotels` collection until the Hotels module provides its profile model.
+
+---
+
+The account status endpoints accept no request body and return `{ id, status }`. They support registered users and hotel/airline moderators. Only `Active` accounts can be suspended and only `Suspended` accounts can be reactivated; administrators and deactivated accounts cannot be changed through these routes. Suspensions create an in-app account notification and an append-only administrative audit record. Existing sessions are rejected by the authentication service while an account is suspended, and existing bookings/content are not changed.
+
+Provider status endpoints accept `type` (`airline` or `hotel`) and a provider ID, with no request body. They set the provider's persisted `status` to `Deactivated` or `Active`, notify assigned moderators on deactivation, and append an administrative audit record. A legacy provider with no `status` is treated as `Active`. See `docs/architecture/provider-status-integration.md` for the remaining search and booking integration requirement.
+
+## 2. Platform Administration (Owner: Moscow)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/admin/moderators` | ACC-13 | Admin | Creates moderator account linked to 1 hotel or airline |
+| `GET` | `/api/admin/accounts` | ACC-14 | Admin | Paginated list of accounts with search/filter |
+| `PATCH` | `/api/admin/accounts/:id/suspend` | ACC-15, ACC-16 | Admin | Suspends user or moderator account |
+| `PATCH` | `/api/admin/accounts/:id/reactivate`| ACC-15, ACC-16 | Admin | Reactivates user or moderator account |
+| `PATCH` | `/api/admin/providers/:type/:id/deactivate` | ACC-15 | Admin | Deactivates an airline or hotel provider |
+| `PATCH` | `/api/admin/providers/:type/:id/reactivate` | ACC-15 | Admin | Reactivates an airline or hotel provider |
+| `GET` | `/api/admin/bookings` | ACC-17 | Admin | Read-only list of all flight & hotel bookings |
+| `GET` | `/api/admin/reports` | GEN-09, GEN-10 | Admin | Paginated list of open content reports |
+| `PATCH` | `/api/admin/reports/:id` | GEN-10 | Admin | Resolves report (dismiss, hide, or delete) |
+| `DELETE`| `/api/admin/content/:type/:id` | GEN-10 | Admin | Direct administrative content deletion |
+| `GET` | `/api/admin/audit-logs` | GEN-07 | Admin | Read-only audit trail of administrative actions |
+| `POST` | `/api/admin/users/:id/reset-password` | ACC-07a | Admin | Resets user/moderator password to temporary password |
+
+---
+
+## 3. Flight Management & Search (Owner: Sokkary)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/airlines` | FLT-01 | Admin | Creates airline profile |
+| `GET` | `/api/airlines/:id` | FLT-01 | Public | Retrieves airline profile |
+| `PATCH` | `/api/airlines/:id` | FLT-01 | Airline Mod | Updates airline profile (name, code, logo) |
+| `GET` | `/api/airports` | FLT-02, FLT-11 | Public | Predefined list of airports with IANA time zones |
+| `POST` | `/api/flights` | FLT-03 | Airline Mod | Creates flight in airport local time, stored in UTC |
+| `GET` | `/api/flights/search` | FLT-11, FLT-12, FLT-15 | Public | Searches one-way & round-trip scheduled flights |
+| `GET` | `/api/flights/:id` | FLT-17 | Public | Flight details, cabin inventory, and policies |
+| `PATCH` | `/api/flights/:id` | FLT-05 | Airline Mod | Edits flight times, cabin prices, seat counts |
+| `POST` | `/api/flights/:id/cancel` | FLT-06 | Airline Mod | Cancels flight, marks bookings cancelled with 100% refund |
+| `POST` | `/api/flights/:id/cabins` | FLT-04 | Airline Mod | Adds cabin category (Economy, Premium, Business, First) |
+| `PATCH` | `/api/flights/:id/cabins/:cabinId` | FLT-04, FLT-05 | Airline Mod | Updates cabin seats and prices |
+| `PUT` | `/api/airlines/:id/baggage-policy` | FLT-04, FLT-08 | Airline Mod | Sets extra bag price and max extra bags per passenger |
+| `PUT` | `/api/airlines/:id/cancellation-policy`| FLT-09 | Airline Mod | Configures days-before-departure cancellation refund tiers |
+| `GET` | `/api/flights/:id/bookings` | FLT-29 | Airline Mod | Views bookings for assigned airline's flight |
+| `GET` | `/api/flights/:id/passengers/export` | FLT-29 | Airline Mod | Exports flight passenger manifest as CSV |
+
+The FLT-01 airline profile endpoints use multipart form data. Text fields are `name` and `code`, and the logo goes in the GEN-08 `files` field (exactly one JPG/PNG, 5 MB maximum). Responses are `{ id, name, code, logo: { assetId, url } }`.
+- **`POST /api/airlines`**: administrators only (`403` for every other role, `401` without a session). `name`, `code`, and a logo are all required.
+  - `name` is trimmed and must not be blank.
+  - `code` must be a two-character IATA airline code (letters or digits). It is normalized to uppercase, and a code already used by another airline returns `409`.
+  - The logo is stored through `MediaUploadService` and associated with the new airline ID.
+- **`GET /api/airlines/:id`**: public. Returns `404` for unknown or malformed IDs.
+- **`PATCH /api/airlines/:id`**: airline moderators only. Administrators get `403`, as the contract assigns edits to the airline moderator.
+  - Ownership is checked against the moderator's persisted `assignedProviderId` (set by ACC-13), never against request data. Editing any other airline, or having no assignment, returns `403`.
+  - Send any non-empty subset of `name`, `code`, and a replacement logo. A request with none of them returns `400`.
+  - A new logo replaces the old one only after it passes GEN-08 validation. An invalid file leaves the current logo in place.
+
+There is no airline deletion endpoint.
+
+**`POST /api/flights` (FLT-03)** is restricted to airline moderators. Every other role gets `403`, and a request without a session gets `401`. The JSON body is:
+
+```json
+{ "flightNumber": "MS985", "departureAirport": "CAI", "arrivalAirport": "LHR",
+  "departureTime": "2030-12-01T14:30", "arrivalTime": "2030-12-01T18:45" }
+```
+
+- **Airline:** always the moderator's persisted `assignedProviderId` (set by ACC-13). An `airlineId` in the body is rejected as an unknown field. A moderator with no assigned airline, an assigned airline that no longer exists, or a deactivated airline (ACC-15) gets `403`.
+- **Flight number:** the moderator's own two-character airline code followed by 1–4 digits. It is normalized to uppercase.
+- **Airports:** seeded `iata_code` values only, validated with `AirportReferenceService`. Unknown or identical airports return a field-level `400`. Flights store only the codes.
+- **Times:** `departureTime` and `arrivalTime` are the local times of their own airports, in the format `YYYY-MM-DDTHH:mm` with no offset.
+  - Each is converted to UTC with the airport's IANA `time_zone` and stored in UTC.
+  - Local times that a daylight-saving change skips or repeats are rejected rather than guessed.
+  - The departure must be in the future, and the arrival must be later than the departure when compared in UTC.
+- **Duplicates:** a flight number may be used once per airline per departure date. That date is the departure airport's local date, enforced by a unique index on `{ airlineId, flightNumber, departureLocalDate }`. A duplicate returns `409`.
+- **Errors:** all field problems are reported together as `{ message, error: [{ field, messages }] }`, and nothing is saved.
+- **Status and response:** new flights have status `Scheduled`. The `201` response contains the UTC `departureTime`/`arrivalTime` and the airport-local `departureLocalTime`/`arrivalLocalTime`.
+
+`GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
+
+---
+
+## 4. Flight Booking & Tickets (Owner: Azzazy)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/flight-bookings/hold` | FLT-22 | Registered User | Atomically reserves seats; holds for 10 minutes |
+| `POST` | `/api/flight-bookings` | FLT-19, FLT-21 | Registered User | Creates booking with passenger & baggage details |
+| `GET` | `/api/flight-bookings` | FLT-25 | Registered User | User's bookings grouped: Upcoming, Past, Cancelled |
+| `GET` | `/api/flight-bookings/:id` | FLT-25, ACC-11 | Owner / Admin | Detailed flight booking inspection |
+| `POST` | `/api/flight-bookings/:id/cancel` | FLT-26 | Owner | Cancels confirmed booking; computes refund tier |
+| `GET` | `/api/flight-bookings/:id/e-ticket` | FLT-23 | Owner | Generates / downloads e-ticket PDF |
+| `PATCH` | `/api/flight-bookings/:id/change-flight` | FLT-27 (Bonus) | Owner | Changes flight date/time with fare difference |
+| `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Selects seat |
+
+---
+
+## 5. Hotel Management & Search (Owner: Abu Arab)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/hotels` | HTL-01 | Admin | Creates hotel profile |
+| `GET` | `/api/hotels/search` | HTL-11, HTL-12 | Public | Searches active hotels with full-stay room availability |
+| `GET` | `/api/hotels/:id` | HTL-02 | Public | Hotel profile, amenities, check-in/out times, reviews |
+| `PATCH` | `/api/hotels/:id` | HTL-01 | Hotel Mod | Edits hotel details |
+| `POST` | `/api/hotels/:id/rooms` | HTL-03 | Hotel Mod | Adds room unit (name/number, type, beds, occupancy, price) |
+| `PATCH` | `/api/hotels/:id/rooms/:roomId` | HTL-05 | Hotel Mod | Edits room occupancy, beds, price |
+| `DELETE`| `/api/hotels/:id/rooms/:roomId` | HTL-06 | Hotel Mod | Deactivates or deletes room (only if never reserved) |
+| `GET` | `/api/hotels/:id/rooms/available` | HTL-15 | Public | Lists free rooms for searched dates |
+| `POST` | `/api/hotels/:id/rooms/:roomId/availability` | HTL-04 | Hotel Mod | Defines non-overlapping bookable date range |
+| `PATCH` | `/api/hotels/:id/rooms/:roomId/availability` | HTL-05, HTL-06 | Hotel Mod | Blocks date range or edits bookable dates |
+| `GET` | `/api/hotels/:id/availability` | HTL-08 | Hotel Mod | Room availability calendar (Available, Booked, Blocked) |
+| `PUT` | `/api/hotels/:id/policies` | HTL-08, HTL-10 | Hotel Mod | Sets check-in/out times and cancellation refund tiers |
+| `GET` | `/api/hotels/:id/reservations` | HTL-22 | Hotel Mod | Views reservations for assigned hotel |
+
+---
+
+## 6. Hotel Booking & Reviews (Owner: Abu Arab)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/hotel-bookings` | HTL-16, HTL-18 | Registered User | Holds selected rooms together for 10 minutes |
+| `GET` | `/api/hotel-bookings` | HTL-20 | Registered User | User's reservations grouped: Upcoming, Past, Cancelled |
+| `GET` | `/api/hotel-bookings/:id` | HTL-20, ACC-11 | Owner / Admin | Reservation full details |
+| `POST` | `/api/hotel-bookings/:id/cancel` | HTL-21 | Owner | Cancels full reservation prior to check-in with tier refund |
+| `POST` | `/api/hotel-bookings/:id/review` | HTL-23 | Owner | Submits rating (1-5) and review for Completed reservation |
+| `PATCH` | `/api/reviews/:id` | HTL-23 | Owner | Edits review |
+| `DELETE`| `/api/reviews/:id` | HTL-23 | Owner / Admin | Deletes review |
+| `GET` | `/api/hotels/:id/reviews` | HTL-24 | Public | Paginated hotel reviews (newest first) |
+| `POST` | `/api/reviews/:id/reply` | HTL-26 (Bonus) | Hotel Mod | Moderator reply to review |
+
+---
+
+## 7. Payments & Refunds (Owner: Mesbah)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/bookings/:type/:id/policies` | PAY-02 | Registered User | Fetches policies required before payment |
+| `POST` | `/api/bookings/:type/:id/accept-policies` | PAY-02 | Registered User | Records timestamped acceptance of provider policies |
+| `POST` | `/api/payments` | PAY-01 | Registered User | Creates Stripe PaymentIntent for Pending booking |
+| `POST` | `/api/payments/:id/retry` | PAY-01 | Registered User | Retries payment before 10-minute hold expires |
+| `GET` | `/api/payments/:id` | PAY-01 | Owner / Admin | Inspects payment record and status |
+| `POST` | `/api/payments/webhook` | PAY-01 | Stripe Service | Verifies signature, updates booking to Confirmed |
+| `GET` | `/api/refunds/:id` | PAY-03 | Owner / Admin | Inspects Stripe refund status (Pending, Refunded, Failed) |
+
+---
+
+## 8. Itinerary Planning & Budgeting (Owner: Maleeka)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/itineraries` | ITN-01 | Registered User | Creates itinerary (title max 100 chars, countries, start date) |
+| `GET` | `/api/itineraries` | ITN-03 | Registered User | Lists user's itineraries (most recently updated first) |
+| `GET` | `/api/itineraries/:id` | ITN-03, ACC-11 | Owner | Retrieves full itinerary details |
+| `PATCH` | `/api/itineraries/:id` | ITN-01, ITN-20 | Owner | Edits title, countries, start date, or visibility (Public/Private) |
+| `DELETE`| `/api/itineraries/:id` | ITN-01 | Owner | Deletes itinerary after confirmation |
+| `POST` | `/api/itineraries/:id/days` | ITN-05 | Owner | Adds sequential day with city and notes (max 60 days) |
+| `PATCH` | `/api/itineraries/:id/days/:dayId` | ITN-05 | Owner | Edits day city or notes |
+| `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Deletes day; renumbers remaining days and recalculates dates |
+| `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Reorders days; recalculates dates, city groups, and budgets |
+| `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner | Adds activity (name, description, optional time/cost) |
+| `PATCH` | `/api/activities/:id` | ITN-10 | Owner | Edits activity |
+| `DELETE`| `/api/activities/:id` | ITN-10 | Owner | Deletes activity |
+| `POST` | `/api/activities/:id/images` | ITN-12, GEN-08 | Owner | Attaches image to activity (JPG/PNG <= 5MB) |
+| `DELETE`| `/api/activities/:id/images/:imageId` | ITN-12 | Owner | Removes image from activity |
+| `POST` | `/api/itineraries/:id/days/:dayId/budgets` | ITN-14 | Owner | Adds day budget entry (food, lodging, in-city transport, activities) |
+| `PATCH` | `/api/budgets/:id` | ITN-14 | Owner | Edits budget entry |
+| `DELETE`| `/api/budgets/:id` | ITN-14 | Owner | Deletes budget entry |
+| `POST` | `/api/itineraries/:id/transport-costs` | ITN-16 | Owner | Adds intercity transport cost (mode, from, to, amount, currency, day) |
+| `PATCH` | `/api/transport-costs/:id` | ITN-16 | Owner | Edits transport cost |
+| `DELETE`| `/api/transport-costs/:id` | ITN-16 | Owner | Deletes transport cost |
+| `GET` | `/api/itineraries/:id/budget-summary` | ITN-14, ITN-18 | Owner / Public | Recalculated budget totals converted to preferred currency |
+| `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Searches public itineraries by keyword, duration, country/city |
+| `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Read-only public view with author attribution |
+| `POST` | `/api/itineraries/:id/clone` | ITN-21 | Registered User | Clones public itinerary into independent private copy with credit |
+| `GET` | `/api/itineraries/:id/hotels` | ITN-09, ITN-25 | Registered User | Reuses hotel search for itinerary city group dates |
+| `GET` | `/api/itineraries/:id/flights` | ITN-26 | Registered User | Reuses flight search for trip start/end dates |
+| `POST` | `/api/itineraries/:id/bookings` | ITN-27 (Bonus) | Owner | Links booked flights/hotels to itinerary days |
+| `GET` | `/api/itineraries/:id/pdf` | ITN-28 (Bonus) | Owner | Exports itinerary as PDF |
+
+---
+
+## 9. Blog, Community & Reporting (Owner: Ritaj)
+
+| Method | Endpoint | Requirement | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/posts` | BLG-01 | Registered User | Creates blog post (Draft or Published) |
+| `GET` | `/api/posts` | BLG-02, BLG-09, BLG-11 | Public | Paginated published posts with tag/keyword search |
+| `GET` | `/api/posts/:id` | BLG-02 | Public | Full post details, author, comments, likes |
+| `GET` | `/api/posts/mine` | BLG-03 | Registered User | Lists author's posts (drafts and published) |
+| `PATCH` | `/api/posts/:id` | BLG-04, BLG-08 | Author | Edits post title, body, and tags (max 5 tags) |
+| `DELETE`| `/api/posts/:id` | BLG-04 | Author / Admin | Deletes blog post |
+| `POST` | `/api/posts/:id/comments` | BLG-05 | Registered User | Comments on post (max 500 characters) |
+| `PATCH` | `/api/comments/:id` | BLG-07 | Commenter | Edits comment |
+| `DELETE`| `/api/comments/:id` | BLG-07 | Commenter / Admin | Deletes comment |
+| `POST` | `/api/posts/:id/like` | BLG-06 | Registered User | Likes post (at most once per user) |
+| `DELETE`| `/api/posts/:id/like` | BLG-06 | Registered User | Removes like |
+| `POST` | `/api/posts/:id/images` | BLG-10, GEN-08 | Author | Attaches up to 5 images to post |
+| `DELETE`| `/api/posts/:id/images/:imageId` | BLG-10 | Author | Deletes image from post |
+| `GET` | `/api/tags/:tag/posts` | BLG-08, BLG-11 | Public | Lists posts tagged with specified tag |
+| `GET` | `/api/authors/:id` | BLG-12 | Public | Public author profile showing posts and public itineraries |
+| `PATCH` | `/api/posts/:id/itinerary` | BLG-13 (Bonus) | Author | Attaches itinerary to blog post |
+
+---
+
+## 10. Shared Data Contracts & Cross-Module Interfaces
+
+### A. Standard Booking Status Values (GEN-11)
+```typescript
+export enum BookingStatus {
+  PENDING_PAYMENT = 'Pending Payment',
+  CONFIRMED = 'Confirmed',
+  COMPLETED = 'Completed',
+  CANCELLED = 'Cancelled',
+  EXPIRED = 'Expired',
+}
+```
+
+### B. Cabin Categories (FLT-04)
+```typescript
+export enum CabinType {
+  ECONOMY = 'Economy',
+  PREMIUM_ECONOMY = 'Premium Economy',
+  BUSINESS = 'Business',
+  FIRST = 'First',
+}
+```
+
+### C. Standard User Roles
+```typescript
+export enum UserRole {
+  GUEST = 'Guest',
+  REGISTERED_USER = 'Registered User',
+  AIRLINE_MODERATOR = 'Airline Moderator',
+  HOTEL_MODERATOR = 'Hotel Moderator',
+  ADMINISTRATOR = 'Administrator',
+}
+```
+
+## 11. Shared Media Uploads (GEN-08)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/media/:entityType/:entityId` | Access cookie | Uploads and associates JPG/PNG images for an airline logo, hotel, blog post, or itinerary activity |
+| `GET` | `/api/media/files/:storageName` | Public URL | Retrieves a stored image using its generated filename |
+| `DELETE` | `/api/media/:assetId` | Access cookie | Removes an image uploaded by the authenticated user |
+
+The upload endpoint accepts multipart form data with a `files` array. Each image must be JPG or PNG based on its file signature, match its declared MIME type, and be no larger than 5 MB. Hotels, blog posts, and itinerary activities accept up to five images each; airlines accept one logo. Files use generated server filenames. Each stored media record associates the URL with the entity type, entity ID, and authenticated uploader. Storage directory and public base URL are configured with `MEDIA_STORAGE_DIR` and `MEDIA_PUBLIC_BASE_URL`.
+

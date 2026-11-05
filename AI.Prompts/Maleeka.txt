@@ -1,0 +1,24 @@
+# AI Prompt Documentation Log — Maleeka
+# Software Project I (Winter 2026) — WAYORA
+#
+# INSTRUCTIONS FOR MALEEKA:
+# Whenever you use a Generative AI tool (ChatGPT, Claude, Gemini, Copilot, etc.)
+# for itinerary planning, ordered days, budget calculations, FXRatesAPI integration, or documentation,
+# record your prompt here immediately.
+#
+# Use the exact entry format below. Append each new entry at the bottom of this file.
+# Do NOT fabricate prompts or claim AI assistance that was not used.
+#
+# ENTRY TEMPLATE:
+# ================================================
+# Date: YYYY-MM-DD
+# Student: Maleeka
+# Tool: Tool Name (e.g. ChatGPT, Claude, Gemini)
+# Related Requirement: REQUIREMENT-ID (e.g. ITN-01, ITN-05, ITN-14, ITN-18, ITN-21)
+# Prompt:
+# Exact prompt submitted to the AI tool.
+#
+# How the output was used:
+# Explain how the output was actually used in the project.
+# ================================================
+

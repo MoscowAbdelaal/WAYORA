@@ -1,0 +1,24 @@
+# AI Prompt Documentation Log — Abu Arab
+# Software Project I (Winter 2026) — WAYORA
+#
+# INSTRUCTIONS FOR ABU ARAB:
+# Whenever you use a Generative AI tool (ChatGPT, Claude, Gemini, Copilot, etc.)
+# for hotel management, room date availability, overlapping reservations, or documentation,
+# record your prompt here immediately.
+#
+# Use the exact entry format below. Append each new entry at the bottom of this file.
+# Do NOT fabricate prompts or claim AI assistance that was not used.
+#
+# ENTRY TEMPLATE:
+# ================================================
+# Date: YYYY-MM-DD
+# Student: Abu Arab
+# Tool: Tool Name (e.g. ChatGPT, Claude, Gemini)
+# Related Requirement: REQUIREMENT-ID (e.g. HTL-01, HTL-04, HTL-11, HTL-18)
+# Prompt:
+# Exact prompt submitted to the AI tool.
+#
+# How the output was used:
+# Explain how the output was actually used in the project.
+# ================================================
+

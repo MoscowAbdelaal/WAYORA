@@ -1,0 +1,36 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+import { ProviderStatus } from '../../../common/provider-status';
+
+export type AirlineDocument = HydratedDocument<Airline>;
+
+/** Reference to the GEN-08 media asset holding the airline logo. */
+@Schema({ _id: false, versionKey: false })
+export class AirlineLogo {
+  @Prop({ required: true })
+  assetId!: string;
+
+  @Prop({ required: true })
+  url!: string;
+}
+
+export const AirlineLogoSchema = SchemaFactory.createForClass(AirlineLogo);
+
+/** Airline profile managed by administrators (create) and its assigned airline moderators (edit) — FLT-01. */
+@Schema({ collection: 'airlines', timestamps: true, versionKey: false })
+export class Airline {
+  @Prop({ required: true, trim: true })
+  name!: string;
+
+  /** Two-character IATA airline designator, stored uppercase and unique across airlines. */
+  @Prop({ required: true, unique: true, uppercase: true, trim: true })
+  code!: string;
+
+  @Prop({ type: AirlineLogoSchema, required: true })
+  logo!: AirlineLogo;
+
+  @Prop({ type: String, enum: Object.values(ProviderStatus), default: ProviderStatus.Active, index: true })
+  status!: ProviderStatus;
+}
+
+export const AirlineSchema = SchemaFactory.createForClass(Airline);
