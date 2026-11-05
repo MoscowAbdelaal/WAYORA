@@ -7,6 +7,8 @@ import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { AirportReferenceService } from './airport-reference.service';
 import { AirportsController } from './airports.controller';
+import { FlightCabinsController } from './flight-cabins.controller';
+import { FlightCabinsService } from './flight-cabins.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
@@ -28,9 +30,9 @@ export class FlightsModule {
             ]),
           ]
         : [],
-      controllers: [AirportsController, FlightsController],
-      providers: [AirportReferenceService, FlightsService],
-      exports: [AirportReferenceService, FlightsService],
+      controllers: [AirportsController, FlightsController, FlightCabinsController],
+      providers: [AirportReferenceService, FlightsService, FlightCabinsService],
+      exports: [AirportReferenceService, FlightsService, FlightCabinsService],
     };
   }
 }

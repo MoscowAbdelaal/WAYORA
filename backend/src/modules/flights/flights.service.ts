@@ -95,8 +95,11 @@ export class FlightsService {
     }
   }
 
-  /** Loads the moderator's persisted airline assignment; client-supplied airline IDs are never used. */
-  private async resolveOwnAirline(userId: string) {
+  /**
+   * Loads the moderator's persisted airline assignment; client-supplied airline IDs are never used.
+   * Unassigned moderators, missing airlines, and deactivated airlines are rejected with 403.
+   */
+  async resolveOwnAirline(userId: string, action = 'create flights') {
     const users = this.requireModel(this.users);
     const airlines = this.requireModel(this.airlines);
     const user = await users.findById(userId).select('assignedProviderId');
@@ -107,7 +110,7 @@ export class FlightsService {
     const airline = await airlines.findById(airlineId).select('code status');
     if (!airline) throw new ForbiddenException('Your moderator account is not assigned to an existing airline');
     if ((airline.status ?? ProviderStatus.Active) !== ProviderStatus.Active) {
-      throw new ForbiddenException('Your airline has been deactivated and cannot create flights');
+      throw new ForbiddenException(`Your airline has been deactivated and cannot ${action}`);
     }
     return airline;
   }

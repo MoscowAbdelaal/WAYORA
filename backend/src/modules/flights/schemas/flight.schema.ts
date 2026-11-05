@@ -1,13 +1,14 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 import { FlightStatus } from '../flight-status';
+import { Cabin, CabinSchema } from './cabin.schema';
 
 export type FlightDocument = HydratedDocument<Flight>;
 
 /**
  * A scheduled flight (FLT-03). Airports are stored only as seeded `iata_code` references; their
  * names, cities, countries and time zones are resolved from the airport reference data when needed.
- * Cabin configuration is added by FLT-04.
+ * Cabin categories are embedded in `cabins` (FLT-04).
  */
 @Schema({ collection: 'flights', timestamps: true, versionKey: false })
 export class Flight {
@@ -39,6 +40,10 @@ export class Flight {
 
   @Prop({ type: String, enum: Object.values(FlightStatus), default: FlightStatus.Scheduled, required: true })
   status!: FlightStatus;
+
+  /** At most one cabin per category; uniqueness is enforced by the atomic update that adds cabins. */
+  @Prop({ type: [CabinSchema], default: [] })
+  cabins!: (Cabin & { _id: Types.ObjectId })[];
 }
 
 export const FlightSchema = SchemaFactory.createForClass(Flight);

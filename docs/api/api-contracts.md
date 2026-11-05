@@ -111,6 +111,31 @@ There is no airline deletion endpoint.
 - **Errors:** all field problems are reported together as `{ message, error: [{ field, messages }] }`, and nothing is saved.
 - **Status and response:** new flights have status `Scheduled`. The `201` response contains the UTC `departureTime`/`arrivalTime` and the airport-local `departureLocalTime`/`arrivalLocalTime`.
 
+**`POST /api/flights/:id/cabins` (FLT-04)** is restricted to airline moderators, and only for flights of their own airline. The JSON body holds one to four cabins:
+
+```json
+{ "cabins": [ { "type": "Economy", "totalSeats": 150, "price": 45050, "freeBaggageAllowance": 1, "maxBaggageWeightKg": 23 } ] }
+```
+
+- **`type`:** one of `Economy`, `Premium Economy`, `Business`, `First`. Each category is allowed at most once per flight.
+- **`totalSeats`:** a whole number greater than 0.
+- **`price`:** a whole number greater than 0, in **minor units** (e.g. cents) of the single platform currency (PAY-04). `45050` means 450.50. The request cannot include a currency per cabin, and no conversion is performed.
+- **`freeBaggageAllowance`:** a whole number of bags. `0` is allowed.
+- **`maxBaggageWeightKg`:** kilograms, greater than 0.
+- Numeric fields must be JSON numbers. Strings and booleans are rejected rather than converted.
+- **All or nothing:** the cabins are added in one atomic update. Every cabin in the request is saved, or none is, and concurrent requests cannot add the same category twice.
+- **Responses:**
+  - `201` returns `{ flightId, cabins: [{ id, type, totalSeats, price, freeBaggageAllowance, maxBaggageWeightKg }] }` with every cabin on the flight.
+  - `400` covers invalid fields, an unknown category, a category repeated within the request, or an `airlineId`/`currency` field.
+  - `401` means there is no session.
+  - `403` covers any other role, a flight of another airline, a moderator without an airline, or a deactivated airline.
+  - `404` means the flight is missing.
+  - `409` means the category already exists on the flight, or the flight is not `Scheduled`.
+
+The other two FLT-04 rows are left to the requirements that carry their rules:
+- `PATCH /api/flights/:id/cabins/:cabinId` is implemented with **FLT-05**, which defines the seat-count limits from bookings and holds, and the rule that price changes don't affect existing bookings.
+- `PUT /api/airlines/:id/baggage-policy` is implemented with **FLT-08**, which covers the extra-bag price and maximum. The free baggage allowance is already stored per cabin.
+
 `GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
 
 ---
