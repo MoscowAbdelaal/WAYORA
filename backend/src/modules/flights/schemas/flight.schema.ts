@@ -1,0 +1,46 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument, Types } from 'mongoose';
+import { FlightStatus } from '../flight-status';
+
+export type FlightDocument = HydratedDocument<Flight>;
+
+/**
+ * A scheduled flight (FLT-03). Airports are stored only as seeded `iata_code` references; their
+ * names, cities, countries and time zones are resolved from the airport reference data when needed.
+ * Cabin configuration is added by FLT-04.
+ */
+@Schema({ collection: 'flights', timestamps: true, versionKey: false })
+export class Flight {
+  /** Airline code followed by 1-4 digits, e.g. MS985. */
+  @Prop({ required: true, uppercase: true, trim: true })
+  flightNumber!: string;
+
+  /** Set from the creating moderator's persisted airline assignment, never from the request. */
+  @Prop({ type: Types.ObjectId, required: true, index: true })
+  airlineId!: Types.ObjectId;
+
+  @Prop({ required: true, uppercase: true, trim: true })
+  departureAirport!: string;
+
+  @Prop({ required: true, uppercase: true, trim: true })
+  arrivalAirport!: string;
+
+  /** Departure instant in UTC. */
+  @Prop({ type: Date, required: true })
+  departureTime!: Date;
+
+  /** Arrival instant in UTC. */
+  @Prop({ type: Date, required: true })
+  arrivalTime!: Date;
+
+  /** Calendar date at the departure airport (yyyy-MM-dd); the duplicate-flight key. */
+  @Prop({ required: true, match: /^\d{4}-\d{2}-\d{2}$/ })
+  departureLocalDate!: string;
+
+  @Prop({ type: String, enum: Object.values(FlightStatus), default: FlightStatus.Scheduled, required: true })
+  status!: FlightStatus;
+}
+
+export const FlightSchema = SchemaFactory.createForClass(Flight);
+/** One flight number per airline per local departure date, guaranteed even under concurrent requests. */
+FlightSchema.index({ airlineId: 1, flightNumber: 1, departureLocalDate: 1 }, { unique: true });

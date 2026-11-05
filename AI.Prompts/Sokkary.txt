@@ -251,3 +251,148 @@ Used to:
 - Update the API contract plus the authorization, media, and airline integration guides. Verify lint, unit tests, e2e tests, type checking, and build, then smoke-test the running app end to end against a throwaway database.
 ================================================
 
+================================================
+Date: 2026-11-05
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-03 (issue #16)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight creation according to FLT-03 of the official WAYORA requirements workbook, using the endpoint POST /api/flights. An airline moderator can create flights that belong to their own airline, with valid airports and departure and arrival date-times. Keep cabin configuration separate: it belongs to FLT-04 and must not be implemented here.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-03 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * FLT-01, airline profile management: the airline schema, and the Moderator Assignment that links an airline moderator to exactly one airline.
+   * FLT-02 (GitHub issue #15) and GEN-12 (GitHub issue #39): the seeded airport reference data from Airports.csv, and any shared airport-validation service or validator.
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Check whether a flight schema, a flight status definition, or a Flights module already exists. Reuse the established flight model and status definitions; do not create competing ones.
+5. Check whether a date-time or time-zone library is already used in the project (for example, Luxon, date-fns-tz, or Day.js), and prefer it over adding a new dependency.
+6. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Flight information requirements:
+
+* A flight must contain:
+  * flight number
+  * departure airport
+  * arrival airport
+  * departure date and time
+  * arrival date and time
+  * associated airline
+  * flight status
+* If the official specification defines a format for the flight number, enforce it. If it does not, identify this as unclear instead of inventing a rule.
+* Set the initial flight status according to the established status definitions. If the initial status is not defined, identify it.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can create flights, and only for their own airline.
+* Reject requests from guests, registered users, administrators, and any other role with the appropriate status code, unless the official specification says otherwise.
+* Set the flight's airline from the authenticated moderator's Moderator Assignment on the backend. Never trust an airline ID supplied by the client.
+* Enforce authorization on the backend.
+
+Airport validation requirements:
+
+* Accept departure and arrival airports only as iata_code values, validated against the canonical airport records seeded from Airports.csv. Reuse the FLT-02 validator if it exists.
+* Reject unknown departure or arrival airport codes.
+* Reject a flight whose departure and arrival airports are identical.
+* Do not accept free-text airport, city, or country values as substitutes for identifiers.
+* Do not duplicate airport reference data, such as names, cities, countries, or time zones, inside flight records beyond the airport identifiers.
+
+Date and time requirements:
+
+* Accept the departure date-time in the local time of the departure airport and the arrival date-time in the local time of the arrival airport. Use a local date-time format without a UTC offset, for example 2026-12-01T14:30.
+* Convert each date-time to UTC using the IANA time_zone of its airport from the reference record, and store the UTC values.
+* Handle daylight-saving transitions correctly. If a submitted local time does not exist or is ambiguous in that time zone, identify how the specification wants it handled, or report it as unclear.
+* Reject the flight if its arrival is not later than its departure when compared in UTC. Never compare local-time strings directly.
+* Reject a flight whose departure time is in the past.
+
+Duplicate flight validation requirements:
+
+* Reject a flight whose flight number already exists for the same airline on the same departure date.
+* Define the departure date as the local date at the departure airport, unless the official specification says otherwise, and state this assumption.
+* Perform duplicate validation on the backend, and back it with a database-level guarantee (for example, a unique compound index) so that concurrent requests cannot create duplicates.
+* Return a clear validation error when a duplicate is detected (for example, 409 Conflict, or the project's established convention).
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Validate all required fields and return field-level validation errors following the project's conventions.
+* Prevent invalid flight records from being saved.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for unauthorized roles, and 409 for duplicates).
+* Document the endpoint and DTOs with Swagger, including the local date-time format, the auth requirements, and the error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * an airline moderator successfully creating a flight for their own airline
+  * the stored airline coming from the moderator's assignment, not from the request
+  * unauthenticated and unauthorized requests being rejected
+  * unknown departure or arrival airports being rejected
+  * identical departure and arrival airports being rejected
+  * correct local-to-UTC conversion for airports in different time zones, including one with daylight saving time
+  * arrival not later than departure in UTC being rejected, including a case where the local strings alone would compare incorrectly
+  * a past departure being rejected
+  * a duplicate flight number for the same airline on the same departure date being rejected
+  * the same flight number being allowed for a different airline or a different date
+  * missing or invalid fields being rejected with no record saved
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-03-flight-creation.
+* Use Conventional Commit messages that reference FLT-03, for example: feat(flights): implement flight creation (FLT-03).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-03 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-03), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An authorized airline moderator can create a flight for their airline.
+* Unauthorized users cannot create flights.
+* Departure and arrival airports must exist in the predefined airport list.
+* Identical departure and arrival airports are rejected.
+* Departure and arrival times are entered in the appropriate airport-local times.
+* Date-times are stored in UTC.
+* Arrival must be later than departure when compared in UTC.
+* Flights departing in the past are rejected.
+* Duplicate flight numbers for the same airline and departure date are rejected.
+* Invalid submissions do not create flight records.
+* Automated tests cover successful creation and validation failures.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: the flight number is the airline code followed by 1-4 digits (per the workbook); reject local times that are skipped or repeated by daylight saving; block flight creation for deactivated airlines with 403.
+- "add luxon but do all the nessary checks to make sure everything is working correctly"
+
+How the output was used:
+Used to:
+- Confirm on develop that FLT-01, the ACC-13 moderator assignment (User.assignedProviderId), FLT-02/GEN-12 airport reference data, and the shared airport validator were merged. Confirm that no flight schema, status enum, or date/time library existed, and that the documented flight statuses (FLT-30, database-conventions.md) start at Scheduled.
+- Add Luxon 3.7.2 and an airport-time helper that converts airport-local yyyy-MM-ddTHH:mm times to UTC with the seeded IANA zone. It explicitly checks all candidate offsets to reject times skipped or repeated by daylight saving, which Luxon would otherwise shift or guess, and rejects T24:00 roll-overs. DST transition dates were verified against the runtime's time-zone data.
+- Add the FlightStatus enum, the Flight schema (UTC instants, IATA codes only, departureLocalDate, and a unique index on airline + flight number + local departure date), and POST /api/flights restricted to airline moderators. The airline comes from the persisted assignment, and unassigned, orphaned, or deactivated airlines get 403. Validation covers the airline-code prefix, seeded and distinct airports, UTC chronology, future departure, field-level 400 errors reported together, and 409 for duplicates. Swagger documents all of this.
+- Add tests: time-helper unit tests (zones, DST gaps and overlaps, formats), service tests against MongoDB seeded with the official CSVs (including a concurrent-duplicate race), and e2e tests through the real guards. Smoke-test the running app end to end with ACC-13 moderator creation, the forced password change, and ACC-15 deactivation.
+- Update the API contract and add the flight-creation integration guide. Verify lint, unit tests, e2e tests, and build; the only type-check error is pre-existing on develop.
+================================================
+
