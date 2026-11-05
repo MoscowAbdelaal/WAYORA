@@ -93,6 +93,24 @@ The FLT-01 airline profile endpoints use multipart form data. Text fields are `n
 
 There is no airline deletion endpoint.
 
+**`POST /api/flights` (FLT-03)** is restricted to airline moderators. Every other role gets `403`, and a request without a session gets `401`. The JSON body is:
+
+```json
+{ "flightNumber": "MS985", "departureAirport": "CAI", "arrivalAirport": "LHR",
+  "departureTime": "2030-12-01T14:30", "arrivalTime": "2030-12-01T18:45" }
+```
+
+- **Airline:** always the moderator's persisted `assignedProviderId` (set by ACC-13). An `airlineId` in the body is rejected as an unknown field. A moderator with no assigned airline, an assigned airline that no longer exists, or a deactivated airline (ACC-15) gets `403`.
+- **Flight number:** the moderator's own two-character airline code followed by 1–4 digits. It is normalized to uppercase.
+- **Airports:** seeded `iata_code` values only, validated with `AirportReferenceService`. Unknown or identical airports return a field-level `400`. Flights store only the codes.
+- **Times:** `departureTime` and `arrivalTime` are the local times of their own airports, in the format `YYYY-MM-DDTHH:mm` with no offset.
+  - Each is converted to UTC with the airport's IANA `time_zone` and stored in UTC.
+  - Local times that a daylight-saving change skips or repeats are rejected rather than guessed.
+  - The departure must be in the future, and the arrival must be later than the departure when compared in UTC.
+- **Duplicates:** a flight number may be used once per airline per departure date. That date is the departure airport's local date, enforced by a unique index on `{ airlineId, flightNumber, departureLocalDate }`. A duplicate returns `409`.
+- **Errors:** all field problems are reported together as `{ message, error: [{ field, messages }] }`, and nothing is saved.
+- **Status and response:** new flights have status `Scheduled`. The `201` response contains the UTC `departureTime`/`arrivalTime` and the airport-local `departureLocalTime`/`arrivalLocalTime`.
+
 `GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
 
 ---
