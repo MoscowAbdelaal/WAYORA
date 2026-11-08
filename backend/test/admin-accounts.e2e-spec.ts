@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
 import { AdminAccountsController } from '../src/modules/admin/admin-accounts.controller';
 import { AdminAccountsService } from '../src/modules/admin/admin-accounts.service';
 import { ListAccountsQueryDto } from '../src/modules/admin/dto/list-accounts-query.dto';
@@ -64,6 +65,7 @@ describe('Admin account listing (e2e)', () => {
       transform: true,
       forbidNonWhitelisted: true,
       transformOptions: { enableImplicitConversion: true },
+      exceptionFactory: validationExceptionFactory,
     }));
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();

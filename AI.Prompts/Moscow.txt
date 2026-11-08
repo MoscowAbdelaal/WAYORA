@@ -1085,6 +1085,55 @@ Used to:
 Date: 2026-11-08
 Student: Moscow
 Tool: Codex
+Related Requirement: GEN-02
+Prompt:
+## Overview
+Standardize backend validation errors so frontend forms can associate each error with the relevant field.
+
+## Functional Requirements
+- Return structured validation errors for invalid request fields.
+- Identify the field associated with each validation error.
+- Provide a clear, user-readable error message for each invalid field.
+- Support multiple validation errors in one response.
+- Apply consistent response formatting across backend modules.
+- Ensure backend validation remains authoritative regardless of frontend validation.
+- Avoid returning stack traces, secrets or internal implementation details.
+
+## Acceptance Criteria
+- Invalid request fields produce structured errors.
+- Each field-level error identifies the corresponding field.
+- Requests with multiple invalid fields return the relevant errors together where practical.
+- Validation response formats are consistent across modules.
+- Unexpected server errors do not expose internal stack traces.
+- Existing validation rules remain enforced.
+- API documentation describes the validation-error structure.
+
+## Dependencies
+- #47 — Backend Validation, Business Rules and Password Hashing
+
+## Implementation Notes
+- Use a shared validation-error format and centralized exception handling where practical.
+- Preserve appropriate HTTP status codes.
+- Coordinate the response contract with the frontend team.
+- This issue covers the backend validation contract; displaying field-level messages in every form remains a frontend responsibility.
+
+## Definition of Done
+- A consistent validation-error response is implemented.
+- Representative endpoints across modules are tested.
+- API documentation includes examples of validation failures.
+
+How the output was used:
+Used to:
+- Add a shared `validationExceptionFactory` that flattens class-validator failures into `{ field, messages }` records, including nested dotted paths.
+- Wire the formatter into the production global ValidationPipe while preserving existing validation rules and status codes.
+- Verify multi-field validation through authentication and admin endpoint tests, and ensure unexpected errors remain generic.
+- Document the response contract in backend conventions and API contracts.
+
+================================================
+
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
 Related Requirement: GEN-07
 Prompt:
 ## Overview
