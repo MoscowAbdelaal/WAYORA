@@ -988,5 +988,50 @@ Used to:
 - Add service and HTTP tests, API contract updates, and provider integration guidance.
 - Verify the build and lint, 233 backend unit tests, and 82 backend e2e tests.
 - Document that listing/booking enforcement, booking-party notifications, and the GEN-07 audit-log read endpoint remain pending because those modules are absent from develop.
+
+================================================
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-10
+Prompt:
+## Overview
+Implement the backend support and authentication flow needed when a guest attempts an action that requires registration or login.
+
+## Functional Requirements
+- Identify restricted actions that require authentication, including booking, reviewing, and posting.
+- Preserve the intended destination or action when redirecting an unauthenticated user to login.
+- After successful authentication, allow the user to resume the original action.
+- Reject unauthenticated attempts to execute protected backend operations.
+- Do not allow client-provided return destinations to create open redirects.
+
+## Acceptance Criteria
+- A guest attempting a restricted action is directed to login.
+- The intended action or destination is preserved through authentication.
+- Successful login returns the user to the intended action.
+- Failed login does not execute the restricted action.
+- Protected API endpoints independently enforce authentication.
+
+## Dependencies
+- Requirement: ACC-04
+- GitHub issue dependency: #4
+
+## Implementation Notes
+- Use the existing authentication/session architecture.
+- Validate return destinations against allowed application routes.
+- Keep authorization enforcement on the backend.
+
+## Definition of Done
+- Implementation is merged into develop.
+- Automated tests cover successful login, failed login, and invalid return destinations.
+- API behavior is documented. ( issue #44 in my github projects of wayora )
+
+How the output was used:
+Used to:
+- Add an optional validated `returnTo` field to the existing login flow and echo it only after successful authentication.
+- Reject external, protocol-relative, API, control-character, and unknown application routes to prevent open redirects.
+- Preserve independent backend authentication guards for protected operations and document the frontend handoff contract.
+- Add utility, service, and HTTP-level tests for successful login, failed login, invalid destinations, and protected access behavior.
+================================================
 ================================================
 ================================================

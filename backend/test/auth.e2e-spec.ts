@@ -1,4 +1,4 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Reflector } from '@nestjs/core';
 import request from 'supertest';
@@ -104,6 +104,46 @@ describe('Authentication endpoints (e2e)', () => {
         expect.stringContaining('SameSite=Strict'),
       ]),
     );
+  });
+
+  it('echoes a validated return route after successful login', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'Travel2026', returnTo: '/posts/new?draft=1' })
+      .expect(200);
+
+    expect(response.body).toEqual({ ...user, returnTo: '/posts/new?draft=1' });
+    expect(sessions.login).toHaveBeenCalledWith({
+      email: user.email,
+      password: 'Travel2026',
+      returnTo: '/posts/new?draft=1',
+    });
+  });
+
+  it('rejects external return destinations before calling the authentication service', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'Travel2026', returnTo: 'https://evil.example/phish' })
+      .expect(400);
+
+    expect(response.body.message).toEqual(expect.arrayContaining([
+      expect.stringContaining('returnTo'),
+    ]));
+    expect(sessions.login).not.toHaveBeenCalled();
+  });
+
+  it('does not execute a protected action when login fails', async () => {
+    sessions.login.mockRejectedValueOnce(new UnauthorizedException('Invalid email or password'));
+    await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'WrongPass1', returnTo: '/flight-bookings/hold' })
+      .expect(401);
+
+    expect(sessions.login).toHaveBeenCalledWith({
+      email: user.email,
+      password: 'WrongPass1',
+      returnTo: '/flight-bookings/hold',
+    });
   });
 
   it('requires an access cookie on /auth/me and returns the permitted profile', async () => {
