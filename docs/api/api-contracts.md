@@ -140,9 +140,31 @@ There is no airline deletion endpoint.
   - `404` means the flight is missing.
   - `409` means the category already exists on the flight, or the flight is not `Scheduled`.
 
-The other two FLT-04 rows are left to the requirements that carry their rules:
-- `PATCH /api/flights/:id/cabins/:cabinId` is implemented with **FLT-05**, which defines the seat-count limits from bookings and holds, and the rule that price changes don't affect existing bookings.
+The other two FLT-04 rows are implemented with the requirements that carry their rules:
+- `PATCH /api/flights/:id/cabins/:cabinId` is implemented with **FLT-05** (below).
 - `PUT /api/airlines/:id/baggage-policy` is implemented with **FLT-08**, which covers the extra-bag price and maximum. The free baggage allowance is already stored per cabin.
+
+**`PATCH /api/flights/:id` (FLT-05)** edits the schedule of a `Scheduled` flight. It is restricted to the moderator of the flight's airline.
+- **Body:** `{ "departureTime"?: "2030-12-01T15:00", "arrivalTime"?: "2030-12-01T19:15" }`, in each airport's local time and the FLT-03 format (`YYYY-MM-DDTHH:mm`, no offset). Times are converted with the stored airports' IANA time zones and stored in UTC.
+- **Not editable:** `flightNumber`, `airlineId`, `status`, `departureAirport`, and `arrivalAirport` are rejected as unknown fields (`400`). Airports never change through this API, so the rule "no airport change once a flight has a booking" always holds.
+- **Validation:**
+  - When only one time is sent, it is checked against the stored other time.
+  - The departure must be in the future, and the arrival must be later than the departure in UTC.
+  - Daylight-saving gaps and repeated times are rejected.
+  - A new local departure date must not repeat the airline's flight number on that date (`409`).
+- **Responses:**
+  - `200` returns `{ flight, notifications: { sent, failed, skippedReason? } }`.
+  - `400` covers invalid fields; `401` means no session.
+  - `403` covers any other role, another airline's flight, a moderator without an airline, or a deactivated airline.
+  - `404` means the flight is missing.
+  - `409` covers a flight that is not `Scheduled`, a duplicate flight number, or a concurrent schedule change.
+- **Notifications:** only after a successful save that actually changes a time, each Confirmed booking's owner receives one GEN-01 `flight_schedule_change` notification (`eventId` = flight ID, `bookingId`). It shows the old and new times in each airport's local time. Rejected or unchanged edits send nothing.
+
+**`PATCH /api/flights/:id/cabins/:cabinId` (FLT-04, FLT-05)** edits a cabin on a `Scheduled` flight. It is restricted to the moderator of the flight's airline.
+- **Body:** `{ "totalSeats"?: 120, "price"?: 47500 }`, using the same rules as FLT-04: whole numbers greater than 0, prices in minor units of the platform currency, and JSON numbers only. `type`, the baggage fields, and `currency` are rejected (`400`).
+- **Seat limit:** `totalSeats` can never drop below `bookedSeats + heldSeats`. Expired holds are released first, and the check and the save are one atomic update, so a concurrent hold can't slip in between. A violation returns `409`; the exact limit is allowed.
+- **Price changes** apply to new bookings only. Bookings keep the price stored on them (FLT-22/23 must snapshot it).
+- **Responses:** `200` returns `{ flightId, cabin: { …, bookedSeats, heldSeats } }`. `404` means the flight or cabin is missing. The `401`/`403`/`409` cases match the schedule endpoint. Cabin edits never send notifications.
 
 `GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
 

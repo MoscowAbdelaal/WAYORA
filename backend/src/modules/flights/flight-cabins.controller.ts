@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Param, Patch, Post, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -6,6 +6,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiServiceUnavailableResponse,
@@ -16,14 +17,48 @@ import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { Authorize } from '../authorization/authorize.decorator';
 import { CabinType } from './cabin-type';
-import { FlightCabinsResponseDto } from './dto/cabin-response.dto';
+import { FlightCabinsResponseDto, UpdatedCabinResponseDto } from './dto/cabin-response.dto';
 import { ConfigureCabinsDto } from './dto/configure-cabins.dto';
+import { UpdateCabinDto } from './dto/update-cabin.dto';
 import { FlightCabinsService } from './flight-cabins.service';
 
 @ApiTags('Flights')
 @Controller('flights/:id/cabins')
 export class FlightCabinsController {
   constructor(private readonly cabins: FlightCabinsService) {}
+
+  @Patch(':cabinId')
+  @Authorize(UserRole.AirlineModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: "Edit a cabin's seat count and/or price on your airline's Scheduled flight (FLT-05, airline moderators only)",
+    description:
+      'Editable fields: totalSeats (whole number > 0) and price (whole number > 0, minor units of the platform currency, ' +
+      'PAY-04). The seat count can never go below the seats already booked plus currently held; expired holds do not ' +
+      'count. The check and the save are a single atomic update. Price changes apply to new bookings only and never ' +
+      'change existing bookings. Category and baggage allowance are not editable.',
+  })
+  @ApiParam({ name: 'id', description: 'Flight ID.' })
+  @ApiParam({ name: 'cabinId', description: 'Cabin ID returned when the cabin was configured.' })
+  @ApiOkResponse({ type: UpdatedCabinResponseDto, description: 'Updated cabin with its booked and held seat counts.' })
+  @ApiBadRequestResponse({ description: 'No field provided, an invalid value, or a non-editable field.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({
+    description: "Not an airline moderator, another airline's flight, no assigned airline, or a deactivated airline.",
+  })
+  @ApiNotFoundResponse({ description: 'Flight or cabin not found.' })
+  @ApiConflictResponse({
+    description: 'The flight is not Scheduled, or the new seat count is below the seats already booked plus held.',
+  })
+  @ApiServiceUnavailableResponse({ description: 'The database is not configured.' })
+  updateCabin(
+    @Param('id') flightId: string,
+    @Param('cabinId') cabinId: string,
+    @Body() input: UpdateCabinDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<UpdatedCabinResponseDto> {
+    return this.cabins.updateCabin(request.authUser, flightId, cabinId, input);
+  }
 
   @Post()
   @Authorize(UserRole.AirlineModerator)

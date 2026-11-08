@@ -18,7 +18,7 @@ import { CabinType } from '../cabin-type';
  * Keeps the raw JSON value so the global implicit conversion cannot turn "100" or true into numbers;
  * numeric cabin fields must be real JSON numbers.
  */
-const KeepRawValue = () => Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]);
+export const KeepRawValue = () => Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]);
 
 export class CabinConfigurationDto {
   @ApiProperty({ enum: CabinType, example: CabinType.Economy, description: 'One of the four fixed cabin categories.' })

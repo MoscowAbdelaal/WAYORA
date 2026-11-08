@@ -19,6 +19,7 @@ import { AuthSessionService, AuthenticatedUser } from '../src/modules/auth/auth-
 import { User, UserRole, UserSchema } from '../src/modules/auth/schemas/user.schema';
 import { RoleGuard } from '../src/modules/authorization/role.guard';
 import { AirportReferenceService } from '../src/modules/flights/airport-reference.service';
+import { FlightEditingService } from '../src/modules/flights/flight-editing.service';
 import { FlightsController } from '../src/modules/flights/flights.controller';
 import { FlightsService } from '../src/modules/flights/flights.service';
 import { Flight, FlightSchema } from '../src/modules/flights/schemas/flight.schema';
@@ -79,6 +80,8 @@ describe('POST /api/flights (e2e, FLT-03)', () => {
       providers: [
         FlightsService,
         AirportReferenceService,
+        // FlightsController also serves FLT-05 edits; those are covered by flight-editing.e2e-spec.ts.
+        { provide: FlightEditingService, useValue: {} },
         AccessTokenGuard,
         RoleGuard,
         Reflector,

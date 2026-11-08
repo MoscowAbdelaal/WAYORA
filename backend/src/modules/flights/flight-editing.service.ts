@@ -1,0 +1,219 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { Airport } from '../../common/reference/airport.schema';
+import type { AuthenticatedUser } from '../auth/auth-session.service';
+import { NotificationCategory, NotificationType } from '../notifications/notification.constants';
+import { NotificationService } from '../notifications/notification.service';
+import { AirportReferenceService } from './airport-reference.service';
+import { utcToLocalTime } from './airport-time';
+import { FlightScheduleUpdateResponseDto, ScheduleNotificationSummaryDto } from './dto/flight-schedule-update-response.dto';
+import { UpdateFlightDto } from './dto/update-flight.dto';
+import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from './flight-booking-integration';
+import type { FlightBookingNotificationSource } from './flight-booking-integration';
+import { FlightStatus, assertFlightEditable } from './flight-status';
+import {
+  FieldError,
+  FlightsService,
+  convertLocalTime,
+  duplicateFlight,
+  isDuplicateKeyError,
+  toFlightResponse,
+  validationFailed,
+} from './flights.service';
+import { Flight, FlightDocument } from './schemas/flight.schema';
+
+/** Schedule editing for an airline moderator's own Scheduled flights (FLT-05). */
+@Injectable()
+export class FlightEditingService {
+  private readonly logger = new Logger(FlightEditingService.name);
+
+  constructor(
+    private readonly flightsService: FlightsService,
+    private readonly airports: AirportReferenceService,
+    @Optional() private readonly notifications?: NotificationService,
+    @Optional() @Inject(FLIGHT_BOOKING_NOTIFICATION_SOURCE)
+    private readonly bookings?: FlightBookingNotificationSource,
+    @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
+  ) {}
+
+  /**
+   * Updates departure and/or arrival times entered in airport-local time. The full schedule is
+   * revalidated, the save is conditional on the times not having changed meanwhile, and owners of
+   * Confirmed bookings are notified only after a successful save that actually changed a time.
+   */
+  async updateSchedule(
+    actor: AuthenticatedUser,
+    flightId: string,
+    input: UpdateFlightDto,
+  ): Promise<FlightScheduleUpdateResponseDto> {
+    const flights = this.requireFlights();
+    if (input.departureTime === undefined && input.arrivalTime === undefined) {
+      throw validationFailed([{ field: 'body', messages: ['Provide departureTime and/or arrivalTime'] }]);
+    }
+    const airline = await this.flightsService.resolveOwnAirline(actor.id, 'edit flights');
+    const flight = await this.findFlight(flightId);
+    if (!flight.airlineId.equals(airline._id)) {
+      throw new ForbiddenException("You can only edit your own airline's flights");
+    }
+    assertFlightEditable(flight.status);
+    const { departureAirport, arrivalAirport } = await this.storedAirports(flight);
+
+    const errors: FieldError[] = [];
+    const departure = input.departureTime === undefined
+      ? { utc: flight.departureTime, localDate: flight.departureLocalDate }
+      : convertLocalTime('departureTime', input.departureTime, departureAirport, errors);
+    const arrival = input.arrivalTime === undefined
+      ? { utc: flight.arrivalTime }
+      : convertLocalTime('arrivalTime', input.arrivalTime, arrivalAirport, errors);
+    if (departure && departure.utc.getTime() <= Date.now()) {
+      errors.push({ field: 'departureTime', messages: ['departureTime must be in the future'] });
+    }
+    if (departure && arrival && arrival.utc.getTime() <= departure.utc.getTime()) {
+      errors.push({ field: 'arrivalTime', messages: ['arrivalTime must be later than departureTime (compared in UTC)'] });
+    }
+    if (errors.length > 0 || !departure || !arrival) throw validationFailed(errors);
+
+    const zones = { departure: departureAirport.time_zone, arrival: arrivalAirport.time_zone };
+    const unchanged = departure.utc.getTime() === flight.departureTime.getTime()
+      && arrival.utc.getTime() === flight.arrivalTime.getTime();
+    if (unchanged) {
+      return {
+        flight: toFlightResponse(flight, zones.departure, zones.arrival),
+        notifications: { sent: 0, failed: 0, skippedReason: 'Schedule unchanged' },
+      };
+    }
+
+    if (departure.localDate !== flight.departureLocalDate && await flights.exists({
+      _id: { $ne: flight._id },
+      airlineId: flight.airlineId,
+      flightNumber: flight.flightNumber,
+      departureLocalDate: departure.localDate,
+    })) {
+      throw duplicateFlight(departure.localDate);
+    }
+
+    let updated: FlightDocument | null;
+    try {
+      updated = await flights.findOneAndUpdate(
+        {
+          _id: flight._id,
+          airlineId: airline._id,
+          status: FlightStatus.Scheduled,
+          departureTime: flight.departureTime,
+          arrivalTime: flight.arrivalTime,
+        },
+        { $set: { departureTime: departure.utc, arrivalTime: arrival.utc, departureLocalDate: departure.localDate } },
+        { returnDocument: 'after', runValidators: true },
+      );
+    } catch (error) {
+      if (isDuplicateKeyError(error)) throw duplicateFlight(departure.localDate);
+      throw error;
+    }
+    if (!updated) {
+      const current = await this.findFlight(flightId);
+      assertFlightEditable(current.status);
+      throw new ConflictException('The flight schedule changed while it was being edited; reload and try again');
+    }
+
+    const notifications = await this.notifyScheduleChange(flight, updated, zones);
+    return { flight: toFlightResponse(updated, zones.departure, zones.arrival), notifications };
+  }
+
+  /** Sends one GEN-01 notification per Confirmed booking, after the change has been saved. */
+  private async notifyScheduleChange(
+    before: FlightDocument,
+    after: FlightDocument,
+    zones: { departure: string; arrival: string },
+  ): Promise<ScheduleNotificationSummaryDto> {
+    const flightId = after._id.toString();
+    if (!this.bookings) {
+      this.logger.warn(
+        `Flight ${flightId} schedule changed but no ${FLIGHT_BOOKING_NOTIFICATION_SOURCE} is registered; ` +
+        'no Confirmed bookings can be notified',
+      );
+      return { sent: 0, failed: 0, skippedReason: 'No flight booking integration registered' };
+    }
+    if (!this.notifications) {
+      this.logger.error(`Flight ${flightId} schedule changed but notifications are not configured`);
+      return { sent: 0, failed: 0, skippedReason: 'Notifications are not configured' };
+    }
+
+    let bookings: Awaited<ReturnType<FlightBookingNotificationSource['listConfirmedBookings']>>;
+    try {
+      bookings = await this.bookings.listConfirmedBookings(flightId);
+    } catch (error) {
+      this.logger.error(`Could not list Confirmed bookings for flight ${flightId}: ${String(error)}`);
+      return { sent: 0, failed: 0, skippedReason: 'Confirmed bookings could not be listed' };
+    }
+
+    const uniqueBookings = [...new Map(bookings.map((booking) => [booking.bookingId, booking])).values()];
+    const message = scheduleChangeMessage(before, after, zones);
+    const results = await Promise.allSettled(uniqueBookings.map((booking) =>
+      this.notifications!.createNotification(booking.userId, {
+        type: NotificationType.FlightScheduleChange,
+        category: NotificationCategory.Flight,
+        title: `Flight ${after.flightNumber} schedule changed`,
+        message,
+        eventId: flightId,
+        bookingId: booking.bookingId,
+      })));
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed > 0) this.logger.error(`${failed} schedule-change notification(s) failed for flight ${flightId}`);
+    return { sent: results.length - failed, failed };
+  }
+
+  private async storedAirports(flight: FlightDocument): Promise<{ departureAirport: Airport; arrivalAirport: Airport }> {
+    try {
+      return await this.airports.requireAirports({
+        departureAirport: flight.departureAirport,
+        arrivalAirport: flight.arrivalAirport,
+      });
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw new ServiceUnavailableException("The flight's airports are missing from the airport reference data");
+      }
+      throw error;
+    }
+  }
+
+  private async findFlight(flightId: string): Promise<FlightDocument> {
+    if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
+    const flight = await this.requireFlights().findById(flightId);
+    if (!flight) throw new NotFoundException('Flight not found');
+    return flight;
+  }
+
+  private requireFlights(): Model<Flight> {
+    if (!this.flights) {
+      throw new ServiceUnavailableException('Flight editing is unavailable because the database is not configured');
+    }
+    return this.flights;
+  }
+}
+
+
+function scheduleChangeMessage(
+  before: FlightDocument,
+  after: FlightDocument,
+  zones: { departure: string; arrival: string },
+): string {
+  const local = (date: Date, zone: string) => utcToLocalTime(date, zone).replace('T', ' ');
+  return (
+    `The schedule of flight ${after.flightNumber} (${after.departureAirport} to ${after.arrivalAirport}) has changed. ` +
+    `Departure from ${after.departureAirport}: ${local(before.departureTime, zones.departure)} -> ` +
+    `${local(after.departureTime, zones.departure)} (${after.departureAirport} local time). ` +
+    `Arrival at ${after.arrivalAirport}: ${local(before.arrivalTime, zones.arrival)} -> ` +
+    `${local(after.arrivalTime, zones.arrival)} (${after.arrivalAirport} local time).`
+  );
+}

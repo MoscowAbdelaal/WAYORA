@@ -21,6 +21,22 @@ export class CabinResponseDto {
   maxBaggageWeightKg!: number;
 }
 
+export class CabinInventoryResponseDto extends CabinResponseDto {
+  @ApiProperty({ example: 12, description: 'Seats in Confirmed bookings.' })
+  bookedSeats!: number;
+
+  @ApiProperty({ example: 3, description: 'Seats in unexpired payment holds.' })
+  heldSeats!: number;
+}
+
+export class UpdatedCabinResponseDto {
+  @ApiProperty({ example: '6712f8a64ed426807929a789' })
+  flightId!: string;
+
+  @ApiProperty({ type: CabinInventoryResponseDto })
+  cabin!: CabinInventoryResponseDto;
+}
+
 export class FlightCabinsResponseDto {
   @ApiProperty({ example: '6712f8a64ed426807929a789' })
   flightId!: string;

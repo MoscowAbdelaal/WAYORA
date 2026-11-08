@@ -1,0 +1,277 @@
+import { INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { getModelToken } from '@nestjs/mongoose';
+import { Test } from '@nestjs/testing';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose, { Connection, Model, Types } from 'mongoose';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { Airport, AirportSchema } from '../src/common/reference/airport.schema';
+import { Attraction, AttractionSchema } from '../src/common/reference/attraction.schema';
+import { City, CitySchema } from '../src/common/reference/city.schema';
+import { Country, CountrySchema } from '../src/common/reference/country.schema';
+import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
+import { loadReferenceDatasets, seedReferenceData } from '../src/database/seeds/reference-data.seeder';
+import { Airline, AirlineSchema } from '../src/modules/airlines/schemas/airline.schema';
+import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
+import { AuthSessionService, AuthenticatedUser } from '../src/modules/auth/auth-session.service';
+import { User, UserRole, UserSchema } from '../src/modules/auth/schemas/user.schema';
+import { RoleGuard } from '../src/modules/authorization/role.guard';
+import { NotificationService } from '../src/modules/notifications/notification.service';
+import { Notification, NotificationSchema } from '../src/modules/notifications/schemas/notification.schema';
+import { AirportReferenceService } from '../src/modules/flights/airport-reference.service';
+import { CabinType } from '../src/modules/flights/cabin-type';
+import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from '../src/modules/flights/flight-booking-integration';
+import { FlightCabinsController } from '../src/modules/flights/flight-cabins.controller';
+import { FlightCabinsService } from '../src/modules/flights/flight-cabins.service';
+import { FlightEditingService } from '../src/modules/flights/flight-editing.service';
+import { FlightStatus } from '../src/modules/flights/flight-status';
+import { FlightsController } from '../src/modules/flights/flights.controller';
+import { FlightsService } from '../src/modules/flights/flights.service';
+import { Flight, FlightSchema } from '../src/modules/flights/schemas/flight.schema';
+
+jest.setTimeout(120_000);
+
+describe('Flight editing endpoints (e2e, FLT-05)', () => {
+  let mongo: MongoMemoryServer;
+  let connection: Connection;
+  let models: Record<string, Model<any>>;
+  let flights: Model<Flight>;
+  let notifications: Model<Notification>;
+  let app: INestApplication<App>;
+  let sessions: Map<string, AuthenticatedUser>;
+  let confirmed: { bookingId: string; userId: string }[];
+  let ms: Types.ObjectId;
+  let msModerator: string;
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create();
+    connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-flight-editing-e2e' }).asPromise();
+    models = {
+      [Airport.name]: connection.model(Airport.name, AirportSchema),
+      [City.name]: connection.model(City.name, CitySchema),
+      [Country.name]: connection.model(Country.name, CountrySchema),
+      [Attraction.name]: connection.model(Attraction.name, AttractionSchema),
+      [Flight.name]: connection.model(Flight.name, FlightSchema),
+      [Airline.name]: connection.model(Airline.name, AirlineSchema),
+      [User.name]: connection.model(User.name, UserSchema),
+      [Notification.name]: connection.model(Notification.name, NotificationSchema),
+    };
+    flights = models[Flight.name] as Model<Flight>;
+    notifications = models[Notification.name] as Model<Notification>;
+    await seedReferenceData(
+      { airports: models[Airport.name], cities: models[City.name], countries: models[Country.name], attractions: models[Attraction.name] },
+      await loadReferenceDatasets(),
+    );
+  });
+
+  beforeEach(async () => {
+    await Promise.all([flights.deleteMany({}), models[User.name].deleteMany({}), models[Airline.name].deleteMany({}), notifications.deleteMany({})]);
+    await flights.createIndexes();
+    sessions = new Map();
+    confirmed = [];
+    const fixture = await Test.createTestingModule({
+      controllers: [FlightsController, FlightCabinsController],
+      providers: [
+        FlightsService,
+        FlightCabinsService,
+        FlightEditingService,
+        AirportReferenceService,
+        NotificationService,
+        AccessTokenGuard,
+        RoleGuard,
+        Reflector,
+        ...Object.entries(models).map(([name, model]) => ({ provide: getModelToken(name), useValue: model })),
+        { provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE, useValue: { listConfirmedBookings: async () => confirmed } },
+        {
+          provide: AuthSessionService,
+          useValue: {
+            authenticateAccessToken: jest.fn(async (token: string) => {
+              const user = sessions.get(token);
+              if (!user) throw new UnauthorizedException('Invalid or expired session');
+              return user;
+            }),
+          },
+        },
+      ],
+    }).compile();
+
+    app = fixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+      transformOptions: { enableImplicitConversion: true },
+      exceptionFactory: validationExceptionFactory,
+    }));
+    app.useGlobalFilters(new HttpExceptionFilter());
+    await app.init();
+
+    ms = (await models[Airline.name].create({ name: 'EgyptAir', code: 'MS', logo: { assetId: 'a', url: 'http://x/y.png' } }))._id;
+    msModerator = await login(UserRole.AirlineModerator, ms);
+  });
+
+  afterEach(async () => app.close());
+
+  afterAll(async () => {
+    await connection?.close();
+    await mongo?.stop();
+  });
+
+  async function login(role: UserRole, assignedProviderId?: Types.ObjectId): Promise<string> {
+    const user = await models[User.name].create({
+      name: role, email: `${new Types.ObjectId()}@example.com`, passwordHash: 'hash', role,
+      termsAndPrivacyConsent: true, assignedProviderId: assignedProviderId ?? null,
+    });
+    const token = `token-${user.id}`;
+    sessions.set(token, { id: user.id, name: user.name, email: user.email, role, mustChangePassword: false });
+    return `access_token=${token}`;
+  }
+
+  async function flight(overrides: Record<string, unknown> = {}) {
+    return flights.create({
+      flightNumber: 'MS985', airlineId: ms, departureAirport: 'CAI', arrivalAirport: 'LHR',
+      departureTime: new Date('2030-12-01T12:30:00Z'), arrivalTime: new Date('2030-12-01T18:45:00Z'),
+      departureLocalDate: '2030-12-01', status: FlightStatus.Scheduled,
+      cabins: [{ type: CabinType.Economy, totalSeats: 100, price: 45050, freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 0, heldSeats: 0 }],
+      ...overrides,
+    });
+  }
+
+  const patchFlight = (id: string, body: object, cookie?: string) => {
+    const req = request(app.getHttpServer()).patch(`/api/flights/${id}`);
+    if (cookie) req.set('Cookie', cookie);
+    return req.send(body);
+  };
+  const patchCabin = (id: string, cabinId: string, body: object, cookie?: string) => {
+    const req = request(app.getHttpServer()).patch(`/api/flights/${id}/cabins/${cabinId}`);
+    if (cookie) req.set('Cookie', cookie);
+    return req.send(body);
+  };
+
+  describe('PATCH /api/flights/:id', () => {
+    it('updates times, stores UTC, and notifies Confirmed booking owners', async () => {
+      const created = await flight();
+      confirmed = [{ bookingId: 'booking-1', userId: 'user-1' }];
+      const response = await patchFlight(created.id, { departureTime: '2030-12-01T15:00', arrivalTime: '2030-12-01T19:15' }, msModerator).expect(200);
+
+      expect(response.body).toEqual({
+        flight: {
+          id: created.id, flightNumber: 'MS985', airlineId: ms.toString(), departureAirport: 'CAI', arrivalAirport: 'LHR',
+          departureTime: '2030-12-01T13:00:00.000Z', arrivalTime: '2030-12-01T19:15:00.000Z',
+          departureLocalTime: '2030-12-01T15:00', arrivalLocalTime: '2030-12-01T19:15', status: 'Scheduled',
+        },
+        notifications: { sent: 1, failed: 0 },
+      });
+      expect(await notifications.find().lean()).toEqual([expect.objectContaining({ userId: 'user-1', bookingId: 'booking-1', type: 'flight_schedule_change' })]);
+    });
+
+    it('rejects unauthenticated requests and other roles', async () => {
+      const created = await flight();
+      await patchFlight(created.id, { departureTime: '2030-12-01T15:00' }).expect(401);
+      for (const role of [UserRole.RegisteredUser, UserRole.Administrator, UserRole.HotelModerator]) {
+        await patchFlight(created.id, { departureTime: '2030-12-01T15:00' }, await login(role, ms)).expect(403);
+      }
+      expect((await flights.findById(created.id).lean())!.departureTime).toEqual(new Date('2030-12-01T12:30:00Z'));
+    });
+
+    it("rejects a moderator of another airline with 403", async () => {
+      const created = await flight();
+      const ek = (await models[Airline.name].create({ name: 'Emirates', code: 'EK', logo: { assetId: 'a', url: 'http://x/y.png' } }))._id;
+      await patchFlight(created.id, { departureTime: '2030-12-01T15:00' }, await login(UserRole.AirlineModerator, ek)).expect(403);
+    });
+
+    it.each([
+      ['flightNumber', { flightNumber: 'MS986' }],
+      ['airlineId', { airlineId: new Types.ObjectId().toString() }],
+      ['status', { status: 'Cancelled' }],
+      ['departureAirport', { departureAirport: 'DXB' }],
+      ['arrivalAirport', { arrivalAirport: 'DXB' }],
+    ])('rejects the non-editable field %s with a field-level 400 and keeps the flight unchanged', async (field, body) => {
+      const created = await flight();
+      const response = await patchFlight(created.id, { ...body, departureTime: '2030-12-01T15:00' }, msModerator).expect(400);
+      expect(response.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field })]));
+      expect(await flights.findById(created.id).lean()).toMatchObject({ departureAirport: 'CAI', arrivalAirport: 'LHR', flightNumber: 'MS985', departureTime: new Date('2030-12-01T12:30:00Z') });
+    });
+
+    it.each([
+      ['empty body', {}, 'body'],
+      ['offset in time', { departureTime: '2030-12-01T15:00+02:00' }, 'departureTime'],
+      ['past departure', { departureTime: '2020-12-01T15:00' }, 'departureTime'],
+      ['arrival before departure', { arrivalTime: '2030-12-01T12:00' }, 'arrivalTime'],
+    ])('rejects %s with a field-level 400 and sends no notification', async (_case, body, field) => {
+      const created = await flight();
+      confirmed = [{ bookingId: 'b1', userId: 'u1' }];
+      const response = await patchFlight(created.id, body, msModerator).expect(400);
+      expect(response.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field })]));
+      expect(await notifications.countDocuments()).toBe(0);
+    });
+
+    it('returns 404 for a missing flight and 409 for a non-Scheduled flight', async () => {
+      await patchFlight(new Types.ObjectId().toString(), { departureTime: '2030-12-01T15:00' }, msModerator).expect(404);
+      await patchFlight('not-an-id', { departureTime: '2030-12-01T15:00' }, msModerator).expect(404);
+      const departed = await flight({ status: FlightStatus.Departed });
+      const response = await patchFlight(departed.id, { departureTime: '2030-12-01T15:00' }, msModerator).expect(409);
+      expect(response.body.message).toBe('Only Scheduled flights can be edited; this flight is Departed');
+    });
+
+    it('rejects moving onto a local date that already has the same flight number with 409', async () => {
+      await flight({ departureTime: new Date('2030-12-02T12:30:00Z'), arrivalTime: new Date('2030-12-02T18:45:00Z'), departureLocalDate: '2030-12-02' });
+      const created = await flight();
+      const response = await patchFlight(created.id, { departureTime: '2030-12-02T10:00', arrivalTime: '2030-12-02T15:00' }, msModerator).expect(409);
+      expect(response.body.message).toEqual(['Your airline already has this flight number departing on 2030-12-02 (departure airport local date)']);
+    });
+  });
+
+  describe('PATCH /api/flights/:id/cabins/:cabinId', () => {
+    it('updates price and seat count and returns inventory counters', async () => {
+      const created = await flight();
+      const cabinId = created.cabins[0]._id.toString();
+      const response = await patchCabin(created.id, cabinId, { price: 47500, totalSeats: 120 }, msModerator).expect(200);
+      expect(response.body).toEqual({
+        flightId: created.id,
+        cabin: { id: cabinId, type: 'Economy', totalSeats: 120, price: 47500, freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 0, heldSeats: 0 },
+      });
+      expect(await notifications.countDocuments()).toBe(0);
+    });
+
+    it('rejects a reduction below booked plus held with 409 and accepts the exact limit', async () => {
+      const created = await flight();
+      const cabinId = created.cabins[0]._id.toString();
+      await flights.updateOne({ _id: created.id }, { $set: { 'cabins.0.bookedSeats': 20, 'cabins.0.heldSeats': 5 } });
+      const response = await patchCabin(created.id, cabinId, { totalSeats: 24 }, msModerator).expect(409);
+      expect(response.body.message).toEqual(['totalSeats cannot be lower than the 25 seats already booked or held (20 booked, 5 held)']);
+      await patchCabin(created.id, cabinId, { totalSeats: 25 }, msModerator).expect(200);
+    });
+
+    it.each([
+      ['zero seats', { totalSeats: 0 }, 'totalSeats'],
+      ['fractional seats', { totalSeats: 1.5 }, 'totalSeats'],
+      ['seats as a string', { totalSeats: '120' }, 'totalSeats'],
+      ['zero price', { price: 0 }, 'price'],
+      ['negative price', { price: -5 }, 'price'],
+      ['non-editable category', { type: 'Business' }, 'type'],
+      ['non-editable baggage allowance', { freeBaggageAllowance: 2 }, 'freeBaggageAllowance'],
+      ['client currency', { price: 100, currency: 'USD' }, 'currency'],
+      ['empty body', {}, 'body'],
+    ])('rejects %s with a field-level 400', async (_case, body, field) => {
+      const created = await flight();
+      const response = await patchCabin(created.id, created.cabins[0]._id.toString(), body, msModerator).expect(400);
+      expect(response.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field })]));
+      expect((await flights.findById(created.id).lean())!.cabins[0]).toMatchObject({ totalSeats: 100, price: 45050 });
+    });
+
+    it('returns 401, 403, 404, and 409 as appropriate', async () => {
+      const created = await flight();
+      const cabinId = created.cabins[0]._id.toString();
+      await patchCabin(created.id, cabinId, { price: 1 }).expect(401);
+      await patchCabin(created.id, cabinId, { price: 1 }, await login(UserRole.Administrator)).expect(403);
+      await patchCabin(new Types.ObjectId().toString(), cabinId, { price: 1 }, msModerator).expect(404);
+      await patchCabin(created.id, new Types.ObjectId().toString(), { price: 1 }, msModerator).expect(404);
+      const cancelled = await flight({ flightNumber: 'MS7', status: FlightStatus.Cancelled });
+      await patchCabin(cancelled.id, cancelled.cabins[0]._id.toString(), { price: 1 }, msModerator).expect(409);
+    });
+  });
+});
