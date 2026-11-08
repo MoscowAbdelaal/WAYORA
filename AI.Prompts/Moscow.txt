@@ -23,6 +23,7 @@
 # ================================================
 
 ================================================
+
 Date: 2026-10-16
 Student: Moscow
 Tool: Antigravity (Gemini 3.8 Flash)
@@ -1032,6 +1033,52 @@ Used to:
 - Reject external, protocol-relative, API, control-character, and unknown application routes to prevent open redirects.
 - Preserve independent backend authentication guards for protected operations and document the frontend handoff contract.
 - Add utility, service, and HTTP-level tests for successful login, failed login, invalid destinations, and protected access behavior.
+
+================================================
+
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-18
+Prompt:
+## Overview
+Ensure that an administrator account is created during project setup through a controlled seeding process.
+
+## Functional Requirements
+- Create the initial admin account through database seeding.
+- Do not provide an admin self-registration flow.
+- Store the admin password only as a secure salted hash.
+- Make the seeding process safe to run repeatedly without creating duplicate admin accounts.
+- Keep credentials and secrets out of source control.
+
+## Acceptance Criteria
+- A fresh environment can create the initial admin account through the seed process.
+- Re-running the seed does not create duplicate administrator accounts.
+- The seeded account can authenticate through the existing login flow.
+- No public endpoint allows a guest to register as an admin.
+- The seeded password is not stored in plaintext.
+
+## Dependencies
+- Requirement: ACC-04
+- GitHub issue dependency: #4
+
+## Implementation Notes
+- Use the project's existing database and configuration conventions.
+- Read initial credentials from environment configuration or another approved setup mechanism.
+- Document how the initial admin is configured locally.
+
+## Definition of Done
+- The seed process works in a fresh development environment.
+- Automated tests verify idempotency and password hashing.
+- Setup documentation is updated.
+
+How the output was used:
+Used to:
+- Add an idempotent setup administrator seeder using `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `ADMIN_NAME` environment values.
+- Hash the initial password with the existing salted `scrypt` helper and preserve existing administrator records on reruns.
+- Reject conflicting non-administrator accounts and keep admin self-registration unavailable.
+- Add seeder tests for creation, hashing, idempotency, conflicts, and missing configuration.
+- Update the environment example, local setup guide, and API contract documentation.
 ================================================
 ================================================
 ================================================

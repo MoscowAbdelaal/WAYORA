@@ -37,6 +37,8 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 
 `POST /api/auth/login` accepts an optional `returnTo` application route for ACC-10. The backend accepts only an allow-listed, relative browser route (for example `/flight-bookings/hold`, `/posts/new`, or `/reviews/hotel-1`); external URLs, protocol-relative URLs, `/api` routes, control characters, and unknown application routes return a field-level `400`. On successful authentication, the response echoes the normalized `returnTo` value so the frontend can navigate there. Failed authentication never echoes or executes the destination. Protected APIs still enforce their own access-token guards and do not rely on the return route for authorization.
 
+The administrator account is created only by the setup seed (`npm run seed`) using the uncommitted `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `ADMIN_NAME` environment values (ACC-18). The public registration endpoint never accepts an administrator role. The seed is idempotent by normalized email, stores a salted `scrypt` password hash, and rejects an email that already belongs to a non-administrator account.
+
 ---
 
 The account status endpoints accept no request body and return `{ id, status }`. They support registered users and hotel/airline moderators. Only `Active` accounts can be suspended and only `Suspended` accounts can be reactivated; administrators and deactivated accounts cannot be changed through these routes. Suspensions create an in-app account notification and an append-only administrative audit record. Existing sessions are rejected by the authentication service while an account is suspended, and existing bookings/content are not changed.
