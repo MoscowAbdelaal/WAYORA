@@ -53,8 +53,16 @@ Edit `backend/.env` with your editor:
 > [!CAUTION]
 > Never commit `backend/.env` or share your Atlas connection string publicly.
 
+Configure the setup administrator in the same uncommitted `backend/.env` file:
+```dotenv
+ADMIN_NAME=WAYORA Administrator
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=choose-a-secure-password-with-8-plus-characters-and-a-letter-and-digit
+```
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` are required by `npm run seed`; `ADMIN_NAME` defaults to `WAYORA Administrator`. The seed creates an active administrator, stores only a salted `scrypt` hash, and safely leaves an existing administrator unchanged when rerun. If the configured email already belongs to a non-administrator, the seed stops instead of changing that account's role.
+
 ### Step C: Seed Reference Data
-Load the official Countries, Cities, Airports, and Attractions reference datasets (GEN-12, FLT-02):
+Create the initial administrator and load the official Countries, Cities, Airports, and Attractions reference datasets (ACC-18, GEN-12, FLT-02):
 ```bash
 npm run seed
 ```
