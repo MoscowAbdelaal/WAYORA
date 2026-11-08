@@ -1,38 +1,59 @@
-import { DynamicModule, Module } from '@nestjs/common';
+import { DynamicModule, Module, ModuleMetadata, Provider } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Airport, AirportSchema } from '../../common/reference/airport.schema';
 import { City, CitySchema } from '../../common/reference/city.schema';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
+import { NotificationModule } from '../notifications/notification.module';
 import { AirportReferenceService } from './airport-reference.service';
 import { AirportsController } from './airports.controller';
 import { FlightCabinsController } from './flight-cabins.controller';
 import { FlightCabinsService } from './flight-cabins.service';
+import { FlightEditingService } from './flight-editing.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
 @Module({})
 export class FlightsModule {
-  static forRoot(): DynamicModule {
+  /**
+   * The booking module registers its FLT-05 integrations here (FLIGHT_SEAT_HOLD_RELEASER and
+   * FLIGHT_BOOKING_NOTIFICATION_SOURCE); see docs/architecture/flight-editing-integration.md.
+   */
+  static forRoot(options: FlightsModuleOptions = {}): DynamicModule {
     return {
       module: FlightsModule,
-      imports: process.env.MONGODB_URI
-        ? [
-            MongooseModule.forFeature([
-              { name: Airport.name, schema: AirportSchema },
-              { name: City.name, schema: CitySchema },
-              { name: Country.name, schema: CountrySchema },
-              { name: Flight.name, schema: FlightSchema },
-              { name: Airline.name, schema: AirlineSchema },
-              { name: User.name, schema: UserSchema },
-            ]),
-          ]
-        : [],
+      imports: [
+        NotificationModule.forRoot(),
+        ...(process.env.MONGODB_URI
+          ? [
+              MongooseModule.forFeature([
+                { name: Airport.name, schema: AirportSchema },
+                { name: City.name, schema: CitySchema },
+                { name: Country.name, schema: CountrySchema },
+                { name: Flight.name, schema: FlightSchema },
+                { name: Airline.name, schema: AirlineSchema },
+                { name: User.name, schema: UserSchema },
+              ]),
+            ]
+          : []),
+        ...(options.imports ?? []),
+      ],
       controllers: [AirportsController, FlightsController, FlightCabinsController],
-      providers: [AirportReferenceService, FlightsService, FlightCabinsService],
+      providers: [
+        AirportReferenceService,
+        FlightsService,
+        FlightCabinsService,
+        FlightEditingService,
+        ...(options.providers ?? []),
+      ],
       exports: [AirportReferenceService, FlightsService, FlightCabinsService],
     };
   }
+}
+
+export interface FlightsModuleOptions {
+  imports?: ModuleMetadata['imports'];
+  providers?: Provider[];
 }

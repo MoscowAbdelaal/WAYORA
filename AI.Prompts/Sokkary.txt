@@ -558,3 +558,176 @@ Used to:
 - Update the API contract (with PATCH and PUT deferred to FLT-05 and FLT-08) and add the cabin integration guide. Verify lint, unit tests, e2e tests, and build; the only type-check error is pre-existing on develop.
 ================================================
 
+================================================
+Date: 2026-11-08
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-05 (issue #18)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight editing according to FLT-05 of the official WAYORA requirements workbook. An airline moderator can edit the departure and arrival times, cabin prices, and cabin seat counts of their own airline's Scheduled flights, subject to the booking restrictions below.
+
+The project description maps these endpoints to FLT-05:
+
+* PATCH /api/flights/:id (FLT-05)
+* PATCH /api/flights/:id/cabins/:cabinId (FLT-04, FLT-05)
+
+Out of scope for this issue:
+
+* flight cancellation (FLT-06)
+* creating new cabins (FLT-04)
+* booking, holds, and payment logic (FLT-22 and later)
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-05 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * FLT-03: flight creation, the flight model, flight statuses, and the local-to-UTC conversion logic
+   * FLT-04: cabin configuration and the PATCH /api/flights/:id/cabins/:cabinId endpoint, if it already exists
+   * FLT-01: the Moderator Assignment that links an airline moderator to exactly one airline
+   * FLT-02 (GitHub issue #15) and GEN-12 (GitHub issue #39): the seeded airport reference data and validator
+   * GEN-01: the shared in-app notification functionality
+   * NEW-02: the official prerequisite; find its GitHub issue or implementation and report what you find
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Check whether the flight booking and seat hold models exist yet. Determine how to get, per cabin, the number of seats booked and the number of seats currently held (non-expired holds only), and how to find passengers with Confirmed bookings. If these models do not exist yet, report this and propose a clean interface, for example a service method that the booking module will implement, instead of inventing booking data.
+5. Check how bookings store the agreed price, so you can confirm that price changes will not affect existing bookings.
+6. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Clarify the airport rule. The editable fields listed in this issue do not include airports, but the airport restrictions imply that airports may be changed while a flight has no bookings. Report whether the official specification allows airport changes on flights without bookings, and do not implement airport editing until this is confirmed.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Editable flight information:
+
+* Allow an authorized airline moderator to edit:
+  * departure date and time
+  * arrival date and time
+  * cabin prices
+  * cabin seat counts
+* Only flights with Scheduled status may be edited. Reject edits to flights in any other status with a clear error.
+* Reject attempts to change fields that are not editable, such as the airline, flight number, or flight status, unless the official specification allows it. Report anything unclear.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can edit flights, and only flights that belong to their own airline.
+* Determine ownership on the backend by comparing the flight's airline with the airline in the moderator's Moderator Assignment. Never trust a client-supplied airline ID.
+* Reject requests from guests, registered users, administrators, and moderators of other airlines with the appropriate status code, unless the official specification says otherwise.
+* Return 404 if the flight or cabin does not exist.
+
+Airport requirements:
+
+* Departure and arrival airports cannot be changed once the flight has any booking. Reject such changes and keep the existing airport references.
+* Define "any booking" according to the official specification. If it does not say which booking states count, identify this as unclear.
+* If airport changes are confirmed as allowed for flights without bookings, accept only iata_code values validated against the canonical seeded airport records, and reject identical departure and arrival airports, reusing the FLT-02 and FLT-03 validation.
+
+Date and time requirements:
+
+* Accept edited departure and arrival times in the local time of the respective airports, using the same input format as FLT-03.
+* Convert them to UTC using each airport's IANA time_zone from the canonical airport record, reusing the FLT-03 conversion logic. Do not hardcode time zones or derive them from the country.
+* Store date-times in UTC.
+* After the edit, revalidate the full schedule:
+  * the arrival must be later than the departure in UTC
+  * the departure must not be in the past
+  * the flight number must not duplicate another flight of the same airline on the new departure date, using the same rule as FLT-03
+* When only one of the two times is edited, validate it against the existing value of the other.
+
+Seat count requirements:
+
+* A cabin's seat count cannot be reduced below the number of seats already booked plus the number of seats currently held.
+* Reject reductions that would violate this rule with a clear error.
+* Perform the check and the update atomically, for example with a conditional update or a transaction, so that a concurrent hold or booking cannot slip in between the check and the save.
+* Seat count increases are allowed. The new value must still be a whole number greater than zero.
+
+Price requirements:
+
+* Allow cabin prices to be updated. The new price must be greater than zero and use the single platform currency defined by PAY-04.
+* Price changes must not modify existing bookings or the prices stored on them.
+* New bookings must use the updated price through the normal booking workflow.
+
+Schedule notification requirements:
+
+* When the departure or arrival time actually changes, send an in-app notification to every passenger with a Confirmed booking on the flight, using the shared GEN-01 notification functionality.
+* Send notifications only after the change has been saved successfully. Do not send them for rejected edits or when the submitted times are unchanged.
+* Include the old and new times in the notification, shown in the local time of each airport, if this fits the GEN-01 conventions.
+* Report whether notifications should go to the booking owner, every passenger, or both, if the specification does not say.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing flight and cabin models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Return field-level validation errors following the project's conventions.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for another airline's flight or an unauthorized role, 404 for a missing flight or cabin, and 409 for a non-Scheduled flight, an airport change on a booked flight, a seat count below booked plus held seats, or a duplicate flight number).
+* Document both endpoints and their DTOs with Swagger, including which fields are editable, the local date-time format, the restrictions, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a moderator editing the times of their own Scheduled flight, with correct UTC storage
+  * a moderator editing cabin prices and increasing seat counts
+  * an edit to a non-Scheduled flight being rejected
+  * a moderator of another airline, other roles, and unauthenticated requests being rejected
+  * a missing flight or cabin returning 404
+  * an edited arrival that is not later than the departure, an edited departure in the past, and a duplicate flight number on the new date being rejected
+  * an airport change on a flight with a booking being rejected, with the original airports kept
+  * a seat count reduced below booked plus held seats being rejected
+  * a seat count reduced to exactly booked plus held seats being accepted
+  * expired holds not counting toward the limit
+  * a price change leaving existing bookings unchanged
+  * a time change notifying passengers with Confirmed bookings, and not passengers with other booking states
+  * no notifications being sent for rejected edits, unchanged times, or price-only and seat-only edits
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-05-flight-editing.
+* Use Conventional Commit messages that reference FLT-05, for example: feat(flights): implement flight editing (FLT-05).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-05 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-05), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Authorized airline moderators can edit their own Scheduled flights.
+* Non-Scheduled flights cannot be edited through this workflow.
+* Departure and arrival times can be updated.
+* Cabin prices can be updated.
+* Cabin seat counts can be updated within the allowed limits.
+* Airports cannot be changed once the flight has any booking.
+* Seat counts cannot be reduced below seats booked or held.
+* Price changes do not modify existing bookings.
+* Passengers with Confirmed bookings receive an in-app notification when flight times change.
+* Unauthorized edits are rejected.
+* Automated tests cover editing, booking restrictions, and notifications.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: airports are not editable (rejected with 400); booked/held seats stored as counters on the cabin, with the seat check as one atomic conditional update; when no booking integration is registered, allow time edits and log a warning; notify the booking owner (one notification per Confirmed booking).
+
+How the output was used:
+Used to:
+- Confirm that FLT-03, FLT-04 (without the cabin PATCH), the ACC-13 assignment, FLT-02/GEN-12, GEN-01 notifications (flight_schedule_change already defined), and GEN-02's field-error contract are on develop. Find that NEW-02 has no GitHub issue and that no booking or seat-hold models exist (FLT-19 to FLT-25 and GEN-11 are open).
+- Add bookedSeats/heldSeats counters to the embedded cabin (following database-conventions.md) and booking-integration contracts (FLIGHT_SEAT_HOLD_RELEASER, FLIGHT_BOOKING_NOTIFICATION_SOURCE) registered through FlightsModule.forRoot(), following the ACC-17 adapter pattern.
+- Add PATCH /api/flights/:id: airport-local times converted with the stored airports' IANA zones (reusing FLT-03 helpers); the schedule revalidated against the stored other time; future departure; UTC chronology; the FLT-03 duplicate rule on the new local date; non-editable fields rejected. The save is conditional on the times being unchanged, and GEN-01 notifications go to Confirmed booking owners only after a save that actually changed a time.
+- Add PATCH /api/flights/:id/cabins/:cabinId: seat count and price only, with expired holds released first. A single conditional update ($expr: new total >= booked + held) makes the check and the write atomic; the error reports booked and held counts.
+- Add tests: service tests against MongoDB seeded with the official CSVs, including a simulated concurrent hold, expired-hold release, the exact limit, a stand-in booking price staying unchanged, and notification cases. Add e2e tests through the real guards with the production ValidationPipe and GEN-02 factory. Smoke-test the running app end to end.
+- Update the API contract and cabin guide, and add the flight-editing integration guide. Verify lint, unit tests, e2e tests, and build. The only type-check error, and an intermittent Atlas-connection timeout in app.e2e, are pre-existing on develop.
+================================================
+

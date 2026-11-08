@@ -20,7 +20,7 @@ import { FlightResponseDto } from './dto/flight-response.dto';
 import { FlightStatus } from './flight-status';
 import { Flight, FlightDocument } from './schemas/flight.schema';
 
-interface FieldError {
+export interface FieldError {
   field: string;
   messages: string[];
 }
@@ -57,8 +57,8 @@ export class FlightsService {
     let departure: { utc: Date; localDate: string } | undefined;
     let arrival: { utc: Date } | undefined;
     if (resolved) {
-      departure = convert('departureTime', input.departureTime, resolved.departureAirport, errors);
-      arrival = convert('arrivalTime', input.arrivalTime, resolved.arrivalAirport, errors);
+      departure = convertLocalTime('departureTime', input.departureTime, resolved.departureAirport, errors);
+      arrival = convertLocalTime('arrivalTime', input.arrivalTime, resolved.arrivalAirport, errors);
     }
     if (departure && departure.utc.getTime() <= Date.now()) {
       errors.push({ field: 'departureTime', messages: ['departureTime must be in the future'] });
@@ -151,7 +151,7 @@ const LOCAL_TIME_MESSAGES: Record<LocalTimeError, (field: string, airport: Airpo
     `${field} occurs twice in ${airport.iata_code} local time (${airport.time_zone}) because of a daylight-saving change; choose an unambiguous time`,
 };
 
-function convert(field: string, local: string, airport: Airport, errors: FieldError[]) {
+export function convertLocalTime(field: string, local: string, airport: Airport, errors: FieldError[]) {
   const result = localTimeToUtc(local, airport.time_zone);
   if (result.ok) return result;
   if (result.error === 'invalid-zone') {
@@ -161,7 +161,7 @@ function convert(field: string, local: string, airport: Airport, errors: FieldEr
   return undefined;
 }
 
-function toFlightResponse(flight: FlightDocument, departureZone: string, arrivalZone: string): FlightResponseDto {
+export function toFlightResponse(flight: FlightDocument, departureZone: string, arrivalZone: string): FlightResponseDto {
   return {
     id: flight._id.toString(),
     flightNumber: flight.flightNumber,
@@ -176,15 +176,15 @@ function toFlightResponse(flight: FlightDocument, departureZone: string, arrival
   };
 }
 
-function validationFailed(errors: FieldError[]): BadRequestException {
+export function validationFailed(errors: FieldError[]): BadRequestException {
   return new BadRequestException({ message: errors.flatMap((error) => error.messages), errors });
 }
 
-function duplicateFlight(departureLocalDate: string): ConflictException {
+export function duplicateFlight(departureLocalDate: string): ConflictException {
   const message = `Your airline already has this flight number departing on ${departureLocalDate} (departure airport local date)`;
   return new ConflictException({ message: [message], errors: [{ field: 'flightNumber', messages: [message] }] });
 }
 
-function isDuplicateKeyError(error: unknown): boolean {
+export function isDuplicateKeyError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
 }
