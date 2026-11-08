@@ -19,6 +19,8 @@ export enum AdminAuditTargetType {
 /** Append-only record of administrator controls; no update or delete route is exposed. */
 @Schema({ collection: 'admin_audit_logs', timestamps: { createdAt: 'occurredAt', updatedAt: false }, versionKey: false })
 export class AdminAuditLog {
+  occurredAt!: Date;
+
   @Prop({ required: true, trim: true, index: true })
   actorId!: string;
 

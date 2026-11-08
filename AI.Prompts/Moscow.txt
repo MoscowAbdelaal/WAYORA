@@ -1079,6 +1079,59 @@ Used to:
 - Reject conflicting non-administrator accounts and keep admin self-registration unavailable.
 - Add seeder tests for creation, hashing, idempotency, conflicts, and missing configuration.
 - Update the environment example, local setup guide, and API contract documentation.
+
+================================================
+
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-07
+Prompt:
+## Overview
+Create an audit log for administrative actions, particularly account suspensions, reactivations and deletions.
+
+## Functional Requirements
+- Record administrative account suspension and reactivation actions.
+- Record administrative deletion actions covered by the requirements.
+- Record the administrator responsible for each action.
+- Record the affected account or resource.
+- Record the action type and timestamp.
+- Preserve audit records independently of the affected resource's current state.
+- Restrict audit-log access to authorized administrators.
+- Prevent ordinary users and moderators from modifying audit records.
+
+## Acceptance Criteria
+- Covered administrative actions create audit records.
+- Each record identifies the actor, action, affected resource and timestamp.
+- Failed operations do not create misleading success records.
+- Audit records remain available after the affected resource changes or is deleted.
+- Unauthorized users cannot retrieve or modify audit records.
+- Audit logging does not expose passwords, tokens or payment credentials.
+- Audit failures are handled according to a documented policy.
+
+## Dependencies
+- #11 — Account Suspension and Provider Management
+- #10 — Role Guards and Resource Ownership Checks
+- #47 — Backend Validation, Business Rules and Password Hashing
+
+## Implementation Notes
+- Use a dedicated audit-log schema or collection.
+- Integrate audit logging into the relevant administrative service operations.
+- Record successful changes only after the action succeeds.
+- Avoid logging secrets or unnecessary personal data.
+
+## Definition of Done
+- Audit records are persisted for the required actions.
+- Administrative access is enforced.
+- Logging behaviour is covered by automated tests.
+- Audit-record fields and retention expectations are documented.
+
+How the output was used:
+Used to:
+- Add an administrator-only, read-only paginated audit-log endpoint with action and target-type filters.
+- Keep audit records append-only and expose only actor, action, target, and timestamp fields.
+- Add service and HTTP tests for administrator access, unauthorized access, invalid filters, pagination, and safe fields.
+- Document fail-closed audit persistence, retention, and the current absence of an administrator deletion module.
 ================================================
 ================================================
 ================================================
