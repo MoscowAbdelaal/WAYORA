@@ -6,6 +6,7 @@ import {
   AdminAuditLog,
   AdminAuditTargetType,
 } from './schemas/admin-audit-log.schema';
+import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto';
 
 @Injectable()
 export class AdminAuditLogService {
@@ -17,5 +18,45 @@ export class AdminAuditLogService {
     }
     const record = await this.logs.create({ actorId, action, targetType, targetId });
     return { id: record._id.toString(), occurredAt: record.get('occurredAt') };
+  }
+
+  async list(query: ListAuditLogsQueryDto) {
+    if (!this.logs) {
+      throw new ServiceUnavailableException('Administrative audit logging is unavailable because the database is not configured');
+    }
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const filter: Record<string, unknown> = {};
+    if (query.action) filter.action = query.action;
+    if (query.targetType) filter.targetType = query.targetType;
+
+    const [records, total] = await Promise.all([
+      this.logs.find(filter)
+        .select('actorId action targetType targetId occurredAt')
+        .sort({ occurredAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      this.logs.countDocuments(filter),
+    ]);
+    const totalPages = Math.ceil(total / limit);
+    return {
+      auditLogs: records.map((record) => ({
+        id: record._id.toString(),
+        actorId: record.actorId,
+        action: record.action,
+        targetType: record.targetType,
+        targetId: record.targetId,
+        occurredAt: record.occurredAt,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1 && totalPages > 0,
+      },
+    };
   }
 }

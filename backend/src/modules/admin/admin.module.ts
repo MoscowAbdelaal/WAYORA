@@ -16,6 +16,7 @@ import { AdminProviderStatusController } from './admin-provider-status.controlle
 import { AdminProviderStatusService } from './admin-provider-status.service';
 import { AdminAuditLog, AdminAuditLogSchema } from './schemas/admin-audit-log.schema';
 import { AdminAuditLogService } from './admin-audit-log.service';
+import { AdminAuditLogController } from './admin-audit-log.controller';
 
 @Module({})
 export class AdminModule {
@@ -40,6 +41,7 @@ export class AdminModule {
         AdminModeratorsController,
         AdminPasswordResetController,
         AdminProviderStatusController,
+        AdminAuditLogController,
       ],
       providers: [
         AdminAccountsService,

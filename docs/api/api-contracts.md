@@ -45,6 +45,8 @@ The account status endpoints accept no request body and return `{ id, status }`.
 
 Provider status endpoints accept `type` (`airline` or `hotel`) and a provider ID, with no request body. They set the provider's persisted `status` to `Deactivated` or `Active`, notify assigned moderators on deactivation, and append an administrative audit record. A legacy provider with no `status` is treated as `Active`. See `docs/architecture/provider-status-integration.md` for the remaining search and booking integration requirement.
 
+`GET /api/admin/audit-logs` is an administrator-only, read-only endpoint for GEN-07. It accepts optional `action` and `targetType` filters and bounded `page`/`limit` pagination (maximum 100). Records expose only actor ID, action, target type, target ID, and occurrence time; audit records cannot be modified or deleted through the API. Audit writes occur after successful account/provider status changes and fail closed with `503` when persistence is unavailable. The current backend has no administrator resource-deletion module; future covered deletions must add an action and record it after success.
+
 ## 2. Platform Administration (Owner: Moscow)
 
 | Method | Endpoint | Requirement | Role | Description |

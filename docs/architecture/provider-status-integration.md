@@ -13,4 +13,4 @@ The current `develop` branch has no Hotels module, flight search, flight booking
 - Preserve existing `Confirmed` bookings on deactivation and reactivation.
 - Notify affected booking users when the booking modules can identify them. The current implementation can notify only moderators assigned through `User.assignedProviderId`.
 
-The current branch records administrator actions in `admin_audit_logs`, but the read-only `GET /api/admin/audit-logs` route from GEN-07 is not implemented on `develop` and remains a separate integration requirement.
+Administrator provider-status changes are recorded in `admin_audit_logs` and are available through the administrator-only, read-only `GET /api/admin/audit-logs` endpoint. See `docs/architecture/audit-logging.md` for the record fields, filters, retention, and fail-closed policy.
