@@ -12,7 +12,7 @@ This document maps the official endpoints specified in Section 8 of the Project 
 | Method | Endpoint | Requirement | Auth / Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/register` | ACC-01, ACC-03 | Guest | Registers a new traveler account with terms consent |
-| `POST` | `/api/auth/login` | ACC-04, ACC-05 | Guest | Authenticates a user, sets access/refresh cookies, and enforces 5-attempt lockout |
+| `POST` | `/api/auth/login` | ACC-04, ACC-05, ACC-10 | Guest | Authenticates a user, sets access/refresh cookies, enforces 5-attempt lockout, and safely returns an optional application route |
 | `POST` | `/api/auth/refresh` | ACC-06 | Refresh cookie | Rotates the refresh cookie and issues a new access cookie |
 | `POST` | `/api/auth/logout` | ACC-06 | Refresh cookie | Revokes the refresh token and clears authentication cookies |
 | `GET` | `/api/auth/me` | ACC-04, ACC-06, ACC-19 | Access cookie | Returns the authenticated profile and extends the 30-minute idle timeout |
@@ -34,6 +34,8 @@ The ACC-09 profile endpoints use the access-token cookie to identify the user; t
 `POST /api/admin/users/:id/reset-password` is restricted to administrators. It accepts `{ "temporaryPassword": "TempPass2026" }`, requires at least 8 characters with at least one letter and one digit, and supports registered users, hotel moderators, and airline moderators. Success returns a message only; the temporary credential is never included in the response. The target account is marked `mustChangePassword: true`. Login responses expose this boolean so clients can route the account holder to `PATCH /api/auth/change-password`; the usual protected endpoints return `403` until a valid new password is set. The change-password endpoint accepts both ordinary sessions and forced-change sessions, verifies the current password, enforces the same minimum password rules, clears the flag, revokes existing sessions, and requires login again.
 
 `POST /api/admin/moderators` is restricted to administrators. It accepts `name`, `email`, `role` (`Hotel Moderator` or `Airline Moderator`), `providerId`, and `temporaryPassword`. The role determines which provider `providerId` must identify; the request cannot assign both provider types. The server confirms the provider exists, stores its ID in the single role-interpreted `assignedProviderId` field, normalizes the email, rejects duplicate addresses, and hashes the temporary password with the shared salted scrypt hasher. The account is active and marked `mustChangePassword: true`. The success response contains safe account fields only; the temporary password and hash are never returned. The hotel lookup checks only the `_id` in the conventional `hotels` collection until the Hotels module provides its profile model.
+
+`POST /api/auth/login` accepts an optional `returnTo` application route for ACC-10. The backend accepts only an allow-listed, relative browser route (for example `/flight-bookings/hold`, `/posts/new`, or `/reviews/hotel-1`); external URLs, protocol-relative URLs, `/api` routes, control characters, and unknown application routes return a field-level `400`. On successful authentication, the response echoes the normalized `returnTo` value so the frontend can navigate there. Failed authentication never echoes or executes the destination. Protected APIs still enforce their own access-token guards and do not rely on the return route for authorization.
 
 ---
 

@@ -102,6 +102,33 @@ describe('AuthSessionService', () => {
     expect(result.user.email).toBe('amina@example.com');
   });
 
+  it('preserves a validated application route after successful login', async () => {
+    const result = await service.login({
+      ...validCredentials(),
+      returnTo: ' /flight-bookings/hold?flightId=flight-1 ',
+    });
+
+    expect(result.returnTo).toBe('/flight-bookings/hold?flightId=flight-1');
+  });
+
+  it('rejects an invalid return route before authenticating or creating a session', async () => {
+    await expect(service.login({
+      ...validCredentials(),
+      returnTo: 'https://evil.example/phish',
+    })).rejects.toMatchObject({ status: 400 });
+    expect(users.findOne).not.toHaveBeenCalled();
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('does not preserve or execute a return action after failed login', async () => {
+    await expect(service.login({
+      ...validCredentials(),
+      password: 'WrongPass1',
+      returnTo: '/posts/new',
+    })).rejects.toMatchObject({ message: 'Invalid email or password' });
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
   it('uses the same generic response for unknown email and wrong password', async () => {
     users.findOne.mockReturnValueOnce({ select: jest.fn().mockResolvedValue(null) });
     await expect(service.login(validCredentials())).rejects.toMatchObject({
