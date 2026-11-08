@@ -49,6 +49,21 @@ export class CreateItineraryDto {
 }
 ```
 
+ValidationPipe failures use the shared field-level contract through `validationExceptionFactory`:
+```json
+{
+  "statusCode": 400,
+  "timestamp": "2026-10-16T18:00:00.000Z",
+  "path": "/api/auth/register",
+  "message": ["email must be an email", "password must be longer than or equal to 8 characters"],
+  "error": [
+    { "field": "email", "messages": ["email must be an email"] },
+    { "field": "password", "messages": ["password must be longer than or equal to 8 characters"] }
+  ]
+}
+```
+The `error` array is reserved for field records; unexpected exceptions return a generic message and never include stack traces.
+
 ## 5. Security & Authorization
 - **Authentication**: JWT tokens issued as `httpOnly`, `Secure`, `SameSite=Strict` cookies. Never return tokens in response bodies.
 - **Roles**: Supported roles are `Guest`, `Registered User`, `Airline Moderator`, `Hotel Moderator`, `Administrator`.
