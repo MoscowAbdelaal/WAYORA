@@ -18,6 +18,10 @@ export class Cabin {
   @Prop({ required: true, min: 1, validate: Number.isInteger })
   price!: number;
 
+  /** Persisted with the amount so a later configuration change cannot reinterpret a stored price. */
+  @Prop({ type: String, required: true, uppercase: true, trim: true, match: /^[A-Z]{3}$/ })
+  currency!: string;
+
   /** Free checked baggage, as a number of bags (0 allowed). */
   @Prop({ required: true, min: 0, validate: Number.isInteger })
   freeBaggageAllowance!: number;

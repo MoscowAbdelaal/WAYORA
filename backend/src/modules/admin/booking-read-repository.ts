@@ -1,3 +1,5 @@
+import type { PlatformMoney } from '../../common/currency/platform-money';
+
 export const FLIGHT_BOOKING_READ_REPOSITORY = 'FLIGHT_BOOKING_READ_REPOSITORY';
 export const HOTEL_RESERVATION_READ_REPOSITORY = 'HOTEL_RESERVATION_READ_REPOSITORY';
 
@@ -18,7 +20,7 @@ export interface AdminBookingRecord {
   user: { id: string; name: string };
   provider: { id: string; name: string };
   dates: { startDate: Date; endDate: Date };
-  amount: { value: number; currency: string };
+  amount: PlatformMoney;
   /** Keep the source module's status unchanged; this layer defines no lifecycle values. */
   status: string;
 }

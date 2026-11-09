@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Logger, Not
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import { ProviderStatus } from '../../common/provider-status';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import { Airport, AirportSchema } from '../../common/reference/airport.schema';
 import { Attraction, AttractionSchema } from '../../common/reference/attraction.schema';
 import { City, CitySchema } from '../../common/reference/city.schema';
@@ -22,6 +23,8 @@ import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
 jest.setTimeout(120_000);
+
+const platformCurrency = { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService;
 
 describe('Flight editing (FLT-05)', () => {
   let mongo: MongoMemoryServer;
@@ -105,7 +108,7 @@ describe('Flight editing (FLT-05)', () => {
       departureLocalDate: '2030-12-01',
       status: FlightStatus.Scheduled,
       cabins: [{
-        type: CabinType.Economy, totalSeats: 100, price: 45050, freeBaggageAllowance: 1, maxBaggageWeightKg: 23,
+        type: CabinType.Economy, totalSeats: 100, price: 45050, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23,
         bookedSeats: 0, heldSeats: 0,
       }],
       ...overrides,
@@ -312,7 +315,8 @@ describe('Flight editing (FLT-05)', () => {
   });
 
   describe('PATCH /api/flights/:id/cabins/:cabinId', () => {
-    const cabinsService = (releaser?: FlightSeatHoldReleaser) => new FlightCabinsService(flightsService, flights, releaser);
+    const cabinsService = (releaser?: FlightSeatHoldReleaser) =>
+      new FlightCabinsService(flightsService, platformCurrency, flights, releaser);
 
     async function setInventory(flightId: string, bookedSeats: number, heldSeats: number) {
       await flights.updateOne({ _id: flightId }, { $set: { 'cabins.0.bookedSeats': bookedSeats, 'cabins.0.heldSeats': heldSeats } });
@@ -325,7 +329,7 @@ describe('Flight editing (FLT-05)', () => {
       expect(result).toEqual({
         flightId: created.id,
         cabin: {
-          id: cabinId, type: 'Economy', totalSeats: 120, price: 47500, freeBaggageAllowance: 1, maxBaggageWeightKg: 23,
+          id: cabinId, type: 'Economy', totalSeats: 120, price: 47500, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23,
           bookedSeats: 0, heldSeats: 0,
         },
       });

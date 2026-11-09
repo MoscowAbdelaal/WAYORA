@@ -12,6 +12,7 @@ import { FlightsModule } from './modules/flights/flights.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
+import { PlatformCurrencyModule } from './common/currency/platform-currency.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ItinerariesModule } from './itineraries/itineraries.module';
       envFilePath: ['.env.local', '.env', 'backend/.env'],
     }),
     DatabaseModule.forRoot(),
+    PlatformCurrencyModule.forRoot(),
     AuthModule.forRoot(),
     AuthorizationModule,
     AdminModule.forRoot(),

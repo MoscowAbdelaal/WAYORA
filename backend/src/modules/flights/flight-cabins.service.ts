@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import {
   CabinInventoryResponseDto,
@@ -34,6 +35,7 @@ type StoredCabin = Flight['cabins'][number];
 export class FlightCabinsService {
   constructor(
     private readonly flightsService: FlightsService,
+    private readonly platformCurrency: PlatformCurrencyService,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @Inject(FLIGHT_SEAT_HOLD_RELEASER) private readonly holdReleaser?: FlightSeatHoldReleaser,
   ) {}
@@ -50,6 +52,7 @@ export class FlightCabinsService {
     input: UpdateCabinDto,
   ): Promise<UpdatedCabinResponseDto> {
     const flights = this.requireFlights();
+    const currency = await this.platformCurrency.getCurrency();
     if (input.totalSeats === undefined && input.price === undefined) {
       throw validationFailed([{ field: 'body', messages: ['Provide totalSeats and/or price'] }]);
     }
@@ -62,6 +65,7 @@ export class FlightCabinsService {
     if (!Types.ObjectId.isValid(cabinId) || !flight.cabins.some((cabin) => cabin._id.equals(cabinId))) {
       throw new NotFoundException('Cabin not found');
     }
+    assertStoredCabinCurrency(flight.cabins.find((cabin) => cabin._id.equals(cabinId))!, currency);
     const cabinObjectId = new Types.ObjectId(cabinId);
 
     if (input.totalSeats !== undefined && this.holdReleaser) {
@@ -69,9 +73,12 @@ export class FlightCabinsService {
       await this.holdReleaser.releaseExpiredHolds(flightId);
     }
 
-    const set: Record<string, number> = {};
+    const set: Record<string, number | string> = {};
     if (input.totalSeats !== undefined) set['cabins.$[cabin].totalSeats'] = input.totalSeats;
-    if (input.price !== undefined) set['cabins.$[cabin].price'] = input.price;
+    if (input.price !== undefined) {
+      set['cabins.$[cabin].price'] = input.price;
+      set['cabins.$[cabin].currency'] = currency;
+    }
     const updated = await flights.findOneAndUpdate(
       {
         _id: flight._id,
@@ -103,12 +110,13 @@ export class FlightCabinsService {
     }
 
     const cabin = updated.cabins.find((entry) => entry._id.equals(cabinObjectId))!;
-    return { flightId: updated._id.toString(), cabin: toCabinInventoryResponse(cabin) };
+    return { flightId: updated._id.toString(), cabin: toCabinInventoryResponse(cabin, currency) };
   }
 
   /** Adds cabin categories to one of the moderator's own Scheduled flights. */
   async addCabins(actor: AuthenticatedUser, flightId: string, input: ConfigureCabinsDto): Promise<FlightCabinsResponseDto> {
     const flights = this.requireFlights();
+    const currency = await this.platformCurrency.getCurrency();
     const airline = await this.flightsService.resolveOwnAirline(actor.id, 'configure cabins');
     const flight = await this.findFlight(flightId);
     if (!flight.airlineId.equals(airline._id)) {
@@ -124,6 +132,7 @@ export class FlightCabinsService {
       type: cabin.type,
       totalSeats: cabin.totalSeats,
       price: cabin.price,
+      currency,
       freeBaggageAllowance: cabin.freeBaggageAllowance,
       maxBaggageWeightKg: cabin.maxBaggageWeightKg,
       bookedSeats: 0,
@@ -147,7 +156,7 @@ export class FlightCabinsService {
       assertCategoriesAvailable(current.cabins, types);
       throw new ConflictException('The flight changed while cabins were being configured; please retry');
     }
-    return toFlightCabinsResponse(updated._id, updated.cabins);
+    return toFlightCabinsResponse(updated._id, updated.cabins, currency);
   }
 
   /**
@@ -155,8 +164,9 @@ export class FlightCabinsService {
    * Returns the configured cabins of any flight; callers apply their own visibility rules.
    */
   async getFlightCabins(flightId: string): Promise<FlightCabinsResponseDto> {
+    const currency = await this.platformCurrency.getCurrency();
     const flight = await this.findFlight(flightId);
-    return toFlightCabinsResponse(flight._id, flight.cabins);
+    return toFlightCabinsResponse(flight._id, flight.cabins, currency);
   }
 
   private async findFlight(flightId: string) {
@@ -188,8 +198,8 @@ function assertCategoriesAvailable(existing: StoredCabin[], requested: string[])
   throw new ConflictException({ message: [message], errors: [{ field: 'cabins', messages: [message] }] });
 }
 
-function toFlightCabinsResponse(flightId: Types.ObjectId, cabins: StoredCabin[]): FlightCabinsResponseDto {
-  return { flightId: flightId.toString(), cabins: cabins.map(toCabinResponse) };
+function toFlightCabinsResponse(flightId: Types.ObjectId, cabins: StoredCabin[], currency: string): FlightCabinsResponseDto {
+  return { flightId: flightId.toString(), cabins: cabins.map((cabin) => toCabinResponse(cabin, currency)) };
 }
 
 /** True when the target cabin's new seat count covers its booked plus held seats (missing counters count as 0). */
@@ -215,17 +225,27 @@ function seatsCoverReservations(cabinId: Types.ObjectId, totalSeats: number) {
   };
 }
 
-function toCabinInventoryResponse(cabin: StoredCabin): CabinInventoryResponseDto {
-  return { ...toCabinResponse(cabin), bookedSeats: cabin.bookedSeats ?? 0, heldSeats: cabin.heldSeats ?? 0 };
+function toCabinInventoryResponse(cabin: StoredCabin, currency: string): CabinInventoryResponseDto {
+  return { ...toCabinResponse(cabin, currency), bookedSeats: cabin.bookedSeats ?? 0, heldSeats: cabin.heldSeats ?? 0 };
 }
 
-function toCabinResponse(cabin: StoredCabin): CabinResponseDto {
+function toCabinResponse(cabin: StoredCabin, currency: string): CabinResponseDto {
+  assertStoredCabinCurrency(cabin, currency);
   return {
     id: cabin._id.toString(),
     type: cabin.type,
     totalSeats: cabin.totalSeats,
     price: cabin.price,
+    currency,
     freeBaggageAllowance: cabin.freeBaggageAllowance,
     maxBaggageWeightKg: cabin.maxBaggageWeightKg,
   };
+}
+
+function assertStoredCabinCurrency(cabin: StoredCabin, configured: string): void {
+  if (cabin.currency !== configured) {
+    throw new ServiceUnavailableException(
+      `Stored cabin currency ${cabin.currency ?? '(missing)'} does not match configured platform currency ${configured}; migrate stored prices before serving them`,
+    );
+  }
 }
