@@ -58,19 +58,19 @@ describe('ResourceAccessPolicy', () => {
     )).toThrow(NotFoundException);
   });
 
-  it('allows registered users to access their own private itineraries only', () => {
+  it.each(Object.values(UserRole))('allows %s to access only their own private itineraries', (role) => {
     expect(() => policy.assertPrivateItineraryAccess(
-      actor('user-1', UserRole.RegisteredUser),
+      actor('user-1', role),
       'user-1',
     )).not.toThrow();
     expect(() => policy.assertPrivateItineraryAccess(
-      actor('user-1', UserRole.RegisteredUser),
+      actor('user-1', role),
       'user-2',
     )).toThrow(NotFoundException);
     expect(() => policy.assertPrivateItineraryAccess(
       actor('admin-1', UserRole.Administrator),
       'user-1',
-    )).toThrow(ForbiddenException);
+    )).toThrow(NotFoundException);
   });
 });
 

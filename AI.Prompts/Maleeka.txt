@@ -22,3 +22,38 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-09
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-01, ACC-11
+Prompt:
+My `POST /api/itineraries` endpoint returns 403 Forbidden.
+
+The login endpoint works, and I successfully logged in as `admin@wayora.com`, whose role is `Administrator`.
+
+Investigate the actual cause of the 403:
+
+- Inspect the itinerary controller and service.
+- Inspect AccessTokenGuard, role guards, decorators, and authorization policies.
+- Check whether the Administrator role is incorrectly blocked from creating itineraries.
+- Determine which roles should be allowed to create, edit, and delete their own itineraries based on the existing project requirements.
+
+Fix the issue securely without removing authorization or allowing users to modify other users' itineraries.
+
+Run the relevant tests and confirm the backend compiles. Do not just give me instructions; implement the fix in my workspace.
+
+Follow-up prompts:
+Create a pull request using the pull request template available to develop branch, after commiting the current branch
+
+also make sure to include changes in the maleeka.txt prompt file that matches the same structure as the ones in moscow.txt and sokkary.txt
+
+How the output was used:
+Used to:
+- Inspect the existing ITN-01 controller, DTOs, schema, service, authentication guards, role definitions, and ACC-11 ownership policy.
+- Identify exact-role restrictions that rejected Administrator accounts and update itinerary routes and private-itinerary policy so authenticated accounts can manage only their own itineraries, without an administrator ownership bypass.
+- Preserve server-assigned ownership, DTO validation, access-cookie authentication, and forced-password-change restrictions.
+- Add HTTP regression tests for every role, cross-owner denials, absent/invalid authentication, ownership injection, and forced-password-change restrictions, and update authorization integration guidance.
+- Verify 23 relevant unit tests, 15 HTTP tests, backend lint, and backend compilation.
+- Prepare the current ITN-01 implementation, optional DNS_SERVERS configuration and example, tests, documentation, and this prompt log for a Conventional Commit and a pull request targeting develop using its template.
+================================================

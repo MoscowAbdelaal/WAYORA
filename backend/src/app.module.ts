@@ -11,13 +11,14 @@ import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { NotificationModule } from './modules/notifications/notification.module';
+import { ItinerariesModule } from './itineraries/itineraries.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       load: [configuration],
-      envFilePath: ['.env.local', '.env'],
+      envFilePath: ['.env.local', '.env', 'backend/.env'],
     }),
     DatabaseModule.forRoot(),
     AuthModule.forRoot(),
@@ -27,6 +28,7 @@ import { NotificationModule } from './modules/notifications/notification.module'
     FlightsModule.forRoot(),
     AirlinesModule.forRoot(),
     NotificationModule.forRoot(),
+    ItinerariesModule.forRoot(),
   ],
   controllers: [AppController],
   providers: [AppService],
