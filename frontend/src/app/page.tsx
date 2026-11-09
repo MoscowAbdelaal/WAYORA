@@ -1,9 +1,9 @@
-import Link from 'next/link';
 import { Card } from '../components/ui/card';
 import { StatusBadge } from '../components/ui/status-badge';
 import { env } from '../lib/config/env';
 
 export default function Home() {
+  const apiOrigin = env.apiUrl.replace(/\/api\/?$/, '');
   const domains = [
     {
       title: 'Flights & Inventory',
@@ -54,24 +54,6 @@ export default function Home() {
               Software Project I · Winter 2026
             </span>
           </div>
-          <nav className="flex items-center gap-4 text-sm font-medium">
-            <a
-              href="http://localhost:4000/api/docs"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
-            >
-              Swagger Docs ↗
-            </a>
-            <a
-              href="http://localhost:4000/api/health"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
-            >
-              API Health ↗
-            </a>
-          </nav>
         </div>
       </header>
 
@@ -88,27 +70,29 @@ export default function Home() {
             WAYORA connects flight booking, hotel reservations, day-by-day itinerary planning, currency-converted budgeting, and travel stories into a unified system with strict role-based access control.
           </p>
 
-          {/* System Configuration Overview */}
+          {/* Primary next steps */}
           <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <div className="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Configured API Base URL</div>
+              <div className="text-xs text-zinc-500 uppercase tracking-wider font-semibold">API connection address</div>
               <div className="text-sm font-mono text-zinc-800 dark:text-zinc-200 mt-0.5">{env.apiUrl}</div>
             </div>
             <div className="flex gap-2">
               <a
-                href="http://localhost:4000/api/docs"
+                href={`${apiOrigin}/api/docs`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
               >
-                Open Swagger UI
+                Read API documentation ↗
               </a>
-              <Link
-                href="/api/health"
+              <a
+                href={`${apiOrigin}/api/health`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="px-4 py-2 text-sm font-medium rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
-                Local API Proxy
-              </Link>
+                Check API health ↗
+              </a>
             </div>
           </div>
         </section>
@@ -117,7 +101,7 @@ export default function Home() {
         <section>
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Module Domains & Ownership
+              Project modules
             </h2>
             <span className="text-xs text-zinc-500">8 Members · 66 Mandatory Requirements</span>
           </div>
@@ -127,7 +111,7 @@ export default function Home() {
               <Card key={domain.title} title={domain.title} subtitle={`Owner: ${domain.owner}`}>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">{domain.description}</p>
                 <div className="flex items-center justify-between pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                  <span className="text-xs text-zinc-500">Status</span>
+                  <span className="text-xs text-zinc-500">Current status</span>
                   <StatusBadge status={domain.status} />
                 </div>
               </Card>

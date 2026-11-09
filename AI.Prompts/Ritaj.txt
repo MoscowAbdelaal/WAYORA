@@ -22,3 +22,122 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+
+================================================
+Date: 2026-11-09
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-01
+Prompt:
+i have a software project and ive set up the enviroment, i think now i must start with the tasks themselves so i will send them to you , for now only 2 are open , so lets do them :
+
+# [BLG-01] Implement Blog Post Creation, Drafts and Publishing
+
+[#42](https://github.com/MoscowAbdelaal/WAYORA/issues/42)
+
+## Overview
+
+Implement the backend functionality that allows registered users to create blog posts and save them as drafts or publish them.
+
+This establishes the core post model for the later blog browsing, editing, commenting, and interaction requirements.
+
+## Functional Requirements
+
+- Allow authenticated users to create blog posts.
+- Require a title and body.
+- Support optional tags and images.
+- Support Draft and Published post states.
+- Save draft posts without making them publicly visible.
+- Make published posts available in the author's blog and eligible for search.
+- Associate each post with its author.
+- Enforce ownership when managing a post.
+- Validate required fields and supported post states.
+- Ensure unpublished drafts are not returned through public published-post queries.
+
+## Acceptance Criteria
+
+- An authenticated user can create a valid draft.
+- An authenticated user can create a published post.
+- Missing titles or bodies are rejected.
+- Each post is associated with its author.
+- Drafts are excluded from public published-post results.
+- Published posts can be retrieved by the appropriate published-post queries.
+- Unauthenticated users cannot create posts.
+- Automated tests cover creation, validation, publication state, and access restrictions.
+
+## Dependencies
+
+- Blocked By: [\[ACC-04, ACC-05, ACC-06\] Implement Authentication and Session Management #4](https://github.com/MoscowAbdelaal/WAYORA/issues/4)
+- Blocks: None
+
+## Implementation Notes
+
+- Use the existing authentication and authorization mechanisms.
+- Keep the post model extensible for tags, images, comments, likes, and reporting.
+- Coordinate image attachment with the shared media-upload service in [\[GEN-08\] Implement Shared Media Upload Service #37](https://github.com/MoscowAbdelaal/WAYORA/issues/37).
+- Do not implement bonus requirements.
+- Keep the scope limited to creating and publishing posts; separate editing, deleting, browsing, and interaction requirements remain separate tasks.
+- Document endpoints and request/response schemas in Swagger.
+
+## Definition of Done
+
+- Blog post creation is implemented.
+- Draft and Published states behave correctly.
+- Validation and access restrictions are enforced.
+- Automated tests pass.
+- Swagger documentation is updated.
+- Changes are committed on a feature branch and submitted through a pull request into develop.
+
+task 2:
+
+## Overview
+
+Ensure WAYORA provides an intuitive, easy-to-learn interface with clearly visible actions, understandable labels and efficient workflows.
+
+The interface should minimize unnecessary steps and reduce the effort required to complete common user tasks.
+
+## Functional Requirements
+
+1. Make primary actions clearly visible.
+2. Use understandable and consistent labels.
+3. Organize forms and workflows logically.
+4. Minimize unnecessary steps in common user journeys.
+5. Maintain consistent interaction patterns across modules.
+6. Ensure users can identify the next appropriate action in a workflow.
+7. Review the main user journeys for unnecessary complexity.
+
+## Acceptance Criteria
+
+- Primary actions are visually identifiable.
+- Labels clearly communicate the purpose of actions and fields.
+- Common workflows use consistent interaction patterns.
+- Unnecessary steps are removed where practical.
+- Users can identify how to proceed through the principal workflows.
+- Interface behavior is consistent across the integrated modules.
+- Usability issues identified during review are documented and addressed.
+
+## Dependencies
+
+- Frontend module pages and principal user workflows must be available for review.
+
+## Implementation Notes
+
+- Coordinate with each module owner.
+- Focus on the consistency and usability of the integrated application.
+- Avoid changing mandatory business rules solely to simplify a workflow.
+- Record usability issues and coordinate fixes with the responsible module owner.
+
+## Definition of Done
+
+- Principal user workflows have been reviewed.
+- Required usability improvements are implemented.
+- Labels and action patterns are consistent.
+- Relevant workflows are tested.
+- Changes pass linting, tests and build checks.
+- The implementation is submitted through the agreed Git workflow.
+
+Project folder provided: /Users/ritajmohamed/Desktop/Project 1 Files/WAYORA/
+
+How the output was used:
+Used the request and repository requirements to implement the BLG-01 backend module, tests and API documentation, and to review and improve the available frontend overview page. The usability review records findings and notes which workflows are not present in this checkout.
+================================================

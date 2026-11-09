@@ -1,0 +1,63 @@
+import { Transform } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BlogPostStatus } from '../schemas/blog-post.schema';
+
+export class CreateBlogPostDto {
+  @ApiProperty({
+    description: 'Post title',
+    maxLength: 160,
+    example: 'A week exploring Cairo',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  title!: string;
+
+  @ApiProperty({
+    description: 'Post body',
+    example: 'We started our trip at...',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  body!: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: 5,
+    example: ['cairo', 'travel'],
+  })
+  @IsOptional()
+  @Transform(({ value }) => parseJsonArray(value))
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  tags?: string[];
+
+  @ApiPropertyOptional({ enum: BlogPostStatus, default: BlogPostStatus.Draft })
+  @IsOptional()
+  @IsEnum(BlogPostStatus)
+  status?: BlogPostStatus;
+}
+
+function parseJsonArray(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
