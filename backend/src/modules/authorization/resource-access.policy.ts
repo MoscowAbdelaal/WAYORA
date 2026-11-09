@@ -61,9 +61,7 @@ export class ResourceAccessPolicy {
   }
 
   assertPrivateItineraryAccess(actor: AccessActor, itineraryOwnerId: string): void {
-    if (actor.role !== UserRole.RegisteredUser) {
-      throw new ForbiddenException('Private itineraries are reserved for registered users');
-    }
+    // All authenticated roles may manage their own itineraries; no role bypasses ownership.
     if (actor.id !== itineraryOwnerId) throw new NotFoundException('Itinerary not found');
   }
 }

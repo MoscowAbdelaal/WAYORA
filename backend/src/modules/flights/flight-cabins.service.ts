@@ -1,6 +1,7 @@
 import {
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
   Optional,
@@ -9,24 +10,101 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
-import { CabinResponseDto, FlightCabinsResponseDto } from './dto/cabin-response.dto';
+import {
+  CabinInventoryResponseDto,
+  CabinResponseDto,
+  FlightCabinsResponseDto,
+  UpdatedCabinResponseDto,
+} from './dto/cabin-response.dto';
 import { ConfigureCabinsDto } from './dto/configure-cabins.dto';
-import { FlightStatus } from './flight-status';
-import { FlightsService } from './flights.service';
+import { UpdateCabinDto } from './dto/update-cabin.dto';
+import { FLIGHT_SEAT_HOLD_RELEASER } from './flight-booking-integration';
+import type { FlightSeatHoldReleaser } from './flight-booking-integration';
+import { FlightStatus, assertFlightEditable } from './flight-status';
+import { FlightsService, validationFailed } from './flights.service';
 import { Flight } from './schemas/flight.schema';
 
 type StoredCabin = Flight['cabins'][number];
 
 /**
- * Per-flight cabin configuration (FLT-04). Cabins are embedded in the flight document, so adding
- * them is a single atomic update: every cabin in a request is saved, or none is.
+ * Per-flight cabin configuration (FLT-04) and cabin edits (FLT-05). Cabins are embedded in the flight
+ * document, so every write is a single atomic update on that document.
  */
 @Injectable()
 export class FlightCabinsService {
   constructor(
     private readonly flightsService: FlightsService,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
+    @Optional() @Inject(FLIGHT_SEAT_HOLD_RELEASER) private readonly holdReleaser?: FlightSeatHoldReleaser,
   ) {}
+
+  /**
+   * Updates a cabin's seat count and/or price on one of the moderator's own Scheduled flights (FLT-05).
+   * A seat count can never go below the seats already booked plus currently held: the check and the
+   * write are one conditional update, so a concurrent hold or booking cannot slip in between.
+   */
+  async updateCabin(
+    actor: AuthenticatedUser,
+    flightId: string,
+    cabinId: string,
+    input: UpdateCabinDto,
+  ): Promise<UpdatedCabinResponseDto> {
+    const flights = this.requireFlights();
+    if (input.totalSeats === undefined && input.price === undefined) {
+      throw validationFailed([{ field: 'body', messages: ['Provide totalSeats and/or price'] }]);
+    }
+    const airline = await this.flightsService.resolveOwnAirline(actor.id, 'edit flights');
+    const flight = await this.findFlight(flightId);
+    if (!flight.airlineId.equals(airline._id)) {
+      throw new ForbiddenException("You can only edit your own airline's flights");
+    }
+    assertFlightEditable(flight.status);
+    if (!Types.ObjectId.isValid(cabinId) || !flight.cabins.some((cabin) => cabin._id.equals(cabinId))) {
+      throw new NotFoundException('Cabin not found');
+    }
+    const cabinObjectId = new Types.ObjectId(cabinId);
+
+    if (input.totalSeats !== undefined && this.holdReleaser) {
+      // Expired holds must not count toward the limit; the booking module releases them first.
+      await this.holdReleaser.releaseExpiredHolds(flightId);
+    }
+
+    const set: Record<string, number> = {};
+    if (input.totalSeats !== undefined) set['cabins.$[cabin].totalSeats'] = input.totalSeats;
+    if (input.price !== undefined) set['cabins.$[cabin].price'] = input.price;
+    const updated = await flights.findOneAndUpdate(
+      {
+        _id: flight._id,
+        airlineId: airline._id,
+        status: FlightStatus.Scheduled,
+        'cabins._id': cabinObjectId,
+        ...(input.totalSeats !== undefined ? { $expr: seatsCoverReservations(cabinObjectId, input.totalSeats) } : {}),
+      },
+      { $set: set },
+      { returnDocument: 'after', runValidators: true, arrayFilters: [{ 'cabin._id': cabinObjectId }] },
+    );
+
+    if (!updated) {
+      const current = await this.findFlight(flightId);
+      assertFlightEditable(current.status);
+      const cabin = current.cabins.find((entry) => entry._id.equals(cabinObjectId));
+      if (!cabin) throw new NotFoundException('Cabin not found');
+      if (input.totalSeats !== undefined) {
+        const booked = cabin.bookedSeats ?? 0;
+        const held = cabin.heldSeats ?? 0;
+        if (input.totalSeats < booked + held) {
+          const message =
+            `totalSeats cannot be lower than the ${booked + held} seats already booked or held ` +
+            `(${booked} booked, ${held} held)`;
+          throw new ConflictException({ message: [message], errors: [{ field: 'totalSeats', messages: [message] }] });
+        }
+      }
+      throw new ConflictException('The cabin changed while it was being edited; reload and try again');
+    }
+
+    const cabin = updated.cabins.find((entry) => entry._id.equals(cabinObjectId))!;
+    return { flightId: updated._id.toString(), cabin: toCabinInventoryResponse(cabin) };
+  }
 
   /** Adds cabin categories to one of the moderator's own Scheduled flights. */
   async addCabins(actor: AuthenticatedUser, flightId: string, input: ConfigureCabinsDto): Promise<FlightCabinsResponseDto> {
@@ -48,6 +126,8 @@ export class FlightCabinsService {
       price: cabin.price,
       freeBaggageAllowance: cabin.freeBaggageAllowance,
       maxBaggageWeightKg: cabin.maxBaggageWeightKg,
+      bookedSeats: 0,
+      heldSeats: 0,
     }));
     // One conditional update: concurrent requests cannot add the same category twice, and the whole
     // set is appended together or not at all.
@@ -110,6 +190,33 @@ function assertCategoriesAvailable(existing: StoredCabin[], requested: string[])
 
 function toFlightCabinsResponse(flightId: Types.ObjectId, cabins: StoredCabin[]): FlightCabinsResponseDto {
   return { flightId: flightId.toString(), cabins: cabins.map(toCabinResponse) };
+}
+
+/** True when the target cabin's new seat count covers its booked plus held seats (missing counters count as 0). */
+function seatsCoverReservations(cabinId: Types.ObjectId, totalSeats: number) {
+  return {
+    $anyElementTrue: [{
+      $map: {
+        input: '$cabins',
+        as: 'cabin',
+        in: {
+          $and: [
+            { $eq: ['$$cabin._id', cabinId] },
+            {
+              $gte: [
+                totalSeats,
+                { $add: [{ $ifNull: ['$$cabin.bookedSeats', 0] }, { $ifNull: ['$$cabin.heldSeats', 0] }] },
+              ],
+            },
+          ],
+        },
+      },
+    }],
+  };
+}
+
+function toCabinInventoryResponse(cabin: StoredCabin): CabinInventoryResponseDto {
+  return { ...toCabinResponse(cabin), bookedSeats: cabin.bookedSeats ?? 0, heldSeats: cabin.heldSeats ?? 0 };
 }
 
 function toCabinResponse(cabin: StoredCabin): CabinResponseDto {

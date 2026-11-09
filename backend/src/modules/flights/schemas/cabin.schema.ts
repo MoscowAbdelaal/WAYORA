@@ -3,7 +3,7 @@ import { CabinType } from '../cabin-type';
 
 /**
  * A cabin category embedded in its flight (FLT-04, database-conventions.md §2). Field names match the
- * FLT-22 seat-hold contract (`cabins.type`, `cabins.totalSeats`); booked/held counters are added there.
+ * FLT-22 seat-hold contract (`cabins.type`, `cabins.totalSeats`, `cabins.bookedSeats`, `cabins.heldSeats`).
  */
 @Schema({ _id: true, versionKey: false })
 export class Cabin {
@@ -25,6 +25,14 @@ export class Cabin {
   /** Maximum weight per bag in kilograms; also the limit for FLT-08 extra bags. */
   @Prop({ required: true, validate: (value: number) => Number.isFinite(value) && value > 0 })
   maxBaggageWeightKg!: number;
+
+  /** Seats in Confirmed bookings; maintained atomically by the booking module (FLT-23). */
+  @Prop({ default: 0, min: 0, validate: Number.isInteger })
+  bookedSeats!: number;
+
+  /** Seats in unexpired payment holds; maintained atomically by the booking module (FLT-22). */
+  @Prop({ default: 0, min: 0, validate: Number.isInteger })
+  heldSeats!: number;
 }
 
 export const CabinSchema = SchemaFactory.createForClass(Cabin);

@@ -30,7 +30,7 @@ Schema validators repeat these rules, so values that skip the DTO checks are sti
 ## For downstream modules
 
 - **Read cabins:** `FlightCabinsService.getFlightCabins(flightId)` returns `{ flightId, cabins }` for any flight (`404` if it is missing). `FlightsModule` exports the service. Callers apply their own visibility rules, such as hiding non-`Scheduled` flights or deactivated airlines in search.
-- **FLT-22 seat holds:** query `cabins.type` and `cabins.totalSeats`, as in the `database-conventions.md` example. `bookedSeats` and `heldSeats` are not stored yet; FLT-22 should add them to the `Cabin` schema with a default of `0`.
-- **FLT-05 cabin edits:** `PATCH /api/flights/:id/cabins/:cabinId` belongs to FLT-05. It must not reduce `totalSeats` below the booked plus held seats, and price changes must not alter existing bookings.
+- **FLT-22 seat holds:** query `cabins.type`, `cabins.totalSeats`, `cabins.bookedSeats` and `cabins.heldSeats`, as in the `database-conventions.md` example. FLT-05 added both counters to the `Cabin` schema with a default of `0`. Cabins created before that have no counter fields, so read them with `$ifNull: [..., 0]`.
+- **FLT-05 cabin edits:** `PATCH /api/flights/:id/cabins/:cabinId` is implemented (see `flight-editing-integration.md`). It never reduces `totalSeats` below booked plus held seats.
 - **FLT-08 extra baggage:** `PUT /api/airlines/:id/baggage-policy` sets the extra-bag price and the maximum number of extra bags. The weight limit for extra bags is the cabin's `maxBaggageWeightKg`.
 - **PAY-04:** when the platform currency is implemented, expose its code next to cabin prices in API responses. The stored values are already minor units of that one currency.
