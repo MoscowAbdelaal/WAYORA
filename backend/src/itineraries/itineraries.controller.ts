@@ -2,11 +2,13 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import {
@@ -24,12 +26,33 @@ import { Authorize } from '../modules/authorization/authorize.decorator';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
 import { ItinerariesService } from './itineraries.service';
+import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
+import { ItineraryListResponseDto, ItineraryReadResponseDto } from './dto/itinerary-read-response.dto';
 
 @ApiTags('Itineraries')
 @ApiCookieAuth('accessCookie')
 @Controller('itineraries')
 export class ItinerariesController {
   constructor(private readonly itineraries: ItinerariesService) {}
+
+  @Get()
+  @Authorize()
+  @ApiOperation({ summary: 'List own itineraries, newest update first (ITN-03)' })
+  @ApiOkResponse({ type: ItineraryListResponseDto, description: 'Paginated owner-only summaries with canonical countries and cities.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required.' })
+  list(@Query() query: ListItinerariesQueryDto, @Req() request: AuthenticatedRequest) {
+    return this.itineraries.list(request.authUser, query);
+  }
+
+  @Get(':id')
+  @Authorize()
+  @ApiOperation({ summary: 'Retrieve full own itinerary details (ITN-03)' })
+  @ApiOkResponse({ type: ItineraryReadResponseDto, description: 'Full itinerary with canonical country and city references.' })
+  @ApiNotFoundResponse({ description: 'Itinerary not found or not owned by this account.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required.' })
+  detail(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.itineraries.detail(id, request.authUser);
+  }
 
   @Post()
   @Authorize()

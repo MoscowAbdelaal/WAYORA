@@ -1,0 +1,15 @@
+# Itinerary listing and details (ITN-03, issue #58)
+
+`GET /api/itineraries?page=1&limit=10` lists only the authenticated account's itineraries. The default limit is 10, maximum 50; page is a positive integer. Unknown query parameters, including owner filters, are rejected. Results use `{ items, total, page, limit, totalPages }`; an empty list has `items: []`, `total: 0`, and `totalPages: 0`. Out-of-range pages return empty items with the actual total.
+
+The database filters both rows and count by the authenticated owner. Sorting is `updatedAt DESC, _id DESC` for stable ties, supported by a compound owner/update/id index.
+
+`GET /api/itineraries/:id` returns the complete currently implemented itinerary record. The lookup includes both identifier and authenticated owner, followed by the shared ownership policy. Malformed, missing, and non-owned identifiers return the same 404. All four authenticated roles can read their own records; administrators have no ownership bypass. Public search, public viewing, cloning, and visibility mutation remain outside this issue. Even a stored Public record is owner-only on these personal endpoints.
+
+Both read responses include `_id`, `ownerId`, `title`, `countries: [{code, name}]`, `startDate`, `numberOfDays`, `visibility`, `cities: [{city_id, name, country_code}]`, `cityIds`, and timestamps. Country names come from the canonical `countries` collection seeded from Countries.csv, keyed by the same codes stored by ITN-01. City names come from `cities`, seeded from Cities.csv and keyed by `city_id`. References are batch-resolved per page; display names are not copied into itineraries or hardcoded. Unresolved references return 503 with guidance to run the seed, rather than invented display data. Empty results do not require reference data.
+
+ITN-01 creates itineraries without days or city assignments. New schema defaults are Private visibility, zero days, and empty cityIds. Read normalization supplies these defaults for existing records without requiring a migration. ITN-05 must maintain numberOfDays and cityIds alongside its future day records; this issue adds no day-editing workflow and does not infer days from a start date. The DTO whitelist prevents clients from writing these internal fields through ITN-01 create/update routes.
+
+Creation and update country inputs remain canonical two-letter code strings as in ITN-01. Read responses enrich those codes with reference names. Legacy codes absent from the official seeded dataset must be corrected or seeded through the canonical reference process before that record can be read.
+
+Verification uses service query tests and HTTP tests with the real controller, guards, validation and service, with mocked persistence/reference models. It covers sorting/pagination query construction, empty results, canonical names, legacy defaults, unknown references, all roles, cross-owner details, invalid IDs, authentication, and invalid/owner-injection query parameters. Live MongoDB sorting is not exercised by these focused tests.

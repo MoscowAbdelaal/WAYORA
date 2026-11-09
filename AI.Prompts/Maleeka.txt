@@ -57,3 +57,60 @@ Used to:
 - Verify 23 relevant unit tests, 15 HTTP tests, backend lint, and backend compilation.
 - Prepare the current ITN-01 implementation, optional DNS_SERVERS configuration and example, tests, documentation, and this prompt log for a Conventional Commit and a pull request targeting develop using its template.
 ================================================
+================================================
+Date: 2026-11-09
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-03, ITN-01, ACC-11, GEN-05
+Prompt:
+## Overview
+Allow users to retrieve their itineraries and open the full details of an itinerary they are authorized to access.
+
+## Functional Requirements
+- Return the user's itineraries with title, countries, start date, number of days, and visibility.
+- Sort the user's itinerary list by most recently updated first.
+- Provide an endpoint to retrieve full itinerary details.
+- Restrict private itinerary access to its owner and other explicitly authorized roles.
+- Do not expose another user's private itinerary through list, detail, or identifier-guessing requests.
+- Support the itinerary creation workflow already defined by ITN-01.
+
+## Acceptance Criteria
+- An authenticated user can list their own itineraries.
+- Results include the required summary fields.
+- Results are ordered by most recently updated first.
+- The user can retrieve full details for an itinerary they own.
+- Unauthorized attempts to access a private itinerary are rejected with an appropriate response.
+- Empty lists return a valid empty result rather than an error.
+
+## Dependencies
+- Requirement: ITN-01
+- GitHub issue dependency: #41
+
+## Reference Data
+- Resolve itinerary country and city summaries from the canonical country and city reference records seeded from `Countries.csv` and `Cities.csv`.
+- Do not duplicate or hardcode country/city display data in itinerary-listing or detail logic.
+
+## Implementation Notes
+- Reuse the itinerary schema and ownership checks.
+- Apply pagination consistently with the shared list requirements when the list exceeds 10 records.
+- Do not include public itinerary search or cloning in this issue; those are covered by ITN-21.
+
+## Definition of Done
+- Listing and detail endpoints are implemented.
+- Automated tests cover sorting, empty lists, and private-resource access.
+- API documentation is updated.
+
+## Reference Data Integration
+- Return itinerary country values using the canonical seeded `Countries.csv` identifiers and consistent display names.
+- Use the same country references as ITN-01 (#41); do not introduce separate itinerary-only country values. (issue #58, implement the following after reviewing the develop branch, and make sure to follow all necessary steps such as prompt.txt file implementation/addition )
+
+How the output was used:
+Used to:
+- Review latest develop, merged ITN-01 (#41), ACC-11 ownership, GEN-05 pagination, and canonical Country/City schemas and CSV seeding.
+- Implement authenticated owner-filtered itinerary listing and detail lookup, updatedAt-descending ordering with an _id tie-break, and pagination with default 10/max 50.
+- Batch-resolve country and city names from seeded reference collections without hardcoded display data; fail explicitly for unresolved references.
+- Add Private visibility, zero-day and empty-city defaults for ITN-01 compatibility; document that ITN-05 must maintain day counts and city assignments when its day model is implemented.
+- Add Swagger response/query DTOs, update API contracts, and add an integration guide documenting security, canonical identifiers, defaults, and deferred public-search/cloning scope.
+- Add service and HTTP regression tests for owner isolation across all roles, pagination/sorting queries, canonical names, empty results, legacy defaults, missing references, validation, and authentication.
+- Prepare a feature branch, Conventional Commit, and template-based pull request against develop for issue #58. Focused verification uses mocked persistence, not a live MongoDB integration test.
+================================================
