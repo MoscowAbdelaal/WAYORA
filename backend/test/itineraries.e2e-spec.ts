@@ -11,6 +11,7 @@ import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
 import { AuthSessionService } from '../src/modules/auth/auth-session.service';
 import { UserRole } from '../src/modules/auth/schemas/user.schema';
 import { AuthorizationModule } from '../src/modules/authorization/authorization.module';
+import { Country } from '../src/common/reference/country.schema';
 
 // Exercise the real controller, guards, service and ownership policy without Atlas.
 describe('Itinerary authorization (HTTP)', () => {
@@ -20,7 +21,7 @@ describe('Itinerary authorization (HTTP)', () => {
   const itineraryId = new Types.ObjectId();
   const input = { title: 'Egypt trip', countries: ['EG'], startDate: '2026-12-01' };
   let itinerary: { _id: Types.ObjectId; ownerId: Types.ObjectId; title: string; save: jest.Mock };
-  let model: { create: jest.Mock; findById: jest.Mock; findByIdAndDelete: jest.Mock };
+  let model: { create: jest.Mock; findById: jest.Mock; findByIdAndDelete: jest.Mock; find: jest.Mock; findOne: jest.Mock; countDocuments: jest.Mock };
 
   beforeEach(async () => {
     itinerary = { _id: itineraryId, ownerId, title: input.title, save: jest.fn() };
@@ -29,6 +30,7 @@ describe('Itinerary authorization (HTTP)', () => {
       create: jest.fn(async (value) => ({ _id: itineraryId, ...value })),
       findById: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(itinerary) })),
       findByIdAndDelete: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(itinerary) })),
+      find: jest.fn(), findOne: jest.fn(), countDocuments: jest.fn(),
     };
     const fixture = await Test.createTestingModule({
       imports: [AuthorizationModule],
@@ -37,6 +39,9 @@ describe('Itinerary authorization (HTTP)', () => {
         ItinerariesService,
         AccessTokenGuard,
         { provide: getModelToken(Itinerary.name), useValue: model },
+        { provide: getModelToken(Country.name), useValue: {
+          find: jest.fn(() => ({ lean: () => ({ exec: async () => [{ code: 'EG', name: 'Seeded Egypt' }] }) })),
+        } },
         { provide: AuthSessionService, useValue: {
           authenticateAccessToken: jest.fn(async (token: string) => {
             const [roleIndex, identity] = token.split(':');
@@ -106,5 +111,32 @@ describe('Itinerary authorization (HTTP)', () => {
     await request(app.getHttpServer()).post('/api/itineraries')
       .set('Cookie', 'access_token=1:forced').send(input).expect(403);
     expect(model.create).not.toHaveBeenCalled();
+  });
+
+  it('requires authentication for listing and details', async () => {
+    await request(app.getHttpServer()).get('/api/itineraries').expect(401);
+    await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`).expect(401);
+  });
+
+  it.each(Object.values(UserRole))('%s can list and open owned itineraries but cannot guess another owner\'s ID', async (role) => {
+    const cookie = `access_token=${Object.values(UserRole).indexOf(role)}:owner`;
+    const row = { ...input, _id: itineraryId, ownerId, updatedAt: new Date() };
+    const chain = { sort: jest.fn(), skip: jest.fn(), limit: jest.fn(), lean: jest.fn(), exec: jest.fn().mockResolvedValue([row]) };
+    for (const key of ['sort', 'skip', 'limit', 'lean'] as const) chain[key].mockReturnValue(chain);
+    model.find.mockReturnValue(chain);
+    model.countDocuments.mockReturnValue({ exec: async () => 1 });
+    model.findOne.mockImplementation((filter: { ownerId: Types.ObjectId }) => ({ lean: () => ({ exec: async () => filter.ownerId.equals(ownerId) ? row : null }) }));
+    const result = await request(app.getHttpServer()).get('/api/itineraries').set('Cookie', cookie).expect(200);
+    expect(result.body).toMatchObject({ total: 1, page: 1, limit: 10, totalPages: 1 });
+    expect(result.body.items[0]).toMatchObject({ countries: [{ code: 'EG', name: 'Seeded Egypt' }], numberOfDays: 0, visibility: 'Private' });
+    expect(model.find).toHaveBeenCalledWith({ ownerId });
+    await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`).set('Cookie', cookie).expect(200);
+    await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`)
+      .set('Cookie', `access_token=${Object.values(UserRole).indexOf(role)}:other`).expect(404);
+  });
+
+  it.each(['page=0', 'page=1.5', 'limit=51', 'limit=-1', 'ownerId=someone-else'])('rejects invalid or unauthorized list parameters: %s', async (parameters) => {
+    await request(app.getHttpServer()).get(`/api/itineraries?${parameters}`)
+      .set('Cookie', 'access_token=1:owner').expect(400);
   });
 });

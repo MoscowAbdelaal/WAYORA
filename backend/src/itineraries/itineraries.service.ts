@@ -12,6 +12,9 @@ import { ResourceAccessPolicy } from '../modules/authorization/resource-access.p
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
 import { Itinerary, ItineraryDocument } from './schemas/itinerary.schema';
+import { Country } from '../common/reference/country.schema';
+import { City } from '../common/reference/city.schema';
+import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 
 @Injectable()
 export class ItinerariesService {
@@ -20,7 +23,60 @@ export class ItinerariesService {
     @InjectModel(Itinerary.name)
     private readonly itineraryModel: Model<ItineraryDocument> | undefined,
     private readonly resourceAccess: ResourceAccessPolicy,
+    @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
+    @Optional() @InjectModel(City.name) private readonly cities?: Model<City>,
   ) {}
+
+  async list(actor: AuthenticatedUser, query: ListItinerariesQueryDto) {
+    const model = this.requireItineraryModel();
+    const filter = { ownerId: new Types.ObjectId(actor.id) };
+    const [records, total] = await Promise.all([
+      model.find(filter).sort({ updatedAt: -1, _id: -1 })
+        .skip((query.page - 1) * query.limit).limit(query.limit).lean().exec(),
+      model.countDocuments(filter).exec(),
+    ]);
+    return {
+      items: await this.resolveReferences(records), total,
+      page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit),
+    };
+  }
+
+  async detail(id: string, actor: AuthenticatedUser) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Itinerary not found');
+    const record = await this.requireItineraryModel().findOne({
+      _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id),
+    }).lean().exec();
+    if (!record) throw new NotFoundException('Itinerary not found');
+    this.assertOwner(actor, record.ownerId.toString());
+    return (await this.resolveReferences([record]))[0];
+  }
+
+  private async resolveReferences(records: Itinerary[]) {
+    if (!records.length) return [];
+    const codes = [...new Set(records.flatMap((record) => record.countries))];
+    const cityIds = [...new Set(records.flatMap((record) => record.cityIds ?? []))];
+    if (!this.countries || (cityIds.length && !this.cities)) {
+      throw new ServiceUnavailableException('Itinerary reference data is unavailable; run the reference seed');
+    }
+    const [countries, cities] = await Promise.all([
+      this.countries.find({ code: { $in: codes } }, { _id: 0, code: 1, name: 1 }).lean().exec(),
+      cityIds.length ? this.cities!.find({ city_id: { $in: cityIds } },
+        { _id: 0, city_id: 1, name: 1, country_code: 1 }).lean().exec() : [],
+    ]);
+    const countryMap = new Map(countries.map((country) => [country.code, country]));
+    const cityMap = new Map(cities.map((city) => [city.city_id, city]));
+    if (codes.some((code) => !countryMap.has(code)) || cityIds.some((id) => !cityMap.has(id))) {
+      throw new ServiceUnavailableException('Itinerary reference data is inconsistent; run the reference seed');
+    }
+    return records.map((record) => ({
+      ...record,
+      cityIds: record.cityIds ?? [],
+      countries: record.countries.map((code) => countryMap.get(code)!),
+      cities: (record.cityIds ?? []).map((id) => cityMap.get(id)!),
+      numberOfDays: record.numberOfDays ?? 0,
+      visibility: record.visibility ?? 'Private',
+    }));
+  }
 
   async create(
     actor: AuthenticatedUser,

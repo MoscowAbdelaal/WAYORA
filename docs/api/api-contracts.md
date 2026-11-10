@@ -243,7 +243,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/itineraries` | ITN-01 | Registered User | Creates itinerary (title max 100 chars, countries, start date) |
-| `GET` | `/api/itineraries` | ITN-03 | Registered User | Lists user's itineraries (most recently updated first) |
+| `GET` | `/api/itineraries` | ITN-03 | Authenticated owner (all roles) | Paginated own itineraries, most recently updated first; canonical country/city names |
 | `GET` | `/api/itineraries/:id` | ITN-03, ACC-11 | Owner | Retrieves full itinerary details |
 | `PATCH` | `/api/itineraries/:id` | ITN-01, ITN-20 | Owner | Edits title, countries, start date, or visibility (Public/Private) |
 | `DELETE`| `/api/itineraries/:id` | ITN-01 | Owner | Deletes itinerary after confirmation |
