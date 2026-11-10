@@ -277,7 +277,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/posts` | BLG-01 | Registered User | Creates blog post (Draft or Published) |
+| `POST` | `/api/posts` | BLG-01 | Registered User | Creates a post (Draft by default or Published); optional tags and up to five JPG/PNG images via the shared GEN-08 media service |
 | `GET` | `/api/posts` | BLG-02, BLG-09, BLG-11 | Public | Paginated published posts with tag/keyword search |
 | `GET` | `/api/posts/:id` | BLG-02 | Public | Full post details, author, comments, likes |
 | `GET` | `/api/posts/mine` | BLG-03 | Registered User | Lists author's posts (drafts and published) |
@@ -295,6 +295,10 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `PATCH` | `/api/posts/:id/itinerary` | BLG-13 (Bonus) | Author | Attaches itinerary to blog post |
 
 ---
+
+### BLG-01 creation contract
+
+`POST /api/posts` accepts JSON or multipart form data. `title` (trimmed, 1–160 characters) and `body` (trimmed, non-empty) are required. `status` is `Draft` or `Published` and defaults to `Draft`. `tags` is optional, contains up to five unique strings of at most 30 characters, and is sent as a JSON array string for multipart requests. Multipart requests may include up to five JPG/PNG files under `files`; the shared GEN-08 service enforces file signatures, MIME agreement, and a 5 MB per-image limit. The response includes the generated post ID, authenticated author's ID, status, tags, image asset IDs/URLs, and timestamps. `GET /api/posts` returns only Published records.
 
 ## 10. Shared Data Contracts & Cross-Module Interfaces
 

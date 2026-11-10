@@ -11,6 +11,7 @@ import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { NotificationModule } from './modules/notifications/notification.module';
+import { BlogModule } from './modules/blog/blog.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
 import { PlatformCurrencyModule } from './common/currency/platform-currency.module';
 
@@ -30,6 +31,7 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
     FlightsModule.forRoot(),
     AirlinesModule.forRoot(),
     NotificationModule.forRoot(),
+    BlogModule.forRoot(),
     ItinerariesModule.forRoot(),
   ],
   controllers: [AppController],
