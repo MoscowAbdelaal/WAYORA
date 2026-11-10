@@ -731,3 +731,393 @@ Used to:
 - Update the API contract and cabin guide, and add the flight-editing integration guide. Verify lint, unit tests, e2e tests, and build. The only type-check error, and an intermittent Atlas-connection timeout in app.e2e, are pre-existing on develop.
 ================================================
 
+================================================
+Date: 2026-11-10
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-09 (issue #21)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight cancellation-policy configuration according to FLT-09 of the official WAYORA requirements workbook. An airline defines cancellation tiers that determine the refund percentage for a booking cancelled by the user.
+
+The project description maps this endpoint to FLT-09:
+
+* PUT /api/airlines/:id/cancellation-policy (FLT-09)
+
+Out of scope for this issue:
+
+* flight cancellation by the airline (FLT-06)
+* user booking cancellation (FLT-26)
+* the refund transaction itself (PAY-03)
+
+This issue provides the policy configuration and a reusable evaluation function that those workflows will call.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-09 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * FLT-01: the airline model and the Moderator Assignment that links an airline moderator to exactly one airline
+   * the flight model and the UTC departure time (FLT-03), and the airport IANA time zones (FLT-02)
+   * PAY-02 and PAY-03: how policy acceptance is recorded and how refunds will consume a refund percentage
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Check whether a cancellation-policy schema already exists, for example from the baggage-policy work (FLT-08) or the payments module, and reuse it instead of creating a competing one.
+5. Clarify who can edit the policy. The issue says "the appropriate airline administrator or moderator", but the project description gives airline moderators responsibility for cancellation policies. Report whether platform administrators should also be able to edit airline policies. If this is unclear, implement airline moderator access only and identify it.
+6. Clarify which policy applies to existing bookings. Since policy acceptance is recorded before payment (PAY-02), report whether a booking should be evaluated against the policy it accepted (a snapshot at booking time) or the airline's current policy. If the specification is unclear, present the options and wait for my decision.
+7. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Cancellation tier requirements:
+
+* A cancellation policy contains a list of tiers.
+* Each tier contains:
+  * a days-before-departure threshold
+  * a refund percentage
+
+Validation requirements:
+
+* Each threshold must be an integer greater than or equal to zero.
+* Each threshold must be unique within the policy. Reject a policy that contains duplicate thresholds.
+* Each refund percentage must be between 0 and 100 inclusive.
+* If the official specification defines whether the refund percentage must be a whole number, enforce it. If it does not, identify this as unclear.
+* If the specification does not say whether an empty policy (no tiers) or a maximum number of tiers is allowed, identify this as unclear instead of inventing a rule.
+* Reject invalid policies without saving any part of them.
+* Store tiers in a consistent order, for example sorted by threshold.
+
+Refund tier selection requirements:
+
+* Implement a reusable, pure evaluation function or service method that takes a cancellation policy, the flight's departure time, and the cancellation time, and returns the refund percentage.
+* Calculate the number of days remaining until departure.
+* Select the tier with the highest threshold that does not exceed the days remaining.
+* Use that tier's refund percentage.
+* If no tier applies, return 0%.
+* Define precisely how days remaining are calculated, and state the definition:
+  * whole 24-hour periods between the cancellation time and the UTC departure time, or
+  * calendar days in the departure airport's IANA time zone
+  Use the official specification's definition if it gives one. If it does not, identify this as unclear and use one definition consistently.
+* Never compare local-time strings directly. Use UTC instants, and the departure airport's IANA time_zone where calendar days are involved.
+* Define what happens when the cancellation time is at or after departure, if the specification says. Otherwise, identify it as unclear.
+* Keep this evaluation separate from the refund transaction. It must only return the percentage, so that PAY-03 can consume it.
+
+Policy association requirements:
+
+* Associate the cancellation policy with its airline.
+* Make the policy retrievable by flight details (so it can be shown to users) and by booking cancellation.
+* Provide a service method that, given a flight, returns the applicable policy, so that downstream modules do not query the policy storage directly.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can configure the cancellation policy, and only for their own airline, unless step 5 confirms that administrators are also allowed.
+* Determine ownership on the backend from the moderator's Moderator Assignment. Reject requests where the :id in the path does not match the moderator's airline. Never trust a client-supplied airline ID.
+* Reject requests from guests, registered users, and moderators of other airlines with the appropriate status code.
+* Return 404 if the airline does not exist.
+
+Data integrity requirements:
+
+* Validate all policy changes on the backend.
+* Do not modify existing booking data when the policy changes.
+* Make sure policy evaluation for existing bookings follows the decision from step 6.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing airline model.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Since the endpoint uses PUT, the request replaces the whole policy. Require the complete tier list.
+* Return field-level validation errors following the project's conventions, including which tier is invalid.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid or duplicate tiers, 401 for unauthenticated requests, 403 for another airline or an unauthorized role, and 404 for a missing airline).
+* Document the endpoint and its DTO with Swagger, including the tier rules, how the applicable tier is selected, the 0% default, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering tier validation:
+  * a moderator saving a valid policy for their own airline
+  * a negative threshold or a non-integer threshold being rejected
+  * duplicate thresholds being rejected
+  * a refund percentage below 0 or above 100 being rejected
+  * refund percentages of exactly 0 and exactly 100 being accepted
+  * one invalid tier causing the whole policy to be rejected, with nothing saved
+* Add automated tests covering refund tier selection, for example with tiers at 30, 14, and 7 days:
+  * 40 days remaining selecting the 30-day tier
+  * exactly 14 days remaining selecting the 14-day tier
+  * 10 days remaining selecting the 7-day tier
+  * 3 days remaining, with no applicable tier, returning 0%
+  * an empty policy returning 0%
+  * a threshold of 0 applying on the day of departure
+  * tiers submitted out of order still being selected correctly
+  * days remaining being calculated correctly across time zones and a daylight saving transition
+* Add automated tests covering authorization:
+  * a moderator of another airline, other roles, and unauthenticated requests being rejected
+  * a missing airline returning 404
+* Add a test showing that the policy is retrievable through the method used by flight details and booking cancellation.
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-09-cancellation-policy.
+* Use Conventional Commit messages that reference FLT-09, for example: feat(flights): add cancellation policy tiers (FLT-09).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-09 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-09), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An airline can define cancellation tiers.
+* Each tier contains a valid threshold and refund percentage.
+* Thresholds must be unique.
+* Thresholds must be integers greater than or equal to zero.
+* Refund percentages must be between 0 and 100 inclusive.
+* The highest applicable threshold is selected correctly.
+* A 0% refund is used when no tier applies.
+* The cancellation policy is available to the flight-details and booking-cancellation workflows.
+* Unauthorized users cannot modify another airline's policy.
+* Automated tests cover tier validation and refund-tier selection.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- "we will wait untill both PAY are done then we will start impelementing"
+- "continue with issue flt 09 and whatever is depending from PAY just create only what is needed to for this issue to be running and fully functional"
+- Selected options: evaluate against the policy snapshot taken at booking; days remaining = calendar days in the departure airport's IANA time zone; decimal refund percentages allowed.
+
+How the output was used:
+Used to:
+- Confirm that FLT-01/ACC-13, the FLT-03 UTC departure time, and the FLT-02 IANA zones are on develop; that PAY-02 and PAY-03 are not implemented and no cancellation-policy schema exists; and that the API contract assigns the endpoint to airline moderators only (implemented that way). Establish that FLT-09 needs no PAY code: the evaluator returns a percentage, and a versioned snapshot is what PAY-02/booking stores.
+- Add Airline.cancellationPolicy (tiers sorted by threshold, version incremented by a conditional update, updatedAt), and PUT/GET /api/airlines/:id/cancellation-policy. PUT replaces the full tier list (empty allowed) and returns field-level errors that name the tier, including duplicate thresholds; deactivated airlines get 403.
+- Add the pure evaluateCancellationRefund(): calendar days in the departure airport's zone via Luxon (DST-safe), the highest threshold that does not exceed the days remaining, 0% when no tier applies, and 0% with beforeDeparture:false at or after departure. Add FlightCancellationPolicyService with getPolicyForFlight (flight details), snapshotForFlight (PAY-02/booking), and evaluateForFlight (FLT-26, using the booking's stored snapshot).
+- Add tests: pure evaluator tests (tier selection, empty policy, 0-day tier, unordered tiers, decimals, Tokyo/London/New York DST and time-zone cases), service tests against seeded MongoDB (save/version/concurrency, duplicates, authorization, snapshot versus later policy change, no side effects), and HTTP e2e tests with the production ValidationPipe. Update the API contract and add the cancellation-policy integration guide.
+================================================
+
+================================================
+Date: 2026-11-10
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-06 (issue #19), ACC-13 (issue #8, test typing fix)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+This task has two parts:
+
+* Part A: implement flight cancellation (FLT-06).
+* Part B: fix an existing TypeScript typing error in the ACC-13 tests.
+
+Keep the two parts in separate commits.
+
+PART A: Flight cancellation (FLT-06)
+
+Task: Implement flight cancellation according to FLT-06 of the official WAYORA requirements workbook, using the endpoint POST /api/flights/:id/cancel. An airline moderator can cancel a Scheduled flight that belongs to their airline, after confirmation. Cancellation must:
+
+* set the flight to Cancelled
+* cancel all affected Confirmed bookings
+* issue a 100% refund for each of those bookings through PAY-03
+* release pending seat holds
+* notify affected passengers
+
+Out of scope for this issue:
+
+* a separate refund system inside the Flights module (refunds must go through PAY-03)
+* flight editing (FLT-05)
+* changes to the booking or payment lifecycles beyond calling their existing workflows
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-06 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * the flight model and statuses (FLT-03), including the Cancelled status
+   * the Moderator Assignment that links an airline moderator to exactly one airline (FLT-01)
+   * FLT-23: the flight booking confirmation workflow, booking statuses, and the booking model
+   * the seat hold model and its release logic (FLT-22)
+   * PAY-03: the refund functionality and how it interacts with Stripe test mode
+   * GEN-01: the shared in-app notification functionality
+   * NEW-02: the official prerequisite; find its GitHub issue or implementation and report what you find
+   * flight search (FLT-11) and booking creation, to confirm how a Cancelled flight will be excluded
+   If a dependency is missing or incomplete, report it before implementing anything. Do not build placeholder versions of the booking, hold, refund, or notification logic.
+4. Find out how PAY-03 prevents duplicate refunds, for example through Stripe idempotency keys, one refund record per booking, or a unique index. Reuse that mechanism.
+5. Find out how the project expects backend confirmation for destructive actions. If no convention exists, propose one, for example a required "confirm": true field in the request body, and report it for approval.
+6. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Describe the cancellation sequence you plan to use. Explain which steps run inside a MongoDB transaction, how external Stripe refund calls are handled (they cannot be rolled back by a transaction), and how the system recovers if a refund fails partway through.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Authorization and confirmation requirements:
+
+* Only an authenticated airline moderator can cancel flights, and only flights that belong to their own airline.
+* Determine ownership on the backend by comparing the flight's airline with the airline in the moderator's Moderator Assignment. Never trust a client-supplied airline ID.
+* Reject requests from guests, registered users, administrators, and moderators of other airlines with the appropriate status code, unless the official specification says otherwise.
+* Require explicit confirmation before cancelling. Reject requests without it.
+* Only Scheduled flights can be cancelled. Reject requests for flights in any other status, including flights that are already Cancelled.
+* Return 404 if the flight does not exist.
+
+Flight status requirements:
+
+* After a successful cancellation, set the flight status to Cancelled.
+* Make sure cancelled flights are excluded from flight search results.
+* Make sure cancelled flights cannot receive new holds or bookings. Check this in the hold and booking creation paths, not only in search.
+* Prevent double cancellation. Change the status with an atomic conditional update (Scheduled to Cancelled in a single operation) so that only one of several competing requests can succeed.
+
+Confirmed booking requirements:
+
+* Change every Confirmed booking on the flight to Cancelled, using the existing booking lifecycle.
+* Request a 100% refund for each of those bookings through PAY-03.
+* Keep all booking, payment, and refund records. Do not delete anything.
+* Never issue more than one refund per booking, including when requests are retried, run concurrently, or fail partway through.
+* Do not refund bookings that were not Confirmed, such as pending, expired, or already cancelled bookings. If the specification defines other states, identify how they should be handled.
+
+Pending seat hold requirements:
+
+* Release all pending seat holds on the cancelled flight.
+* Make sure released seats are no longer treated as reserved.
+* Make sure pending bookings for the cancelled flight cannot keep inventory or later be confirmed. If a payment for such a booking succeeds afterwards, report how the existing payment workflow should handle it.
+
+Passenger notification requirements:
+
+* Notify affected passengers through the shared GEN-01 in-app notification functionality.
+* Make the notification clearly state that the flight was cancelled and that a full refund was initiated, if that fits the GEN-01 conventions.
+* Send notifications only after the cancellation has been saved. Do not send them for rejected requests.
+* Report whether notifications should go to the booking owner, every passenger, or both, if the specification does not say.
+
+Data integrity requirements:
+
+* Keep the flight status, booking statuses, seat holds, and refund processing consistent.
+* Use a MongoDB transaction for the database changes where possible.
+* Make the process safe to retry, so that a failed refund can be retried without cancelling bookings twice or refunding twice.
+* Do not leave the system in an inconsistent state when an error occurs, and record failed refunds so they can be investigated.
+* Reuse the existing booking and payment workflows.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Return field-level validation errors following the project's conventions.
+* Return appropriate HTTP status codes and error responses (for example, 400 for a missing confirmation, 401 for unauthenticated requests, 403 for another airline's flight or an unauthorized role, 404 for a missing flight, and 409 for a non-Scheduled or already cancelled flight).
+* Document the endpoint and its DTO with Swagger, including the confirmation requirement, the side effects of cancellation, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing:
+
+* Add automated tests covering:
+  * a moderator cancelling their own Scheduled flight, with the flight becoming Cancelled
+  * a request without confirmation being rejected with no changes made
+  * a moderator of another airline, other roles, and unauthenticated requests being rejected
+  * a missing flight returning 404
+  * cancellation of a non-Scheduled or already cancelled flight being rejected
+  * every Confirmed booking becoming Cancelled
+  * a 100% refund being requested through PAY-03 for each Confirmed booking
+  * bookings in other states not being refunded
+  * two concurrent cancellation requests producing exactly one cancellation and one refund per booking
+  * a retried or partially failed cancellation never producing duplicate refunds
+  * pending seat holds being released, with their seats no longer counted as reserved
+  * the cancelled flight being excluded from search and rejected by hold and booking creation
+  * notifications reaching affected passengers after cancellation, and not being sent for rejected requests
+  * booking, payment, and refund records being kept
+
+PART B: Fix the ACC-13 test typing error
+
+Problem: in admin-moderators.service.spec.ts, this test table:
+
+it.each([
+  [UserRole.AirlineModerator, 'airline'],
+  [UserRole.HotelModerator, 'hotel'],
+])
+
+is inferred as [UserRole, string]. As a result, role has the broad UserRole type, while CreateModeratorDto.role only accepts UserRole.HotelModerator | UserRole.AirlineModerator. The test is logically correct, but tsc --noEmit fails. This is a typing issue only, not a runtime failure, and it predates FLT-05.
+
+Fix: type the table explicitly, for example:
+
+const moderatorCases: Array<[
+  UserRole.HotelModerator | UserRole.AirlineModerator,
+  'airline' | 'hotel'
+]> = [
+  [UserRole.AirlineModerator, 'airline'],
+  [UserRole.HotelModerator, 'hotel'],
+];
+
+it.each(moderatorCases)(
+  'creates a %s with one provider association and a forced password change',
+  async (role, providerType) => {
+    // existing test body, unchanged
+  },
+);
+
+Requirements:
+
+* Change only the typing of the test table. Keep the test name, logic, and assertions unchanged.
+* If the DTO already exports a moderator role type, reuse it instead of repeating the union.
+* Do not change CreateModeratorDto or any production code.
+* Commit this separately, for example: fix(admin): type moderator test cases explicitly (ACC-13).
+
+Completion (both parts)
+
+* Run the full test suite and tsc --noEmit, and confirm that both pass with no errors.
+* Explain how to run the tests.
+* List the files created or modified, grouped by part.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-06-flight-cancellation.
+* Use Conventional Commit messages, for example: feat(flights): implement flight cancellation (FLT-06). Keep the ACC-13 fix in its own commit.
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-06 and the related GitHub issue in the PR description, and mention the ACC-13 typing fix as a separate item.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-06, ACC-13), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An airline moderator can cancel their own Scheduled flight.
+* Unauthorized users cannot cancel flights.
+* Confirmation is required before cancellation.
+* The flight becomes Cancelled.
+* Cancelled flights are hidden from search and cannot be booked.
+* All affected Confirmed bookings become Cancelled.
+* Affected Confirmed bookings receive a 100% refund through PAY-03.
+* Pending seat holds are released.
+* Affected passengers receive in-app notifications.
+* Duplicate refund processing is prevented.
+* Automated tests cover cancellation, refunds, seat release, authorization, and notifications.
+* Swagger documentation is updated.
+* tsc --noEmit passes with no errors, including the ACC-13 test file.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- "just impelement it but keep in mind that these will be done later on so u can develope only what is needed from them and also clearly state what u have done in them so i can tell the owner of each issue"
+- Selected options: fail closed (503) while the booking integration is not registered; PAY-03 owns refund retries (cancelling an already Cancelled flight stays 409).
+
+How the output was used:
+Used to:
+- Report that FLT-22, FLT-23, GEN-11, PAY-01, PAY-03, and FLT-11 are not implemented on develop (only PAY-04 is), that NEW-02 still has no GitHub issue, and that ACC-12's confirmDeactivation sets the convention for confirming destructive actions.
+- Part B: type the ACC-13 it.each table with the DTO's own role type (CreateModeratorDto['role']) in a separate commit, so tsc --noEmit passes. No production code changed.
+- Part A (Flights, FLT-06): add POST /api/flights/:id/cancel with confirmCancellation: true. Auth and ownership come from the persisted assignment. One MongoDB transaction performs the atomic Scheduled -> Cancelled update (cabin counters reset) and the booking-module handler. GEN-01 notifications go to booking owners after commit. Add BOOKABLE_FLIGHT_FILTER for search, FlightInventoryService.reserveSeats/confirmHeldSeats (which reject non-Scheduled flights), and fail-closed 503 handling.
+- Add minimal, clearly marked pieces for the owners: a FlightBooking model and cancellation handler (Confirmed -> Cancelled, Pending Payment -> Expired) for FLT-22/23/GEN-11; a Refund record and an idempotent RefundService.requestRefund (unique bookingId plus upsert, Pending status, Stripe idempotency key) for PAY-03. Stripe execution and retries are left to PAY-03. Write docs/architecture/flight-cancellation-integration.md as the hand-off for each owner.
+- Add tests on a MongoDB replica set (transactions): full cancellation, rollback on failure followed by a clean retry, a 4-way concurrent race, existing refunds not duplicated, records kept, fail-closed and currency cases, search, hold, and confirmation rejection, and an HTTP e2e suite. Fix the FLT-05 e2e fixture broken by the PAY-04 merge (missing PlatformCurrencyService and cabin currency) and the e2e model-map typing. Smoke-test the real app on a replica set.
+================================================
+

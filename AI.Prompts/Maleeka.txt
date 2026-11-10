@@ -179,52 +179,6 @@ Used to:
 Date: 2026-11-10
 Student: Maleeka
 Tool: ChatGPT (Codex)
-Related Requirement: ITN-20, ITN-01, ACC-11, ACC-12
-Prompt:
-## Overview
-Implement the ability for itinerary owners to switch an itinerary between Public and Private visibility.
-
-## Functional Requirements
-- Allow an itinerary owner to set visibility to Public or Private.
-- Keep newly created itineraries Private by default.
-- Include only Public itineraries in shared itinerary search.
-- Allow other users to view Public itineraries without editing them.
-- Remove an itinerary from public search immediately when its visibility changes to Private.
-- Prevent users from changing the visibility of itineraries they do not own.
-
-## Acceptance Criteria
-- Newly created itineraries default to Private.
-- The owner can change visibility to Public.
-- Public itineraries can be discovered through shared search.
-- The owner can change visibility back to Private.
-- Private itineraries no longer appear in public search after the change.
-- Other users cannot edit another user's itinerary through visibility or itinerary-management endpoints.
-- Invalid visibility values are rejected.
-
-## Dependencies
-- #41 — Itinerary Creation, Editing and Deletion APIs
-
-## Implementation Notes
-- Enforce visibility rules on the backend, not only in the frontend.
-- Ensure public search queries exclude Private and deleted itineraries.
-- Preserve the existing itinerary and its data when visibility changes.
-
-## Definition of Done
-- Visibility management is implemented.
-- Ownership and search filtering are tested.
-- API documentation is updated.
-
-How the output was used:
-Used to:
-- Inspect the clean ITN-20 branch, which contains ITN-03 but not the separate ITN-05 commit; preserve that branch separation.
-- Extend the owner-only update DTO to accept exactly Public or Private, preserving Private defaults for creation and existing ownership guards.
-- Add paginated Public-only discovery and read-only public detail routes with current database visibility filtering, no-store cache headers, explicit public response fields and canonical country/city names.
-- Apply the existing ACC-12 rule to hide deactivated authors, failing closed for missing authors and projecting only author identifier/name.
-- Add unit and real isolated MongoDB HTTP tests for default privacy, invalid visibility, publication/revocation, ownership for all roles, pagination, deletion, author status and data preservation.
-- Update API contracts and add integration documentation and manual Swagger acceptance scenarios. Advanced ITN-21 filters and cloning remain separate.
-- Follow the user's workflow: run verification and leave changes uncommitted/unpushed for manual testing; do not open a PR or merge without authorization.
-================================================
-================================================
 Date: 2026-11-10
 Student: Maleeka
 Tool: ChatGPT (Codex)
@@ -266,4 +220,56 @@ Used to:
 - Add explicit number annotations and OpenAPI integer types, retaining all defaults, class-transformer conversion and class-validator constraints.
 - Add tests for generated integer schemas, defaults/bounds, numeric query conversion and rejection of invalid pagination.
 - Run relevant unit and HTTP regression tests, lint and build without committing, pushing, switching branches or creating a PR.
+Related Requirement: ITN-05, NEW-05, ACC-11
+Prompt:
+I am testing the WAYORA backend APIs for GitHub issue ITN-05.
+
+I have already manually tested these endpoints using Swagger:
+
+1. Create itinerary — PASS (201)
+2. Get itinerary — PASS (200)
+3. List itineraries — PASS (200)
+4. Add itinerary day — PASS (201)
+5. Update itinerary day — PASS (200)
+6. Change day city — PASS (200)
+7. Invalid city ID — PASS (400)
+8. Missing city ID — PASS (400)
+9. Invalid notes type — PASS (400)
+10. Update itinerary title — PASS (200)
+11. Update start date — PASS (200)
+12. Unauthenticated request — PASS (401)
+
+I need you to finish the remaining tests for ITN-05.
+
+Tasks:
+
+1. Read GitHub issue #59 (ITN-05) and identify its acceptance criteria.
+2. Inspect the existing backend code and test framework.
+3. Check which requirements are already covered by automated tests.
+4. Create automated tests for any missing requirements, especially:
+   - Adding up to 60 itinerary days.
+   - Rejecting the 61st day.
+   - Preventing users from modifying another user's itinerary.
+   - Validating city IDs.
+   - Correctly recalculating day dates when the itinerary start date changes.
+5. Run the tests and fix any problems in the test code.
+6. Do not change production code without explaining the issue and asking me first.
+7. Do not delete existing data.
+8. Produce a testing report showing:
+   - Test case
+   - Expected result
+   - Actual result
+   - PASS or FAIL
+
+Do not create a commit or push anything without my permission.
+
+How the output was used:
+Used to:
+- Read issue #59 via GitHub and audit its acceptance criteria against the existing Jest, HTTP and isolated MongoDB tests.
+- Add nine persistence test cases covering all 60 sequential service appends, rejection of day 61 without stored changes, edits at capacity, all-role cross-owner denial, invalid city/country relationships on creation and editing, and reconciliation of all 60 dates through list/detail after a start-date change.
+- Add four HTTP cases for missing city ID, day 61, and unknown/display-name city identifiers on creation and editing.
+- Verify 49 unit/integration tests plus 43 HTTP tests passed; backend lint and build passed.
+- Record the coverage audit, expected/actual results, reproducible commands, isolation details and user-reported manual Swagger evidence in docs/testing/itn05-testing-report.md.
+- Verify production-source hashes remained unchanged; use only a fresh temporary local MongoDB database, leaving existing user/development data untouched.
+- Leave all changes uncommitted and unpushed, preserving the user's approval workflow.
 ================================================

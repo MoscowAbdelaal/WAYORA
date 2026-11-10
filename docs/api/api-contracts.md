@@ -103,6 +103,25 @@ The FLT-01 airline profile endpoints use multipart form data. Text fields are `n
 
 There is no airline deletion endpoint.
 
+**Cancellation policy (FLT-09)** sets the refund tiers for **user-initiated** booking cancellations. Airline-initiated cancellation (FLT-06) always refunds 100%. See `docs/architecture/cancellation-policy-integration.md`.
+- **Routes:**
+  - `PUT /api/airlines/:id/cancellation-policy`: restricted to the airline's assigned moderator (API contract: Airline Mod).
+  - `GET` on the same route: public. It returns `{ airlineId, configured, version, tiers, updatedAt }`; until a policy is saved, `configured` is `false`, `version` is `0`, and `tiers` is empty.
+- **Body:** `{ "tiers": [{ "daysBeforeDeparture": 14, "refundPercentage": 50 }, …] }`.
+  - The request **replaces the whole policy**, so `tiers` is required. An empty list is allowed, and every cancellation then refunds 0%. There is no maximum number of tiers.
+  - `daysBeforeDeparture` is a whole number ≥ 0, unique within the policy.
+  - `refundPercentage` is a number from 0 to 100 inclusive; decimals are allowed.
+  - Numbers must be JSON numbers.
+  - Tiers are stored sorted by threshold. Every save increments `version`.
+- **Errors:**
+  - `400`: field-level errors naming the tier, e.g. `tiers.1.refundPercentage`, or `tiers.2.daysBeforeDeparture` for a duplicate threshold. Nothing is saved.
+  - `401`: no session.
+  - `403`: any other role (including Administrator), another airline, a moderator without an airline, or a deactivated airline.
+  - `404`: missing airline.
+  - `409`: a concurrent save.
+- **Refund selection:** the tier with the highest `daysBeforeDeparture` that doesn't exceed the days remaining applies; if none applies, the refund is **0%**. Days remaining are **calendar days** between the cancellation date and the departure date, both read in the **departure airport's IANA time zone**. At or after departure, the result is 0% with `beforeDeparture: false`, and FLT-26 rejects such cancellations.
+- **Policy used for existing bookings:** the **snapshot taken at booking**. A policy change never affects existing bookings.
+
 **`POST /api/flights` (FLT-03)** is restricted to airline moderators. Every other role gets `403`, and a request without a session gets `401`. The JSON body is:
 
 ```json
@@ -144,7 +163,24 @@ There is no airline deletion endpoint.
 
 The other two FLT-04 rows are implemented with the requirements that carry their rules:
 - `PATCH /api/flights/:id/cabins/:cabinId` is implemented with **FLT-05** (below).
-- `PUT /api/airlines/:id/baggage-policy` is implemented with **FLT-08**, which covers the extra-bag price and maximum. The free baggage allowance is already stored per cabin.
+- `PUT /api/airlines/:id/baggage-policy` is implemented with **FLT-08** (below). The free baggage allowance is stored per cabin.
+
+**Extra baggage (FLT-08).** Rules are resolved per cabin in this order: the cabin override, then the airline default, then no extra bags. See `docs/architecture/extra-baggage-integration.md`.
+- **Routes:**
+  - `PUT /api/airlines/:id/baggage-policy` sets the airline default. It is restricted to the airline's assigned moderator.
+  - `GET` on the same route is public. It returns `{ airlineId, configured, extraBagPrice, currency, maxExtraBagsPerPassenger }`, with `configured: false` and nulls until a default is set.
+  - `PUT` and `DELETE` on `/api/flights/:id/cabins/:cabinId/baggage-policy` set or remove one cabin's override. They are restricted to the moderator of the flight's airline and require a `Scheduled` flight (`409` otherwise). They return the effective rules.
+- **Body:** both `PUT`s replace the whole policy and require both fields:
+  - `extraBagPrice`: a whole number > 0, in minor units of the platform currency (PAY-04). The currency is assigned by the server, never accepted from the client, and never converted.
+  - `maxExtraBagsPerPassenger`: a whole number ≥ 0, where `0` means no extra bags may be added. No upper limit is defined.
+- **Not accepted:** an extra-bag weight. Every extra bag uses its cabin's `maxBaggageWeightKg`.
+- **Errors:**
+  - `400`: field-level validation errors. Numbers must be JSON numbers, and unknown fields such as `currency` are rejected.
+  - `401`: no session.
+  - `403`: any other role, another airline, a moderator without an airline, or a deactivated airline.
+  - `404`: missing airline, flight, or cabin.
+  - `503`: unavailable database or currency, or a stored currency that no longer matches the platform currency.
+- **Effective rules:** `{ flightId, cabinId, source: "cabin" | "airline" | "none", extraBagPrice, currency, maxExtraBagsPerPassenger, maxWeightPerBagKg }`. With nothing configured, `maxExtraBagsPerPassenger` is `0` and `extraBagPrice` is `null`. The booking module reads them through `FlightBaggageService.getExtraBaggageRules(flightId, cabinId)`.
 
 **`PATCH /api/flights/:id` (FLT-05)** edits the schedule of a `Scheduled` flight. It is restricted to the moderator of the flight's airline.
 - **Body:** `{ "departureTime"?: "2030-12-01T15:00", "arrivalTime"?: "2030-12-01T19:15" }`, in each airport's local time and the FLT-03 format (`YYYY-MM-DDTHH:mm`, no offset). Times are converted with the stored airports' IANA time zones and stored in UTC.
@@ -168,6 +204,24 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - **Price changes** apply to new bookings only. Bookings keep the price stored on them (FLT-22/23 must snapshot it).
 - Cabin prices persist their configured currency. Reads fail with `503` when the stored currency does not match the current platform configuration; stored prices must be migrated before changing `PLATFORM_CURRENCY`.
 - **Responses:** `200` returns `{ flightId, cabin: { …, bookedSeats, heldSeats } }`. `404` means the flight or cabin is missing. The `401`/`403`/`409` cases match the schedule endpoint. Cabin edits never send notifications.
+
+**`POST /api/flights/:id/cancel` (FLT-06)** cancels a `Scheduled` flight. It is restricted to the moderator of the flight's airline and cannot be undone.
+- **Body:** `{ "confirmCancellation": true }`. A missing value, `false`, or a non-boolean such as `"true"` returns a field-level `400`, and nothing changes.
+- **Effects, in one MongoDB transaction:**
+  - the flight becomes `Cancelled` (`cancelledAt`, `cancelledBy`), and its cabin `bookedSeats`/`heldSeats` reset to 0;
+  - every Confirmed booking becomes `Cancelled`, with one 100% PAY-03 refund request (`Pending`) per booking, at most one per booking;
+  - Pending Payment bookings become `Expired`, which releases their holds;
+  - bookings in other states are untouched, and no record is deleted.
+- **After the commit:** each affected booking owner receives a GEN-01 `booking_cancellation` notification.
+- **Afterwards:** cancelled flights are excluded from search (`BOOKABLE_FLIGHT_FILTER`) and rejected by new holds and confirmations (`FlightInventoryService`).
+- **Responses:**
+  - `200` returns `{ flight, cancelledAt, cancelledBookings, refundsRequested, releasedHolds, notifications: { sent, failed, skippedReason? } }`.
+  - `401` means no session.
+  - `403` covers any other role, another airline's flight, a moderator without an airline, or a deactivated airline.
+  - `404` means the flight is missing.
+  - `409` covers a flight that is not `Scheduled` (including one already `Cancelled`) or a cancellation that lost to a competing request.
+  - `503` covers an unavailable database, reference data, platform currency, or booking integration. In every `503` case nothing changes.
+- See `docs/architecture/flight-cancellation-integration.md`.
 
 `GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
 

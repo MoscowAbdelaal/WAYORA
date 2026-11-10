@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   Optional,
@@ -16,6 +17,8 @@ import { Itinerary, ItineraryDocument } from './schemas/itinerary.schema';
 import { Country } from '../common/reference/country.schema';
 import { City } from '../common/reference/city.schema';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
+import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
+import { deriveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
 
 @Injectable()
 export class ItinerariesService {
@@ -91,10 +94,65 @@ export class ItinerariesService {
     return (await this.resolveReferences([record]))[0];
   }
 
+  private async ownedRecord(id: string, actor: AuthenticatedUser) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Itinerary not found');
+    const record = await this.requireItineraryModel().findOne({
+      _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id),
+    }).lean().exec();
+    if (!record) throw new NotFoundException('Itinerary not found');
+    this.assertOwner(actor, record.ownerId.toString());
+    return record;
+  }
+
+  private async requireCity(cityId: string) {
+    if (!this.cities || !this.countries) throw new ServiceUnavailableException('City reference data is unavailable; run the reference seed');
+    const city = await this.cities.findOne({ city_id: cityId }).lean().exec();
+    if (!city) throw new BadRequestException('cityId must reference a canonical seeded city_id');
+    const country = await this.countries.findOne({ code: city.country_code }).lean().exec();
+    if (!country) throw new BadRequestException('The selected city does not reference a valid seeded country');
+  }
+
+  async addDay(id: string, actor: AuthenticatedUser, input: CreateItineraryDayDto) {
+    const record = await this.ownedRecord(id, actor);
+    if ((record.days ?? []).length >= MAX_ITINERARY_DAYS) throw new BadRequestException('An itinerary cannot exceed 60 days');
+    await this.requireCity(input.cityId);
+    return this.writeDays(id, actor, {
+      $concatArrays: [{ $ifNull: ['$days', []] }, { $literal: [{ _id: new Types.ObjectId(), cityId: input.cityId, notes: input.notes ?? '' }] }],
+    }, { $expr: { $lt: [{ $size: { $ifNull: ['$days', []] } }, MAX_ITINERARY_DAYS] } });
+  }
+
+  async updateDay(id: string, dayId: string, actor: AuthenticatedUser, input: UpdateItineraryDayDto) {
+    const record = await this.ownedRecord(id, actor);
+    if (!Types.ObjectId.isValid(dayId) || !(record.days ?? []).some((day) => day._id.toString() === dayId)) {
+      throw new NotFoundException('Itinerary day not found');
+    }
+    if (input.cityId === undefined && input.notes === undefined) throw new BadRequestException('Provide cityId or notes to update');
+    if (input.cityId !== undefined) await this.requireCity(input.cityId);
+    const changes = { ...(input.cityId !== undefined ? { cityId: input.cityId } : {}), ...(input.notes !== undefined ? { notes: input.notes } : {}) };
+    return this.writeDays(id, actor, { $map: {
+      input: '$days', as: 'day', in: { $cond: [
+        { $eq: ['$$day._id', new Types.ObjectId(dayId)] },
+        { $mergeObjects: ['$$day', { $literal: changes }] }, '$$day',
+      ] },
+    } }, { 'days._id': new Types.ObjectId(dayId) });
+  }
+
+  private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object) {
+    // Single-document atomic update: concurrent appends cannot bypass the 60-day bound.
+    const result = await this.requireItineraryModel().findOneAndUpdate({
+      _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id), ...condition,
+    }, [
+      { $set: { days } },
+      { $set: { numberOfDays: { $size: '$days' }, cityIds: { $setUnion: [{ $map: { input: '$days', as: 'day', in: '$$day.cityId' } }, []] } } },
+    ], { returnDocument: 'after', updatePipeline: true }).lean().exec();
+    if (!result) throw new ConflictException('Itinerary changed or reached the day limit; reload and retry');
+    return (await this.resolveReferences([result]))[0];
+  }
+
   private async resolveReferences(records: Itinerary[]) {
     if (!records.length) return [];
     const codes = [...new Set(records.flatMap((record) => record.countries))];
-    const cityIds = [...new Set(records.flatMap((record) => record.cityIds ?? []))];
+    const cityIds = [...new Set(records.flatMap((record) => record.days?.length ? record.days.map((day) => day.cityId) : record.cityIds ?? []))];
     if (!this.countries || (cityIds.length && !this.cities)) {
       throw new ServiceUnavailableException('Itinerary reference data is unavailable; run the reference seed');
     }
@@ -115,6 +173,12 @@ export class ItinerariesService {
       cities: (record.cityIds ?? []).map((id) => cityMap.get(id)!),
       numberOfDays: record.numberOfDays ?? 0,
       visibility: record.visibility ?? 'Private',
+      ...(record.days ? {
+        numberOfDays: record.days.length,
+        cityIds: [...new Set(record.days.map((day) => day.cityId))],
+        cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
+      } : {}),
+      days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day, city: cityMap.get(day.cityId)! })),
     }));
   }
 

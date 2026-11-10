@@ -1,4 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { ExtraBaggagePolicy, ExtraBaggagePolicySchema } from '../../airlines/schemas/extra-baggage-policy.schema';
 import { CabinType } from '../cabin-type';
 
 /**
@@ -37,6 +38,10 @@ export class Cabin {
   /** Seats in unexpired payment holds; maintained atomically by the booking module (FLT-22). */
   @Prop({ default: 0, min: 0, validate: Number.isInteger })
   heldSeats!: number;
+
+  /** Optional per-cabin override of the airline's extra-baggage default (FLT-08); null = use the default. */
+  @Prop({ type: ExtraBaggagePolicySchema, default: null })
+  extraBaggage!: ExtraBaggagePolicy | null;
 }
 
 export const CabinSchema = SchemaFactory.createForClass(Cabin);

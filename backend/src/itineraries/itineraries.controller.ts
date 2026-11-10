@@ -28,12 +28,35 @@ import { UpdateItineraryDto } from './dto/update-itinerary.dto';
 import { ItinerariesService } from './itineraries.service';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { ItineraryListResponseDto, ItineraryReadResponseDto } from './dto/itinerary-read-response.dto';
+import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
 
 @ApiTags('Itineraries')
 @ApiCookieAuth('accessCookie')
 @Controller('itineraries')
 export class ItinerariesController {
   constructor(private readonly itineraries: ItinerariesService) {}
+
+  @Post(':id/days')
+  @Authorize()
+  @ApiOperation({ summary: 'Append a day with a canonical city (ITN-05, max 60)' })
+  @ApiCreatedResponse({ type: ItineraryReadResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid city, notes, country reference, or maximum day count.' })
+  @ApiNotFoundResponse({ description: 'Itinerary not found or not owned.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required.' })
+  addDay(@Param('id') id: string, @Body() input: CreateItineraryDayDto, @Req() request: AuthenticatedRequest) {
+    return this.itineraries.addDay(id, request.authUser, input);
+  }
+
+  @Patch(':id/days/:dayId')
+  @Authorize()
+  @ApiOperation({ summary: 'Edit an owned day city or notes (ITN-05)' })
+  @ApiOkResponse({ type: ItineraryReadResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid city/notes or empty update.' })
+  @ApiNotFoundResponse({ description: 'Itinerary or day not found, or itinerary not owned.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required.' })
+  updateDay(@Param('id') id: string, @Param('dayId') dayId: string, @Body() input: UpdateItineraryDayDto, @Req() request: AuthenticatedRequest) {
+    return this.itineraries.updateDay(id, dayId, request.authUser, input);
+  }
 
   @Get()
   @Authorize()
