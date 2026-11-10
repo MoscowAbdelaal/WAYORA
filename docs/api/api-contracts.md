@@ -144,7 +144,24 @@ There is no airline deletion endpoint.
 
 The other two FLT-04 rows are implemented with the requirements that carry their rules:
 - `PATCH /api/flights/:id/cabins/:cabinId` is implemented with **FLT-05** (below).
-- `PUT /api/airlines/:id/baggage-policy` is implemented with **FLT-08**, which covers the extra-bag price and maximum. The free baggage allowance is already stored per cabin.
+- `PUT /api/airlines/:id/baggage-policy` is implemented with **FLT-08** (below). The free baggage allowance is stored per cabin.
+
+**Extra baggage (FLT-08).** Rules are resolved per cabin in this order: the cabin override, then the airline default, then no extra bags. See `docs/architecture/extra-baggage-integration.md`.
+- **Routes:**
+  - `PUT /api/airlines/:id/baggage-policy` sets the airline default. It is restricted to the airline's assigned moderator.
+  - `GET` on the same route is public. It returns `{ airlineId, configured, extraBagPrice, currency, maxExtraBagsPerPassenger }`, with `configured: false` and nulls until a default is set.
+  - `PUT` and `DELETE` on `/api/flights/:id/cabins/:cabinId/baggage-policy` set or remove one cabin's override. They are restricted to the moderator of the flight's airline and require a `Scheduled` flight (`409` otherwise). They return the effective rules.
+- **Body:** both `PUT`s replace the whole policy and require both fields:
+  - `extraBagPrice`: a whole number > 0, in minor units of the platform currency (PAY-04). The currency is assigned by the server, never accepted from the client, and never converted.
+  - `maxExtraBagsPerPassenger`: a whole number ≥ 0, where `0` means no extra bags may be added. No upper limit is defined.
+- **Not accepted:** an extra-bag weight. Every extra bag uses its cabin's `maxBaggageWeightKg`.
+- **Errors:**
+  - `400`: field-level validation errors. Numbers must be JSON numbers, and unknown fields such as `currency` are rejected.
+  - `401`: no session.
+  - `403`: any other role, another airline, a moderator without an airline, or a deactivated airline.
+  - `404`: missing airline, flight, or cabin.
+  - `503`: unavailable database or currency, or a stored currency that no longer matches the platform currency.
+- **Effective rules:** `{ flightId, cabinId, source: "cabin" | "airline" | "none", extraBagPrice, currency, maxExtraBagsPerPassenger, maxWeightPerBagKg }`. With nothing configured, `maxExtraBagsPerPassenger` is `0` and `extraBagPrice` is `null`. The booking module reads them through `FlightBaggageService.getExtraBaggageRules(flightId, cabinId)`.
 
 **`PATCH /api/flights/:id` (FLT-05)** edits the schedule of a `Scheduled` flight. It is restricted to the moderator of the flight's airline.
 - **Body:** `{ "departureTime"?: "2030-12-01T15:00", "arrivalTime"?: "2030-12-01T19:15" }`, in each airport's local time and the FLT-03 format (`YYYY-MM-DDTHH:mm`, no offset). Times are converted with the stored airports' IANA time zones and stored in UTC.

@@ -1,0 +1,145 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
+import { BaggagePolicyDto } from '../airlines/dto/baggage-policy.dto';
+import { ExtraBaggageRuleSource, ExtraBaggageRulesResponseDto } from '../airlines/dto/baggage-policy-response.dto';
+import { Airline } from '../airlines/schemas/airline.schema';
+import { ExtraBaggagePolicy } from '../airlines/schemas/extra-baggage-policy.schema';
+import type { AuthenticatedUser } from '../auth/auth-session.service';
+import { assertFlightEditable } from './flight-status';
+import { FlightsService } from './flights.service';
+import { Flight, FlightDocument } from './schemas/flight.schema';
+
+/**
+ * Per-cabin extra-baggage overrides and the resolved rules for booking (FLT-08).
+ * Resolution order: the cabin's override, else the airline default, else no extra bags. The weight
+ * limit is always the cabin's maxBaggageWeightKg (FLT-04), so it can never drift from the free allowance.
+ */
+@Injectable()
+export class FlightBaggageService {
+  constructor(
+    private readonly flightsService: FlightsService,
+    @Optional() private readonly platformCurrency?: PlatformCurrencyService,
+    @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
+    @Optional() @InjectModel(Airline.name) private readonly airlines?: Model<Airline>,
+  ) {}
+
+  /** Sets (replaces) a cabin's override of the airline default. */
+  async setCabinOverride(
+    actor: AuthenticatedUser,
+    flightId: string,
+    cabinId: string,
+    input: BaggagePolicyDto,
+  ): Promise<ExtraBaggageRulesResponseDto> {
+    const { flight, cabinObjectId } = await this.ownCabin(actor, flightId, cabinId);
+    const override: ExtraBaggagePolicy = {
+      extraBagPrice: input.extraBagPrice,
+      currency: await this.requireCurrency().getCurrency(),
+      maxExtraBagsPerPassenger: input.maxExtraBagsPerPassenger,
+    };
+    await this.writeOverride(flight._id, cabinObjectId, override);
+    return this.getExtraBaggageRules(flightId, cabinId);
+  }
+
+  /** Removes a cabin's override so the airline default applies again. */
+  async clearCabinOverride(actor: AuthenticatedUser, flightId: string, cabinId: string): Promise<ExtraBaggageRulesResponseDto> {
+    const { flight, cabinObjectId } = await this.ownCabin(actor, flightId, cabinId);
+    await this.writeOverride(flight._id, cabinObjectId, null);
+    return this.getExtraBaggageRules(flightId, cabinId);
+  }
+
+  /**
+   * Read access for the booking workflow (FLT-19): the price per extra bag, the maximum extra bags per
+   * passenger, and the per-bag weight limit that apply to one cabin of one flight. When nothing is
+   * configured, maxExtraBagsPerPassenger is 0 and the price is null, so booking must not add extra bags.
+   */
+  async getExtraBaggageRules(flightId: string, cabinId: string): Promise<ExtraBaggageRulesResponseDto> {
+    const flight = await this.findFlight(flightId);
+    const cabin = findCabin(flight, cabinId);
+    const base = {
+      flightId: flight._id.toString(),
+      cabinId: cabin._id.toString(),
+      maxWeightPerBagKg: cabin.maxBaggageWeightKg,
+    };
+
+    if (cabin.extraBaggage) {
+      return { ...base, source: ExtraBaggageRuleSource.Cabin, ...(await this.policyFields(cabin.extraBaggage)) };
+    }
+    const airline = await this.requireAirlines().findById(flight.airlineId).select('baggagePolicy');
+    if (airline?.baggagePolicy) {
+      return { ...base, source: ExtraBaggageRuleSource.Airline, ...(await this.policyFields(airline.baggagePolicy)) };
+    }
+    return { ...base, source: ExtraBaggageRuleSource.None, extraBagPrice: null, currency: null, maxExtraBagsPerPassenger: 0 };
+  }
+
+  /** Same ownership rules as the other flight edits: own airline, active, Scheduled flight, existing cabin. */
+  private async ownCabin(actor: AuthenticatedUser, flightId: string, cabinId: string) {
+    const airline = await this.flightsService.resolveOwnAirline(actor.id, 'configure baggage rules');
+    const flight = await this.findFlight(flightId);
+    if (!flight.airlineId.equals(airline._id)) {
+      throw new ForbiddenException("You can only configure baggage rules for your own airline's flights");
+    }
+    assertFlightEditable(flight.status);
+    const cabin = findCabin(flight, cabinId);
+    return { flight, cabinObjectId: cabin._id };
+  }
+
+  private async writeOverride(flightId: Types.ObjectId, cabinId: Types.ObjectId, override: ExtraBaggagePolicy | null) {
+    const result = await this.requireFlights().updateOne(
+      { _id: flightId, 'cabins._id': cabinId },
+      { $set: { 'cabins.$[cabin].extraBaggage': override } },
+      { arrayFilters: [{ 'cabin._id': cabinId }], runValidators: true },
+    );
+    if (result.matchedCount === 0) throw new NotFoundException('Cabin not found');
+  }
+
+  private async policyFields(policy: ExtraBaggagePolicy) {
+    await this.requireCurrency().assertConfigured(policy.currency);
+    return {
+      extraBagPrice: policy.extraBagPrice,
+      currency: policy.currency,
+      maxExtraBagsPerPassenger: policy.maxExtraBagsPerPassenger,
+    };
+  }
+
+  private async findFlight(flightId: string): Promise<FlightDocument> {
+    if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
+    const flight = await this.requireFlights().findById(flightId).select('airlineId status cabins');
+    if (!flight) throw new NotFoundException('Flight not found');
+    return flight;
+  }
+
+  private requireCurrency(): PlatformCurrencyService {
+    if (!this.platformCurrency) {
+      throw new ServiceUnavailableException('Baggage rules are unavailable because the platform currency is not configured');
+    }
+    return this.platformCurrency;
+  }
+
+  private requireFlights(): Model<Flight> {
+    if (!this.flights) {
+      throw new ServiceUnavailableException('Baggage rules are unavailable because the database is not configured');
+    }
+    return this.flights;
+  }
+
+  private requireAirlines(): Model<Airline> {
+    if (!this.airlines) {
+      throw new ServiceUnavailableException('Baggage rules are unavailable because the database is not configured');
+    }
+    return this.airlines;
+  }
+}
+
+function findCabin(flight: FlightDocument, cabinId: string) {
+  const cabin = Types.ObjectId.isValid(cabinId) ? flight.cabins.find((entry) => entry._id.equals(cabinId)) : undefined;
+  if (!cabin) throw new NotFoundException('Cabin not found');
+  return cabin;
+}

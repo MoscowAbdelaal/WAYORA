@@ -752,9 +752,7 @@ This task has two parts:
 
 Keep the two parts in separate commits.
 
-==================================================
 PART A: Flight cancellation (FLT-06)
-==================================================
 
 Task: Implement flight cancellation according to FLT-06 of the official WAYORA requirements workbook, using the endpoint POST /api/flights/:id/cancel. An airline moderator can cancel a Scheduled flight that belongs to their airline, after confirmation. Cancellation must:
 
@@ -862,9 +860,7 @@ Testing:
   * notifications reaching affected passengers after cancellation, and not being sent for rejected requests
   * booking, payment, and refund records being kept
 
-==================================================
 PART B: Fix the ACC-13 test typing error
-==================================================
 
 Problem: in admin-moderators.service.spec.ts, this test table:
 
@@ -899,9 +895,7 @@ Requirements:
 * Do not change CreateModeratorDto or any production code.
 * Commit this separately, for example: fix(admin): type moderator test cases explicitly (ACC-13).
 
-==================================================
 Completion (both parts)
-==================================================
 
 * Run the full test suite and tsc --noEmit, and confirm that both pass with no errors.
 * Explain how to run the tests.
