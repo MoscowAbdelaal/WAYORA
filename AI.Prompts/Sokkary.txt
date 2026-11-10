@@ -731,3 +731,152 @@ Used to:
 - Update the API contract and cabin guide, and add the flight-editing integration guide. Verify lint, unit tests, e2e tests, and build. The only type-check error, and an intermittent Atlas-connection timeout in app.e2e, are pre-existing on develop.
 ================================================
 
+================================================
+Date: 2026-11-10
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-08 (issue #20)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement airline-defined extra baggage pricing and limits according to FLT-08 of the official WAYORA requirements workbook. An airline moderator defines the price per extra bag and the maximum number of extra bags allowed per passenger.
+
+The project description maps this endpoint to FLT-08:
+
+* PUT /api/airlines/:id/baggage-policy (FLT-04, FLT-08)
+
+Out of scope for this issue:
+
+* passenger baggage selection during booking
+* booking-total calculation
+* seat selection (a bonus requirement)
+* any other baggage features
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-08 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * FLT-04: cabin configuration, including the free baggage allowance and the maximum weight per bag, and whether PUT /api/airlines/:id/baggage-policy already exists
+   * FLT-01: the airline model and the Moderator Assignment that links an airline moderator to exactly one airline
+   * PAY-04 (GitHub issue #40): the single platform currency, and how prices are represented elsewhere in the project
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Decide where the extra baggage rules are stored, and justify the choice. The issue says to store them "with the appropriate flight or cabin configuration", but the endpoint in the project description is defined per airline. Report which level the official specification intends:
+   * one airline-wide baggage policy
+   * per-flight rules
+   * per-cabin rules
+   * an airline default with overrides
+   If the specification is unclear, present the options and wait for my decision.
+5. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+6. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Extra baggage pricing requirements:
+
+* Allow an authorized airline moderator to define the price per extra bag.
+* The price per extra bag must be greater than zero.
+* Store the price in the single platform currency defined by PAY-04, represented in the same way as other prices in the project. Do not add a currency field, accept a client-supplied currency, or perform any currency conversion.
+
+Extra baggage limit requirements:
+
+* Allow an airline moderator to define the maximum number of extra bags per passenger.
+* The maximum must be an integer greater than or equal to zero.
+* A maximum of zero means that no extra bags may be added.
+* If the official specification does not say whether a price is still required when the maximum is zero, identify this as unclear. Until it is resolved, follow the stated rule that the price must be greater than zero.
+* If the official specification defines an upper limit for the maximum, enforce it. If it does not, identify this as unclear instead of inventing a limit.
+
+Baggage weight requirements:
+
+* Each extra bag uses the same maximum weight per bag as the cabin's free baggage allowance (configured in FLT-04).
+* Do not store a separate weight value for extra bags. Derive it from the cabin configuration so that the two values cannot drift apart.
+* Make sure the booking workflow can retrieve the weight limit that applies to extra bags for a given flight and cabin.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can configure baggage rules, and only for their own airline and its flights.
+* Determine ownership on the backend from the moderator's Moderator Assignment. Reject requests where the :id in the path does not match the moderator's airline. Never trust a client-supplied airline ID.
+* Reject requests from guests, registered users, administrators, and moderators of other airlines with the appropriate status code, unless the official specification says otherwise.
+* Return 404 if the airline (or flight or cabin, depending on the chosen storage level) does not exist.
+
+Downstream access requirements:
+
+* Provide a service method that the booking module can call to get, for a given flight and cabin:
+  * the price per extra bag
+  * the maximum number of extra bags per passenger
+  * the maximum weight per bag
+* Do not implement baggage selection, validation of a passenger's bag count, or price totals in this issue.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing airline, flight, and cabin models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Since the endpoint uses PUT, define clearly whether a request replaces the whole policy, and require all fields accordingly.
+* Return field-level validation errors following the project's conventions.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for another airline or an unauthorized role, and 404 for a missing airline, flight, or cabin).
+* Document the endpoint and its DTO with Swagger, including the platform currency, the meaning of a maximum of zero, the fact that weight is inherited from the cabin, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a moderator setting a valid price per extra bag and maximum for their own airline
+  * a price of zero or a negative price being rejected
+  * a negative maximum or a non-integer maximum being rejected
+  * a maximum of zero being accepted and returned so that booking can block extra bags
+  * missing fields being rejected
+  * a moderator of another airline, other roles, and unauthenticated requests being rejected
+  * a missing airline, flight, or cabin returning 404
+  * the service method returning the price, the maximum, and the cabin's maximum weight per bag
+  * the extra bag weight following a change to the cabin's maximum weight per bag
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-08-extra-baggage.
+* Use Conventional Commit messages that reference FLT-08, for example: feat(flights): add extra baggage pricing and limits (FLT-08).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-08 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-08), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An airline moderator can define a price per extra bag.
+* The extra-bag price must be greater than zero.
+* An airline moderator can define the maximum number of extra bags per passenger.
+* The maximum must be an integer greater than or equal to zero.
+* A maximum of zero prevents extra baggage from being added.
+* Each extra bag uses the cabin's maximum weight per bag.
+* Unauthorized users cannot change baggage rules.
+* Booking functionality can retrieve the configured rules.
+* Automated tests cover valid configuration, invalid values, limits, and authorization.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: an airline default with overrides; follow the PAY-04 convention (server-assigned currency persisted with the price, never client-supplied); with nothing configured, allow no extra bags.
+- Selected options: per-cabin overrides; a DELETE route to remove an override so the airline default applies again.
+
+How the output was used:
+Used to:
+- Confirm that FLT-04 cabins (freeBaggageAllowance, maxBaggageWeightKg), FLT-01/ACC-13 ownership, and PAY-04 (integer minor units with a persisted, server-assigned currency) are on develop, and that no baggage-policy endpoint existed. Compare the specification wording (API contract, FLT-19, PAY-02 say "airline's"; FLT-08 says "flight or cabin configuration") and present the storage options.
+- Add a shared ExtraBaggagePolicy shape (extraBagPrice, currency, maxExtraBagsPerPassenger; deliberately no weight), stored as Airline.baggagePolicy (default) and Cabin.extraBaggage (override).
+- Add PUT/GET /api/airlines/:id/baggage-policy (assigned moderator, ownership policy, deactivated airlines blocked) and PUT/DELETE /api/flights/:id/cabins/:cabinId/baggage-policy (own airline, Scheduled flights). Both PUTs replace the whole policy with strict JSON-number validation, the server-assigned platform currency, and fail-closed currency checks.
+- Add FlightBaggageService.getExtraBaggageRules(flightId, cabinId) for booking. It resolves cabin override, then airline default, then none (0 extra bags), and always returns the cabin's maxBaggageWeightKg as the weight limit.
+- Add tests against MongoDB seeded with the official CSVs (rules, resolution order, weight following cabin changes, 403/404/409/503) and HTTP e2e tests with the production ValidationPipe. Update the API contract and add the extra-baggage integration guide. Verify the branch against develop and a trial merge with the open FLT-06 PR.
+================================================
+

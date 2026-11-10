@@ -8,6 +8,8 @@ import { User, UserSchema } from '../auth/schemas/user.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { AirportReferenceService } from './airport-reference.service';
 import { AirportsController } from './airports.controller';
+import { FlightBaggageController } from './flight-baggage.controller';
+import { FlightBaggageService } from './flight-baggage.service';
 import { FlightCabinsController } from './flight-cabins.controller';
 import { FlightCabinsService } from './flight-cabins.service';
 import { FlightEditingService } from './flight-editing.service';
@@ -40,15 +42,16 @@ export class FlightsModule {
           : []),
         ...(options.imports ?? []),
       ],
-      controllers: [AirportsController, FlightsController, FlightCabinsController],
+      controllers: [AirportsController, FlightsController, FlightCabinsController, FlightBaggageController],
       providers: [
         AirportReferenceService,
         FlightsService,
         FlightCabinsService,
         FlightEditingService,
+        FlightBaggageService,
         ...(options.providers ?? []),
       ],
-      exports: [AirportReferenceService, FlightsService, FlightCabinsService],
+      exports: [AirportReferenceService, FlightsService, FlightCabinsService, FlightBaggageService],
     };
   }
 }
