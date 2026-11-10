@@ -103,6 +103,25 @@ The FLT-01 airline profile endpoints use multipart form data. Text fields are `n
 
 There is no airline deletion endpoint.
 
+**Cancellation policy (FLT-09)** sets the refund tiers for **user-initiated** booking cancellations. Airline-initiated cancellation (FLT-06) always refunds 100%. See `docs/architecture/cancellation-policy-integration.md`.
+- **Routes:**
+  - `PUT /api/airlines/:id/cancellation-policy`: restricted to the airline's assigned moderator (API contract: Airline Mod).
+  - `GET` on the same route: public. It returns `{ airlineId, configured, version, tiers, updatedAt }`; until a policy is saved, `configured` is `false`, `version` is `0`, and `tiers` is empty.
+- **Body:** `{ "tiers": [{ "daysBeforeDeparture": 14, "refundPercentage": 50 }, …] }`.
+  - The request **replaces the whole policy**, so `tiers` is required. An empty list is allowed, and every cancellation then refunds 0%. There is no maximum number of tiers.
+  - `daysBeforeDeparture` is a whole number ≥ 0, unique within the policy.
+  - `refundPercentage` is a number from 0 to 100 inclusive; decimals are allowed.
+  - Numbers must be JSON numbers.
+  - Tiers are stored sorted by threshold. Every save increments `version`.
+- **Errors:**
+  - `400`: field-level errors naming the tier, e.g. `tiers.1.refundPercentage`, or `tiers.2.daysBeforeDeparture` for a duplicate threshold. Nothing is saved.
+  - `401`: no session.
+  - `403`: any other role (including Administrator), another airline, a moderator without an airline, or a deactivated airline.
+  - `404`: missing airline.
+  - `409`: a concurrent save.
+- **Refund selection:** the tier with the highest `daysBeforeDeparture` that doesn't exceed the days remaining applies; if none applies, the refund is **0%**. Days remaining are **calendar days** between the cancellation date and the departure date, both read in the **departure airport's IANA time zone**. At or after departure, the result is 0% with `beforeDeparture: false`, and FLT-26 rejects such cancellations.
+- **Policy used for existing bookings:** the **snapshot taken at booking**. A policy change never affects existing bookings.
+
 **`POST /api/flights` (FLT-03)** is restricted to airline moderators. Every other role gets `403`, and a request without a session gets `401`. The JSON body is:
 
 ```json

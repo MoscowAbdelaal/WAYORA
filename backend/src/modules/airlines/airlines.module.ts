@@ -2,6 +2,8 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { MediaModule } from '../media/media.module';
+import { AirlineCancellationPolicyController } from './airline-cancellation-policy.controller';
+import { AirlineCancellationPolicyService } from './airline-cancellation-policy.service';
 import { AirlineBaggagePolicyController } from './airline-baggage-policy.controller';
 import { AirlineBaggagePolicyService } from './airline-baggage-policy.service';
 import { AirlinesController } from './airlines.controller';
@@ -24,9 +26,9 @@ export class AirlinesModule {
             ]
           : []),
       ],
-      controllers: [AirlinesController, AirlineBaggagePolicyController],
-      providers: [AirlinesService, AirlineBaggagePolicyService],
-      exports: [AirlinesService, AirlineBaggagePolicyService],
+      controllers: [AirlinesController, AirlineCancellationPolicyController, AirlineBaggagePolicyController],
+      providers: [AirlinesService, AirlineCancellationPolicyService, AirlineBaggagePolicyService],
+      exports: [AirlinesService, AirlineCancellationPolicyService, AirlineBaggagePolicyService],
     };
   }
 }

@@ -735,6 +735,180 @@ Used to:
 Date: 2026-11-10
 Student: Sokkary
 Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-09 (issue #21)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight cancellation-policy configuration according to FLT-09 of the official WAYORA requirements workbook. An airline defines cancellation tiers that determine the refund percentage for a booking cancelled by the user.
+
+The project description maps this endpoint to FLT-09:
+
+* PUT /api/airlines/:id/cancellation-policy (FLT-09)
+
+Out of scope for this issue:
+
+* flight cancellation by the airline (FLT-06)
+* user booking cancellation (FLT-26)
+* the refund transaction itself (PAY-03)
+
+This issue provides the policy configuration and a reusable evaluation function that those workflows will call.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-09 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * FLT-01: the airline model and the Moderator Assignment that links an airline moderator to exactly one airline
+   * the flight model and the UTC departure time (FLT-03), and the airport IANA time zones (FLT-02)
+   * PAY-02 and PAY-03: how policy acceptance is recorded and how refunds will consume a refund percentage
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Check whether a cancellation-policy schema already exists, for example from the baggage-policy work (FLT-08) or the payments module, and reuse it instead of creating a competing one.
+5. Clarify who can edit the policy. The issue says "the appropriate airline administrator or moderator", but the project description gives airline moderators responsibility for cancellation policies. Report whether platform administrators should also be able to edit airline policies. If this is unclear, implement airline moderator access only and identify it.
+6. Clarify which policy applies to existing bookings. Since policy acceptance is recorded before payment (PAY-02), report whether a booking should be evaluated against the policy it accepted (a snapshot at booking time) or the airline's current policy. If the specification is unclear, present the options and wait for my decision.
+7. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Cancellation tier requirements:
+
+* A cancellation policy contains a list of tiers.
+* Each tier contains:
+  * a days-before-departure threshold
+  * a refund percentage
+
+Validation requirements:
+
+* Each threshold must be an integer greater than or equal to zero.
+* Each threshold must be unique within the policy. Reject a policy that contains duplicate thresholds.
+* Each refund percentage must be between 0 and 100 inclusive.
+* If the official specification defines whether the refund percentage must be a whole number, enforce it. If it does not, identify this as unclear.
+* If the specification does not say whether an empty policy (no tiers) or a maximum number of tiers is allowed, identify this as unclear instead of inventing a rule.
+* Reject invalid policies without saving any part of them.
+* Store tiers in a consistent order, for example sorted by threshold.
+
+Refund tier selection requirements:
+
+* Implement a reusable, pure evaluation function or service method that takes a cancellation policy, the flight's departure time, and the cancellation time, and returns the refund percentage.
+* Calculate the number of days remaining until departure.
+* Select the tier with the highest threshold that does not exceed the days remaining.
+* Use that tier's refund percentage.
+* If no tier applies, return 0%.
+* Define precisely how days remaining are calculated, and state the definition:
+  * whole 24-hour periods between the cancellation time and the UTC departure time, or
+  * calendar days in the departure airport's IANA time zone
+  Use the official specification's definition if it gives one. If it does not, identify this as unclear and use one definition consistently.
+* Never compare local-time strings directly. Use UTC instants, and the departure airport's IANA time_zone where calendar days are involved.
+* Define what happens when the cancellation time is at or after departure, if the specification says. Otherwise, identify it as unclear.
+* Keep this evaluation separate from the refund transaction. It must only return the percentage, so that PAY-03 can consume it.
+
+Policy association requirements:
+
+* Associate the cancellation policy with its airline.
+* Make the policy retrievable by flight details (so it can be shown to users) and by booking cancellation.
+* Provide a service method that, given a flight, returns the applicable policy, so that downstream modules do not query the policy storage directly.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can configure the cancellation policy, and only for their own airline, unless step 5 confirms that administrators are also allowed.
+* Determine ownership on the backend from the moderator's Moderator Assignment. Reject requests where the :id in the path does not match the moderator's airline. Never trust a client-supplied airline ID.
+* Reject requests from guests, registered users, and moderators of other airlines with the appropriate status code.
+* Return 404 if the airline does not exist.
+
+Data integrity requirements:
+
+* Validate all policy changes on the backend.
+* Do not modify existing booking data when the policy changes.
+* Make sure policy evaluation for existing bookings follows the decision from step 6.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing airline model.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Since the endpoint uses PUT, the request replaces the whole policy. Require the complete tier list.
+* Return field-level validation errors following the project's conventions, including which tier is invalid.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid or duplicate tiers, 401 for unauthenticated requests, 403 for another airline or an unauthorized role, and 404 for a missing airline).
+* Document the endpoint and its DTO with Swagger, including the tier rules, how the applicable tier is selected, the 0% default, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering tier validation:
+  * a moderator saving a valid policy for their own airline
+  * a negative threshold or a non-integer threshold being rejected
+  * duplicate thresholds being rejected
+  * a refund percentage below 0 or above 100 being rejected
+  * refund percentages of exactly 0 and exactly 100 being accepted
+  * one invalid tier causing the whole policy to be rejected, with nothing saved
+* Add automated tests covering refund tier selection, for example with tiers at 30, 14, and 7 days:
+  * 40 days remaining selecting the 30-day tier
+  * exactly 14 days remaining selecting the 14-day tier
+  * 10 days remaining selecting the 7-day tier
+  * 3 days remaining, with no applicable tier, returning 0%
+  * an empty policy returning 0%
+  * a threshold of 0 applying on the day of departure
+  * tiers submitted out of order still being selected correctly
+  * days remaining being calculated correctly across time zones and a daylight saving transition
+* Add automated tests covering authorization:
+  * a moderator of another airline, other roles, and unauthenticated requests being rejected
+  * a missing airline returning 404
+* Add a test showing that the policy is retrievable through the method used by flight details and booking cancellation.
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-09-cancellation-policy.
+* Use Conventional Commit messages that reference FLT-09, for example: feat(flights): add cancellation policy tiers (FLT-09).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-09 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-09), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An airline can define cancellation tiers.
+* Each tier contains a valid threshold and refund percentage.
+* Thresholds must be unique.
+* Thresholds must be integers greater than or equal to zero.
+* Refund percentages must be between 0 and 100 inclusive.
+* The highest applicable threshold is selected correctly.
+* A 0% refund is used when no tier applies.
+* The cancellation policy is available to the flight-details and booking-cancellation workflows.
+* Unauthorized users cannot modify another airline's policy.
+* Automated tests cover tier validation and refund-tier selection.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- "we will wait untill both PAY are done then we will start impelementing"
+- "continue with issue flt 09 and whatever is depending from PAY just create only what is needed to for this issue to be running and fully functional"
+- Selected options: evaluate against the policy snapshot taken at booking; days remaining = calendar days in the departure airport's IANA time zone; decimal refund percentages allowed.
+
+How the output was used:
+Used to:
+- Confirm that FLT-01/ACC-13, the FLT-03 UTC departure time, and the FLT-02 IANA zones are on develop; that PAY-02 and PAY-03 are not implemented and no cancellation-policy schema exists; and that the API contract assigns the endpoint to airline moderators only (implemented that way). Establish that FLT-09 needs no PAY code: the evaluator returns a percentage, and a versioned snapshot is what PAY-02/booking stores.
+- Add Airline.cancellationPolicy (tiers sorted by threshold, version incremented by a conditional update, updatedAt), and PUT/GET /api/airlines/:id/cancellation-policy. PUT replaces the full tier list (empty allowed) and returns field-level errors that name the tier, including duplicate thresholds; deactivated airlines get 403.
+- Add the pure evaluateCancellationRefund(): calendar days in the departure airport's zone via Luxon (DST-safe), the highest threshold that does not exceed the days remaining, 0% when no tier applies, and 0% with beforeDeparture:false at or after departure. Add FlightCancellationPolicyService with getPolicyForFlight (flight details), snapshotForFlight (PAY-02/booking), and evaluateForFlight (FLT-26, using the booking's stored snapshot).
+- Add tests: pure evaluator tests (tier selection, empty policy, 0-day tier, unordered tiers, decimals, Tokyo/London/New York DST and time-zone cases), service tests against seeded MongoDB (save/version/concurrency, duplicates, authorization, snapshot versus later policy change, no side effects), and HTTP e2e tests with the production ValidationPipe. Update the API contract and add the cancellation-policy integration guide.
+================================================
+
+================================================
+Date: 2026-11-10
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: FLT-06 (issue #19), ACC-13 (issue #8, test typing fix)
 Prompt:
 You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.

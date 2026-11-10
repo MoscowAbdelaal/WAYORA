@@ -11,6 +11,7 @@ import { AirportsController } from './airports.controller';
 import { FlightBaggageController } from './flight-baggage.controller';
 import { FlightBaggageService } from './flight-baggage.service';
 import { FlightCabinsController } from './flight-cabins.controller';
+import { FlightCancellationPolicyService } from './flight-cancellation-policy.service';
 import { FlightCabinsService } from './flight-cabins.service';
 import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightEditingService } from './flight-editing.service';
@@ -51,11 +52,18 @@ export class FlightsModule {
         FlightsService,
         FlightCabinsService,
         FlightEditingService,
+        FlightCancellationPolicyService,
         FlightCancellationService,
         FlightInventoryService,
         ...(options.providers ?? []),
       ],
-      exports: [AirportReferenceService, FlightsService, FlightCabinsService, FlightInventoryService],
+      exports: [
+        AirportReferenceService,
+        FlightsService,
+        FlightCabinsService,
+        FlightCancellationPolicyService,
+        FlightInventoryService,
+      ],
     };
   }
 }
