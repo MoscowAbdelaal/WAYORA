@@ -71,7 +71,7 @@ export class ItinerariesController {
 
   @Patch(':id')
   @Authorize()
-  @ApiOperation({ summary: 'Edit an owned itinerary (ITN-01)' })
+  @ApiOperation({ summary: 'Edit an owned itinerary or change Public/Private visibility (ITN-01, ITN-20)' })
   @ApiOkResponse({ description: 'Itinerary updated.' })
   @ApiBadRequestResponse({
     description: 'The itinerary ID or fields are invalid.',

@@ -33,3 +33,4 @@ export class Itinerary {
 
 export const ItinerarySchema = SchemaFactory.createForClass(Itinerary);
 ItinerarySchema.index({ ownerId: 1, updatedAt: -1, _id: -1 });
+ItinerarySchema.index({ visibility: 1, updatedAt: -1, _id: -1 });

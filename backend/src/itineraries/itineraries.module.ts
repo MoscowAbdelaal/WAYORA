@@ -5,6 +5,7 @@ import { ItinerariesService } from './itineraries.service';
 import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
 import { Country, CountrySchema } from '../common/reference/country.schema';
 import { City, CitySchema } from '../common/reference/city.schema';
+import { PublicItinerariesController } from './public-itineraries.controller';
 
 @Module({})
 export class ItinerariesModule {
@@ -20,7 +21,7 @@ export class ItinerariesModule {
             ]),
           ]
         : [],
-      controllers: [ItinerariesController],
+      controllers: [PublicItinerariesController, ItinerariesController],
       providers: [ItinerariesService],
       exports: [ItinerariesService],
     };

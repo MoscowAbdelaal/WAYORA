@@ -6,7 +6,8 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model, PipelineStage, Types } from 'mongoose';
+import { AccountStatus } from '../modules/auth/schemas/user.schema';
 import type { AuthenticatedUser } from '../modules/auth/auth-session.service';
 import { ResourceAccessPolicy } from '../modules/authorization/resource-access.policy';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
@@ -26,6 +27,45 @@ export class ItinerariesService {
     @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
     @Optional() @InjectModel(City.name) private readonly cities?: Model<City>,
   ) {}
+
+  private publicPipeline(id?: Types.ObjectId): PipelineStage[] {
+    return [
+      { $match: { visibility: 'Public', ...(id ? { _id: id } : {}) } },
+      { $lookup: {
+        from: 'users', let: { owner: '$ownerId' },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$_id', '$$owner'] }, status: { $ne: AccountStatus.Deactivated } } },
+          { $project: { _id: 1, name: 1 } },
+        ], as: 'author',
+      } },
+      { $unwind: '$author' },
+      // Explicit public allowlist: never expose private account fields or future internal fields.
+      { $project: { _id: 1, title: 1, countries: 1, startDate: 1, numberOfDays: 1,
+        cityIds: 1, visibility: 1, createdAt: 1, updatedAt: 1, author: 1 } },
+    ];
+  }
+
+  async searchPublic(query: ListItinerariesQueryDto) {
+    const [result] = await this.requireItineraryModel().aggregate<{
+      items: Itinerary[]; count: { total: number }[];
+    }>([
+      ...this.publicPipeline(),
+      { $facet: {
+        items: [{ $sort: { updatedAt: -1, _id: -1 } }, { $skip: (query.page - 1) * query.limit }, { $limit: query.limit }],
+        count: [{ $count: 'total' }],
+      } },
+    ]).exec();
+    const total = result?.count[0]?.total ?? 0;
+    return { items: await this.resolveReferences(result?.items ?? []), total,
+      page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) };
+  }
+
+  async publicDetail(id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Itinerary not found');
+    const [record] = await this.requireItineraryModel().aggregate<Itinerary>(this.publicPipeline(new Types.ObjectId(id))).exec();
+    if (!record) throw new NotFoundException('Itinerary not found');
+    return (await this.resolveReferences([record]))[0];
+  }
 
   async list(actor: AuthenticatedUser, query: ListItinerariesQueryDto) {
     const model = this.requireItineraryModel();
