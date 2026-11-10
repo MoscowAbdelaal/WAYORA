@@ -41,6 +41,14 @@ export class Flight {
   @Prop({ type: String, enum: Object.values(FlightStatus), default: FlightStatus.Scheduled, required: true })
   status!: FlightStatus;
 
+  /** When the airline cancelled the flight (FLT-06); null while Scheduled. */
+  @Prop({ type: Date, default: null })
+  cancelledAt!: Date | null;
+
+  /** The airline moderator who cancelled the flight (FLT-06). */
+  @Prop({ type: Types.ObjectId, default: null })
+  cancelledBy!: Types.ObjectId | null;
+
   /** At most one cabin per category; uniqueness is enforced by the atomic update that adds cabins. */
   @Prop({ type: [CabinSchema], default: [] })
   cabins!: (Cabin & { _id: Types.ObjectId })[];

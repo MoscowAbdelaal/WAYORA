@@ -10,7 +10,9 @@ import { AirportReferenceService } from './airport-reference.service';
 import { AirportsController } from './airports.controller';
 import { FlightCabinsController } from './flight-cabins.controller';
 import { FlightCabinsService } from './flight-cabins.service';
+import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightEditingService } from './flight-editing.service';
+import { FlightInventoryService } from './flight-inventory.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
@@ -18,8 +20,9 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
 @Module({})
 export class FlightsModule {
   /**
-   * The booking module registers its FLT-05 integrations here (FLIGHT_SEAT_HOLD_RELEASER and
-   * FLIGHT_BOOKING_NOTIFICATION_SOURCE); see docs/architecture/flight-editing-integration.md.
+   * The booking module registers its integrations here: FLIGHT_SEAT_HOLD_RELEASER and
+   * FLIGHT_BOOKING_NOTIFICATION_SOURCE (FLT-05), FLIGHT_CANCELLATION_HANDLER (FLT-06).
+   * See docs/architecture/flight-editing-integration.md and flight-cancellation-integration.md.
    */
   static forRoot(options: FlightsModuleOptions = {}): DynamicModule {
     return {
@@ -46,9 +49,11 @@ export class FlightsModule {
         FlightsService,
         FlightCabinsService,
         FlightEditingService,
+        FlightCancellationService,
+        FlightInventoryService,
         ...(options.providers ?? []),
       ],
-      exports: [AirportReferenceService, FlightsService, FlightCabinsService],
+      exports: [AirportReferenceService, FlightsService, FlightCabinsService, FlightInventoryService],
     };
   }
 }

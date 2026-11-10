@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Param, Patch, Post, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -16,10 +16,13 @@ import {
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { Authorize } from '../authorization/authorize.decorator';
+import { CancelFlightDto } from './dto/cancel-flight.dto';
 import { CreateFlightDto } from './dto/create-flight.dto';
+import { FlightCancellationResponseDto } from './dto/flight-cancellation-response.dto';
 import { FlightResponseDto } from './dto/flight-response.dto';
 import { FlightScheduleUpdateResponseDto } from './dto/flight-schedule-update-response.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
+import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightEditingService } from './flight-editing.service';
 import { FlightsService } from './flights.service';
 
@@ -29,6 +32,7 @@ export class FlightsController {
   constructor(
     private readonly flights: FlightsService,
     private readonly editing: FlightEditingService,
+    private readonly cancellation: FlightCancellationService,
   ) {}
 
   @Post()
@@ -95,5 +99,38 @@ export class FlightsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<FlightScheduleUpdateResponseDto> {
     return this.editing.updateSchedule(request.authUser, id, input);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @Authorize(UserRole.AirlineModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: "Cancel your airline's Scheduled flight (FLT-06, airline moderators only)",
+    description:
+      'Requires {"confirmCancellation": true}. This cannot be undone. In one transaction the flight becomes Cancelled ' +
+      '(only once, even under competing requests), every Confirmed booking becomes Cancelled with a 100% refund requested ' +
+      'through PAY-03 (at most one refund per booking), and pending seat holds are released (Pending Payment bookings ' +
+      'become Expired). Cancelled flights are excluded from search and cannot receive new holds or bookings. After the ' +
+      'cancellation is saved, the owner of each affected booking receives an in-app notification.',
+  })
+  @ApiParam({ name: 'id', description: 'Flight ID.' })
+  @ApiOkResponse({ type: FlightCancellationResponseDto, description: 'Flight cancelled; booking, refund, hold and notification summary.' })
+  @ApiBadRequestResponse({ description: 'confirmCancellation is missing or not true, or the body has unknown fields.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({
+    description: "Not an airline moderator, another airline's flight, no assigned airline, or a deactivated airline.",
+  })
+  @ApiNotFoundResponse({ description: 'Flight not found.' })
+  @ApiConflictResponse({ description: 'The flight is not Scheduled (already Cancelled or Departed), or was cancelled by a competing request.' })
+  @ApiServiceUnavailableResponse({
+    description: 'The database, airport reference data, platform currency, or flight-booking integration is unavailable.',
+  })
+  cancel(
+    @Param('id') id: string,
+    @Body() _input: CancelFlightDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<FlightCancellationResponseDto> {
+    return this.cancellation.cancel(request.authUser, id);
   }
 }

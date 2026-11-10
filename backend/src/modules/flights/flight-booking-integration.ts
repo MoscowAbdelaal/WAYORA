@@ -1,8 +1,30 @@
+import type { ClientSession } from 'mongoose';
+import type { PlatformMoney } from '../../common/currency/platform-money';
+
 /**
- * Contracts the flight-booking module (FLT-22/FLT-23) implements so that flight editing (FLT-05) can
- * respect bookings without the Flights module owning booking data. Register implementations through
- * `FlightsModule.forRoot({ imports, providers })`, as in docs/architecture/flight-editing-integration.md.
+ * Contracts the flight-booking module (FLT-22/FLT-23) implements so that flight editing (FLT-05) and
+ * cancellation (FLT-06) can respect bookings without the Flights module owning booking data. Register
+ * implementations through `FlightsModule.forRoot({ imports, providers })`.
  */
+
+/**
+ * Applies an airline cancellation to a flight's bookings (FLT-06). Called inside the same MongoDB
+ * transaction that moves the flight from Scheduled to Cancelled, so every write must use `session`.
+ * It must cancel Confirmed bookings, release pending holds (Pending Payment bookings), and request a
+ * 100% refund through PAY-03 for each cancelled Confirmed booking, at most once per booking.
+ */
+export const FLIGHT_CANCELLATION_HANDLER = 'FLIGHT_CANCELLATION_HANDLER';
+
+export interface FlightCancellationOutcome {
+  /** Confirmed bookings now Cancelled, each with its PAY-03 refund request. */
+  cancelledBookings: { bookingId: string; userId: string; refundId: string; refundAmount: PlatformMoney }[];
+  /** Pending Payment bookings whose seat holds were released. */
+  releasedBookings: { bookingId: string; userId: string; seats: number }[];
+}
+
+export interface FlightCancellationHandler {
+  handleFlightCancelled(input: { flightId: string; cancelledAt: Date }, session: ClientSession): Promise<FlightCancellationOutcome>;
+}
 
 /** Releases holds whose 10-minute window has passed, decrementing `cabins.heldSeats` (FLT-22). */
 export const FLIGHT_SEAT_HOLD_RELEASER = 'FLIGHT_SEAT_HOLD_RELEASER';
