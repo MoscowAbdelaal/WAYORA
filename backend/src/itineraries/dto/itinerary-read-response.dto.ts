@@ -11,7 +11,17 @@ class ItineraryCityDto {
   @ApiProperty() country_code!: string;
 }
 
+class ItineraryDayResponseDto {
+  @ApiProperty() _id!: string;
+  @ApiProperty() cityId!: string;
+  @ApiProperty() notes!: string;
+  @ApiProperty({ minimum: 1, maximum: 60 }) dayNumber!: number;
+  @ApiProperty({ format: 'date' }) date!: string;
+  @ApiProperty({ type: ItineraryCityDto }) city!: ItineraryCityDto;
+}
+
 export class ItineraryReadResponseDto {
+  @ApiProperty({ type: [ItineraryDayResponseDto], maxItems: 60 }) days!: ItineraryDayResponseDto[];
   @ApiProperty() _id!: string;
   @ApiProperty() ownerId!: string;
   @ApiProperty() title!: string;

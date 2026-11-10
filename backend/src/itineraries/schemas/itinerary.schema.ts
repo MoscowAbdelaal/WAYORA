@@ -1,5 +1,19 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import { MAX_ITINERARY_DAYS } from '../itinerary-days';
+
+@Schema({ _id: true, versionKey: false })
+export class ItineraryDay {
+  _id!: Types.ObjectId;
+
+  @Prop({ type: String, required: true })
+  cityId!: string;
+
+  @Prop({ type: String, default: '' })
+  notes!: string;
+}
+
+const ItineraryDaySchema = SchemaFactory.createForClass(ItineraryDay);
 
 export type ItineraryDocument = HydratedDocument<Itinerary>;
 
@@ -20,7 +34,12 @@ export class Itinerary {
   @Prop({ type: String, enum: ['Private', 'Public'], default: 'Private' })
   visibility!: 'Private' | 'Public';
 
-  // ITN-05 will maintain the count and city references when days are introduced.
+  @Prop({ type: [ItineraryDaySchema], default: [], validate: {
+    validator: (days: ItineraryDay[]) => days.length <= MAX_ITINERARY_DAYS,
+    message: 'An itinerary cannot exceed 60 days',
+  } })
+  days!: ItineraryDay[];
+
   @Prop({ type: Number, default: 0, min: 0 })
   numberOfDays!: number;
 
