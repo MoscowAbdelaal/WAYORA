@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 import { ProviderStatus } from '../../../common/provider-status';
+import { CancellationPolicy, CancellationPolicySchema } from './cancellation-policy.schema';
 
 export type AirlineDocument = HydratedDocument<Airline>;
 
@@ -31,6 +32,10 @@ export class Airline {
 
   @Prop({ type: String, enum: Object.values(ProviderStatus), default: ProviderStatus.Active, index: true })
   status!: ProviderStatus;
+
+  /** User-cancellation refund tiers (FLT-09). Null until the airline saves a policy (0% refunds). */
+  @Prop({ type: CancellationPolicySchema, default: null })
+  cancellationPolicy!: CancellationPolicy | null;
 }
 
 export const AirlineSchema = SchemaFactory.createForClass(Airline);

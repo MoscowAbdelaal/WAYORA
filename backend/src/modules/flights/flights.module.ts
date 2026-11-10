@@ -9,6 +9,7 @@ import { NotificationModule } from '../notifications/notification.module';
 import { AirportReferenceService } from './airport-reference.service';
 import { AirportsController } from './airports.controller';
 import { FlightCabinsController } from './flight-cabins.controller';
+import { FlightCancellationPolicyService } from './flight-cancellation-policy.service';
 import { FlightCabinsService } from './flight-cabins.service';
 import { FlightEditingService } from './flight-editing.service';
 import { FlightsController } from './flights.controller';
@@ -46,9 +47,10 @@ export class FlightsModule {
         FlightsService,
         FlightCabinsService,
         FlightEditingService,
+        FlightCancellationPolicyService,
         ...(options.providers ?? []),
       ],
-      exports: [AirportReferenceService, FlightsService, FlightCabinsService],
+      exports: [AirportReferenceService, FlightsService, FlightCabinsService, FlightCancellationPolicyService],
     };
   }
 }
