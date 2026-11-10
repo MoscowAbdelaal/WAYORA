@@ -39,11 +39,12 @@ export class CreateBlogPostDto {
     example: ['cairo', 'travel'],
   })
   @IsOptional()
-  @Transform(({ value }) => parseJsonArray(value))
+  @Transform(({ value }) => normalizeTags(parseJsonArray(value)))
   @IsArray()
   @ArrayMaxSize(5)
   @ArrayUnique()
   @IsString({ each: true })
+  @MinLength(1, { each: true })
   @MaxLength(30, { each: true })
   tags?: string[];
 
@@ -51,6 +52,13 @@ export class CreateBlogPostDto {
   @IsOptional()
   @IsEnum(BlogPostStatus)
   status?: BlogPostStatus;
+}
+
+function normalizeTags(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((tag) =>
+    typeof tag === 'string' ? tag.trim().toLocaleLowerCase('en') : tag,
+  );
 }
 
 function parseJsonArray(value: unknown): unknown {

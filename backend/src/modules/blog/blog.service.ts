@@ -1,5 +1,7 @@
 import {
   Injectable,
+  BadRequestException,
+  NotFoundException,
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -15,6 +17,9 @@ import {
 } from './schemas/blog-post.schema';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { BlogPostResponseDto } from './dto/blog-post-response.dto';
+import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
+import { ListMyPostsQueryDto } from './dto/list-my-posts-query.dto';
+import { BlogPostSummaryDto } from './dto/blog-post-list-response.dto';
 
 @Injectable()
 export class BlogService {
@@ -70,10 +75,105 @@ export class BlogService {
   async findPublished(): Promise<BlogPostResponseDto[]> {
     const posts = this.requirePosts();
     const records = await posts
-      .find({ status: BlogPostStatus.Published })
+      .find({ status: BlogPostStatus.Published, deletedAt: null })
       .sort({ createdAt: -1 })
       .exec();
     return records.map((post) => this.toResponse(post));
+  }
+
+  async listMine(author: AuthenticatedUser, query: ListMyPostsQueryDto) {
+    const posts = this.requirePosts();
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const filter = { authorId: author.id, deletedAt: null };
+    const [records, total] = await Promise.all([
+      posts
+        .find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean<BlogPostSummaryRecord[]>()
+        .exec(),
+      posts.countDocuments(filter).exec(),
+    ]);
+    return {
+      items: records.map((post) => this.toSummary(post)),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async findPublishedByTag(tag: string, query: ListMyPostsQueryDto) {
+    const normalizedTag = tag.trim();
+    if (!normalizedTag || normalizedTag.length > 30) {
+      throw new BadRequestException('tag must contain 1 to 30 characters');
+    }
+    const posts = this.requirePosts();
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const filter = {
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+      tags: new RegExp(`^${escapeRegExp(normalizedTag)}$`, 'i'),
+    };
+    const [records, total] = await Promise.all([
+      posts
+        .find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .exec(),
+      posts.countDocuments(filter).exec(),
+    ]);
+    return {
+      items: records.map((post) => this.toResponse(post)),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async update(
+    id: string,
+    author: AuthenticatedUser,
+    input: UpdateBlogPostDto,
+  ) {
+    if (!Types.ObjectId.isValid(id))
+      throw new NotFoundException('Post not found');
+    const updates: Partial<BlogPost> = {};
+    if (input.title !== undefined) updates.title = input.title;
+    if (input.body !== undefined) updates.body = input.body;
+    if (input.tags !== undefined) updates.tags = input.tags;
+    if (Object.keys(updates).length === 0) {
+      throw new BadRequestException(
+        'At least one supported post field must be provided',
+      );
+    }
+    const post = await this.requirePosts()
+      .findOneAndUpdate(
+        { _id: new Types.ObjectId(id), authorId: author.id, deletedAt: null },
+        { $set: updates },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+    if (!post) throw new NotFoundException('Post not found');
+    return this.toResponse(post);
+  }
+
+  async delete(id: string, author: AuthenticatedUser): Promise<void> {
+    if (!Types.ObjectId.isValid(id))
+      throw new NotFoundException('Post not found');
+    const result = await this.requirePosts()
+      .updateOne(
+        { _id: new Types.ObjectId(id), authorId: author.id, deletedAt: null },
+        { $set: { deletedAt: new Date() } },
+      )
+      .exec();
+    if (result.matchedCount === 0)
+      throw new NotFoundException('Post not found');
   }
 
   private requirePosts(): Model<BlogPost> {
@@ -93,6 +193,32 @@ export class BlogService {
       images: post.images,
       createdAt: post.createdAt as Date,
       updatedAt: post.updatedAt as Date,
+      likeCount: post.likeCount ?? 0,
+      commentCount: post.commentCount ?? 0,
     };
   }
+
+  private toSummary(post: BlogPostSummaryRecord): BlogPostSummaryDto {
+    return {
+      id: String(post._id),
+      title: post.title,
+      status: post.status,
+      createdAt: post.createdAt,
+      likeCount: post.likeCount ?? 0,
+      commentCount: post.commentCount ?? 0,
+    };
+  }
+}
+
+interface BlogPostSummaryRecord {
+  _id: Types.ObjectId | string;
+  title: string;
+  status: BlogPostStatus;
+  createdAt: Date;
+  likeCount?: number;
+  commentCount?: number;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

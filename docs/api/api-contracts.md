@@ -334,9 +334,9 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `POST` | `/api/posts` | BLG-01 | Registered User | Creates a post (Draft by default or Published); optional tags and up to five JPG/PNG images via the shared GEN-08 media service |
 | `GET` | `/api/posts` | BLG-02, BLG-09, BLG-11 | Public | Paginated published posts with tag/keyword search |
 | `GET` | `/api/posts/:id` | BLG-02 | Public | Full post details, author, comments, likes |
-| `GET` | `/api/posts/mine` | BLG-03 | Registered User | Lists author's posts (drafts and published) |
-| `PATCH` | `/api/posts/:id` | BLG-04, BLG-08 | Author | Edits post title, body, and tags (max 5 tags) |
-| `DELETE`| `/api/posts/:id` | BLG-04 | Author / Admin | Deletes blog post |
+| `GET` | `/api/posts/mine` | BLG-03 | Registered User | Paginated summaries of the authenticated author's posts, including drafts |
+| `PATCH` | `/api/posts/:id` | BLG-04, BLG-08 | Author | Updates one or more of title, body, and full tags array (max 5 tags) |
+| `DELETE`| `/api/posts/:id` | BLG-04 | Author | Soft-deletes an owned post (204); retained for associated-data integrity |
 | `POST` | `/api/posts/:id/comments` | BLG-05 | Registered User | Comments on post (max 500 characters) |
 | `PATCH` | `/api/comments/:id` | BLG-07 | Commenter | Edits comment |
 | `DELETE`| `/api/comments/:id` | BLG-07 | Commenter / Admin | Deletes comment |
@@ -344,7 +344,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `DELETE`| `/api/posts/:id/like` | BLG-06 | Registered User | Removes like |
 | `POST` | `/api/posts/:id/images` | BLG-10, GEN-08 | Author | Attaches up to 5 images to post |
 | `DELETE`| `/api/posts/:id/images/:imageId` | BLG-10 | Author | Deletes image from post |
-| `GET` | `/api/tags/:tag/posts` | BLG-08, BLG-11 | Public | Lists posts tagged with specified tag |
+| `GET` | `/api/tags/:tag/posts` | BLG-08, BLG-11 | Public | Paginated published posts matching the exact tag (case-insensitive) |
 | `GET` | `/api/authors/:id` | BLG-12 | Public | Public author profile showing posts and public itineraries |
 | `PATCH` | `/api/posts/:id/itinerary` | BLG-13 (Bonus) | Author | Attaches itinerary to blog post |
 
@@ -353,6 +353,22 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 ### BLG-01 creation contract
 
 `POST /api/posts` accepts JSON or multipart form data. `title` (trimmed, 1–160 characters) and `body` (trimmed, non-empty) are required. `status` is `Draft` or `Published` and defaults to `Draft`. `tags` is optional, contains up to five unique strings of at most 30 characters, and is sent as a JSON array string for multipart requests. Multipart requests may include up to five JPG/PNG files under `files`; the shared GEN-08 service enforces file signatures, MIME agreement, and a 5 MB per-image limit. The response includes the generated post ID, authenticated author's ID, status, tags, image asset IDs/URLs, and timestamps. `GET /api/posts` returns only Published records.
+
+### BLG-03 author post listing
+
+`GET /api/posts/mine` requires a registered-user access cookie and never accepts an author ID from the caller. Optional `page` (default `1`) and `limit` (default `20`, maximum `100`) parameters use the shared pagination convention. The response contains `items` with only `id`, `title`, `status`, `createdAt`, `likeCount`, and `commentCount`, plus `total`, `page`, `limit`, and `totalPages`. Draft and Published posts are included; soft-deleted posts are omitted. Empty results return an empty `items` array and `total: 0`.
+
+The summary counters are denormalized fields on the post and default to zero. Comment and like features can increment them when those modules are implemented.
+
+### BLG-04 post edits and deletion
+
+`PATCH /api/posts/:id` requires a registered-user access cookie and updates one or more of `title`, `body`, and `tags`. Titles are trimmed and limited to 1–160 characters; bodies are trimmed and non-empty. A supplied tags array replaces the current tags and must contain at most five unique, non-empty strings of at most 30 characters. Tags are trimmed and stored in lowercase. Empty updates, invalid values, missing posts, and posts owned by another account are rejected.
+
+`DELETE /api/posts/:id` is author-only and returns `204 No Content`. Deletion is soft: `deletedAt` is set while the record remains available for future comment/like references. Published-post and author-list queries exclude deleted posts. The existing comment and like modules are not implemented yet, so no dependent rows exist to cascade today.
+
+### BLG-08 tag search
+
+Tag values are normalized to lowercase and duplicates are rejected after normalization (for example, `Cairo` and ` cairo ` are duplicates). `GET /api/tags/:tag/posts?page=1&limit=20` is public and returns a paginated list of exact, case-insensitive tag matches among Published, non-deleted posts only. A tag must contain 1–30 characters. The route shares the existing post schema; it does not create a separate tag collection.
 
 ## 10. Shared Data Contracts & Cross-Module Interfaces
 

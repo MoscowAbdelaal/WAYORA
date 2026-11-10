@@ -44,6 +44,17 @@ export class BlogPost {
   @Prop({ required: true, index: true })
   authorId!: string;
 
+  // Denormalized counters for author summaries; interaction modules update these atomically.
+  @Prop({ type: Number, default: 0, min: 0 })
+  likeCount!: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  commentCount!: number;
+
+  // Soft deletion preserves post identity for future comment/like references.
+  @Prop({ type: Date, default: null, index: true })
+  deletedAt!: Date | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -51,3 +62,4 @@ export class BlogPost {
 export const BlogPostSchema = SchemaFactory.createForClass(BlogPost);
 BlogPostSchema.index({ status: 1, createdAt: -1 });
 BlogPostSchema.index({ authorId: 1, createdAt: -1 });
+BlogPostSchema.index({ status: 1, tags: 1, createdAt: -1 });
