@@ -7,6 +7,7 @@ import mongoose, { Connection, Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { ProviderStatus } from '../src/common/provider-status';
+import { PlatformCurrencyService } from '../src/common/currency/platform-currency.service';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { Airline, AirlineSchema } from '../src/modules/airlines/schemas/airline.schema';
 import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
@@ -51,6 +52,7 @@ describe('POST /api/flights/:id/cabins (e2e, FLT-04)', () => {
       providers: [
         FlightCabinsService,
         FlightsService,
+        { provide: PlatformCurrencyService, useValue: { getCurrency: jest.fn(async () => 'EGP') } },
         AccessTokenGuard,
         RoleGuard,
         Reflector,
@@ -148,10 +150,10 @@ describe('POST /api/flights/:id/cabins (e2e, FLT-04)', () => {
 
     expect(response.body.flightId).toBe(flightId);
     expect(response.body.cabins).toEqual([
-      { id: expect.any(String), ...economy },
-      { id: expect.any(String), ...economy, type: 'Premium Economy', totalSeats: 40, price: 89900, freeBaggageAllowance: 2 },
-      { id: expect.any(String), ...economy, type: 'Business', totalSeats: 24, price: 250000, freeBaggageAllowance: 2, maxBaggageWeightKg: 32 },
-      { id: expect.any(String), ...economy, type: 'First', totalSeats: 8, price: 600000, freeBaggageAllowance: 0, maxBaggageWeightKg: 32.5 },
+      { id: expect.any(String), ...economy, currency: 'EGP' },
+      { id: expect.any(String), ...economy, currency: 'EGP', type: 'Premium Economy', totalSeats: 40, price: 89900, freeBaggageAllowance: 2 },
+      { id: expect.any(String), ...economy, currency: 'EGP', type: 'Business', totalSeats: 24, price: 250000, freeBaggageAllowance: 2, maxBaggageWeightKg: 32 },
+      { id: expect.any(String), ...economy, currency: 'EGP', type: 'First', totalSeats: 8, price: 600000, freeBaggageAllowance: 0, maxBaggageWeightKg: 32.5 },
     ]);
     expect(await cabinCount(flightId)).toBe(4);
   });

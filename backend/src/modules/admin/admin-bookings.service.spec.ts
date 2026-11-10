@@ -1,4 +1,5 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import {
   AdminBookingReadRepository,
   AdminBookingRecord,
@@ -26,7 +27,7 @@ describe('AdminBookingsService', () => {
       record('H-1', '2026-12-03T10:00:00.000Z', '2026-12-05T10:00:00.000Z'),
       record('H-2', '2026-12-01T10:00:00.000Z', '2026-12-02T10:00:00.000Z'),
     ]);
-    service = new AdminBookingsService(flights, hotels);
+    service = new AdminBookingsService(platformCurrency, flights, hotels);
   });
 
   it('merges both sources and paginates the combined list in date order', async () => {
@@ -120,14 +121,23 @@ describe('AdminBookingsService', () => {
   });
 
   it('fails closed when a source adapter is not registered', async () => {
-    const missingFlightAdapter = new AdminBookingsService(undefined, hotels);
+    const missingFlightAdapter = new AdminBookingsService(platformCurrency, undefined, hotels);
     await expect(missingFlightAdapter.listBookings(new ListAdminBookingsQueryDto()))
       .rejects.toBeInstanceOf(ServiceUnavailableException);
     await expect(missingFlightAdapter.listBookings(Object.assign(new ListAdminBookingsQueryDto(), {
       bookingType: AdminBookingType.Flight,
     }))).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
+
+  it('fails closed when either source returns an amount in a different currency', async () => {
+    const wrongCurrency = repository([record('BAD-1', '2026-12-04T08:00:00.000Z', '2026-12-04T12:00:00.000Z', 'USD')]);
+    const serviceWithWrongCurrency = new AdminBookingsService(platformCurrency, wrongCurrency, hotels);
+    await expect(serviceWithWrongCurrency.listBookings(new ListAdminBookingsQueryDto()))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
 });
+
+const platformCurrency = { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService;
 
 function repository(records: AdminBookingRecord[]): jest.Mocked<AdminBookingReadRepository> {
   return {
@@ -140,13 +150,14 @@ function record(
   bookingReference: string,
   startDate: string,
   endDate: string,
+  currency = 'EGP',
 ): AdminBookingRecord {
   return {
     bookingReference,
     user: { id: 'user-1', name: 'Test User' },
     provider: { id: 'provider-1', name: 'Test Provider' },
     dates: { startDate: new Date(startDate), endDate: new Date(endDate) },
-    amount: { value: 125, currency: 'USD' },
+    amount: { value: 12500, currency },
     status: 'Confirmed',
   };
 }

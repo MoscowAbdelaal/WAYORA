@@ -66,7 +66,7 @@ Create the initial administrator and load the official Countries, Cities, Airpor
 ```bash
 npm run seed
 ```
-The seed is idempotent: rerunning it upserts by canonical identifier (`code`, `city_id`, `iata_code`, `attraction_id`) and never creates duplicates. It validates every cross-dataset reference and IANA time zone before writing. Supported currency codes are derived from the `currency` values in `Countries.csv`; no separate currency list is maintained. See `docs/architecture/airport-reference-integration.md`.
+The seed is idempotent: rerunning it upserts by canonical identifier (`code`, `city_id`, `iata_code`, `attraction_id`) and never creates duplicates. It validates every cross-dataset reference and IANA time zone before writing. Supported currency codes are derived from the `currency` values in `Countries.csv`; no separate currency list is maintained. Set `PLATFORM_CURRENCY` in `backend/.env` to one of those codes for flight/hotel prices and payment/refund transactions. This is independent of itinerary budget currency conversion. See `docs/architecture/airport-reference-integration.md` and `docs/architecture/platform-currency.md`.
 
 ### Step D: Start Backend Development Server
 ```bash

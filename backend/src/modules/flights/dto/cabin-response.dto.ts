@@ -14,6 +14,9 @@ export class CabinResponseDto {
   @ApiProperty({ example: 45050, description: 'Minor units of the platform currency (PAY-04).' })
   price!: number;
 
+  @ApiProperty({ description: 'Configured platform transaction currency code (PAY-04).' })
+  currency!: string;
+
   @ApiProperty({ example: 1, description: 'Bags.' })
   freeBaggageAllowance!: number;
 

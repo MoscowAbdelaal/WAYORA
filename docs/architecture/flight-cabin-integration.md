@@ -12,7 +12,8 @@ Cabins are embedded in their flight as `Flight.cabins[]`, following `database-co
 | `_id` | Cabin ID (`cabinId` in later routes) |
 | `type` | `CabinType`; unique within the flight |
 | `totalSeats` | Whole number > 0; total sellable seats |
-| `price` | Whole number > 0, **minor units** of the single platform currency (PAY-04); no per-cabin currency |
+| `price` | Whole number > 0, **minor units**; paired with the persisted `currency` code from the shared PAY-04 platform-currency service |
+| `currency` | The configured platform transaction currency; assigned by the server, never accepted per cabin |
 | `freeBaggageAllowance` | Whole number of free checked bags (≥ 0) |
 | `maxBaggageWeightKg` | Kilograms per bag (> 0); FLT-08 extra bags use the same limit |
 
@@ -33,4 +34,4 @@ Schema validators repeat these rules, so values that skip the DTO checks are sti
 - **FLT-22 seat holds:** query `cabins.type`, `cabins.totalSeats`, `cabins.bookedSeats` and `cabins.heldSeats`, as in the `database-conventions.md` example. FLT-05 added both counters to the `Cabin` schema with a default of `0`. Cabins created before that have no counter fields, so read them with `$ifNull: [..., 0]`.
 - **FLT-05 cabin edits:** `PATCH /api/flights/:id/cabins/:cabinId` is implemented (see `flight-editing-integration.md`). It never reduces `totalSeats` below booked plus held seats.
 - **FLT-08 extra baggage:** `PUT /api/airlines/:id/baggage-policy` sets the extra-bag price and the maximum number of extra bags. The weight limit for extra bags is the cabin's `maxBaggageWeightKg`.
-- **PAY-04:** when the platform currency is implemented, expose its code next to cabin prices in API responses. The stored values are already minor units of that one currency.
+- **PAY-04:** the cabin API exposes `currency` next to `price`; records whose currency differs from the current configuration fail closed. See `platform-currency.md` before changing the configured code.

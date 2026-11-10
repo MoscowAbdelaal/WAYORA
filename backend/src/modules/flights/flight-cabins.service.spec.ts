@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, NotFoundException } from '@nestj
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import { ProviderStatus } from '../../common/provider-status';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
@@ -32,7 +33,7 @@ describe('FlightCabinsService (FLT-04)', () => {
     users = connection.model(User.name, UserSchema) as unknown as Model<User>;
     airlines = connection.model(Airline.name, AirlineSchema) as unknown as Model<Airline>;
     const flightsService = new FlightsService({} as AirportReferenceService, flights, users, airlines);
-    service = new FlightCabinsService(flightsService, flights);
+    service = new FlightCabinsService(flightsService, platformCurrency, flights);
   });
 
   beforeEach(async () => {
@@ -102,13 +103,14 @@ describe('FlightCabinsService (FLT-04)', () => {
       type: 'Economy',
       totalSeats: 150,
       price: 45050,
+      currency: 'EGP',
       freeBaggageAllowance: 1,
       maxBaggageWeightKg: 23,
     });
     const stored = await storedCabins(flightId);
     expect(stored).toHaveLength(4);
     expect(stored[3]).toMatchObject({ type: 'First', totalSeats: 8, price: 600000, freeBaggageAllowance: 3, maxBaggageWeightKg: 32.5 });
-    expect(Object.keys(stored[0])).not.toContain('currency');
+    expect(stored[0].currency).toBe('EGP');
   });
 
   it('allows a free baggage allowance of zero bags', async () => {
@@ -221,5 +223,16 @@ describe('FlightCabinsService (FLT-04)', () => {
       await expect(service.getFlightCabins(flightId)).resolves.toEqual({ flightId, cabins: [] });
       await expect(service.getFlightCabins(new Types.ObjectId().toString())).rejects.toBeInstanceOf(NotFoundException);
     });
+
+    it('fails closed when stored prices do not match the configured platform currency', async () => {
+      const flightId = await flight();
+      await service.addCabins(moderator, flightId, { cabins: [cabin(CabinType.Economy)] });
+      (platformCurrency.getCurrency as jest.Mock).mockResolvedValueOnce('USD');
+      await expect(service.getFlightCabins(flightId)).rejects.toThrow(
+        'Stored cabin currency EGP does not match configured platform currency USD',
+      );
+    });
   });
 });
+
+const platformCurrency = { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService;

@@ -70,6 +70,8 @@ Provider status endpoints accept `type` (`airline` or `hotel`) and a provider ID
 
 ## 3. Flight Management & Search (Owner: Sokkary)
 
+All platform transaction amounts use `PLATFORM_CURRENCY`, validated against the seeded `Countries.csv` currencies. Flight cabin price responses include `currency`, and admin booking amounts use `{ value, currency }`. Clients cannot choose a transaction currency. Hotel, booking, payment, and refund modules must use the shared representation when implemented. Itinerary budget currencies and conversions remain separate (ITN-18). See `docs/architecture/platform-currency.md`.
+
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/airlines` | FLT-01 | Admin | Creates airline profile |
@@ -133,7 +135,7 @@ There is no airline deletion endpoint.
 - Numeric fields must be JSON numbers. Strings and booleans are rejected rather than converted.
 - **All or nothing:** the cabins are added in one atomic update. Every cabin in the request is saved, or none is, and concurrent requests cannot add the same category twice.
 - **Responses:**
-  - `201` returns `{ flightId, cabins: [{ id, type, totalSeats, price, freeBaggageAllowance, maxBaggageWeightKg }] }` with every cabin on the flight.
+  - `201` returns `{ flightId, cabins: [{ id, type, totalSeats, price, currency, freeBaggageAllowance, maxBaggageWeightKg }] }` with every cabin on the flight. `currency` is the configured platform currency.
   - `400` covers invalid fields, an unknown category, a category repeated within the request, or an `airlineId`/`currency` field.
   - `401` means there is no session.
   - `403` covers any other role, a flight of another airline, a moderator without an airline, or a deactivated airline.
@@ -164,6 +166,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - **Body:** `{ "totalSeats"?: 120, "price"?: 47500 }`, using the same rules as FLT-04: whole numbers greater than 0, prices in minor units of the platform currency, and JSON numbers only. `type`, the baggage fields, and `currency` are rejected (`400`).
 - **Seat limit:** `totalSeats` can never drop below `bookedSeats + heldSeats`. Expired holds are released first, and the check and the save are one atomic update, so a concurrent hold can't slip in between. A violation returns `409`; the exact limit is allowed.
 - **Price changes** apply to new bookings only. Bookings keep the price stored on them (FLT-22/23 must snapshot it).
+- Cabin prices persist their configured currency. Reads fail with `503` when the stored currency does not match the current platform configuration; stored prices must be migrated before changing `PLATFORM_CURRENCY`.
 - **Responses:** `200` returns `{ flightId, cabin: { …, bookedSeats, heldSeats } }`. `404` means the flight or cabin is missing. The `401`/`403`/`409` cases match the schedule endpoint. Cabin edits never send notifications.
 
 `GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.

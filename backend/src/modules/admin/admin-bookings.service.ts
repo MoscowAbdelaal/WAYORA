@@ -5,6 +5,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import {
   AdminBookingType,
   FLIGHT_BOOKING_READ_REPOSITORY,
@@ -24,6 +25,7 @@ export interface TypedBooking extends AdminBookingRecord {
 @Injectable()
 export class AdminBookingsService {
   constructor(
+    private readonly platformCurrency: PlatformCurrencyService,
     @Optional() @Inject(FLIGHT_BOOKING_READ_REPOSITORY)
     private readonly flightBookings?: AdminBookingReadRepository,
     @Optional() @Inject(HOTEL_RESERVATION_READ_REPOSITORY)
@@ -66,6 +68,7 @@ export class AdminBookingsService {
       flights.list(filters, { skip: 0, limit: prefixSize }),
       hotels.list(filters, { skip: 0, limit: prefixSize }),
     ]);
+    await this.assertCurrencies([...flightResults, ...hotelResults]);
     const total = flightTotal + hotelTotal;
     const bookings = [
       ...flightResults.map((booking): TypedBooking => ({ ...booking, bookingType: AdminBookingType.Flight })),
@@ -89,6 +92,7 @@ export class AdminBookingsService {
       repository.count(filters),
       repository.list(filters, { skip, limit }),
     ]);
+    await this.assertCurrencies(records);
     return {
       bookings: records.map((booking): TypedBooking => ({ ...booking, bookingType })),
       pagination: pagination(page, limit, total),
@@ -105,6 +109,16 @@ export class AdminBookingsService {
       );
     }
     return repository;
+  }
+
+  private async assertCurrencies(records: AdminBookingRecord[]): Promise<void> {
+    const currency = await this.platformCurrency.getCurrency();
+    const mismatched = records.find((record) => record.amount.currency !== currency);
+    if (mismatched) {
+      throw new ServiceUnavailableException(
+        `Booking ${mismatched.bookingReference} uses ${mismatched.amount.currency}; configured platform currency is ${currency}`,
+      );
+    }
   }
 }
 
