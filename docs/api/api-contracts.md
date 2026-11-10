@@ -186,6 +186,24 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - Cabin prices persist their configured currency. Reads fail with `503` when the stored currency does not match the current platform configuration; stored prices must be migrated before changing `PLATFORM_CURRENCY`.
 - **Responses:** `200` returns `{ flightId, cabin: { …, bookedSeats, heldSeats } }`. `404` means the flight or cabin is missing. The `401`/`403`/`409` cases match the schedule endpoint. Cabin edits never send notifications.
 
+**`POST /api/flights/:id/cancel` (FLT-06)** cancels a `Scheduled` flight. It is restricted to the moderator of the flight's airline and cannot be undone.
+- **Body:** `{ "confirmCancellation": true }`. A missing value, `false`, or a non-boolean such as `"true"` returns a field-level `400`, and nothing changes.
+- **Effects, in one MongoDB transaction:**
+  - the flight becomes `Cancelled` (`cancelledAt`, `cancelledBy`), and its cabin `bookedSeats`/`heldSeats` reset to 0;
+  - every Confirmed booking becomes `Cancelled`, with one 100% PAY-03 refund request (`Pending`) per booking, at most one per booking;
+  - Pending Payment bookings become `Expired`, which releases their holds;
+  - bookings in other states are untouched, and no record is deleted.
+- **After the commit:** each affected booking owner receives a GEN-01 `booking_cancellation` notification.
+- **Afterwards:** cancelled flights are excluded from search (`BOOKABLE_FLIGHT_FILTER`) and rejected by new holds and confirmations (`FlightInventoryService`).
+- **Responses:**
+  - `200` returns `{ flight, cancelledAt, cancelledBookings, refundsRequested, releasedHolds, notifications: { sent, failed, skippedReason? } }`.
+  - `401` means no session.
+  - `403` covers any other role, another airline's flight, a moderator without an airline, or a deactivated airline.
+  - `404` means the flight is missing.
+  - `409` covers a flight that is not `Scheduled` (including one already `Cancelled`) or a cancellation that lost to a competing request.
+  - `503` covers an unavailable database, reference data, platform currency, or booking integration. In every `503` case nothing changes.
+- See `docs/architecture/flight-cancellation-integration.md`.
+
 `GET /api/airports` is public and read-only. It returns `{ "airports": [...] }`, sorted by `iata_code`, with every record seeded from the official `Airports.csv` dataset (#39, #15). Each airport preserves the canonical `iata_code`, `name`, `city_id`, `country_code`, and IANA `time_zone` values exactly as supplied, and adds `city: { city_id, name }` and `country: { code, name }` resolved from the seeded `cities` and `countries` collections. The list is not paginated because the predefined dataset has fewer than the GEN-05 threshold of 10 items. The endpoint returns `503` if the database is not configured, or if the reference data cannot be read, has not been seeded, or is inconsistent. The API has no airport create, update, or delete routes; airport records change only through the setup seed (`npm run seed`). Flight creation (FLT-03) and flight search (FLT-11) validate airport codes with the shared `AirportReferenceService.requireAirports()` validator: codes are trimmed and uppercased, unknown codes return a field-level `400`, and unseeded data returns `503`. See `docs/architecture/airport-reference-integration.md`.
 
 ---

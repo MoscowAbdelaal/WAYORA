@@ -735,7 +735,7 @@ Used to:
 Date: 2026-11-10
 Student: Sokkary
 Tool: Claude Code (Claude Opus 5.5)
-Related Requirement: FLT-08 (issue #20)
+Related Requirement: FLT-06 (issue #19), ACC-13 (issue #8, test typing fix)
 Prompt:
 You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
 
@@ -745,138 +745,205 @@ Technology stack:
 * Database: MongoDB Atlas
 * API documentation: Swagger
 
-Task: Implement airline-defined extra baggage pricing and limits according to FLT-08 of the official WAYORA requirements workbook. An airline moderator defines the price per extra bag and the maximum number of extra bags allowed per passenger.
+This task has two parts:
 
-The project description maps this endpoint to FLT-08:
+* Part A: implement flight cancellation (FLT-06).
+* Part B: fix an existing TypeScript typing error in the ACC-13 tests.
 
-* PUT /api/airlines/:id/baggage-policy (FLT-04, FLT-08)
+Keep the two parts in separate commits.
+
+PART A: Flight cancellation (FLT-06)
+
+Task: Implement flight cancellation according to FLT-06 of the official WAYORA requirements workbook, using the endpoint POST /api/flights/:id/cancel. An airline moderator can cancel a Scheduled flight that belongs to their airline, after confirmation. Cancellation must:
+
+* set the flight to Cancelled
+* cancel all affected Confirmed bookings
+* issue a 100% refund for each of those bookings through PAY-03
+* release pending seat holds
+* notify affected passengers
 
 Out of scope for this issue:
 
-* passenger baggage selection during booking
-* booking-total calculation
-* seat selection (a bonus requirement)
-* any other baggage features
+* a separate refund system inside the Flights module (refunds must go through PAY-03)
+* flight editing (FLT-05)
+* changes to the booking or payment lifecycles beyond calling their existing workflows
 
 Before writing code:
 
 1. Inspect the existing repository and understand its architecture.
-2. Review the official FLT-08 requirement and this issue's description.
+2. Review the official FLT-06 requirement and this issue's description.
 3. Locate the existing implementations of the dependencies and confirm they are in place:
-   * FLT-04: cabin configuration, including the free baggage allowance and the maximum weight per bag, and whether PUT /api/airlines/:id/baggage-policy already exists
-   * FLT-01: the airline model and the Moderator Assignment that links an airline moderator to exactly one airline
-   * PAY-04 (GitHub issue #40): the single platform currency, and how prices are represented elsewhere in the project
-   If a dependency is missing or incomplete, report it before implementing anything.
-4. Decide where the extra baggage rules are stored, and justify the choice. The issue says to store them "with the appropriate flight or cabin configuration", but the endpoint in the project description is defined per airline. Report which level the official specification intends:
-   * one airline-wide baggage policy
-   * per-flight rules
-   * per-cabin rules
-   * an airline default with overrides
-   If the specification is unclear, present the options and wait for my decision.
-5. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
-6. Explain which files you intend to create or modify, then wait for my approval before implementing.
+   * the flight model and statuses (FLT-03), including the Cancelled status
+   * the Moderator Assignment that links an airline moderator to exactly one airline (FLT-01)
+   * FLT-23: the flight booking confirmation workflow, booking statuses, and the booking model
+   * the seat hold model and its release logic (FLT-22)
+   * PAY-03: the refund functionality and how it interacts with Stripe test mode
+   * GEN-01: the shared in-app notification functionality
+   * NEW-02: the official prerequisite; find its GitHub issue or implementation and report what you find
+   * flight search (FLT-11) and booking creation, to confirm how a Cancelled flight will be excluded
+   If a dependency is missing or incomplete, report it before implementing anything. Do not build placeholder versions of the booking, hold, refund, or notification logic.
+4. Find out how PAY-03 prevents duplicate refunds, for example through Stripe idempotency keys, one refund record per booking, or a unique index. Reuse that mechanism.
+5. Find out how the project expects backend confirmation for destructive actions. If no convention exists, propose one, for example a required "confirm": true field in the request body, and report it for approval.
+6. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Describe the cancellation sequence you plan to use. Explain which steps run inside a MongoDB transaction, how external Stripe refund calls are handled (they cannot be rolled back by a transaction), and how the system recovers if a refund fails partway through.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
 
-Extra baggage pricing requirements:
+Authorization and confirmation requirements:
 
-* Allow an authorized airline moderator to define the price per extra bag.
-* The price per extra bag must be greater than zero.
-* Store the price in the single platform currency defined by PAY-04, represented in the same way as other prices in the project. Do not add a currency field, accept a client-supplied currency, or perform any currency conversion.
-
-Extra baggage limit requirements:
-
-* Allow an airline moderator to define the maximum number of extra bags per passenger.
-* The maximum must be an integer greater than or equal to zero.
-* A maximum of zero means that no extra bags may be added.
-* If the official specification does not say whether a price is still required when the maximum is zero, identify this as unclear. Until it is resolved, follow the stated rule that the price must be greater than zero.
-* If the official specification defines an upper limit for the maximum, enforce it. If it does not, identify this as unclear instead of inventing a limit.
-
-Baggage weight requirements:
-
-* Each extra bag uses the same maximum weight per bag as the cabin's free baggage allowance (configured in FLT-04).
-* Do not store a separate weight value for extra bags. Derive it from the cabin configuration so that the two values cannot drift apart.
-* Make sure the booking workflow can retrieve the weight limit that applies to extra bags for a given flight and cabin.
-
-Authorization requirements:
-
-* Only an authenticated airline moderator can configure baggage rules, and only for their own airline and its flights.
-* Determine ownership on the backend from the moderator's Moderator Assignment. Reject requests where the :id in the path does not match the moderator's airline. Never trust a client-supplied airline ID.
+* Only an authenticated airline moderator can cancel flights, and only flights that belong to their own airline.
+* Determine ownership on the backend by comparing the flight's airline with the airline in the moderator's Moderator Assignment. Never trust a client-supplied airline ID.
 * Reject requests from guests, registered users, administrators, and moderators of other airlines with the appropriate status code, unless the official specification says otherwise.
-* Return 404 if the airline (or flight or cabin, depending on the chosen storage level) does not exist.
+* Require explicit confirmation before cancelling. Reject requests without it.
+* Only Scheduled flights can be cancelled. Reject requests for flights in any other status, including flights that are already Cancelled.
+* Return 404 if the flight does not exist.
 
-Downstream access requirements:
+Flight status requirements:
 
-* Provide a service method that the booking module can call to get, for a given flight and cabin:
-  * the price per extra bag
-  * the maximum number of extra bags per passenger
-  * the maximum weight per bag
-* Do not implement baggage selection, validation of a passenger's bag count, or price totals in this issue.
+* After a successful cancellation, set the flight status to Cancelled.
+* Make sure cancelled flights are excluded from flight search results.
+* Make sure cancelled flights cannot receive new holds or bookings. Check this in the hold and booking creation paths, not only in search.
+* Prevent double cancellation. Change the status with an atomic conditional update (Scheduled to Cancelled in a single operation) so that only one of several competing requests can succeed.
+
+Confirmed booking requirements:
+
+* Change every Confirmed booking on the flight to Cancelled, using the existing booking lifecycle.
+* Request a 100% refund for each of those bookings through PAY-03.
+* Keep all booking, payment, and refund records. Do not delete anything.
+* Never issue more than one refund per booking, including when requests are retried, run concurrently, or fail partway through.
+* Do not refund bookings that were not Confirmed, such as pending, expired, or already cancelled bookings. If the specification defines other states, identify how they should be handled.
+
+Pending seat hold requirements:
+
+* Release all pending seat holds on the cancelled flight.
+* Make sure released seats are no longer treated as reserved.
+* Make sure pending bookings for the cancelled flight cannot keep inventory or later be confirmed. If a payment for such a booking succeeds afterwards, report how the existing payment workflow should handle it.
+
+Passenger notification requirements:
+
+* Notify affected passengers through the shared GEN-01 in-app notification functionality.
+* Make the notification clearly state that the flight was cancelled and that a full refund was initiated, if that fits the GEN-01 conventions.
+* Send notifications only after the cancellation has been saved. Do not send them for rejected requests.
+* Report whether notifications should go to the booking owner, every passenger, or both, if the specification does not say.
+
+Data integrity requirements:
+
+* Keep the flight status, booking statuses, seat holds, and refund processing consistent.
+* Use a MongoDB transaction for the database changes where possible.
+* Make the process safe to retry, so that a failed refund can be retried without cancelling bookings twice or refunding twice.
+* Do not leave the system in an inconsistent state when an error occurs, and record failed refunds so they can be investigated.
+* Reuse the existing booking and payment workflows.
 
 Implementation requirements:
 
-* Follow the existing NestJS module architecture and reuse the existing airline, flight, and cabin models.
+* Follow the existing NestJS module architecture.
 * Separate controllers, services, DTOs, and database schemas appropriately.
-* Since the endpoint uses PUT, define clearly whether a request replaces the whole policy, and require all fields accordingly.
 * Return field-level validation errors following the project's conventions.
-* Return appropriate HTTP status codes and error responses (for example, 400 for invalid data, 401 for unauthenticated requests, 403 for another airline or an unauthorized role, and 404 for a missing airline, flight, or cabin).
-* Document the endpoint and its DTO with Swagger, including the platform currency, the meaning of a maximum of zero, the fact that weight is inherited from the cabin, auth requirements, and error responses.
+* Return appropriate HTTP status codes and error responses (for example, 400 for a missing confirmation, 401 for unauthenticated requests, 403 for another airline's flight or an unauthorized role, 404 for a missing flight, and 409 for a non-Scheduled or already cancelled flight).
+* Document the endpoint and its DTO with Swagger, including the confirmation requirement, the side effects of cancellation, auth requirements, and error responses.
 * Do not duplicate existing functionality or modify unrelated modules.
 
-Testing and completion:
+Testing:
 
 * Add automated tests covering:
-  * a moderator setting a valid price per extra bag and maximum for their own airline
-  * a price of zero or a negative price being rejected
-  * a negative maximum or a non-integer maximum being rejected
-  * a maximum of zero being accepted and returned so that booking can block extra bags
-  * missing fields being rejected
+  * a moderator cancelling their own Scheduled flight, with the flight becoming Cancelled
+  * a request without confirmation being rejected with no changes made
   * a moderator of another airline, other roles, and unauthenticated requests being rejected
-  * a missing airline, flight, or cabin returning 404
-  * the service method returning the price, the maximum, and the cabin's maximum weight per bag
-  * the extra bag weight following a change to the cabin's maximum weight per bag
-* Run the tests and confirm they pass.
+  * a missing flight returning 404
+  * cancellation of a non-Scheduled or already cancelled flight being rejected
+  * every Confirmed booking becoming Cancelled
+  * a 100% refund being requested through PAY-03 for each Confirmed booking
+  * bookings in other states not being refunded
+  * two concurrent cancellation requests producing exactly one cancellation and one refund per booking
+  * a retried or partially failed cancellation never producing duplicate refunds
+  * pending seat holds being released, with their seats no longer counted as reserved
+  * the cancelled flight being excluded from search and rejected by hold and booking creation
+  * notifications reaching affected passengers after cancellation, and not being sent for rejected requests
+  * booking, payment, and refund records being kept
+
+PART B: Fix the ACC-13 test typing error
+
+Problem: in admin-moderators.service.spec.ts, this test table:
+
+it.each([
+  [UserRole.AirlineModerator, 'airline'],
+  [UserRole.HotelModerator, 'hotel'],
+])
+
+is inferred as [UserRole, string]. As a result, role has the broad UserRole type, while CreateModeratorDto.role only accepts UserRole.HotelModerator | UserRole.AirlineModerator. The test is logically correct, but tsc --noEmit fails. This is a typing issue only, not a runtime failure, and it predates FLT-05.
+
+Fix: type the table explicitly, for example:
+
+const moderatorCases: Array<[
+  UserRole.HotelModerator | UserRole.AirlineModerator,
+  'airline' | 'hotel'
+]> = [
+  [UserRole.AirlineModerator, 'airline'],
+  [UserRole.HotelModerator, 'hotel'],
+];
+
+it.each(moderatorCases)(
+  'creates a %s with one provider association and a forced password change',
+  async (role, providerType) => {
+    // existing test body, unchanged
+  },
+);
+
+Requirements:
+
+* Change only the typing of the test table. Keep the test name, logic, and assertions unchanged.
+* If the DTO already exports a moderator role type, reuse it instead of repeating the union.
+* Do not change CreateModeratorDto or any production code.
+* Commit this separately, for example: fix(admin): type moderator test cases explicitly (ACC-13).
+
+Completion (both parts)
+
+* Run the full test suite and tsc --noEmit, and confirm that both pass with no errors.
 * Explain how to run the tests.
-* List the files created or modified.
+* List the files created or modified, grouped by part.
 * Explain any assumptions or requirements that remain unclear.
 
 Git and pull request requirements:
 
-* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-08-extra-baggage.
-* Use Conventional Commit messages that reference FLT-08, for example: feat(flights): add extra baggage pricing and limits (FLT-08).
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-06-flight-cancellation.
+* Use Conventional Commit messages, for example: feat(flights): implement flight cancellation (FLT-06). Keep the ACC-13 fix in its own commit.
 * Open the pull request against develop, never main.
 * Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
-* Reference FLT-08 and the related GitHub issue in the PR description.
+* Reference FLT-06 and the related GitHub issue in the PR description, and mention the ACC-13 typing fix as a separate item.
 
 AI prompt log:
 
 * The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
 * Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
-* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-08), Prompt, and How the output was used.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-06, ACC-13), Prompt, and How the output was used.
 
 Acceptance criteria:
 
-* An airline moderator can define a price per extra bag.
-* The extra-bag price must be greater than zero.
-* An airline moderator can define the maximum number of extra bags per passenger.
-* The maximum must be an integer greater than or equal to zero.
-* A maximum of zero prevents extra baggage from being added.
-* Each extra bag uses the cabin's maximum weight per bag.
-* Unauthorized users cannot change baggage rules.
-* Booking functionality can retrieve the configured rules.
-* Automated tests cover valid configuration, invalid values, limits, and authorization.
+* An airline moderator can cancel their own Scheduled flight.
+* Unauthorized users cannot cancel flights.
+* Confirmation is required before cancellation.
+* The flight becomes Cancelled.
+* Cancelled flights are hidden from search and cannot be booked.
+* All affected Confirmed bookings become Cancelled.
+* Affected Confirmed bookings receive a 100% refund through PAY-03.
+* Pending seat holds are released.
+* Affected passengers receive in-app notifications.
+* Duplicate refund processing is prevented.
+* Automated tests cover cancellation, refunds, seat release, authorization, and notifications.
 * Swagger documentation is updated.
+* tsc --noEmit passes with no errors, including the ACC-13 test file.
 
 Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
 
 Follow-up prompts:
-- Selected options: an airline default with overrides; follow the PAY-04 convention (server-assigned currency persisted with the price, never client-supplied); with nothing configured, allow no extra bags.
-- Selected options: per-cabin overrides; a DELETE route to remove an override so the airline default applies again.
+- "just impelement it but keep in mind that these will be done later on so u can develope only what is needed from them and also clearly state what u have done in them so i can tell the owner of each issue"
+- Selected options: fail closed (503) while the booking integration is not registered; PAY-03 owns refund retries (cancelling an already Cancelled flight stays 409).
 
 How the output was used:
 Used to:
-- Confirm that FLT-04 cabins (freeBaggageAllowance, maxBaggageWeightKg), FLT-01/ACC-13 ownership, and PAY-04 (integer minor units with a persisted, server-assigned currency) are on develop, and that no baggage-policy endpoint existed. Compare the specification wording (API contract, FLT-19, PAY-02 say "airline's"; FLT-08 says "flight or cabin configuration") and present the storage options.
-- Add a shared ExtraBaggagePolicy shape (extraBagPrice, currency, maxExtraBagsPerPassenger; deliberately no weight), stored as Airline.baggagePolicy (default) and Cabin.extraBaggage (override).
-- Add PUT/GET /api/airlines/:id/baggage-policy (assigned moderator, ownership policy, deactivated airlines blocked) and PUT/DELETE /api/flights/:id/cabins/:cabinId/baggage-policy (own airline, Scheduled flights). Both PUTs replace the whole policy with strict JSON-number validation, the server-assigned platform currency, and fail-closed currency checks.
-- Add FlightBaggageService.getExtraBaggageRules(flightId, cabinId) for booking. It resolves cabin override, then airline default, then none (0 extra bags), and always returns the cabin's maxBaggageWeightKg as the weight limit.
-- Add tests against MongoDB seeded with the official CSVs (rules, resolution order, weight following cabin changes, 403/404/409/503) and HTTP e2e tests with the production ValidationPipe. Update the API contract and add the extra-baggage integration guide. Verify the branch against develop and a trial merge with the open FLT-06 PR.
+- Report that FLT-22, FLT-23, GEN-11, PAY-01, PAY-03, and FLT-11 are not implemented on develop (only PAY-04 is), that NEW-02 still has no GitHub issue, and that ACC-12's confirmDeactivation sets the convention for confirming destructive actions.
+- Part B: type the ACC-13 it.each table with the DTO's own role type (CreateModeratorDto['role']) in a separate commit, so tsc --noEmit passes. No production code changed.
+- Part A (Flights, FLT-06): add POST /api/flights/:id/cancel with confirmCancellation: true. Auth and ownership come from the persisted assignment. One MongoDB transaction performs the atomic Scheduled -> Cancelled update (cabin counters reset) and the booking-module handler. GEN-01 notifications go to booking owners after commit. Add BOOKABLE_FLIGHT_FILTER for search, FlightInventoryService.reserveSeats/confirmHeldSeats (which reject non-Scheduled flights), and fail-closed 503 handling.
+- Add minimal, clearly marked pieces for the owners: a FlightBooking model and cancellation handler (Confirmed -> Cancelled, Pending Payment -> Expired) for FLT-22/23/GEN-11; a Refund record and an idempotent RefundService.requestRefund (unique bookingId plus upsert, Pending status, Stripe idempotency key) for PAY-03. Stripe execution and retries are left to PAY-03. Write docs/architecture/flight-cancellation-integration.md as the hand-off for each owner.
+- Add tests on a MongoDB replica set (transactions): full cancellation, rollback on failure followed by a clean retry, a 4-way concurrent race, existing refunds not duplicated, records kept, fail-closed and currency cases, search, hold, and confirmation rejection, and an HTTP e2e suite. Fix the FLT-05 e2e fixture broken by the PAY-04 merge (missing PlatformCurrencyService and cabin currency) and the e2e model-map typing. Smoke-test the real app on a replica set.
 ================================================
 

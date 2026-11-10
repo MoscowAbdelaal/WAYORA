@@ -22,3 +22,71 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-09
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-04 (issue #40)
+Prompt:
+## Overview
+Implement the shared currency rules required for flight and hotel prices, payments, and refunds.
+
+WAYORA must use one configured platform currency consistently across these transactions.
+
+## Functional Requirements
+- Define and use one configured platform currency.
+- Ensure flight prices use the platform currency.
+- Ensure hotel prices use the platform currency.
+- Ensure payment amounts use the same platform currency.
+- Ensure refund amounts use the same platform currency.
+- Store and expose currency information consistently in relevant transaction records and API responses.
+- Prevent individual modules from silently using incompatible currencies for platform transactions.
+- Keep itinerary budget currency conversion separate from booking-price conversion.
+
+## Acceptance Criteria
+- The platform currency is configured in one consistent place.
+- Flight and hotel transaction amounts use the configured platform currency.
+- Payment and refund records use the same currency.
+- API responses clearly identify the currency associated with an amount where applicable.
+- Invalid or inconsistent currency configurations are handled explicitly.
+- The itinerary budget feature can continue to support its separately specified currency-conversion behavior without converting booking prices.
+- Automated tests verify consistent currency handling.
+
+## Dependencies
+- Blocked By: None
+- Blocks: None
+
+## Reference Data
+- Keep the configured platform transaction currency distinct from the itinerary-budget supported-currency list.
+- Where the platform currency is configured from the official reference data, validate it against the currency codes in `Countries.csv`.
+- Do not treat the presence of multiple currencies in `Countries.csv` as permission to convert flight, hotel, payment, or refund amounts; this requirement still enforces one platform currency.
+
+## Implementation Notes
+- Coordinate the payment module's currency representation with the flight and hotel modules.
+- Avoid hardcoding conflicting currency values in different services.
+- Use a shared configuration or common representation for the platform currency.
+- Do not implement exchange-rate conversion for booking prices; this requirement specifies a single platform currency.
+- Document the configured currency and relevant API behavior.
+
+## Definition of Done
+- The platform currency is consistently configured.
+- Flight, hotel, payment, and refund flows use the same currency.
+- Automated tests cover currency consistency.
+- Configuration and API behavior are documented.
+- Changes are committed on a feature branch and submitted through a pull request into develop.
+
+Follow-up prompts:
+- Selected platform currency: EGP.
+- “Keep working on the feature + make sure to include dependencies for the upcoming missing parts that will be implemented later on for smooth integration.”
+- “All is correct except one thing i need the pull request to be like this templete plz” followed by the seven-section template in `.github/pull_request_template.md`; “and for mesbah.txt write like sokkary.txt for my feature”.
+
+How the output was used:
+Used to:
+- Add a shared `PLATFORM_CURRENCY` setting with EGP in the environment example and a global `PlatformCurrencyService` that checks the code format and validates it against seeded Countries.csv currency values. Missing, malformed, unsupported, or unvalidated configuration fails explicitly with 503.
+- Add a shared `PlatformMoney` amount shape for future transaction modules. Persist currency beside flight cabin prices, return it in cabin API responses, and fail closed for cabin data with absent or mismatched currency. Validate admin booking adapter currencies against the configured platform code.
+- Keep itinerary budget currency conversion separate and document the integration contract for future hotel, flight-booking, payment, and refund modules. Those feature modules are not present in this checkout, so their transaction writes could not be connected here.
+- Add tests for valid/invalid/missing currency configuration, currency mismatch, cabin persistence and response, and admin booking adapter mismatch.
+- Verify `npm run build`, `npm run lint`, 17 shared currency/admin unit tests, 44 cabin/editing unit tests, and 43 cabin/admin e2e tests. Swagger UI was not manually exercised; endpoint e2e tests passed.
+- Update the PAY-04 pull request description to use all seven sections of the repository PR template and target `develop`.
+================================================
+

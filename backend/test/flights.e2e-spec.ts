@@ -19,6 +19,7 @@ import { AuthSessionService, AuthenticatedUser } from '../src/modules/auth/auth-
 import { User, UserRole, UserSchema } from '../src/modules/auth/schemas/user.schema';
 import { RoleGuard } from '../src/modules/authorization/role.guard';
 import { AirportReferenceService } from '../src/modules/flights/airport-reference.service';
+import { FlightCancellationService } from '../src/modules/flights/flight-cancellation.service';
 import { FlightEditingService } from '../src/modules/flights/flight-editing.service';
 import { FlightsController } from '../src/modules/flights/flights.controller';
 import { FlightsService } from '../src/modules/flights/flights.service';
@@ -32,7 +33,8 @@ describe('POST /api/flights (e2e, FLT-03)', () => {
   let flights: Model<Flight>;
   let users: Model<User>;
   let airlines: Model<Airline>;
-  let models: Record<string, Model<any>>;
+  // Mixed model types; each use site casts to its concrete Model<T>.
+  let models: Record<string, any>;
   let app: INestApplication<App>;
   let sessions: Map<string, AuthenticatedUser>;
 
@@ -82,6 +84,8 @@ describe('POST /api/flights (e2e, FLT-03)', () => {
         AirportReferenceService,
         // FlightsController also serves FLT-05 edits; those are covered by flight-editing.e2e-spec.ts.
         { provide: FlightEditingService, useValue: {} },
+        // FlightsController also serves FLT-06 cancellation; covered by flight-cancellation.e2e-spec.ts.
+        { provide: FlightCancellationService, useValue: {} },
         AccessTokenGuard,
         RoleGuard,
         Reflector,
