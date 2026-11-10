@@ -9,6 +9,9 @@ import { AuthorizationModule } from './modules/authorization/authorization.modul
 import { AdminModule } from './modules/admin/admin.module';
 import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
+import { FLIGHT_CANCELLATION_HANDLER } from './modules/flights/flight-booking-integration';
+import { FlightBookingsModule } from './modules/flight-bookings/flight-bookings.module';
+import { FlightBookingCancellationService } from './modules/flight-bookings/flight-booking-cancellation.service';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { BlogModule } from './modules/blog/blog.module';
@@ -28,7 +31,10 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
     AuthorizationModule,
     AdminModule.forRoot(),
     MediaModule.forRoot(),
-    FlightsModule.forRoot(),
+    FlightsModule.forRoot({
+      imports: [FlightBookingsModule.forRoot()],
+      providers: [{ provide: FLIGHT_CANCELLATION_HANDLER, useExisting: FlightBookingCancellationService }],
+    }),
     AirlinesModule.forRoot(),
     NotificationModule.forRoot(),
     BlogModule.forRoot(),

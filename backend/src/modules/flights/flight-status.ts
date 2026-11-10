@@ -10,6 +10,12 @@ export enum FlightStatus {
   Cancelled = 'Cancelled',
 }
 
+/**
+ * Query fragment every flight search (FLT-11) and inventory write (FLT-22 holds, FLT-23 confirmation)
+ * must include, so Cancelled and Departed flights are never listed and can never take seats.
+ */
+export const BOOKABLE_FLIGHT_FILTER = { status: FlightStatus.Scheduled } as const;
+
 /** Only Scheduled flights can be edited (FLT-05, FLT-30); other statuses are a 409 conflict. */
 export function assertFlightEditable(status: FlightStatus): void {
   if (status !== FlightStatus.Scheduled) {

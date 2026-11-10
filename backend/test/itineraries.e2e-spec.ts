@@ -12,6 +12,7 @@ import { AuthSessionService } from '../src/modules/auth/auth-session.service';
 import { UserRole } from '../src/modules/auth/schemas/user.schema';
 import { AuthorizationModule } from '../src/modules/authorization/authorization.module';
 import { Country } from '../src/common/reference/country.schema';
+import { City } from '../src/common/reference/city.schema';
 
 // Exercise the real controller, guards, service and ownership policy without Atlas.
 describe('Itinerary authorization (HTTP)', () => {
@@ -21,7 +22,7 @@ describe('Itinerary authorization (HTTP)', () => {
   const itineraryId = new Types.ObjectId();
   const input = { title: 'Egypt trip', countries: ['EG'], startDate: '2026-12-01' };
   let itinerary: { _id: Types.ObjectId; ownerId: Types.ObjectId; title: string; save: jest.Mock };
-  let model: { create: jest.Mock; findById: jest.Mock; findByIdAndDelete: jest.Mock; find: jest.Mock; findOne: jest.Mock; countDocuments: jest.Mock };
+  let model: { create: jest.Mock; findById: jest.Mock; findByIdAndDelete: jest.Mock; find: jest.Mock; findOne: jest.Mock; countDocuments: jest.Mock; findOneAndUpdate: jest.Mock };
 
   beforeEach(async () => {
     itinerary = { _id: itineraryId, ownerId, title: input.title, save: jest.fn() };
@@ -31,6 +32,7 @@ describe('Itinerary authorization (HTTP)', () => {
       findById: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(itinerary) })),
       findByIdAndDelete: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(itinerary) })),
       find: jest.fn(), findOne: jest.fn(), countDocuments: jest.fn(),
+      findOneAndUpdate: jest.fn(),
     };
     const fixture = await Test.createTestingModule({
       imports: [AuthorizationModule],
@@ -41,6 +43,11 @@ describe('Itinerary authorization (HTTP)', () => {
         { provide: getModelToken(Itinerary.name), useValue: model },
         { provide: getModelToken(Country.name), useValue: {
           find: jest.fn(() => ({ lean: () => ({ exec: async () => [{ code: 'EG', name: 'Seeded Egypt' }] }) })),
+          findOne: jest.fn(() => ({ lean: () => ({ exec: async () => ({ code: 'EG', name: 'Seeded Egypt' }) }) })),
+        } },
+        { provide: getModelToken(City.name), useValue: {
+          findOne: jest.fn((filter: { city_id: string }) => ({ lean: () => ({ exec: async () => filter.city_id === 'cairo' ? { city_id: 'cairo', name: 'Cairo', country_code: 'EG' } : null }) })),
+          find: jest.fn(() => ({ lean: () => ({ exec: async () => [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }] }) })),
         } },
         { provide: AuthSessionService, useValue: {
           authenticateAccessToken: jest.fn(async (token: string) => {
@@ -58,7 +65,7 @@ describe('Itinerary authorization (HTTP)', () => {
     }).compile();
     app = fixture.createNestApplication();
     app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true, transformOptions: { enableImplicitConversion: true } }));
     await app.init();
   });
 
@@ -116,6 +123,67 @@ describe('Itinerary authorization (HTTP)', () => {
   it('requires authentication for listing and details', async () => {
     await request(app.getHttpServer()).get('/api/itineraries').expect(401);
     await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`).expect(401);
+  });
+
+  it('requires authentication for day creation and editing', async () => {
+    await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`).send({ cityId: 'cairo' }).expect(401);
+    await request(app.getHttpServer()).patch(`/api/itineraries/${itineraryId}/days/${new Types.ObjectId()}`).send({ notes: 'no' }).expect(401);
+  });
+
+  it.each([{ cityId: 'cairo', dayNumber: 8 }, { cityId: 'cairo', date: '2026-12-20' }, { cityId: 5 }, { cityId: '' }, { cityId: null }, { cityId: 'cairo', notes: 42 }, { cityId: 'cairo', notes: null }])('rejects invalid day creation payload %j', async (body) => {
+    await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`)
+      .set('Cookie', 'access_token=1:owner').send(body).expect(400);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each([{ cityId: null }, { notes: null }, { cityId: 5 }, { notes: true }, { dayNumber: 4 }])('rejects invalid day editing payload %j', async (body) => {
+    await request(app.getHttpServer()).patch(`/api/itineraries/${itineraryId}/days/${new Types.ObjectId()}`)
+      .set('Cookie', 'access_token=1:owner').send(body).expect(400);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing city identifier on day creation', async () => {
+    await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`)
+      .set('Cookie', 'access_token=1:owner').send({ notes: 'Missing city' }).expect(400);
+    expect(model.findOne).not.toHaveBeenCalled();
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns HTTP 400 when attempting to append day 61', async () => {
+    const row = { ...input, _id: itineraryId, ownerId, days: Array.from({ length: 60 }, () => ({ _id: new Types.ObjectId(), cityId: 'cairo', notes: '' })) };
+    model.findOne.mockReturnValue({ lean: () => ({ exec: async () => row }) });
+    const result = await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`)
+      .set('Cookie', 'access_token=1:owner').send({ cityId: 'cairo' }).expect(400);
+    expect(result.body.message).toContain('60 days');
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(['not-seeded', 'Cairo'])('returns HTTP 400 for unknown canonical city %s on creation and editing', async (cityId) => {
+    const dayId = new Types.ObjectId();
+    const row = { ...input, _id: itineraryId, ownerId, days: [{ _id: dayId, cityId: 'cairo', notes: '' }] };
+    model.findOne.mockReturnValue({ lean: () => ({ exec: async () => row }) });
+    await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`)
+      .set('Cookie', 'access_token=1:owner').send({ cityId }).expect(400);
+    await request(app.getHttpServer()).patch(`/api/itineraries/${itineraryId}/days/${dayId}`)
+      .set('Cookie', 'access_token=1:owner').send({ cityId, notes: 'Rejected' }).expect(400);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.values(UserRole))('%s can manage owned days and cannot modify another owner\'s days', async (role) => {
+    const dayId = new Types.ObjectId();
+    const row = { ...input, _id: itineraryId, ownerId, days: [{ _id: dayId, cityId: 'cairo', notes: '' }] };
+    model.findOne.mockImplementation((filter: { ownerId: Types.ObjectId }) => ({ lean: () => ({ exec: async () => filter.ownerId.equals(ownerId) ? row : null }) }));
+    model.findOneAndUpdate.mockReturnValue({ lean: () => ({ exec: async () => row }) });
+    const cookie = `access_token=${Object.values(UserRole).indexOf(role)}:owner`;
+    const response = await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`)
+      .set('Cookie', cookie).send({ cityId: 'cairo' }).expect(201);
+    expect(response.body.days[0]).toMatchObject({ cityId: 'cairo', dayNumber: 1, date: '2026-12-01', city: { name: 'Cairo' } });
+    await request(app.getHttpServer()).patch(`/api/itineraries/${itineraryId}/days/${dayId}`)
+      .set('Cookie', cookie).send({ notes: 'Museum' }).expect(200);
+    await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`)
+      .set('Cookie', `access_token=${Object.values(UserRole).indexOf(role)}:other`).send({ cityId: 'cairo' }).expect(404);
+    await request(app.getHttpServer()).patch(`/api/itineraries/${itineraryId}/days/${dayId}`)
+      .set('Cookie', `access_token=${Object.values(UserRole).indexOf(role)}:other`).send({ notes: 'Denied' }).expect(404);
   });
 
   it.each(Object.values(UserRole))('%s can list and open owned itineraries but cannot guess another owner\'s ID', async (role) => {

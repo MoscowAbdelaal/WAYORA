@@ -1,4 +1,5 @@
 import { INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
@@ -6,6 +7,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { PlatformCurrencyService } from '../src/common/currency/platform-currency.service';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { Airport, AirportSchema } from '../src/common/reference/airport.schema';
 import { Attraction, AttractionSchema } from '../src/common/reference/attraction.schema';
@@ -25,6 +27,7 @@ import { CabinType } from '../src/modules/flights/cabin-type';
 import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from '../src/modules/flights/flight-booking-integration';
 import { FlightCabinsController } from '../src/modules/flights/flight-cabins.controller';
 import { FlightCabinsService } from '../src/modules/flights/flight-cabins.service';
+import { FlightCancellationService } from '../src/modules/flights/flight-cancellation.service';
 import { FlightEditingService } from '../src/modules/flights/flight-editing.service';
 import { FlightStatus } from '../src/modules/flights/flight-status';
 import { FlightsController } from '../src/modules/flights/flights.controller';
@@ -36,7 +39,8 @@ jest.setTimeout(120_000);
 describe('Flight editing endpoints (e2e, FLT-05)', () => {
   let mongo: MongoMemoryServer;
   let connection: Connection;
-  let models: Record<string, Model<any>>;
+  // Mixed model types; each use site casts to its concrete Model<T>.
+  let models: Record<string, any>;
   let flights: Model<Flight>;
   let notifications: Model<Notification>;
   let app: INestApplication<App>;
@@ -78,11 +82,15 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
         FlightCabinsService,
         FlightEditingService,
         AirportReferenceService,
+        // FlightsController also serves FLT-06 cancellation; covered by flight-cancellation.e2e-spec.ts.
+        { provide: FlightCancellationService, useValue: {} },
         NotificationService,
         AccessTokenGuard,
         RoleGuard,
         Reflector,
         ...Object.entries(models).map(([name, model]) => ({ provide: getModelToken(name), useValue: model })),
+        // PAY-04 (60de14c) made FlightCabinsService depend on the platform currency.
+        { provide: PlatformCurrencyService, useFactory: () => new PlatformCurrencyService({ get: () => 'EGP' } as unknown as ConfigService, models[Country.name]) },
         { provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE, useValue: { listConfirmedBookings: async () => confirmed } },
         {
           provide: AuthSessionService,
@@ -135,7 +143,7 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
       flightNumber: 'MS985', airlineId: ms, departureAirport: 'CAI', arrivalAirport: 'LHR',
       departureTime: new Date('2030-12-01T12:30:00Z'), arrivalTime: new Date('2030-12-01T18:45:00Z'),
       departureLocalDate: '2030-12-01', status: FlightStatus.Scheduled,
-      cabins: [{ type: CabinType.Economy, totalSeats: 100, price: 45050, freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 0, heldSeats: 0 }],
+      cabins: [{ type: CabinType.Economy, totalSeats: 100, price: 45050, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 0, heldSeats: 0 }],
       ...overrides,
     });
   }
@@ -232,7 +240,7 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
       const response = await patchCabin(created.id, cabinId, { price: 47500, totalSeats: 120 }, msModerator).expect(200);
       expect(response.body).toEqual({
         flightId: created.id,
-        cabin: { id: cabinId, type: 'Economy', totalSeats: 120, price: 47500, freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 0, heldSeats: 0 },
+        cabin: { id: cabinId, type: 'Economy', totalSeats: 120, price: 47500, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 0, heldSeats: 0 },
       });
       expect(await notifications.countDocuments()).toBe(0);
     });

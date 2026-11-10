@@ -114,3 +114,121 @@ Used to:
 - Add service and HTTP regression tests for owner isolation across all roles, pagination/sorting queries, canonical names, empty results, legacy defaults, missing references, validation, and authentication.
 - Prepare a feature branch, Conventional Commit, and template-based pull request against develop for issue #58. Focused verification uses mocked persistence, not a live MongoDB integration test.
 ================================================
+================================================
+Date: 2026-11-10
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-05, NEW-05, ITN-01, ACC-11
+Prompt:
+## Overview
+Implement the backend APIs for adding itinerary days and managing each day's city and notes.
+
+## Functional Requirements
+- Allow the itinerary owner to add days to an itinerary.
+- Allow the owner to edit each day's city and notes.
+- Cities must be selected from the predefined city list shared with hotels and airports.
+- Number days sequentially.
+- Derive each day's date from the itinerary start date.
+- Limit each itinerary to a maximum of 60 days.
+- Prevent unauthorized users from modifying another user's private itinerary.
+
+## Acceptance Criteria
+- An itinerary owner can add days and update their city and notes.
+- Invalid city identifiers and invalid day data are rejected.
+- Day numbers and dates remain consistent with the itinerary start date.
+- The 60-day maximum is enforced by the backend.
+- Unauthorized modification attempts are rejected.
+- The implementation uses the existing itinerary data model.
+
+## Dependencies
+- Requirement IDs: ITN-01, NEW-05
+- GitHub issue dependency: #41
+- NEW-05 is a requirement ID, not a GitHub issue number.
+
+## Reference Data
+- Resolve selected cities using the canonical `city_id` values supplied by `Cities.csv`.
+- Validate that a selected city belongs to a valid country reference (`country_code`) and preserve the supplied identifiers.
+- Do not create a separate or competing city list for itineraries.
+
+## Implementation Notes
+- Reuse the predefined city reference data.
+- Ensure changes to the itinerary start date can be reconciled with derived day dates.
+- Keep day-management logic reusable by activity and budget operations.
+
+## Definition of Done
+- Day creation and editing APIs are implemented.
+- Validation and ownership checks are covered by automated tests.
+- API documentation is updated.
+
+## Official Reference Data Contract
+- City selections must reference canonical `city_id` values from the seeded `Cities.csv` dataset (#39), not arbitrary strings or city names.
+- Validate the referenced city and its `country_code` relationship against the seeded `Countries.csv` records.
+- Return city display names from reference data while storing the stable identifier.
+
+How the output was used:
+Used to:
+- Extend the existing Itinerary document with embedded days containing stable day IDs, canonical city IDs and notes.
+- Add owner-only day creation and editing endpoints with strict DTO validation and canonical city/country relationship validation.
+- Derive day numbers and UTC calendar dates using a shared helper so start-date edits reconcile automatically on subsequent reads.
+- Atomically update days, day count and city summaries, using a database size condition to enforce the 60-day cap under concurrent appends.
+- Update Swagger responses, API documentation and integration guidance, and supply manual Swagger acceptance scenarios.
+- Add unit, HTTP and isolated MongoDB tests covering canonical references, invalid payloads, owner isolation, date boundaries, persistence, start-date reconciliation and concurrent final-slot appends.
+- Preserve the user's workflow: leave changes uncommitted for Swagger acceptance testing; do not push, open a PR, or merge without explicit authorization. Future PRs should target develop and request MoscowAbdelaal as reviewer when authorized.
+================================================
+================================================
+Date: 2026-11-10
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-05, NEW-05, ACC-11
+Prompt:
+I am testing the WAYORA backend APIs for GitHub issue ITN-05.
+
+I have already manually tested these endpoints using Swagger:
+
+1. Create itinerary — PASS (201)
+2. Get itinerary — PASS (200)
+3. List itineraries — PASS (200)
+4. Add itinerary day — PASS (201)
+5. Update itinerary day — PASS (200)
+6. Change day city — PASS (200)
+7. Invalid city ID — PASS (400)
+8. Missing city ID — PASS (400)
+9. Invalid notes type — PASS (400)
+10. Update itinerary title — PASS (200)
+11. Update start date — PASS (200)
+12. Unauthenticated request — PASS (401)
+
+I need you to finish the remaining tests for ITN-05.
+
+Tasks:
+
+1. Read GitHub issue #59 (ITN-05) and identify its acceptance criteria.
+2. Inspect the existing backend code and test framework.
+3. Check which requirements are already covered by automated tests.
+4. Create automated tests for any missing requirements, especially:
+   - Adding up to 60 itinerary days.
+   - Rejecting the 61st day.
+   - Preventing users from modifying another user's itinerary.
+   - Validating city IDs.
+   - Correctly recalculating day dates when the itinerary start date changes.
+5. Run the tests and fix any problems in the test code.
+6. Do not change production code without explaining the issue and asking me first.
+7. Do not delete existing data.
+8. Produce a testing report showing:
+   - Test case
+   - Expected result
+   - Actual result
+   - PASS or FAIL
+
+Do not create a commit or push anything without my permission.
+
+How the output was used:
+Used to:
+- Read issue #59 via GitHub and audit its acceptance criteria against the existing Jest, HTTP and isolated MongoDB tests.
+- Add nine persistence test cases covering all 60 sequential service appends, rejection of day 61 without stored changes, edits at capacity, all-role cross-owner denial, invalid city/country relationships on creation and editing, and reconciliation of all 60 dates through list/detail after a start-date change.
+- Add four HTTP cases for missing city ID, day 61, and unknown/display-name city identifiers on creation and editing.
+- Verify 49 unit/integration tests plus 43 HTTP tests passed; backend lint and build passed.
+- Record the coverage audit, expected/actual results, reproducible commands, isolation details and user-reported manual Swagger evidence in docs/testing/itn05-testing-report.md.
+- Verify production-source hashes remained unchanged; use only a fresh temporary local MongoDB database, leaving existing user/development data untouched.
+- Leave all changes uncommitted and unpushed, preserving the user's approval workflow.
+================================================
