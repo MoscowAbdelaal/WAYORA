@@ -317,7 +317,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `PATCH` | `/api/transport-costs/:id` | ITN-16 | Owner | Edits transport cost |
 | `DELETE`| `/api/transport-costs/:id` | ITN-16 | Owner | Deletes transport cost |
 | `GET` | `/api/itineraries/:id/budget-summary` | ITN-14, ITN-18 | Owner / Public | Recalculated budget totals converted to preferred currency |
-| `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Searches public itineraries by keyword, duration, country/city |
+| `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: paginated Public-only browsing; keyword/duration/country/city filters remain for ITN-21 |
 | `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Read-only public view with author attribution |
 | `POST` | `/api/itineraries/:id/clone` | ITN-21 | Registered User | Clones public itinerary into independent private copy with credit |
 | `GET` | `/api/itineraries/:id/hotels` | ITN-09, ITN-25 | Registered User | Reuses hotel search for itinerary city group dates |

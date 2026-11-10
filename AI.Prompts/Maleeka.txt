@@ -179,6 +179,47 @@ Used to:
 Date: 2026-11-10
 Student: Maleeka
 Tool: ChatGPT (Codex)
+Date: 2026-11-10
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-20, GEN-05
+Prompt:
+I'm testing ITN-20 (GitHub issue #76).
+
+The endpoint `GET /api/itineraries/public/search` works correctly when called directly in the browser.
+
+However, Swagger UI incorrectly displays the query parameters `page` and `limit` as `object` instead of `integer`.
+
+Current Swagger behavior:
+
+- `page`: object, default value 1
+- `limit`: object, default value 10
+
+When I click Execute, Swagger remains stuck on LOADING.
+
+The browser console reports:\
+`Error: Could not parse parameter value string as JSON Object or JSON Array`
+
+Please:
+
+1. Inspect the public itinerary search controller and pagination DTO.
+2. Identify why Swagger generates `object` schemas for these query parameters.
+3. Fix the OpenAPI documentation so both parameters appear as integers.
+4. Preserve the existing pagination behavior and validation.
+5. Run relevant tests, lint, and build.
+6. Update `AI.Prompts/Maleeka.txt` to document this AI interaction using the existing format and the exact prompt text.
+7. Do not modify unrelated functionality.
+8. Do not commit, push, switch branches, or create a Pull Request.
+
+Explain the root cause and show me the files changed and verification results.
+
+How the output was used:
+Used to:
+- Inspect the public search controller and shared pagination DTO, and reproduce generated Swagger Object references for both query parameters in a failing OpenAPI regression test.
+- Verify that the compiled DTO's page and limit properties emitted design:type Object with inferred initializers and no explicit numeric type annotations.
+- Add explicit number annotations and OpenAPI integer types, retaining all defaults, class-transformer conversion and class-validator constraints.
+- Add tests for generated integer schemas, defaults/bounds, numeric query conversion and rejection of invalid pagination.
+- Run relevant unit and HTTP regression tests, lint and build without committing, pushing, switching branches or creating a PR.
 Related Requirement: ITN-05, NEW-05, ACC-11
 Prompt:
 I am testing the WAYORA backend APIs for GitHub issue ITN-05.
