@@ -141,3 +141,15 @@ Project folder provided: /Users/ritajmohamed/Desktop/Project 1 Files/WAYORA/
 How the output was used:
 Used the request and repository requirements to implement the BLG-01 backend module, tests and API documentation, and to review and improve the available frontend overview page. The usability review records findings and notes which workflows are not present in this checkout.
 ================================================
+
+================================================
+Date: 2026-11-11
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-03, BLG-04, BLG-08
+Prompt:
+hello , moving forward we have 3 tasks to do , [BLG-08] Implement Blog Post Tag Management #66 , [BLG-03] Implement Author's Blog Post Listing #68 , [BLG-04] Implement Blog Post Editing and Deletion #69
+
+How the output was used:
+Used the three issue descriptions and existing WAYORA architecture to implement post tag normalization and published tag lookup, an authenticated paginated author post list, and author-scoped editing and soft deletion. Added tests and Swagger/API contract documentation, then followed the repository feature branch workflow.
+================================================

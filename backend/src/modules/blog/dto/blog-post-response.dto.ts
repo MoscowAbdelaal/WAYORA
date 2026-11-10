@@ -14,4 +14,8 @@ export class BlogPostResponseDto {
   }>;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
+  @ApiProperty({ description: 'Denormalized total likes.', minimum: 0 })
+  likeCount!: number;
+  @ApiProperty({ description: 'Denormalized total comments.', minimum: 0 })
+  commentCount!: number;
 }

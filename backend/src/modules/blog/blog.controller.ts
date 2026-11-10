@@ -1,8 +1,14 @@
 import {
   Body,
+  Delete,
   Controller,
   Get,
   Post,
+  Patch,
+  Param,
+  Query,
+  HttpCode,
+  HttpStatus,
   Req,
   UploadedFiles,
   UseInterceptors,
@@ -17,8 +23,11 @@ import {
   ApiPayloadTooLargeResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
@@ -28,6 +37,12 @@ import { MediaFilesInterceptor } from '../media/media-files.interceptor';
 import type { UploadedMediaFile } from '../media/media.constants';
 import { BlogPostResponseDto } from './dto/blog-post-response.dto';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
+import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
+import { ListMyPostsQueryDto } from './dto/list-my-posts-query.dto';
+import {
+  BlogPostListResponseDto,
+  PublishedBlogPostPageResponseDto,
+} from './dto/blog-post-list-response.dto';
 import { BlogService } from './blog.service';
 
 @ApiTags('Blog posts')
@@ -106,5 +121,118 @@ export class BlogController {
   })
   findPublished() {
     return this.blog.findPublished();
+  }
+
+  @Get('mine')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: "List the authenticated author's posts (BLG-03)" })
+  @ApiOkResponse({ type: BlogPostListResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may list their posts.',
+  })
+  @ApiBadRequestResponse({
+    description: 'page must be positive; limit must be between 1 and 100.',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 20,
+    description: 'Maximum 100.',
+  })
+  listMine(
+    @Query() query: ListMyPostsQueryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.listMine(request.authUser, query);
+  }
+
+  @Patch(':id')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: "Edit an owned blog post's title, body, or tags (BLG-04, BLG-08)",
+  })
+  @ApiConsumes('application/json')
+  @ApiBody({ type: UpdateBlogPostDto })
+  @ApiOkResponse({ type: BlogPostResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may edit posts.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Post not found or not owned by the authenticated user.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'At least one field is required; provided values must be valid.',
+  })
+  update(
+    @Param('id') id: string,
+    @Body() input: UpdateBlogPostDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.update(id, request.authUser, input);
+  }
+
+  @Delete(':id')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Soft-delete an owned blog post (BLG-04)' })
+  @ApiNoContentResponse({ description: 'Post soft-deleted.' })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may delete posts.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Post not found or not owned by the authenticated user.',
+  })
+  async delete(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<void> {
+    await this.blog.delete(id, request.authUser);
+  }
+}
+
+@ApiTags('Blog tags')
+@Controller('tags')
+export class BlogTagsController {
+  constructor(private readonly blog: BlogService) {}
+
+  @Get(':tag/posts')
+  @ApiOperation({
+    summary: 'List published blog posts with an exact tag (BLG-08)',
+  })
+  @ApiOkResponse({
+    type: PublishedBlogPostPageResponseDto,
+    description: 'Paginated published posts that match the tag.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Tag must contain 1 to 30 characters.',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 20,
+    description: 'Maximum 100.',
+  })
+  findPublishedByTag(
+    @Param('tag') tag: string,
+    @Query() query: ListMyPostsQueryDto,
+  ) {
+    return this.blog.findPublishedByTag(tag, query);
   }
 }
