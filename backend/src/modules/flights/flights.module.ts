@@ -55,6 +55,7 @@ export class FlightsModule {
         FlightCancellationPolicyService,
         FlightCancellationService,
         FlightInventoryService,
+        FlightBaggageService,
         ...(options.providers ?? []),
       ],
       exports: [
@@ -63,6 +64,7 @@ export class FlightsModule {
         FlightCabinsService,
         FlightCancellationPolicyService,
         FlightInventoryService,
+        FlightBaggageService,
       ],
     };
   }
