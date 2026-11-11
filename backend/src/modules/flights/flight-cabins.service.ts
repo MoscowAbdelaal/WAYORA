@@ -242,7 +242,7 @@ function toCabinResponse(cabin: StoredCabin, currency: string): CabinResponseDto
   };
 }
 
-function assertStoredCabinCurrency(cabin: StoredCabin, configured: string): void {
+export function assertStoredCabinCurrency(cabin: Pick<StoredCabin, 'currency'>, configured: string): void {
   if (cabin.currency !== configured) {
     throw new ServiceUnavailableException(
       `Stored cabin currency ${cabin.currency ?? '(missing)'} does not match configured platform currency ${configured}; migrate stored prices before serving them`,

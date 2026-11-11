@@ -16,6 +16,8 @@ import { FlightCabinsService } from './flight-cabins.service';
 import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightEditingService } from './flight-editing.service';
 import { FlightInventoryService } from './flight-inventory.service';
+import { FlightSearchController } from './flight-search.controller';
+import { FlightSearchService } from './flight-search.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
@@ -46,7 +48,8 @@ export class FlightsModule {
           : []),
         ...(options.imports ?? []),
       ],
-      controllers: [AirportsController, FlightsController, FlightCabinsController, FlightBaggageController],
+      // FlightSearchController precedes FlightsController so `search` is matched before any `:id` route.
+      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController],
       providers: [
         AirportReferenceService,
         FlightsService,
@@ -55,6 +58,8 @@ export class FlightsModule {
         FlightCancellationPolicyService,
         FlightCancellationService,
         FlightInventoryService,
+        FlightBaggageService,
+        FlightSearchService,
         ...(options.providers ?? []),
       ],
       exports: [
@@ -63,6 +68,8 @@ export class FlightsModule {
         FlightCabinsService,
         FlightCancellationPolicyService,
         FlightInventoryService,
+        FlightBaggageService,
+        FlightSearchService,
       ],
     };
   }

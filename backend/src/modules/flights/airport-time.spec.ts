@@ -1,4 +1,4 @@
-import { localTimeToUtc, utcToLocalTime } from './airport-time';
+import { localDateToUtcRange, localTimeToUtc, localToday, utcToLocalTime } from './airport-time';
 
 function utc(local: string, zone: string): string {
   const result = localTimeToUtc(local, zone);
@@ -100,5 +100,38 @@ describe('airport-local time conversion (FLT-03)', () => {
       const result = localTimeToUtc(local, zone);
       expect(result.ok && utcToLocalTime(result.utc, zone)).toBe(local);
     }
+  });
+});
+
+describe('airport-local calendar day to UTC range (FLT-11)', () => {
+  function range(date: string, zone: string): [string, string] {
+    const result = localDateToUtcRange(date, zone);
+    if (!result.ok) throw new Error(`expected ${date} in ${zone} to convert, got ${result.error}`);
+    return [result.start.toISOString(), result.end.toISOString()];
+  }
+
+  it.each([
+    ['Asia/Tokyo', '2030-12-02', '2030-12-01T15:00:00.000Z', '2030-12-02T15:00:00.000Z'], // starts on the previous UTC day
+    ['America/New_York', '2030-12-02', '2030-12-02T05:00:00.000Z', '2030-12-03T05:00:00.000Z'], // ends on the next UTC day
+    ['Europe/London', '2030-12-02', '2030-12-02T00:00:00.000Z', '2030-12-03T00:00:00.000Z'],
+  ])('converts %s %s to [%s, %s)', (zone, date, start, end) => {
+    expect(range(date, zone)).toEqual([start, end]);
+  });
+
+  it('uses 23- and 25-hour days on daylight-saving transitions', () => {
+    expect(range('2030-03-10', 'America/New_York')).toEqual(['2030-03-10T05:00:00.000Z', '2030-03-11T04:00:00.000Z']);
+    expect(range('2030-11-03', 'America/New_York')).toEqual(['2030-11-03T04:00:00.000Z', '2030-11-04T05:00:00.000Z']);
+  });
+
+  it('rejects impossible calendar dates and non-IANA zones', () => {
+    expect(localDateToUtcRange('2030-02-30', 'Africa/Cairo')).toEqual({ ok: false, error: 'invalid-date' });
+    expect(localDateToUtcRange('2030-13-01', 'Africa/Cairo')).toEqual({ ok: false, error: 'invalid-date' });
+    expect(localDateToUtcRange('2030-12-01', '+02:00')).toEqual({ ok: false, error: 'invalid-zone' });
+  });
+
+  it("reports today's date at the airport, not in UTC", () => {
+    const now = new Date('2030-12-01T20:00:00.000Z');
+    expect(localToday('Asia/Tokyo', now)).toBe('2030-12-02');
+    expect(localToday('America/New_York', now)).toBe('2030-12-01');
   });
 });

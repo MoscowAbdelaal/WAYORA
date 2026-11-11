@@ -68,3 +68,23 @@ function formatLocal(instant: number, timeZone: string): string {
 function isIanaZone(timeZone: string): boolean {
   return typeof timeZone === 'string' && timeZone.includes('/') && IANAZone.isValidZone(timeZone);
 }
+
+export type LocalDayRange = { ok: true; start: Date; end: Date } | { ok: false; error: 'invalid-date' | 'invalid-zone' };
+
+/**
+ * UTC bounds `[start, end)` of an airport-local calendar day (`yyyy-MM-dd`), for querying UTC departure
+ * instants by local date (FLT-11). Day length follows the zone, so daylight-saving days are 23 or 25 hours,
+ * and a day whose midnight is skipped starts at its first existing local time.
+ */
+export function localDateToUtcRange(date: string, timeZone: string): LocalDayRange {
+  if (!isIanaZone(timeZone)) return { ok: false, error: 'invalid-zone' };
+  const day = DateTime.fromFormat(String(date), 'yyyy-MM-dd', { zone: timeZone });
+  if (!day.isValid || day.toISODate() !== date) return { ok: false, error: 'invalid-date' };
+  const start = day.startOf('day');
+  return { ok: true, start: start.toJSDate(), end: start.plus({ days: 1 }).startOf('day').toJSDate() };
+}
+
+/** Today's calendar date (`yyyy-MM-dd`) at an airport. */
+export function localToday(timeZone: string, now = new Date()): string {
+  return DateTime.fromJSDate(now, { zone: timeZone }).toISODate()!;
+}
