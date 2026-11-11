@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import configuration from './config/configuration';
 import { DatabaseModule } from './database/database.module';
 import { AppController } from './app.controller';
@@ -26,6 +27,8 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
       envFilePath: ['.env.local', '.env', 'backend/.env'],
     }),
     DatabaseModule.forRoot(),
+    // Periodic jobs, e.g. the FLT-30 flight departure job.
+    ScheduleModule.forRoot(),
     PlatformCurrencyModule.forRoot(),
     AuthModule.forRoot(),
     AuthorizationModule,

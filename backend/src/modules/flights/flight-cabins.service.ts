@@ -21,7 +21,9 @@ import { ConfigureCabinsDto } from './dto/configure-cabins.dto';
 import { UpdateCabinDto } from './dto/update-cabin.dto';
 import { FLIGHT_SEAT_HOLD_RELEASER } from './flight-booking-integration';
 import type { FlightSeatHoldReleaser } from './flight-booking-integration';
-import { FlightStatus, assertFlightEditable } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { assertFlightAllows, bookableFlightFilter } from './flight-status';
 import { FlightsService, validationFailed } from './flights.service';
 import { Flight } from './schemas/flight.schema';
 
@@ -38,6 +40,7 @@ export class FlightCabinsService {
     private readonly platformCurrency: PlatformCurrencyService,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @Inject(FLIGHT_SEAT_HOLD_RELEASER) private readonly holdReleaser?: FlightSeatHoldReleaser,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
   /**
@@ -61,7 +64,8 @@ export class FlightCabinsService {
     if (!flight.airlineId.equals(airline._id)) {
       throw new ForbiddenException("You can only edit your own airline's flights");
     }
-    assertFlightEditable(flight.status);
+    const now = this.clock.now();
+    assertFlightAllows(flight, 'edit', now);
     if (!Types.ObjectId.isValid(cabinId) || !flight.cabins.some((cabin) => cabin._id.equals(cabinId))) {
       throw new NotFoundException('Cabin not found');
     }
@@ -83,7 +87,7 @@ export class FlightCabinsService {
       {
         _id: flight._id,
         airlineId: airline._id,
-        status: FlightStatus.Scheduled,
+        ...bookableFlightFilter(now),
         'cabins._id': cabinObjectId,
         ...(input.totalSeats !== undefined ? { $expr: seatsCoverReservations(cabinObjectId, input.totalSeats) } : {}),
       },
@@ -93,7 +97,7 @@ export class FlightCabinsService {
 
     if (!updated) {
       const current = await this.findFlight(flightId);
-      assertFlightEditable(current.status);
+      assertFlightAllows(current, 'edit', this.clock.now());
       const cabin = current.cabins.find((entry) => entry._id.equals(cabinObjectId));
       if (!cabin) throw new NotFoundException('Cabin not found');
       if (input.totalSeats !== undefined) {
@@ -122,7 +126,8 @@ export class FlightCabinsService {
     if (!flight.airlineId.equals(airline._id)) {
       throw new ForbiddenException("You can only configure cabins for your own airline's flights");
     }
-    assertScheduled(flight.status);
+    const now = this.clock.now();
+    assertFlightAllows(flight, 'configure cabins', now);
 
     const types = input.cabins.map((cabin) => cabin.type);
     assertCategoriesAvailable(flight.cabins, types);
@@ -144,7 +149,7 @@ export class FlightCabinsService {
       {
         _id: flight._id,
         airlineId: airline._id,
-        status: FlightStatus.Scheduled,
+        ...bookableFlightFilter(now),
         'cabins.type': { $nin: types },
       },
       { $push: { cabins: { $each: cabins } } },
@@ -152,7 +157,7 @@ export class FlightCabinsService {
     );
     if (!updated) {
       const current = await this.findFlight(flightId);
-      assertScheduled(current.status);
+      assertFlightAllows(current, 'configure cabins', this.clock.now());
       assertCategoriesAvailable(current.cabins, types);
       throw new ConflictException('The flight changed while cabins were being configured; please retry');
     }
@@ -172,7 +177,7 @@ export class FlightCabinsService {
   private async findFlight(flightId: string) {
     const flights = this.requireFlights();
     if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
-    const flight = await flights.findById(flightId).select('airlineId status cabins');
+    const flight = await flights.findById(flightId).select('airlineId status departureTime cabins');
     if (!flight) throw new NotFoundException('Flight not found');
     return flight;
   }
@@ -182,12 +187,6 @@ export class FlightCabinsService {
       throw new ServiceUnavailableException('Cabin configuration is unavailable because the database is not configured');
     }
     return this.flights;
-  }
-}
-
-function assertScheduled(status: FlightStatus): void {
-  if (status !== FlightStatus.Scheduled) {
-    throw new ConflictException(`Cabins can only be configured for Scheduled flights; this flight is ${status}`);
   }
 }
 

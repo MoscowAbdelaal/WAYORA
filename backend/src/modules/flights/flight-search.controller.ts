@@ -29,7 +29,8 @@ export class FlightSearchController {
       "departure airport's IANA time zone: the start and end of that local day are converted to UTC and flights are " +
       'matched by their UTC departure time. Dates before today at the departure airport are rejected; flights that ' +
       'have already departed are excluded.\n\n' +
-      'Only Scheduled flights of active airlines are returned. Per cabin, available seats = total seats - booked ' +
+      'Only effectively Scheduled flights of active airlines are returned (FLT-30): Cancelled and Departed flights, and ' +
+      'Scheduled flights whose departure time has been reached, are excluded. Per cabin, available seats = total seats - booked ' +
       'seats - active (unexpired) held seats. A flight is returned when at least one cabin can seat all passengers, ' +
       'and only those cabins are listed. Prices are in minor units of the platform currency (PAY-04). Results are ' +
       'sorted by departure time and paginated (GEN-05); no matches return 200 with an empty items list.\n\n' +

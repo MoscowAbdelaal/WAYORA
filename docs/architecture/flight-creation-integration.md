@@ -18,7 +18,7 @@ A unique index on `{ airlineId, flightNumber, departureLocalDate }` guarantees o
 
 ## Flight status
 
-`FlightStatus` (`flight-status.ts`) defines `Scheduled`, `Departed` and `Cancelled`, as in `database-conventions.md` §4 and FLT-30. FLT-03 only sets `Scheduled`. Automatically moving flights to `Departed` and enforcing which actions each status allows belong to FLT-30. Cancellation belongs to FLT-06.
+`FlightStatus` (`flight-status.ts`) defines `Scheduled`, `Departed` and `Cancelled`, as in `database-conventions.md` §4 and FLT-30. FLT-03 only sets `Scheduled`. FLT-30 moves flights to `Departed` and enforces which actions each status allows (see `flight-status-lifecycle.md`). Cancellation belongs to FLT-06.
 
 ## Airport-local time conversion
 

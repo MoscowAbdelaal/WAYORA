@@ -15,6 +15,8 @@ import { FlightCancellationPolicyService } from './flight-cancellation-policy.se
 import { FlightCabinsService } from './flight-cabins.service';
 import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightEditingService } from './flight-editing.service';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import { FlightDepartureJob } from './flight-departure.job';
 import { FlightInventoryService } from './flight-inventory.service';
 import { FlightSearchController } from './flight-search.controller';
 import { FlightSearchService } from './flight-search.service';
@@ -60,6 +62,8 @@ export class FlightsModule {
         FlightInventoryService,
         FlightBaggageService,
         FlightSearchService,
+        FlightDepartureJob,
+        { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
         ...(options.providers ?? []),
       ],
       exports: [
@@ -70,6 +74,7 @@ export class FlightsModule {
         FlightInventoryService,
         FlightBaggageService,
         FlightSearchService,
+        FLIGHT_CLOCK,
       ],
     };
   }

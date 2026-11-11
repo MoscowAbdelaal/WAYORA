@@ -162,7 +162,7 @@ describe('FlightSearchService (FLT-11)', () => {
   });
 
   describe('filtering', () => {
-    it('returns only Scheduled flights (BOOKABLE_FLIGHT_FILTER)', async () => {
+    it('returns only Scheduled flights (bookableFlightFilter)', async () => {
       const scheduled = await flight();
       await flight({ status: FlightStatus.Cancelled });
       await flight({ status: FlightStatus.Departed });

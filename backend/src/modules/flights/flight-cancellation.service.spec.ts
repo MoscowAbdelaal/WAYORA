@@ -33,7 +33,7 @@ import { CancelFlightDto } from './dto/cancel-flight.dto';
 import { FlightCancellationHandler } from './flight-booking-integration';
 import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightInventoryService } from './flight-inventory.service';
-import { BOOKABLE_FLIGHT_FILTER, FlightStatus } from './flight-status';
+import { FlightStatus, bookableFlightFilter } from './flight-status';
 import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
@@ -313,7 +313,7 @@ describe('Flight cancellation (FLT-06)', () => {
       const scheduled = await flight();
       const cancelledFlight = await flight({ flightNumber: 'MS2' });
       await service().cancel(moderator, cancelledFlight.id);
-      expect((await flights.find(BOOKABLE_FLIGHT_FILTER).lean()).map((entry) => entry._id.toString())).toEqual([scheduled.id]);
+      expect((await flights.find(bookableFlightFilter(new Date())).lean()).map((entry) => entry._id.toString())).toEqual([scheduled.id]);
     });
 
     it('rejects new holds and confirmations, while Scheduled flights accept them', async () => {

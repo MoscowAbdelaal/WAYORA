@@ -60,6 +60,6 @@ if (!flight) {
   - `Pending Payment` -> `Expired` (upon 10-minute hold expiration)
   - `Confirmed` -> `Cancelled` (user cancellation or provider cancellation)
 - **Flight Status Lifecycle**:
-  `Scheduled` -> `Departed` (automatic once departure time passes)
+  `Scheduled` -> `Departed` (from the UTC departure instant; treated as Departed immediately, recorded by a job every minute)
   `Scheduled` -> `Cancelled` (provider-initiated with 100% refund)
 

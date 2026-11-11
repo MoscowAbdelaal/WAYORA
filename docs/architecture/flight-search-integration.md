@@ -18,7 +18,7 @@
    - Airports must be seeded `iata_code` values and must differ.
    - The date must exist (`2031-02-30` is rejected) and must not be before today **at the departure airport** (for example, at 20:00 UTC on 1 December it is already 2 December in Tokyo).
 2. **One aggregation** for every candidate flight. There is no query per flight.
-   - `$match`: `BOOKABLE_FLIGHT_FILTER` (reused from `flight-status.ts`, with no separate status rule), the route, and `departureTime` in `[localStart, localEnd)` and `> now`.
+   - `$match`: `bookableFlightFilter(now)` (from `flight-status.ts`, FLT-30: Scheduled and `departureTime > now`, with no separate status rule), the route, and `departureTime` in `[localStart, localEnd)`.
    - `$lookup` on `airlines`: drops airlines with `status: 'Deactivated'`. Airlines without a status count as Active, as in ACC-15.
    - `$lookup` on `flight_bookings` (uses its `{ flightId, status }` index): sums the seats of **Pending Payment bookings with `holdExpiresAt <= now`** for each cabin.
    - Per cabin: `availableSeats = totalSeats - bookedSeats - max(0, heldSeats - expiredUnreleasedSeats)`. Only cabins with `availableSeats >= passengers` are kept, and flights with none are dropped.

@@ -18,6 +18,7 @@ import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { Authorize } from '../authorization/authorize.decorator';
 import { FlightBaggageService } from './flight-baggage.service';
+import { FLIGHT_STATUS_CONFLICT_DOC } from './flight-status';
 
 const COMMON_FORBIDDEN =
   "Not an airline moderator, another airline's flight, no assigned airline, or a deactivated airline.";
@@ -45,7 +46,7 @@ export class FlightBaggageController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: COMMON_FORBIDDEN })
   @ApiNotFoundResponse({ description: 'Flight or cabin not found.' })
-  @ApiConflictResponse({ description: 'The flight is not Scheduled.' })
+  @ApiConflictResponse({ description: FLIGHT_STATUS_CONFLICT_DOC })
   @ApiServiceUnavailableResponse({ description: 'The database or platform currency is unavailable.' })
   setOverride(
     @Param('id') flightId: string,
@@ -69,7 +70,7 @@ export class FlightBaggageController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: COMMON_FORBIDDEN })
   @ApiNotFoundResponse({ description: 'Flight or cabin not found.' })
-  @ApiConflictResponse({ description: 'The flight is not Scheduled.' })
+  @ApiConflictResponse({ description: FLIGHT_STATUS_CONFLICT_DOC })
   @ApiServiceUnavailableResponse({ description: 'The database or platform currency is unavailable.' })
   clearOverride(
     @Param('id') flightId: string,

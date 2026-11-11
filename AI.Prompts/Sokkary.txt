@@ -1306,3 +1306,154 @@ Used to:
 - Write docs/architecture/flight-search-integration.md as the hand-off for FLT-12, FLT-15, FLT-22 and ITN-26, and update api-contracts.md and provider-status-integration.md.
 ================================================
 
+Date: 2026-11-11
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-30 (issue #43)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement the backend rules that govern flight statuses and the actions allowed in each status. Every flight must have a valid status, and a flight must be treated as Departed once its departure time has passed.
+
+The issue does not state its requirement ID. It is most likely FLT-07 of the official WAYORA requirements workbook. Confirm the ID from the workbook or the related GitHub issue, and use it in the branch name, commits, PR, and Swagger documentation.
+
+Out of scope for this issue:
+
+* new search, editing, booking, or cancellation features
+* changes to booking statuses or refunds after departure, unless the official specification requires them (if it does, report this instead of implementing it)
+
+This issue centralizes status logic and makes existing features use it.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official requirement for flight statuses and this issue's description.
+3. Locate every place where flight status is defined, set, or checked, and list them, including:
+   * the flight model and status values from FLT-03 (GitHub issue #16)
+   * flight creation (FLT-03) and the initial status it sets
+   * flight editing (FLT-05)
+   * flight cancellation (FLT-06) and the exported BOOKABLE_FLIGHT_FILTER constant ({ status: 'Scheduled' })
+   * flight search (FLT-11)
+   * cabin configuration (FLT-04) and baggage or policy endpoints that modify flights
+   * the seat inventory operations reserveSeats() and confirmHeldSeats() (FLT-22), and booking confirmation (FLT-23)
+   * flight details (GET /api/flights/:id)
+4. Check whether @nestjs/schedule or another job scheduler is already used in the project.
+5. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+6. Explain your design for the centralized status logic, the time-based transition, and how each existing feature will use it. List the files you intend to create or modify, then wait for my approval before implementing.
+
+Status value requirements:
+
+* Support exactly three flight statuses: Scheduled, Cancelled, and Departed.
+* Define them once as a shared enum, and use it in the schema with enum validation so that invalid values cannot be saved.
+* Reject invalid status values anywhere they could be submitted.
+* Make sure newly created flights get the correct initial status according to the FLT-03 workflow (Scheduled, unless the official specification says otherwise).
+
+Transition requirements:
+
+* Allow only these transitions:
+  * Scheduled to Cancelled, through the FLT-06 cancellation workflow
+  * Scheduled to Departed, when the departure time has passed
+* Treat Cancelled and Departed as final. Reject any transition out of them.
+* Reject cancellation of a flight whose departure time has already passed, even if its stored status is still Scheduled.
+* Do not let clients set the flight status directly through the editing API.
+* Report any additional transition defined by the official specification.
+
+Time-based departure requirements:
+
+* A flight whose UTC departure time has passed must be treated as Departed everywhere, even if its stored status still says Scheduled.
+* Do not rely only on a background job. Every relevant operation must evaluate the departure time itself, so that an overdue Scheduled flight is never treated as searchable, editable, or bookable just because a scheduled update has not run yet.
+* Also add a periodic job, for example with @nestjs/schedule, that updates overdue Scheduled flights to Departed in the database, so that stored data catches up. Make the update conditional and idempotent, so it only changes flights that are still Scheduled with a past departure time.
+* Compare UTC instants only. Never compare local-time strings.
+
+Centralization requirements:
+
+* Put all status logic in one place, for example a flight status service or shared helpers in the Flights module, providing:
+  * a function that returns the effective status of a flight for a given current time
+  * a function that checks whether a flight is bookable, editable, or cancellable at a given time
+  * a function that builds a database filter for bookable flights at a given time, for example { status: 'Scheduled', departureTime: { $gt: now } }
+* Since the bookable condition now depends on the current time, BOOKABLE_FLIGHT_FILTER can no longer be a fixed constant. Replace it with a function that takes the current time, or extend it in a way that keeps the time condition. Update every existing user of BOOKABLE_FLIGHT_FILTER, and tell me which modules owned by teammates are affected.
+* Make the current time injectable, for example through a clock provider, so that the logic can be tested reliably.
+* Remove duplicate status checks from individual endpoints and replace them with the shared logic.
+
+Enforcement requirements:
+
+* Search: return only flights that are effectively Scheduled, excluding Cancelled flights, Departed flights, and Scheduled flights whose departure time has passed.
+* Editing: allow edits only to effectively Scheduled flights. Reject edits to Cancelled, Departed, and overdue Scheduled flights through the flight-management API, including cabin and seat-count changes.
+* Booking: allow holds and confirmations only for effectively Scheduled flights. Make reserveSeats() and confirmHeldSeats() check both the status and the departure time inside their own atomic database updates, so that a flight that departs or is cancelled at the same moment cannot accept a new hold or confirmation.
+* Cancellation: allow cancellation only for effectively Scheduled flights, keeping the atomic condition from FLT-06.
+* Flight details and listings: return the effective status, so that an overdue flight is reported as Departed even before the job updates it.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing flight model.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Return appropriate HTTP status codes and error responses, following the project's conventions (for example, 409 when an action is not allowed for the flight's current status, with a message that names the status).
+* Document the status values, the allowed transitions, the time-based Departed behavior, and the related error responses in Swagger on the affected endpoints.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * the schema rejecting an invalid status value
+  * new flights being created with the correct initial status
+  * the effective status being Departed once the departure time has passed, and Scheduled one moment before
+  * the scheduled job updating only overdue Scheduled flights, and leaving Cancelled flights and future flights unchanged
+  * the job being safe to run repeatedly
+  * search excluding Cancelled flights, Departed flights, and overdue Scheduled flights that the job has not updated yet
+  * editing being rejected for Cancelled, Departed, and overdue Scheduled flights
+  * holds and confirmations being rejected for Cancelled, Departed, and overdue Scheduled flights
+  * cancellation being rejected for Departed and overdue flights
+  * transitions out of Cancelled and Departed being rejected
+  * flight details returning the effective status
+* Use the injectable clock in tests instead of real waiting.
+* Run the full test suite and tsc --noEmit, and confirm that both pass, including the existing tests for FLT-03, FLT-05, FLT-06, FLT-11, and FLT-22 after the BOOKABLE_FLIGHT_FILTER change.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/<requirement-id>-flight-status-rules, for example feature/FLT-07-flight-status-rules once the ID is confirmed.
+* Use Conventional Commit messages that reference the requirement ID, for example: feat(flights): centralize flight status rules (FLT-07).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the requirement ID and the related GitHub issue in the PR description, and list the existing modules affected by the BOOKABLE_FLIGHT_FILTER change.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (the confirmed ID), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Flights have one of the three permitted statuses.
+* A flight whose departure time has passed is treated as Departed.
+* Cancelled flights are excluded from searchable results.
+* Departed flights are excluded from searchable results.
+* Cancelled and Departed flights cannot be edited through the flight-management API.
+* Cancelled and Departed flights cannot be booked.
+* Invalid status values are rejected.
+* Automated tests cover each status and the time-based transition.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: the departure job runs every minute; a flight is Departed from its exact departure instant (departureTime <= now); the job records departedAt.
+
+How the output was used:
+Used to:
+- Confirm the requirement is FLT-30 (issue #43), not FLT-07, and report every place flight status was defined, set or checked: duplicate assertScheduled/assertCancellable helpers, no time check in editing, cabins, baggage, cancellation or inventory, an unconditional baggage-override write, no GET /api/flights/:id yet (FLT-17), and no scheduler in the project.
+- Centralize the rules in flight-status.ts: effectiveFlightStatus, isFlightActionAllowed/assertFlightAllows (409 naming the effective status), bookableFlightFilter(now) replacing the BOOKABLE_FLIGHT_FILTER constant, and a transition table (canFlightTransition, flightStatusesThatCanBecome). Add an injectable FLIGHT_CLOCK.
+- Make search, schedule edits, cabin edits and additions, baggage overrides (now a conditional write), cancellation, reserveSeats and confirmHeldSeats use the shared checks and filter inside their atomic updates, and return the effective status from toFlightResponse.
+- Add FlightDepartureJob (@nestjs/schedule 12.0.2, pinned; every minute): one conditional, idempotent updateMany writing Departed and departedAt, with a { status, departureTime } index. Document the status rules and 409 responses in Swagger.
+- Add unit tests for the rules, integration tests with a fixed clock for every status (including overdue Scheduled) across search, editing, cabins, baggage, holds, confirmations, cancellation, responses, the job, schema validation and creation, plus HTTP cases for overdue edits and cancellations. Smoke-test the real app and cron job on an in-memory MongoDB.
+- Write docs/architecture/flight-status-lifecycle.md as the hand-off (booking owner: payments after departure, Completed bookings and leftover holds are not decided by FLT-30), and update api-contracts.md and the related architecture docs.
+================================================
+

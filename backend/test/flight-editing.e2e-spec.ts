@@ -225,6 +225,15 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
       expect(response.body.message).toBe('Only Scheduled flights can be edited; this flight is Departed');
     });
 
+    it('returns 409 Departed for a Scheduled flight whose departure time has passed, before the departure job runs (FLT-30)', async () => {
+      const overdue = await flight({
+        departureTime: new Date('2020-01-01T08:00:00Z'), arrivalTime: new Date('2020-01-01T12:00:00Z'), departureLocalDate: '2020-01-01',
+      });
+      const response = await patchFlight(overdue.id, { arrivalTime: '2030-12-01T19:00' }, msModerator).expect(409);
+      expect(response.body.message).toBe('Only Scheduled flights can be edited; this flight is Departed');
+      expect((await flights.findById(overdue.id).lean())!.arrivalTime).toEqual(new Date('2020-01-01T12:00:00Z'));
+    });
+
     it('rejects moving onto a local date that already has the same flight number with 409', async () => {
       await flight({ departureTime: new Date('2030-12-02T12:30:00Z'), arrivalTime: new Date('2030-12-02T18:45:00Z'), departureLocalDate: '2030-12-02' });
       const created = await flight();

@@ -20,7 +20,9 @@ import { utcToLocalTime } from './airport-time';
 import { CancellationNotificationSummaryDto, FlightCancellationResponseDto } from './dto/flight-cancellation-response.dto';
 import { FLIGHT_CANCELLATION_HANDLER } from './flight-booking-integration';
 import type { FlightCancellationHandler, FlightCancellationOutcome } from './flight-booking-integration';
-import { FlightStatus } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { FlightStatus, assertFlightAllows, bookableFlightFilter } from './flight-status';
 import { FlightsService, toFlightResponse } from './flights.service';
 import { Flight, FlightDocument } from './schemas/flight.schema';
 
@@ -36,6 +38,7 @@ export class FlightCancellationService {
     @Optional() @Inject(FLIGHT_CANCELLATION_HANDLER) private readonly bookings?: FlightCancellationHandler,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @InjectConnection() private readonly connection?: Connection,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
   /**
@@ -55,7 +58,9 @@ export class FlightCancellationService {
     if (!flight.airlineId.equals(airline._id)) {
       throw new ForbiddenException("You can only cancel your own airline's flights");
     }
-    assertCancellable(flight.status);
+    const now = this.clock.now();
+    // Rejects Cancelled, Departed, and Scheduled flights whose departure time has been reached (FLT-30).
+    assertFlightAllows(flight, 'cancel', now);
     if (!this.bookings) {
       throw new ServiceUnavailableException(
         'Flight cancellation is unavailable because the flight-booking integration (FLIGHT_CANCELLATION_HANDLER) is not registered',
@@ -66,14 +71,14 @@ export class FlightCancellationService {
     }
     const zones = await this.airportZones(flight);
 
-    const cancelledAt = new Date();
+    const cancelledAt = now;
     let cancelled: FlightDocument | null = null;
     let outcome: FlightCancellationOutcome | undefined;
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
         cancelled = await flights.findOneAndUpdate(
-          { _id: flight._id, airlineId: airline._id, status: FlightStatus.Scheduled },
+          { _id: flight._id, airlineId: airline._id, ...bookableFlightFilter(now) },
           {
             $set: {
               status: FlightStatus.Cancelled,
@@ -95,7 +100,7 @@ export class FlightCancellationService {
 
     const notifications = await this.notifyAffectedUsers(cancelled, outcome, zones);
     return {
-      flight: toFlightResponse(cancelled, zones.departure, zones.arrival),
+      flight: toFlightResponse(cancelled, zones.departure, zones.arrival, now),
       cancelledAt: cancelledAt.toISOString(),
       cancelledBookings: outcome.cancelledBookings.length,
       refundsRequested: outcome.cancelledBookings.length,
@@ -167,11 +172,5 @@ export class FlightCancellationService {
       throw new ServiceUnavailableException('Flight cancellation is unavailable because the database is not configured');
     }
     return this.flights;
-  }
-}
-
-function assertCancellable(status: FlightStatus): void {
-  if (status !== FlightStatus.Scheduled) {
-    throw new ConflictException(`Only Scheduled flights can be cancelled; this flight is ${status}`);
   }
 }

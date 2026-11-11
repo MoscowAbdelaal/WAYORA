@@ -227,6 +227,15 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
     await expectUnchanged(flight.id);
   });
 
+  it('returns 409 Departed for a Scheduled flight whose departure time has passed, before the departure job runs (FLT-30)', async () => {
+    const overdue = await flightWithBookings({
+      departureTime: new Date('2020-01-01T08:00:00Z'), arrivalTime: new Date('2020-01-01T12:00:00Z'), departureLocalDate: '2020-01-01',
+    });
+    const response = await cancel(overdue.id, { confirmCancellation: true }, msModerator).expect(409);
+    expect(response.body.message).toBe('Only Scheduled flights can be cancelled; this flight is Departed');
+    await expectUnchanged(overdue.id);
+  });
+
   it('returns 404 for a missing flight and 409 for an already cancelled or departed flight', async () => {
     await cancel(new Types.ObjectId().toString(), { confirmCancellation: true }, msModerator).expect(404);
     const flight = await flightWithBookings();
