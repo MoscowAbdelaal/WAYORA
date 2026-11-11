@@ -21,7 +21,9 @@ import { FlightScheduleUpdateResponseDto, ScheduleNotificationSummaryDto } from 
 import { UpdateFlightDto } from './dto/update-flight.dto';
 import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from './flight-booking-integration';
 import type { FlightBookingNotificationSource } from './flight-booking-integration';
-import { FlightStatus, assertFlightEditable } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { assertFlightAllows, bookableFlightFilter } from './flight-status';
 import {
   FieldError,
   FlightsService,
@@ -45,6 +47,7 @@ export class FlightEditingService {
     @Optional() @Inject(FLIGHT_BOOKING_NOTIFICATION_SOURCE)
     private readonly bookings?: FlightBookingNotificationSource,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
   /**
@@ -66,7 +69,8 @@ export class FlightEditingService {
     if (!flight.airlineId.equals(airline._id)) {
       throw new ForbiddenException("You can only edit your own airline's flights");
     }
-    assertFlightEditable(flight.status);
+    const now = this.clock.now();
+    assertFlightAllows(flight, 'edit', now);
     const { departureAirport, arrivalAirport } = await this.storedAirports(flight);
 
     const errors: FieldError[] = [];
@@ -76,7 +80,7 @@ export class FlightEditingService {
     const arrival = input.arrivalTime === undefined
       ? { utc: flight.arrivalTime }
       : convertLocalTime('arrivalTime', input.arrivalTime, arrivalAirport, errors);
-    if (departure && departure.utc.getTime() <= Date.now()) {
+    if (departure && departure.utc.getTime() <= now.getTime()) {
       errors.push({ field: 'departureTime', messages: ['departureTime must be in the future'] });
     }
     if (departure && arrival && arrival.utc.getTime() <= departure.utc.getTime()) {
@@ -89,7 +93,7 @@ export class FlightEditingService {
       && arrival.utc.getTime() === flight.arrivalTime.getTime();
     if (unchanged) {
       return {
-        flight: toFlightResponse(flight, zones.departure, zones.arrival),
+        flight: toFlightResponse(flight, zones.departure, zones.arrival, now),
         notifications: { sent: 0, failed: 0, skippedReason: 'Schedule unchanged' },
       };
     }
@@ -107,11 +111,10 @@ export class FlightEditingService {
     try {
       updated = await flights.findOneAndUpdate(
         {
-          _id: flight._id,
-          airlineId: airline._id,
-          status: FlightStatus.Scheduled,
-          departureTime: flight.departureTime,
-          arrivalTime: flight.arrivalTime,
+          $and: [
+            bookableFlightFilter(now),
+            { _id: flight._id, airlineId: airline._id, departureTime: flight.departureTime, arrivalTime: flight.arrivalTime },
+          ],
         },
         { $set: { departureTime: departure.utc, arrivalTime: arrival.utc, departureLocalDate: departure.localDate } },
         { returnDocument: 'after', runValidators: true },
@@ -122,12 +125,12 @@ export class FlightEditingService {
     }
     if (!updated) {
       const current = await this.findFlight(flightId);
-      assertFlightEditable(current.status);
+      assertFlightAllows(current, 'edit', this.clock.now());
       throw new ConflictException('The flight schedule changed while it was being edited; reload and try again');
     }
 
     const notifications = await this.notifyScheduleChange(flight, updated, zones);
-    return { flight: toFlightResponse(updated, zones.departure, zones.arrival), notifications };
+    return { flight: toFlightResponse(updated, zones.departure, zones.arrival, now), notifications };
   }
 
   /** Sends one GEN-01 notification per Confirmed booking, after the change has been saved. */

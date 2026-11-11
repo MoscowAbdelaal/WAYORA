@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
   Optional,
@@ -7,26 +8,33 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
-import { BOOKABLE_FLIGHT_FILTER, FlightStatus } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { assertFlightAllows, bookableFlightFilter } from './flight-status';
 import { Flight } from './schemas/flight.schema';
 
 /**
  * Atomic seat-inventory operations on a flight's embedded cabins, for the booking module to call:
  * FLT-22 `reserveSeats` when creating a Pending Payment booking, FLT-23 `confirmHeldSeats` when payment
- * succeeds. Both include BOOKABLE_FLIGHT_FILTER in the same conditional update, so a Cancelled or
- * Departed flight can never receive new holds or confirmations, even racing a cancellation (FLT-06).
+ * succeeds. Both include bookableFlightFilter(now) in the same conditional update, so a Cancelled flight,
+ * or one whose departure time has been reached (FLT-30), can never receive new holds or confirmations, even
+ * racing a cancellation (FLT-06) or the departure instant.
  */
 @Injectable()
 export class FlightInventoryService {
-  constructor(@Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>) {}
+  constructor(
+    @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
+  ) {}
 
   /** Holds `seats` in a cabin if enough remain (totalSeats - bookedSeats - heldSeats). */
   async reserveSeats(flightId: string, cabinId: string, seats: number, session?: ClientSession): Promise<void> {
     const ids = this.parseIds(flightId, cabinId);
+    const now = this.clock.now();
     const updated = await this.requireFlights().findOneAndUpdate(
       {
         _id: ids.flight,
-        ...BOOKABLE_FLIGHT_FILTER,
+        ...bookableFlightFilter(now),
         $expr: cabinMatches(ids.cabin, {
           $gte: [
             {
@@ -42,34 +50,37 @@ export class FlightInventoryService {
       { $inc: { 'cabins.$[cabin].heldSeats': seats } },
       { arrayFilters: [{ 'cabin._id': ids.cabin }], session, returnDocument: 'after' },
     );
-    if (!updated) await this.explainRejection(ids, session, 'Not enough seats are available in this cabin');
+    if (!updated) await this.explainRejection(ids, now, session, 'Not enough seats are available in this cabin');
   }
 
   /** Converts `seats` held seats into booked seats when a booking is confirmed. */
   async confirmHeldSeats(flightId: string, cabinId: string, seats: number, session?: ClientSession): Promise<void> {
     const ids = this.parseIds(flightId, cabinId);
+    const now = this.clock.now();
     const updated = await this.requireFlights().findOneAndUpdate(
       {
         _id: ids.flight,
-        ...BOOKABLE_FLIGHT_FILTER,
+        ...bookableFlightFilter(now),
         $expr: cabinMatches(ids.cabin, { $gte: [{ $ifNull: ['$$cabin.heldSeats', 0] }, seats] }),
       },
       { $inc: { 'cabins.$[cabin].heldSeats': -seats, 'cabins.$[cabin].bookedSeats': seats } },
       { arrayFilters: [{ 'cabin._id': ids.cabin }], session, returnDocument: 'after' },
     );
-    if (!updated) await this.explainRejection(ids, session, 'These seats are not held on this flight');
+    if (!updated) await this.explainRejection(ids, now, session, 'These seats are not held on this flight');
   }
 
   private async explainRejection(
     ids: { flight: Types.ObjectId; cabin: Types.ObjectId },
+    now: Date,
     session: ClientSession | undefined,
     shortageMessage: string,
   ): Promise<never> {
-    const flight = await this.requireFlights().findById(ids.flight).select('status cabins._id').session(session ?? null);
+    const flight = await this.requireFlights()
+      .findById(ids.flight)
+      .select('status departureTime cabins._id')
+      .session(session ?? null);
     if (!flight) throw new NotFoundException('Flight not found');
-    if (flight.status !== FlightStatus.Scheduled) {
-      throw new ConflictException(`This flight is ${flight.status} and cannot be booked`);
-    }
+    assertFlightAllows(flight, 'book', now);
     if (!flight.cabins.some((cabin) => cabin._id.equals(ids.cabin))) throw new NotFoundException('Cabin not found');
     throw new ConflictException(shortageMessage);
   }

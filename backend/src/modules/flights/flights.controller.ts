@@ -24,6 +24,7 @@ import { FlightScheduleUpdateResponseDto } from './dto/flight-schedule-update-re
 import { UpdateFlightDto } from './dto/update-flight.dto';
 import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightEditingService } from './flight-editing.service';
+import { FLIGHT_STATUS_CONFLICT_DOC, FLIGHT_STATUS_RULES_DOC } from './flight-status';
 import { FlightsService } from './flights.service';
 
 @ApiTags('Flights')
@@ -75,7 +76,8 @@ export class FlightsController {
       'sent it is validated against the stored other time: the departure must be in the future and the arrival later ' +
       'than the departure in UTC; a new local departure date must not duplicate the flight number for your airline. ' +
       'When a time actually changes, owners of Confirmed bookings receive an in-app schedule-change notification after ' +
-      'the change is saved. Cabin prices and seat counts are edited with PATCH /api/flights/{id}/cabins/{cabinId}.',
+      'the change is saved. Cabin prices and seat counts are edited with PATCH /api/flights/{id}/cabins/{cabinId}. ' +
+      'The status itself is never editable (sending it returns 400).\n\n' + FLIGHT_STATUS_RULES_DOC,
   })
   @ApiParam({ name: 'id', description: 'Flight ID.' })
   @ApiOkResponse({ type: FlightScheduleUpdateResponseDto, description: 'Saved schedule and notification summary.' })
@@ -90,7 +92,7 @@ export class FlightsController {
   })
   @ApiNotFoundResponse({ description: 'Flight not found.' })
   @ApiConflictResponse({
-    description: 'The flight is not Scheduled, the flight number already exists on the new local date, or the schedule changed concurrently.',
+    description: `${FLIGHT_STATUS_CONFLICT_DOC} Also: the flight number already exists on the new local date, or the schedule changed concurrently.`,
   })
   @ApiServiceUnavailableResponse({ description: 'The database or airport reference data is unavailable.' })
   updateSchedule(
@@ -112,7 +114,8 @@ export class FlightsController {
       '(only once, even under competing requests), every Confirmed booking becomes Cancelled with a 100% refund requested ' +
       'through PAY-03 (at most one refund per booking), and pending seat holds are released (Pending Payment bookings ' +
       'become Expired). Cancelled flights are excluded from search and cannot receive new holds or bookings. After the ' +
-      'cancellation is saved, the owner of each affected booking receives an in-app notification.',
+      'cancellation is saved, the owner of each affected booking receives an in-app notification. Only flights whose ' +
+      'departure time is still in the future can be cancelled.\n\n' + FLIGHT_STATUS_RULES_DOC,
   })
   @ApiParam({ name: 'id', description: 'Flight ID.' })
   @ApiOkResponse({ type: FlightCancellationResponseDto, description: 'Flight cancelled; booking, refund, hold and notification summary.' })
@@ -122,7 +125,9 @@ export class FlightsController {
     description: "Not an airline moderator, another airline's flight, no assigned airline, or a deactivated airline.",
   })
   @ApiNotFoundResponse({ description: 'Flight not found.' })
-  @ApiConflictResponse({ description: 'The flight is not Scheduled (already Cancelled or Departed), or was cancelled by a competing request.' })
+  @ApiConflictResponse({
+    description: `${FLIGHT_STATUS_CONFLICT_DOC} A flight whose departure time has passed cannot be cancelled. Also: the flight was cancelled by a competing request.`,
+  })
   @ApiServiceUnavailableResponse({
     description: 'The database, airport reference data, platform currency, or flight-booking integration is unavailable.',
   })

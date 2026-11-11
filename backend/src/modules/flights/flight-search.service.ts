@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, PipelineStage, Types } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
@@ -13,7 +13,9 @@ import { CabinType } from './cabin-type';
 import { FlightSearchResponseDto, FlightSearchResultDto } from './dto/flight-search-response.dto';
 import { SearchFlightsQueryDto } from './dto/search-flights-query.dto';
 import { assertStoredCabinCurrency } from './flight-cabins.service';
-import { BOOKABLE_FLIGHT_FILTER } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { bookableFlightFilter } from './flight-status';
 import { FieldError, validationFailed } from './flights.service';
 import { Flight } from './schemas/flight.schema';
 import { normalizeAirportCode } from './validators/is-airport-code.decorator';
@@ -51,9 +53,10 @@ export class FlightSearchService {
     private readonly airports: AirportReferenceService,
     private readonly platformCurrency: PlatformCurrencyService,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
-  async search(query: SearchFlightsQueryDto, now = new Date()): Promise<FlightSearchResponseDto> {
+  async search(query: SearchFlightsQueryDto, now = this.clock.now()): Promise<FlightSearchResponseDto> {
     const flights = this.requireFlights();
     const { departureAirport, arrivalAirport, day } = await this.resolveCriteria(query, now);
     const currency = await this.platformCurrency.getCurrency();
@@ -135,7 +138,8 @@ export class FlightSearchService {
 }
 
 /**
- * One aggregation for all candidate flights: route + BOOKABLE_FLIGHT_FILTER + local-day UTC range (served by
+ * One aggregation for all candidate flights: route + bookableFlightFilter(now) (FLT-30: Scheduled and not yet
+ * departed, even if the departure job has not written Departed yet) + local-day UTC range (served by
  * the departureAirport/arrivalAirport/status/departureTime index), active airline, and per-cabin availability.
  *
  * Availability uses the authoritative FLT-22 cabin counters (totalSeats - bookedSeats - heldSeats, as in
@@ -167,11 +171,14 @@ function searchPipeline(input: {
   return [
     {
       $match: {
-        ...BOOKABLE_FLIGHT_FILTER,
-        departureAirport: input.departureAirport,
-        arrivalAirport: input.arrivalAirport,
-        // Already-departed flights (including earlier ones today) are excluded.
-        departureTime: { $gte: input.from, $lt: input.to, $gt: input.now },
+        $and: [
+          bookableFlightFilter(input.now),
+          {
+            departureAirport: input.departureAirport,
+            arrivalAirport: input.arrivalAirport,
+            departureTime: { $gte: input.from, $lt: input.to },
+          },
+        ],
       },
     },
     {

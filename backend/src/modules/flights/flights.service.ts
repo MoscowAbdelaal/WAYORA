@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   Optional,
   ServiceUnavailableException,
@@ -17,7 +18,9 @@ import { AirportReferenceService } from './airport-reference.service';
 import { LocalTimeError, localTimeToUtc, utcToLocalTime } from './airport-time';
 import { CreateFlightDto } from './dto/create-flight.dto';
 import { FlightResponseDto } from './dto/flight-response.dto';
-import { FlightStatus } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { FlightStatus, effectiveFlightStatus } from './flight-status';
 import { Flight, FlightDocument } from './schemas/flight.schema';
 
 export interface FieldError {
@@ -32,6 +35,7 @@ export class FlightsService {
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
     @Optional() @InjectModel(Airline.name) private readonly airlines?: Model<Airline>,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
   /**
@@ -60,7 +64,8 @@ export class FlightsService {
       departure = convertLocalTime('departureTime', input.departureTime, resolved.departureAirport, errors);
       arrival = convertLocalTime('arrivalTime', input.arrivalTime, resolved.arrivalAirport, errors);
     }
-    if (departure && departure.utc.getTime() <= Date.now()) {
+    const now = this.clock.now();
+    if (departure && departure.utc.getTime() <= now.getTime()) {
       errors.push({ field: 'departureTime', messages: ['departureTime must be in the future'] });
     }
     if (departure && arrival && arrival.utc.getTime() <= departure.utc.getTime()) {
@@ -88,7 +93,7 @@ export class FlightsService {
 
     try {
       const flight = await flights.create(record);
-      return toFlightResponse(flight, resolved.departureAirport.time_zone, resolved.arrivalAirport.time_zone);
+      return toFlightResponse(flight, resolved.departureAirport.time_zone, resolved.arrivalAirport.time_zone, now);
     } catch (error) {
       if (isDuplicateKeyError(error)) throw duplicateFlight(record.departureLocalDate);
       throw error;
@@ -161,7 +166,13 @@ export function convertLocalTime(field: string, local: string, airport: Airport,
   return undefined;
 }
 
-export function toFlightResponse(flight: FlightDocument, departureZone: string, arrivalZone: string): FlightResponseDto {
+/** `status` is the effective status at `now` (FLT-30), so an overdue Scheduled flight is reported as Departed. */
+export function toFlightResponse(
+  flight: FlightDocument,
+  departureZone: string,
+  arrivalZone: string,
+  now: Date,
+): FlightResponseDto {
   return {
     id: flight._id.toString(),
     flightNumber: flight.flightNumber,
@@ -172,7 +183,7 @@ export function toFlightResponse(flight: FlightDocument, departureZone: string, 
     arrivalTime: flight.arrivalTime.toISOString(),
     departureLocalTime: utcToLocalTime(flight.departureTime, departureZone),
     arrivalLocalTime: utcToLocalTime(flight.arrivalTime, arrivalZone),
-    status: flight.status,
+    status: effectiveFlightStatus(flight, now),
   };
 }
 
