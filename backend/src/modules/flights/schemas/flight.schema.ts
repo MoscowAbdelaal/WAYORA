@@ -57,3 +57,5 @@ export class Flight {
 export const FlightSchema = SchemaFactory.createForClass(Flight);
 /** One flight number per airline per local departure date, guaranteed even under concurrent requests. */
 FlightSchema.index({ airlineId: 1, flightNumber: 1, departureLocalDate: 1 }, { unique: true });
+/** Flight search (FLT-11): equality on route and status, then the UTC departure-time range. */
+FlightSchema.index({ departureAirport: 1, arrivalAirport: 1, status: 1, departureTime: 1 });
