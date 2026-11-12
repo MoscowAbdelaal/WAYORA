@@ -22,3 +22,17 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-12
+Student: Azzazy
+Tool: ChatGPT
+Related Requirement: FLT-19, FLT-21
+Prompt:
+do FLT -19
+
+Follow-up: Use repo contract (Recommended).
+
+How the output was used:
+Implemented authenticated flight booking creation with passenger details and extra baggage selections. The booking snapshots its total in the configured platform currency and atomically reserves one seat per passenger with the Pending Payment record. Updated the API contract and Swagger documentation. FLT-22 payment confirmation and expiry processing remain separate work.
+================================================
+
