@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CabinType } from '../cabin-type';
+import { ROUND_TRIP_COMPATIBILITY_DESCRIPTION, ROUND_TRIP_COMPATIBILITY_RULE, TripType } from '../round-trip';
 
 export class FlightSearchAirlineDto {
   @ApiProperty({ example: '6712f8a64ed426807929a456' })
@@ -93,4 +94,59 @@ export class FlightSearchResponseDto {
 
   @ApiProperty({ example: 1 })
   totalPages!: number;
+}
+
+/** The criteria a round-trip search applied, after normalization. */
+export class RoundTripSearchCriteriaDto {
+  @ApiProperty({ example: 'CAI', description: 'Origin; departure airport of the outbound segment.' })
+  departureAirport!: string;
+
+  @ApiProperty({ example: 'LHR', description: 'Destination; departure airport of the return segment.' })
+  arrivalAirport!: string;
+
+  @ApiProperty({ example: '2026-12-01', description: 'Outbound local date at the origin airport.' })
+  departureDate!: string;
+
+  @ApiProperty({ example: '2026-12-08', description: 'Return local date at the destination airport.' })
+  returnDate!: string;
+
+  @ApiProperty({ example: 2, description: 'Seats needed on each segment.' })
+  passengers!: number;
+}
+
+export class RoundTripCompatibilityDto {
+  @ApiProperty({ enum: [ROUND_TRIP_COMPATIBILITY_RULE], example: ROUND_TRIP_COMPATIBILITY_RULE })
+  rule!: string;
+
+  @ApiProperty({ example: ROUND_TRIP_COMPATIBILITY_DESCRIPTION })
+  description!: string;
+}
+
+/**
+ * Round-trip search result (FLT-12): one trip with two associated segments, not two independent purchases.
+ * Every listed outbound option has at least one compatible return option and vice versa; if either segment
+ * has none, both lists are empty. Pass the chosen outbound and return flightId/cabinId to the booking step as
+ * one RoundTripSelection (docs/api/round-trip-booking-contract.md).
+ */
+export class RoundTripSearchResponseDto {
+  @ApiProperty({ enum: [TripType.RoundTrip], example: TripType.RoundTrip })
+  tripType!: TripType.RoundTrip;
+
+  @ApiProperty({ type: RoundTripSearchCriteriaDto })
+  criteria!: RoundTripSearchCriteriaDto;
+
+  @ApiProperty({ type: RoundTripCompatibilityDto })
+  compatibility!: RoundTripCompatibilityDto;
+
+  @ApiProperty({
+    type: FlightSearchResponseDto,
+    description: 'Origin -> destination options on departureDate (page/limit), each with a compatible return option.',
+  })
+  outbound!: FlightSearchResponseDto;
+
+  @ApiProperty({
+    type: FlightSearchResponseDto,
+    description: 'Destination -> origin options on returnDate (returnPage/returnLimit), each with a compatible outbound option.',
+  })
+  return!: FlightSearchResponseDto;
 }

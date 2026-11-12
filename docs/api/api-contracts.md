@@ -79,7 +79,7 @@ All platform transaction amounts use `PLATFORM_CURRENCY`, validated against the 
 | `PATCH` | `/api/airlines/:id` | FLT-01 | Airline Mod | Updates airline profile (name, code, logo) |
 | `GET` | `/api/airports` | FLT-02, FLT-11 | Public | Predefined list of airports with IANA time zones |
 | `POST` | `/api/flights` | FLT-03 | Airline Mod | Creates flight in airport local time, stored in UTC |
-| `GET` | `/api/flights/search` | FLT-11, FLT-12, FLT-15 | Public | Searches scheduled flights (FLT-11 one-way implemented; FLT-12 filters/sorting and FLT-15 round-trip pending) |
+| `GET` | `/api/flights/search` | FLT-11, FLT-12, FLT-15 | Public | Searches scheduled flights (FLT-11 one-way and FLT-12 round-trip implemented; FLT-15 price filters and sorting pending) |
 | `GET` | `/api/flights/:id` | FLT-17 | Public | Flight details, cabin inventory, and policies |
 | `PATCH` | `/api/flights/:id` | FLT-05 | Airline Mod | Edits flight times, cabin prices, seat counts |
 | `POST` | `/api/flights/:id/cancel` | FLT-06 | Airline Mod | Cancels flight, marks bookings cancelled with 100% refund |
@@ -224,7 +224,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
   - `503` covers an unavailable database, reference data, platform currency, or booking integration. In every `503` case nothing changes.
 - See `docs/architecture/flight-cancellation-integration.md`.
 
-**`GET /api/flights/search` (FLT-11)** is public: guests and registered users get the same results, and a session cookie is neither required nor rejected. It is a one-way search. FLT-12 filters/sorting and the FLT-15 round-trip, passenger-type and cabin-class criteria will be added as optional query parameters, so current requests stay valid.
+**`GET /api/flights/search` (FLT-11)** is public: guests and registered users get the same results, and a session cookie is neither required nor rejected. `tripType=one-way` (the default) is described here; `tripType=round-trip` (FLT-12) is described below. FLT-15 price filters and sorting will be added as optional query parameters, so current requests stay valid.
 - **Query:** `departureAirport`, `arrivalAirport` (seeded `iata_code`, case-insensitive, must differ), `departureDate` (`YYYY-MM-DD`, no time), `passengers` (whole number ≥ 1; no maximum is defined by the specification), and GEN-05 `page` (default `1`) and `limit` (default `10`, max `50`). Unknown parameters are rejected.
 - **Local date:** `departureDate` is the calendar date at the departure airport. The start and end of that local day are converted to UTC with the airport's seeded IANA `time_zone` (23/25-hour days on DST changes), and flights are matched by their UTC `departureTime` in `[start, end)`. Dates before today at the departure airport return a field-level `400`; flights that have already departed (including earlier today) are excluded.
 - **Results:** only flights matching `bookableFlightFilter(now)` (`Scheduled` with `departureTime > now`, FLT-30), of airlines whose `status` is not `Deactivated` (legacy airlines without a status count as Active), on the requested route and local date. Per cabin, `availableSeats = totalSeats - bookedSeats - active heldSeats`; expired holds that FLT-22 has not released yet do not count. A flight is returned when at least one cabin can seat every passenger, and only those cabins are listed. Sorted by `departureTime`, then ID.
@@ -232,6 +232,16 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - **Next step:** the chosen `flightId` and `cabinId` are the inputs of the FLT-22 seat hold (`FlightInventoryService.reserveSeats(flightId, cabinId, seats)`). Search results are not a reservation guarantee; `reserveSeats()` and `confirmHeldSeats()` revalidate status and inventory atomically.
 - **Errors:** `400` field-level errors for missing/malformed/unknown/identical airports, malformed, non-existent or past dates, invalid passenger counts or pagination. `503` when the database, airport reference data or platform currency is unavailable, or a stored cabin currency does not match the configured one.
 - See `docs/architecture/flight-search-integration.md`.
+
+**Round trip: `GET /api/flights/search?tripType=round-trip` (FLT-12).** Same endpoint, same public access.
+- **Query:** the one-way criteria plus `tripType=round-trip` and `returnDate` (`YYYY-MM-DD`, required), with optional `returnPage`/`returnLimit` (defaults `1`/`10`, max `50`). `page`/`limit` page the outbound segment.
+  - `returnDate` is the local date at the **arrival (destination) airport**, where the return segment departs. It may equal `departureDate`, but not be earlier (`400`). It must not be before today at that airport.
+  - The same `passengers` count applies to both segments.
+  - A round trip without `returnDate`, or `returnDate`/`returnPage`/`returnLimit` on a one-way search, returns a field-level `400`. An unknown `tripType` also returns `400`.
+- **Segments:** outbound is `departureAirport -> arrivalAirport` on `departureDate`; return is `arrivalAirport -> departureAirport` on `returnDate`. Each segment is the one-way search above (same validation, time-zone, status, airline and seat rules), run in parallel.
+- **Pairing rule (`return-departs-after-outbound-arrives`):** a return option can be combined with an outbound option only if its UTC `departureTime` is later than the outbound `arrivalTime`. Only options with at least one compatible partner are listed (and counted). If either segment has none, **both** are empty.
+- **Response `200`:** `{ tripType: 'round-trip', criteria: { departureAirport, arrivalAirport, departureDate, returnDate, passengers }, compatibility: { rule, description }, outbound: <one-way page>, return: <one-way page> }`. The shape is the same when empty. Each option carries its `flightId` and its cabins' `cabinId`. No booking or passenger data is returned. One-way requests keep the one-way response.
+- **Booking:** the selected outbound and return `flightId`/`cabinId` are booked as **one** booking with two segments, one payment and one booking reference. It is cancelled only as a whole, with the refund tier of the outbound segment. See `docs/api/round-trip-booking-contract.md`. Results are not a reservation guarantee: FLT-22 revalidates both segments atomically.
 
 **Flight status lifecycle (FLT-30).** Statuses are `Scheduled`, `Cancelled` and `Departed`. New flights are `Scheduled`; the only transitions are `Scheduled -> Cancelled` (FLT-06) and `Scheduled -> Departed` (from the UTC departure instant). `Cancelled` and `Departed` are final, and no request accepts a `status` (unknown-field `400`).
 - A `Scheduled` flight whose departure time has been reached is treated and reported as `Departed` everywhere, even before the departure job (every minute) writes `Departed` and `departedAt`.

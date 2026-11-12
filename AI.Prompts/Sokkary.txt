@@ -1457,3 +1457,182 @@ Used to:
 - Write docs/architecture/flight-status-lifecycle.md as the hand-off (booking owner: payments after departure, Completed bookings and leftover holds are not decided by FLT-30), and update api-contracts.md and the related architecture docs.
 ================================================
 
+Date: 2026-11-12
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-12 (issue #23)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement round-trip flight search according to FLT-12 of the official WAYORA requirements workbook. A round-trip search returns outbound options for the origin-to-destination route and return options for the reverse route. This issue owns the round-trip search behavior and its API response contract. It also defines, without implementing, the contract that the booking workflow will use to book a round trip as one booking.
+
+The project description maps this endpoint to FLT-12:
+
+* GET /api/flights/search (FLT-11, FLT-12, FLT-15)
+
+Out of scope for this issue:
+
+* seat holds and inventory reservation (FLT-22)
+* passenger records and passenger-type or date-of-birth validation (FLT-19)
+* booking creation (FLT-21)
+* booking confirmation and e-tickets (FLT-23)
+* payment processing (PAY-01)
+* user booking cancellation (FLT-26)
+* price-range filtering and sorting (FLT-15, GitHub issue #24)
+
+This issue must not be blocked by unfinished booking or payment work. The search endpoint must work and be fully testable without passenger records or a payment workflow.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-12 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): the flight search service, its query DTO, its response shape, and its tests
+   * the shared bookable-flight filter (BOOKABLE_FLIGHT_FILTER from FLT-06, or the time-aware version from the flight status rules issue, if it has been merged)
+   * the authoritative booked and held seat calculation (FLT-22)
+   * the seeded airport reference data and validator (FLT-02, GitHub issue #15)
+   * the minimal booking model from FLT-06, and the cancellation policy evaluation from FLT-09
+   If FLT-11 or the shared filter and inventory logic is missing, report it before implementing anything.
+4. Decide how to extend the existing search endpoint without breaking one-way search, for example with an optional returnDate parameter or a tripType parameter (one-way or round-trip). Existing one-way requests and responses must keep working unchanged.
+5. Clarify the compatibility rule between outbound and return options. Report whether the official specification requires a return flight to depart after the outbound flight arrives, and whether a same-day return is allowed. If it is unclear, present the options and wait for my decision.
+6. Clarify the empty-result behavior. Report whether the response should be empty when either segment has no options, or whether it should still return the options found for the other segment. If it is unclear, present the options and wait for my decision.
+7. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+8. Explain which files you intend to create or modify, and the proposed response shape and booking contract, then wait for my approval before implementing.
+
+Round-trip search input requirements:
+
+* Accept the normal FLT-11 search criteria:
+  * departure airport (iata_code)
+  * arrival airport (iata_code)
+  * outbound departure date
+  * number of passengers
+* Also accept a return date.
+* Interpret the outbound date as the local calendar date at the origin airport, and the return date as the local calendar date at the destination airport (the departure airport of the return segment). Use each airport's seeded IANA time_zone.
+* Apply the same passenger count to both segments.
+
+Validation requirements:
+
+* Reuse the FLT-11 validation for airports, dates, and passenger count. Do not duplicate it.
+* Validate the format of the return date.
+* Reject a return date that is earlier than the outbound departure date.
+* Reject requests that mix one-way and round-trip parameters inconsistently, for example a round-trip type without a return date.
+* Return field-level validation errors following the project's conventions.
+
+Segment search requirements:
+
+* Return outbound options for the origin-to-destination route on the outbound date.
+* Return return options for the destination-to-origin route on the return date.
+* Apply the FLT-11 rules to each segment independently by calling the existing search service. Do not create a separate search implementation. The rules are:
+  * canonical airport validation
+  * local-date interpretation in the departure airport's time zone
+  * the shared bookable-flight filter (Scheduled only, and not yet departed if the time-aware filter is available)
+  * active airlines only
+  * enough available seats, using the authoritative calculation (total seats minus booked seats minus active held seats)
+* Apply the compatibility rule decided in step 5.
+
+Response requirements:
+
+* Return a response that clearly associates the two segments, for example:
+  * the trip type
+  * the search criteria that were applied
+  * the outbound options
+  * the return options
+  * the compatibility rule, or a way for the frontend to tell which outbound and return options can be combined
+* Reuse the FLT-11 flight result shape for each option, including the flight ID, cabins, available seats, and prices in the PAY-04 platform currency.
+* Make sure each option exposes the identifiers the booking workflow needs: the flight ID and the cabin ID or category for each segment.
+* Do not present the two segments as unrelated independent purchases.
+* Keep the response shape the same for empty and non-empty results, following the decision in step 6.
+* Do not expose private passenger or booking information.
+* State in Swagger that search results are not a reservation guarantee. Inventory is revalidated atomically by FLT-22 when the user proceeds.
+
+Round-trip booking contract requirements:
+
+* Define, without implementing, the payload that the booking workflow will receive for a round trip. For example, define a shared TypeScript type or DTO containing:
+  * the trip type
+  * the outbound segment (flight ID and cabin)
+  * the return segment (flight ID and cabin)
+  * the passenger count
+* Document the following rules with the contract, for FLT-19, FLT-21, FLT-22, FLT-23, and FLT-26 to implement:
+  * a round trip becomes one booking with two flight segments, one payment, and one booking reference
+  * a round trip is cancelled as a whole, and one segment cannot be cancelled separately through the normal user-cancellation flow
+  * the refund for cancelling a round trip uses the cancellation tier of the outbound segment (FLT-09)
+* Put this documentation where the team can find it, for example in the Swagger schema descriptions and in the docs/api folder, following the repository's conventions.
+* Do not add passenger fields, payment logic, booking creation, or schema changes to the booking model. If the minimal FLT-06 booking model would need changes to support two segments, describe the changes needed so that the booking owners can make them, and do not make them yourself.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing Flights search service and models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Run the two segment searches efficiently, for example in parallel, without repeating the availability calculation per flight.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid criteria or an invalid return date, and 200 for both empty and non-empty results).
+* Document the round-trip parameters, the response shape, the compatibility rule, and the booking contract with Swagger.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a valid round-trip search returning outbound options on the outbound route and return options on the reverse route
+  * the outbound and return options being clearly associated in the response
+  * a return date earlier than the outbound date being rejected
+  * a return date on the same day as the outbound date being handled according to the step 5 decision
+  * inconsistent one-way and round-trip parameters being rejected
+  * the return date being interpreted in the destination airport's time zone, including a case where the UTC date differs from the local date
+  * Cancelled flights, departed flights, flights of deactivated airlines, and flights with too few seats being excluded from both segments
+  * the compatibility rule being applied correctly
+  * empty results for one or both segments following the step 6 decision, with the same response shape
+  * every option exposing the flight and cabin identifiers needed by the booking contract
+  * the search working without passenger records or a payment workflow
+  * existing one-way search tests still passing unchanged
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-12-round-trip-search.
+* Use Conventional Commit messages that reference FLT-12, for example: feat(flights): add round-trip search (FLT-12).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-12 and the related GitHub issue in the PR description, and summarize the round-trip booking contract for the FLT-19, FLT-21, FLT-22, FLT-23, and FLT-26 owners.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-12), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* A user can submit a round-trip search with outbound and return dates.
+* Matching outbound and return options are returned in a clearly associated response.
+* Both segments independently satisfy the FLT-11 airport, date and time-zone, active-airline, Scheduled-status, and availability rules.
+* Invalid return dates are rejected.
+* The response preserves both selected segment identifiers for the downstream booking workflow.
+* The downstream booking contract represents the trip as one booking with two segments, one payment, and one reference.
+* Round-trip cancellation is treated as a whole-booking operation and uses the outbound segment's cancellation tier.
+* Search does not require passenger records or a completed payment workflow to return flight options.
+* Automated tests cover outbound and return matching, date validation, local airport dates, unavailable and cancelled flights, and empty results.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: a return option is compatible only if it departs (UTC) after the outbound flight arrives (same-day returns allowed when this holds); if either segment has no compatible options, both are returned empty; requests use tripType (one-way default | round-trip) plus returnDate.
+
+How the output was used:
+Used to:
+- Confirm FLT-11, the time-aware bookableFlightFilter (FLT-30), the seat counters, airport validation, the FLT-06 booking model and FLT-09 evaluateForFlight are on develop; report that FLT-22 is still open, that open PR #159 (FLT-19) adds single-segment booking creation, and that my FLT-11 docs had FLT-12 and FLT-15 swapped (#23 is round-trip, #24 is price filters/sorting).
+- Extend GET /api/flights/search with optional tripType, returnDate, returnPage and returnLimit; one-way requests and responses are unchanged. Refactor FlightSearchService into one segment search (runSegment, resolveRoute, resolveDay) used by one-way and round-trip, with errors reported under the right field and the return date resolved in the destination airport's time zone.
+- Run the two segments in parallel; apply the return-departs-after-outbound-arrives rule using bounds from the same aggregations and re-run a segment only when an option must be dropped, so totals and pages only count combinable options and both lists are empty when no round trip exists.
+- Add RoundTripSearchResponseDto (tripType, criteria, compatibility, outbound, return), isRoundTripCompatible in round-trip.ts, and the FlightTripSelection/RoundTripSelection booking contract types; document both response shapes in Swagger.
+- Write docs/api/round-trip-booking-contract.md (one booking, two segments, one payment and reference; whole-trip cancellation with the outbound tier; additive booking-model changes for the owners) and update api-contracts.md and flight-search-integration.md, correcting the FLT-12/FLT-15 swap.
+- Add a round-trip service spec and HTTP e2e cases (segments, pairing, same-day returns, pagination, empty results, time zones, exclusions, identifiers, validation, Swagger); keep the existing one-way tests unchanged; mutation-check the pairing and return-time-zone logic.
+================================================
+
