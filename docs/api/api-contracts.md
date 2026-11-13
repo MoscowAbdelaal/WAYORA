@@ -80,7 +80,7 @@ All platform transaction amounts use `PLATFORM_CURRENCY`, validated against the 
 | `GET` | `/api/airports` | FLT-02, FLT-11 | Public | Predefined list of airports with IANA time zones |
 | `POST` | `/api/flights` | FLT-03 | Airline Mod | Creates flight in airport local time, stored in UTC |
 | `GET` | `/api/flights/search` | FLT-11, FLT-12, FLT-15 | Public | Searches scheduled flights: one-way (FLT-11), round-trip (FLT-12), price filter and sorting (FLT-15) |
-| `GET` | `/api/flights/:id` | FLT-17 | Public | Flight details, cabin inventory, and policies |
+| `GET` | `/api/flights/:id` | FLT-17 | Public | Implemented: flight details, cabin availability, free baggage, and cancellation policy |
 | `PATCH` | `/api/flights/:id` | FLT-05 | Airline Mod | Edits flight times, cabin prices, seat counts |
 | `POST` | `/api/flights/:id/cancel` | FLT-06 | Airline Mod | Cancels flight, marks bookings cancelled with 100% refund |
 | `POST` | `/api/flights/:id/cabins` | FLT-04 | Airline Mod | Adds cabin category (Economy, Premium, Business, First) |
@@ -232,6 +232,16 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - **Next step:** the chosen `flightId` and `cabinId` are the inputs of the FLT-22 seat hold (`FlightInventoryService.reserveSeats(flightId, cabinId, seats)`). Search results are not a reservation guarantee; `reserveSeats()` and `confirmHeldSeats()` revalidate status and inventory atomically.
 - **Errors:** `400` field-level errors for missing/malformed/unknown/identical airports, malformed, non-existent or past dates, invalid passenger counts or pagination. `503` when the database, airport reference data or platform currency is unavailable, or a stored cabin currency does not match the configured one.
 - See `docs/architecture/flight-search-integration.md`.
+
+**`GET /api/flights/:id` (FLT-17)** is public (guests and registered users get the same response).
+- **Visibility:** only flights that public search could list: effectively Scheduled (not Cancelled or Departed, departure time not reached; FLT-30) and operated by an active airline. Every other flight, an unknown ID and a malformed ID return the **same `404 Flight not found`**, so hidden flights are not revealed.
+- **Response `200`:** `{ flightId, flightNumber, airline: { id, name, code, logoUrl }, departure, arrival, durationMinutes, cabins, cancellationPolicy }`.
+  - `departure`/`arrival` = `{ airport: { iataCode, name, city: { id, name }, country: { code, name } }, time, localTime, timeZone, utcOffset }`. Names come from the seeded Airports/Cities/Countries records. `time` is UTC. `localTime` (`YYYY-MM-DDTHH:mm`) and `utcOffset` (e.g. `+02:00`, including daylight saving time) use the airport's seeded IANA `timeZone`.
+  - `durationMinutes` = arrival time − departure time in UTC.
+  - `cabins`: every configured cabin in category order, `{ cabinId, type, price, currency, availableSeats, soldOut, freeBaggageAllowance, maxBaggageWeightKg }`. `availableSeats` = total − booked − active (unexpired) held seats (the same calculation as search). Sold-out cabins are listed with `soldOut: true`. Prices are minor units of the platform currency (PAY-04). Only the free allowance is shown; FLT-08 extra-bag rules are not part of FLT-17.
+  - `cancellationPolicy`: the airline's current FLT-09 policy `{ airlineId, configured, version, tiers: [{ daysBeforeDeparture, refundPercentage }], updatedAt }`, from `FlightCancellationPolicyService.getPolicyForFlight()`.
+- No bookings or passenger data are returned. `503` if the database, reference data or platform currency is unavailable or inconsistent.
+- The frontend page is `/flights/[id]` (dynamic SSR).
 
 **Price filter and sorting (FLT-15).** Optional on one-way and round-trip searches; without them, results and order are unchanged.
 - **`minPrice` / `maxPrice`:** inclusive fares **per passenger**, as whole numbers ≥ 0 in **minor units of the platform currency** (PAY-04). For example, 450.50 is sent as `45050`. There is no currency parameter and no conversion. Either, both or neither may be sent. `minPrice` may equal `maxPrice`; a greater `minPrice` returns `400` (`minPrice cannot exceed maxPrice`).

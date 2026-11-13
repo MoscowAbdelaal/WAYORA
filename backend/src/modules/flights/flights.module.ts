@@ -14,6 +14,8 @@ import { FlightCabinsController } from './flight-cabins.controller';
 import { FlightCancellationPolicyService } from './flight-cancellation-policy.service';
 import { FlightCabinsService } from './flight-cabins.service';
 import { FlightCancellationService } from './flight-cancellation.service';
+import { FlightDetailsController } from './flight-details.controller';
+import { FlightDetailsService } from './flight-details.service';
 import { FlightEditingService } from './flight-editing.service';
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
 import { FlightDepartureJob } from './flight-departure.job';
@@ -51,7 +53,7 @@ export class FlightsModule {
         ...(options.imports ?? []),
       ],
       // FlightSearchController precedes FlightsController so `search` is matched before any `:id` route.
-      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController],
+      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController],
       providers: [
         AirportReferenceService,
         FlightsService,
@@ -62,6 +64,7 @@ export class FlightsModule {
         FlightInventoryService,
         FlightBaggageService,
         FlightSearchService,
+        FlightDetailsService,
         FlightDepartureJob,
         { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
         ...(options.providers ?? []),
@@ -74,6 +77,7 @@ export class FlightsModule {
         FlightInventoryService,
         FlightBaggageService,
         FlightSearchService,
+        FlightDetailsService,
         FLIGHT_CLOCK,
       ],
     };

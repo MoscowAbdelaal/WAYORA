@@ -88,3 +88,8 @@ export function localDateToUtcRange(date: string, timeZone: string): LocalDayRan
 export function localToday(timeZone: string, now = new Date()): string {
   return DateTime.fromJSDate(now, { zone: timeZone }).toISODate()!;
 }
+
+/** The airport's UTC offset at that instant, e.g. `+02:00` (reflects daylight saving time). */
+export function utcOffsetAt(utc: Date, timeZone: string): string {
+  return DateTime.fromJSDate(utc, { zone: timeZone }).toFormat('ZZ');
+}
