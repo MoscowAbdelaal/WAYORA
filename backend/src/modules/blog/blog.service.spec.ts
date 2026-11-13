@@ -24,6 +24,8 @@ import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
 import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogLike, BlogLikeSchema } from './schemas/blog-like.schema';
+import { AttachBlogItineraryDto } from './dto/attach-blog-itinerary.dto';
+import { ItineraryDocument } from '../../itineraries/schemas/itinerary.schema';
 
 describe('BlogService (BLG-01)', () => {
   const author: AuthenticatedUser = {
@@ -37,6 +39,7 @@ describe('BlogService (BLG-01)', () => {
   let comments: Record<string, jest.Mock>;
   let likes: Record<string, jest.Mock>;
   let users: Record<string, jest.Mock>;
+  let itineraries: Record<string, jest.Mock>;
   let media: { upload: jest.Mock; removeForEntity: jest.Mock };
   let service: BlogService;
 
@@ -74,12 +77,18 @@ describe('BlogService (BLG-01)', () => {
       upload: jest.fn(),
       removeForEntity: jest.fn().mockResolvedValue({ message: 'removed' }),
     };
+    itineraries = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      }),
+    };
     service = new BlogService(
       media as unknown as MediaUploadService,
       posts as unknown as Model<BlogPost>,
       comments as unknown as Model,
       likes as unknown as Model<BlogLike>,
       users as unknown as Model,
+      itineraries as unknown as Model<ItineraryDocument>,
     );
   });
 
@@ -1004,6 +1013,7 @@ describe('BlogService (BLG-01)', () => {
       'delete',
       'attachImages',
       'removeImage',
+      'attachItinerary',
       'createComment',
       'likePost',
       'unlikePost',
@@ -1258,5 +1268,248 @@ describe('BlogService (BLG-01)', () => {
       service.removeImage(postId.toString(), 'other-entity-asset', author),
     ).rejects.toThrow(NotFoundException);
     expect(media.removeForEntity).not.toHaveBeenCalled();
+  });
+
+  it('attaches an owned itinerary to an owned blog post and persists the reference (BLG-13)', async () => {
+    const postId = new Types.ObjectId();
+    const itineraryId = new Types.ObjectId();
+    const startDate = new Date('2026-12-01T00:00:00Z');
+    const existingPost = storedPost({
+      _id: postId,
+      title: 'Egypt Itinerary Story',
+      body: 'Full trip notes',
+      status: BlogPostStatus.Published,
+      authorId: author.id,
+    });
+    const ownedItinerary = {
+      _id: itineraryId,
+      title: '7 Days in Egypt',
+      countries: ['EG'],
+      startDate,
+      ownerId: author.id,
+      visibility: 'Public',
+      days: [{ _id: new Types.ObjectId(), cityId: 'CAI', notes: 'Day 1' }],
+      numberOfDays: 1,
+    };
+
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(existingPost),
+    });
+    itineraries.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(ownedItinerary),
+    });
+    posts.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        ...existingPost,
+        itineraryId: itineraryId.toString(),
+      }),
+    });
+
+    const result = await service.attachItinerary(postId.toString(), author, {
+      itineraryId: ` ${itineraryId.toString()} `,
+    });
+
+    expect(itineraries.findOne).toHaveBeenCalledWith({ _id: itineraryId });
+    expect(posts.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: postId, authorId: author.id, deletedAt: null },
+      { $set: { itineraryId: itineraryId.toString() } },
+      { returnDocument: 'after', runValidators: true },
+    );
+    expect(result).toMatchObject({
+      id: postId.toString(),
+      itineraryId: itineraryId.toString(),
+      itinerary: {
+        id: itineraryId.toString(),
+        title: '7 Days in Egypt',
+        countries: ['EG'],
+        startDate,
+        numberOfDays: 1,
+        visibility: 'Public',
+      },
+    });
+  });
+
+  it('returns the attached public itinerary when retrieving a published post by ID (BLG-13)', async () => {
+    const postId = new Types.ObjectId();
+    const itineraryId = new Types.ObjectId();
+    const startDate = new Date('2026-12-05T00:00:00Z');
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({
+          _id: postId,
+          title: 'Nile Cruise',
+          body: 'Detailed route',
+          status: BlogPostStatus.Published,
+          authorId: author.id,
+          itineraryId: itineraryId.toString(),
+        }),
+      ),
+    });
+    itineraries.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        _id: itineraryId,
+        title: 'Luxor to Aswan',
+        countries: ['EG'],
+        startDate,
+        ownerId: author.id,
+        visibility: 'Public',
+        days: [
+          { _id: new Types.ObjectId(), cityId: 'LXR', notes: '' },
+          { _id: new Types.ObjectId(), cityId: 'ASW', notes: '' },
+        ],
+      }),
+    });
+
+    const detail = await service.findPublishedById(postId.toString());
+    expect(detail).toMatchObject({
+      id: postId.toString(),
+      itineraryId: itineraryId.toString(),
+      itinerary: {
+        id: itineraryId.toString(),
+        title: 'Luxor to Aswan',
+        countries: ['EG'],
+        startDate,
+        numberOfDays: 2,
+        visibility: 'Public',
+      },
+      comments: [],
+    });
+  });
+
+  it('respects itinerary visibility rules and handles missing or invalid itinerary references safely on retrieval (BLG-13)', async () => {
+    const postId = new Types.ObjectId();
+    const itineraryId = new Types.ObjectId();
+
+    // 1. Private itinerary is not exposed on public post retrieval
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({
+          _id: postId,
+          title: 'Post with private itinerary',
+          body: 'Story',
+          status: BlogPostStatus.Published,
+          authorId: author.id,
+          itineraryId: itineraryId.toString(),
+        }),
+      ),
+    });
+    itineraries.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        _id: itineraryId,
+        title: 'Secret Plan',
+        countries: ['EG'],
+        startDate: new Date('2026-12-01T00:00:00Z'),
+        ownerId: author.id,
+        visibility: 'Private',
+        days: [],
+      }),
+    });
+
+    const privateResult = await service.findPublishedById(postId.toString());
+    expect(privateResult.itineraryId).toBeNull();
+    expect(privateResult.itinerary).toBeNull();
+
+    // 2. Deleted/missing itinerary reference is handled safely without failing post retrieval
+    itineraries.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    const missingResult = await service.findPublishedById(postId.toString());
+    expect(missingResult.id).toBe(postId.toString());
+    expect(missingResult.itineraryId).toBeNull();
+    expect(missingResult.itinerary).toBeNull();
+
+    // 3. Malformed legacy itinerary reference is handled safely
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({
+          _id: postId,
+          title: 'Post with malformed itineraryId',
+          body: 'Story',
+          status: BlogPostStatus.Published,
+          authorId: author.id,
+          itineraryId: 'not-an-object-id',
+        }),
+      ),
+    });
+    const invalidRefResult = await service.findPublishedById(postId.toString());
+    expect(invalidRefResult.id).toBe(postId.toString());
+    expect(invalidRefResult.itineraryId).toBeNull();
+    expect(invalidRefResult.itinerary).toBeNull();
+  });
+
+  it('rejects invalid itinerary references, itineraries owned by another user, and unauthorized post modifications (BLG-13)', async () => {
+    const postId = new Types.ObjectId();
+    const itineraryId = new Types.ObjectId();
+
+    // Another author's post or missing post -> 404 before itinerary lookup
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    await expect(
+      service.attachItinerary('invalid-post-id', author, {
+        itineraryId: itineraryId.toString(),
+      }),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.attachItinerary(postId.toString(), author, {
+        itineraryId: itineraryId.toString(),
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(itineraries.findOne).not.toHaveBeenCalled();
+
+    // Post is owned by caller, but itineraryId is malformed -> 400 Bad Request
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({ _id: postId, authorId: author.id }),
+      ),
+    });
+    await expect(
+      service.attachItinerary(postId.toString(), author, {
+        itineraryId: 'not-a-valid-objectid',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    // Itinerary does not exist -> 404 Not Found
+    itineraries.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    await expect(
+      service.attachItinerary(postId.toString(), author, {
+        itineraryId: itineraryId.toString(),
+      }),
+    ).rejects.toThrow(NotFoundException);
+
+    // Itinerary belongs to another user -> 404 Not Found
+    itineraries.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        _id: itineraryId,
+        title: 'Someone Else Trip',
+        countries: ['EG'],
+        startDate: new Date(),
+        ownerId: 'different-owner',
+        visibility: 'Public',
+        days: [],
+      }),
+    });
+    await expect(
+      service.attachItinerary(postId.toString(), author, {
+        itineraryId: itineraryId.toString(),
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(posts.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('validates AttachBlogItineraryDto (BLG-13)', async () => {
+    const valid = plainToInstance(AttachBlogItineraryDto, {
+      itineraryId: '  65f1a2b3c4d5e6f7a8b9c0d1  ',
+    });
+    expect(valid.itineraryId).toBe('65f1a2b3c4d5e6f7a8b9c0d1');
+    await expect(validate(valid)).resolves.toHaveLength(0);
+
+    for (const bad of [{}, { itineraryId: '' }, { itineraryId: '   ' }]) {
+      const invalid = plainToInstance(AttachBlogItineraryDto, bad);
+      const errors = await validate(invalid);
+      expect(errors.map((e) => e.property)).toContain('itineraryId');
+    }
   });
 });

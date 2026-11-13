@@ -33,6 +33,14 @@ import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogLike } from './schemas/blog-like.schema';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
 import { User } from '../auth/schemas/user.schema';
+import {
+  Itinerary,
+  ItineraryDocument,
+} from '../../itineraries/schemas/itinerary.schema';
+import {
+  AttachBlogItineraryDto,
+  BlogPostItinerarySummaryDto,
+} from './dto/attach-blog-itinerary.dto';
 
 @Injectable()
 export class BlogService {
@@ -50,6 +58,9 @@ export class BlogService {
     @Optional()
     @InjectModel(User.name)
     private readonly users?: Model<User>,
+    @Optional()
+    @InjectModel(Itinerary.name)
+    private readonly itineraries?: Model<ItineraryDocument>,
   ) {}
 
   async create(
@@ -58,6 +69,10 @@ export class BlogService {
     files: UploadedMediaFile[] = [],
   ): Promise<BlogPostResponseDto> {
     const posts = this.requirePosts();
+    const attachedItinerary =
+      input.itineraryId !== undefined
+        ? await this.validateOwnedItinerary(input.itineraryId, author)
+        : undefined;
     const postId = new Types.ObjectId();
     const uploaded = files.length
       ? await this.media.upload(
@@ -75,9 +90,18 @@ export class BlogService {
         tags: input.tags ?? [],
         status: input.status ?? BlogPostStatus.Draft,
         authorId: author.id,
+        ...(attachedItinerary
+          ? { itineraryId: String(attachedItinerary._id) }
+          : {}),
         images: uploaded.images.map(({ id, url }) => ({ assetId: id, url })),
       });
-      return this.toResponse(post);
+      return this.toResponse(
+        post,
+        undefined,
+        attachedItinerary
+          ? this.toItinerarySummary(attachedItinerary)
+          : undefined,
+      );
     } catch (error) {
       await Promise.all(
         uploaded.images.map((image) =>
@@ -118,10 +142,19 @@ export class BlogService {
         .exec(),
       posts.countDocuments(filter).exec(),
     ]);
-    const authorMap = await this.resolveAuthorNames(records);
+    const [authorMap, itineraryMap] = await Promise.all([
+      this.resolveAuthorNames(records),
+      this.resolvePublicItineraries(records),
+    ]);
     return {
       items: records.map((post) =>
-        this.toResponse(post, authorMap.get(post.authorId)),
+        this.toResponse(
+          post,
+          authorMap.get(post.authorId),
+          post.itineraryId
+            ? (itineraryMap.get(post.itineraryId) ?? null)
+            : undefined,
+        ),
       ),
       total,
       page,
@@ -180,11 +213,20 @@ export class BlogService {
     );
     const total = ranked.length;
     const paged = ranked.slice((page - 1) * limit, page * limit);
-    const authorMap = await this.resolveAuthorNames(paged, matchingAuthors);
+    const [authorMap, itineraryMap] = await Promise.all([
+      this.resolveAuthorNames(paged, matchingAuthors),
+      this.resolvePublicItineraries(paged),
+    ]);
 
     return {
       items: paged.map((post) =>
-        this.toResponse(post, authorMap.get(post.authorId)),
+        this.toResponse(
+          post,
+          authorMap.get(post.authorId),
+          post.itineraryId
+            ? (itineraryMap.get(post.itineraryId) ?? null)
+            : undefined,
+        ),
       ),
       total,
       page,
@@ -205,8 +247,16 @@ export class BlogService {
       })
       .exec();
     if (!post) throw new NotFoundException('Published post not found');
-    const comments = await this.loadComments(String(post._id));
-    return { ...this.toResponse(post), comments };
+    const [comments, attachedItinerary] = await Promise.all([
+      this.loadComments(String(post._id)),
+      post.itineraryId !== undefined && post.itineraryId !== null
+        ? this.resolvePublicItinerary(post.itineraryId)
+        : Promise.resolve(undefined),
+    ]);
+    return {
+      ...this.toResponse(post, undefined, attachedItinerary),
+      comments,
+    };
   }
 
   async createComment(
@@ -523,6 +573,14 @@ export class BlogService {
     if (input.title !== undefined) updates.title = input.title;
     if (input.body !== undefined) updates.body = input.body;
     if (input.tags !== undefined) updates.tags = input.tags;
+    let attachedItinerary: ItineraryDocument | undefined;
+    if (input.itineraryId !== undefined) {
+      attachedItinerary = await this.validateOwnedItinerary(
+        input.itineraryId,
+        author,
+      );
+      updates.itineraryId = String(attachedItinerary._id);
+    }
     if (Object.keys(updates).length === 0) {
       throw new BadRequestException(
         'At least one supported post field must be provided',
@@ -536,7 +594,53 @@ export class BlogService {
       )
       .exec();
     if (!post) throw new NotFoundException('Post not found');
-    return this.toResponse(post);
+    return this.toResponse(
+      post,
+      undefined,
+      attachedItinerary
+        ? this.toItinerarySummary(attachedItinerary)
+        : undefined,
+    );
+  }
+
+  async attachItinerary(
+    postId: string,
+    author: AuthenticatedUser,
+    input: AttachBlogItineraryDto,
+  ): Promise<BlogPostResponseDto> {
+    if (!Types.ObjectId.isValid(postId)) {
+      throw new NotFoundException('Post not found');
+    }
+    const posts = this.requirePosts();
+    const id = new Types.ObjectId(postId);
+    const existingPost = await posts
+      .findOne({ _id: id, authorId: author.id, deletedAt: null })
+      .exec();
+    if (!existingPost) {
+      throw new NotFoundException('Post not found');
+    }
+
+    const itinerary = await this.validateOwnedItinerary(
+      input?.itineraryId,
+      author,
+    );
+
+    const updated = await posts
+      .findOneAndUpdate(
+        { _id: id, authorId: author.id, deletedAt: null },
+        { $set: { itineraryId: String(itinerary._id) } },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+    if (!updated) {
+      throw new NotFoundException('Post not found');
+    }
+
+    return this.toResponse(
+      updated,
+      undefined,
+      this.toItinerarySummary(itinerary),
+    );
   }
 
   async delete(id: string, author: AuthenticatedUser): Promise<void> {
@@ -687,15 +791,136 @@ export class BlogService {
     return this.posts;
   }
 
+  private requireItineraries(): Model<ItineraryDocument> {
+    if (!this.itineraries)
+      throw new ServiceUnavailableException('The database is not configured');
+    return this.itineraries;
+  }
+
+  private async validateOwnedItinerary(
+    itineraryId: string | undefined,
+    author: AuthenticatedUser,
+  ): Promise<ItineraryDocument> {
+    const normalizedId =
+      typeof itineraryId === 'string' ? itineraryId.trim() : '';
+    if (!normalizedId || !Types.ObjectId.isValid(normalizedId)) {
+      throw new BadRequestException(
+        'itineraryId must be a valid itinerary ID',
+      );
+    }
+    const itineraries = this.requireItineraries();
+    const itinerary = await this.findItineraryById(itineraries, normalizedId);
+    if (!itinerary || String(itinerary.ownerId) !== author.id) {
+      throw new NotFoundException('Itinerary not found');
+    }
+    return itinerary;
+  }
+
+  private async findItineraryById(
+    itineraries: Model<ItineraryDocument>,
+    itineraryId: string,
+  ): Promise<ItineraryDocument | null> {
+    const objectId = new Types.ObjectId(itineraryId);
+    const modelWithFindOne = itineraries as unknown as {
+      findOne?: (filter: Record<string, unknown>) => unknown;
+      findById?: (id: Types.ObjectId) => unknown;
+    };
+    const query =
+      typeof modelWithFindOne.findOne === 'function'
+        ? modelWithFindOne.findOne({ _id: objectId })
+        : typeof modelWithFindOne.findById === 'function'
+          ? modelWithFindOne.findById(objectId)
+          : undefined;
+    if (!query) return null;
+    if (
+      typeof (query as { exec?: () => Promise<ItineraryDocument | null> })
+        ?.exec === 'function'
+    ) {
+      return await (
+        query as { exec: () => Promise<ItineraryDocument | null> }
+      ).exec();
+    }
+    return (await (query as Promise<ItineraryDocument | null>)) ?? null;
+  }
+
+  private async resolvePublicItinerary(
+    itineraryId: string | null | undefined,
+  ): Promise<BlogPostItinerarySummaryDto | null> {
+    if (
+      !itineraryId ||
+      !this.itineraries ||
+      !Types.ObjectId.isValid(itineraryId)
+    ) {
+      return null;
+    }
+    const itinerary = await this.findItineraryById(
+      this.itineraries,
+      itineraryId,
+    );
+    if (!itinerary || itinerary.visibility !== 'Public') {
+      return null;
+    }
+    return this.toItinerarySummary(itinerary);
+  }
+
+  private async resolvePublicItineraries(
+    records: BlogPostDocument[],
+  ): Promise<Map<string, BlogPostItinerarySummaryDto>> {
+    const map = new Map<string, BlogPostItinerarySummaryDto>();
+    if (!this.itineraries || records.length === 0) return map;
+    const validIds = [
+      ...new Set(
+        records
+          .map((post) => post.itineraryId)
+          .filter(
+            (id): id is string => Boolean(id) && Types.ObjectId.isValid(id!),
+          ),
+      ),
+    ];
+    if (validIds.length === 0) return map;
+    await Promise.all(
+      validIds.map(async (id) => {
+        const resolved = await this.resolvePublicItinerary(id);
+        if (resolved) {
+          map.set(id, resolved);
+        }
+      }),
+    );
+    return map;
+  }
+
+  private toItinerarySummary(
+    itinerary: ItineraryDocument,
+  ): BlogPostItinerarySummaryDto {
+    const numberOfDays = Array.isArray(itinerary.days)
+      ? itinerary.days.length
+      : (itinerary.numberOfDays ?? 0);
+    return {
+      id: String(itinerary._id),
+      title: itinerary.title,
+      countries: itinerary.countries ?? [],
+      startDate: itinerary.startDate,
+      numberOfDays,
+      visibility: itinerary.visibility ?? 'Private',
+    };
+  }
+
   private toResponse(
     post: BlogPostDocument,
     resolvedAuthorName?: string,
+    resolvedItinerary?: BlogPostItinerarySummaryDto | null,
   ): BlogPostResponseDto {
     const likeCount = post.likeCount ?? 0;
     const commentCount = post.commentCount ?? 0;
     const authorName =
       resolvedAuthorName ??
       (post as unknown as { authorName?: string }).authorName;
+    const hasItineraryReference =
+      post.itineraryId !== undefined || resolvedItinerary !== undefined;
+    const exposedItineraryId =
+      resolvedItinerary !== undefined
+        ? (resolvedItinerary?.id ?? null)
+        : (post.itineraryId ?? null);
     return {
       id: String(post._id),
       title: post.title,
@@ -705,6 +930,10 @@ export class BlogService {
       status: post.status,
       authorId: post.authorId,
       ...(authorName !== undefined ? { authorName } : {}),
+      ...(hasItineraryReference ? { itineraryId: exposedItineraryId } : {}),
+      ...(resolvedItinerary !== undefined
+        ? { itinerary: resolvedItinerary }
+        : {}),
       images: post.images,
       createdAt: post.createdAt as Date,
       updatedAt: post.updatedAt as Date,

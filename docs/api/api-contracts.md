@@ -400,7 +400,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `DELETE`| `/api/posts/:id/images/:imageId` | BLG-10 | Author | Removes an attached image from an owned post and cleans up its stored media asset |
 | `GET` | `/api/tags/:tag/posts` | BLG-08, BLG-11 | Public | Paginated published posts matching the exact tag (case-insensitive) |
 | `GET` | `/api/authors/:id` | BLG-12 | Public | Public author profile showing posts and public itineraries |
-| `PATCH` | `/api/posts/:id/itinerary` | BLG-13 (Bonus) | Author | Attaches itinerary to blog post |
+| `PATCH` | `/api/posts/:id/itinerary` | BLG-13 | Author | Attaches an owned itinerary reference to an owned blog post |
 
 ---
 
@@ -445,6 +445,10 @@ Tag values are normalized to lowercase and duplicates are rejected after normali
 ### BLG-10 blog post image management
 
 `POST /api/posts/:id/images` and `DELETE /api/posts/:id/images/:imageId` require an authenticated registered user and enforce post ownership (`authorId`). `POST /api/posts/:id/images` accepts `multipart/form-data` with one to five JPG/PNG files under `files` (at most 5 MB per image) using the shared GEN-08 `MediaUploadService`, enforces a maximum of five total images per post, and returns the updated post with persisted `{ assetId, url }` references. `DELETE /api/posts/:id/images/:imageId` verifies the image belongs to the owned post, removes the file and media record via `MediaUploadService.removeForEntity`, removes the reference from `images`, and returns the updated post. Invalid formats, missing files, or exceeding five images return `400`; files over 5 MB return `413`; guests receive `401`, disallowed roles receive `403`, and invalid IDs, missing images, or posts not owned by the caller return `404`.
+
+### BLG-13 blog post itinerary attachments
+
+`PATCH /api/posts/:id/itinerary` (and optional `itineraryId` on `POST /api/posts` and `PATCH /api/posts/:id`) requires an authenticated registered user and enforces both blog-post ownership (`authorId`) and itinerary ownership (`ownerId`). The backend validates that `itineraryId` is a valid itinerary reference owned by the caller and persists only `itineraryId` on the blog post without duplicating itinerary content. When retrieving a published post (`GET /api/posts/:id` or published post listings), the attached itinerary reference (`itineraryId` and `itinerary: { id, title, countries, startDate, numberOfDays, visibility }`) is exposed only when the referenced itinerary exists and has `visibility: 'Public'`. Missing, invalid, or `Private` itinerary references are handled safely by returning `itineraryId: null` and `itinerary: null` on public reads. Blank or malformed `itineraryId` values return `400`; guests receive `401`, disallowed roles receive `403`, and missing or unowned posts/itineraries return `404`.
 
 ## 10. Shared Data Contracts & Cross-Module Interfaces
 

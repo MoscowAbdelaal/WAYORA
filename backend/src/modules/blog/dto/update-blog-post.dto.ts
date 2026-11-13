@@ -37,6 +37,16 @@ export class UpdateBlogPostDto implements Partial<CreateBlogPostDto> {
   @MinLength(1, { each: true })
   @MaxLength(30, { each: true })
   tags?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Optional owned itinerary ID to attach to the post (BLG-13).',
+    example: '65f1a2b3c4d5e6f7a8b9c0d1',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  itineraryId?: string;
 }
 
 function parseJsonArray(value: unknown): unknown {

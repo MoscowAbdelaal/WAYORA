@@ -25,3 +25,7 @@
 ## BLG-10 — Blog post image management
 
 `POST /api/posts/:id/images` requires the authenticated post author and accepts `multipart/form-data` (`files`) with JPG/PNG images up to 5 MB each via the shared GEN-08 `MediaUploadService`, allowing at most 5 total images per post and persisting `{ assetId, url }` on the post. `DELETE /api/posts/:id/images/:imageId` requires the authenticated post author, verifies the image belongs to that post, removes the stored asset through `MediaUploadService.removeForEntity`, and removes the reference from the post's `images` array.
+
+## BLG-13 — Blog post itinerary attachments
+
+`PATCH /api/posts/:id/itinerary` requires the authenticated post author (`Registered User`), validates `{ itineraryId }` against the existing `Itinerary` model (`ownerId === author.id`), and persists `itineraryId` on the blog post without duplicating itinerary content. Published post retrieval (`GET /api/posts/:id` and `GET /api/posts`) resolves and includes `itineraryId` and `itinerary` summary (`{ id, title, countries, startDate, numberOfDays, visibility }`) when the referenced itinerary exists and is `Public`, while safely returning `null` when the itinerary is `Private`, deleted, or invalid.
