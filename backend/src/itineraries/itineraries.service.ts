@@ -18,7 +18,8 @@ import { Country } from '../common/reference/country.schema';
 import { City } from '../common/reference/city.schema';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
-import { deriveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
+import { deriveItineraryDays, groupConsecutiveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
+import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
 
 @Injectable()
 export class ItinerariesService {
@@ -137,7 +138,33 @@ export class ItinerariesService {
     } }, { 'days._id': new Types.ObjectId(dayId) });
   }
 
-  private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object) {
+  async reorderDay(id: string, actor: AuthenticatedUser, input: ReorderItineraryDayDto) {
+    const record = await this.ownedRecord(id, actor);
+    if (!Types.ObjectId.isValid(input.dayId)) throw new NotFoundException('Itinerary day not found');
+    const days = record.days ?? [];
+    const dayId = new Types.ObjectId(input.dayId);
+    const index = days.findIndex((day) => day._id.equals(dayId));
+    if (index === -1) throw new NotFoundException('Itinerary day not found');
+    if (!Number.isInteger(input.position) || input.position < 1 || input.position > days.length) {
+      throw new BadRequestException('position must be an integer between 1 and the itinerary day count');
+    }
+    if (index === input.position - 1) return (await this.resolveReferences([record]))[0];
+    const originalIds = days.map((day) => day._id);
+    const reorderedIds = [...originalIds];
+    reorderedIds.splice(index, 1);
+    reorderedIds.splice(input.position - 1, 0, dayId);
+    // Compare the sequence, but select current stored day objects so concurrent notes edits are not overwritten.
+    return this.writeDays(id, actor, { $map: {
+      input: { $literal: reorderedIds }, as: 'dayId', in: { $arrayElemAt: [
+        { $filter: { input: '$days', as: 'day', cond: { $eq: ['$$day._id', '$$dayId'] } } }, 0,
+      ] },
+    } }, { $expr: { $eq: [
+      { $map: { input: { $ifNull: ['$days', []] }, as: 'day', in: '$$day._id' } }, { $literal: originalIds },
+    ] } }, 'Itinerary day order changed; reload and retry');
+  }
+
+  private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object,
+    conflictMessage = 'Itinerary changed or reached the day limit; reload and retry') {
     // Single-document atomic update: concurrent appends cannot bypass the 60-day bound.
     const result = await this.requireItineraryModel().findOneAndUpdate({
       _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id), ...condition,
@@ -145,7 +172,7 @@ export class ItinerariesService {
       { $set: { days } },
       { $set: { numberOfDays: { $size: '$days' }, cityIds: { $setUnion: [{ $map: { input: '$days', as: 'day', in: '$$day.cityId' } }, []] } } },
     ], { returnDocument: 'after', updatePipeline: true }).lean().exec();
-    if (!result) throw new ConflictException('Itinerary changed or reached the day limit; reload and retry');
+    if (!result) throw new ConflictException(conflictMessage);
     return (await this.resolveReferences([result]))[0];
   }
 
@@ -179,6 +206,8 @@ export class ItinerariesService {
         cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
       } : {}),
       days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day, city: cityMap.get(day.cityId)! })),
+      cityGroups: groupConsecutiveItineraryDays(record.startDate, record.days ?? [])
+        .map((group) => ({ ...group, city: cityMap.get(group.cityId)! })),
     }));
   }
 

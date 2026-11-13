@@ -354,7 +354,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `POST` | `/api/itineraries/:id/days` | ITN-05 | Owner | Adds sequential day with city and notes (max 60 days) |
 | `PATCH` | `/api/itineraries/:id/days/:dayId` | ITN-05 | Owner | Edits day city or notes |
 | `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Deletes day; renumbers remaining days and recalculates dates |
-| `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Reorders days; recalculates dates, city groups, and budgets |
+| `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Body `{dayId, position}` uses a stable day ID and one-based integer position. Atomically reorders and returns derived numbers/dates/consecutive city groups. Budget recalculation is pending ITN-14. |
 | `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner | Adds activity (name, description, optional time/cost) |
 | `PATCH` | `/api/activities/:id` | ITN-10 | Owner | Edits activity |
 | `DELETE`| `/api/activities/:id` | ITN-10 | Owner | Deletes activity |

@@ -20,7 +20,19 @@ class ItineraryDayResponseDto {
   @ApiProperty({ type: ItineraryCityDto }) city!: ItineraryCityDto;
 }
 
+class ItineraryCityGroupDto {
+  @ApiProperty() cityId!: string;
+  @ApiProperty({ type: ItineraryCityDto }) city!: ItineraryCityDto;
+  @ApiProperty({ type: [String] }) dayIds!: string[];
+  @ApiProperty() startDayNumber!: number;
+  @ApiProperty() endDayNumber!: number;
+  @ApiProperty() numberOfDays!: number;
+  @ApiProperty({ format: 'date' }) startDate!: string;
+  @ApiProperty({ format: 'date' }) endDate!: string;
+}
+
 export class ItineraryReadResponseDto {
+  @ApiProperty({ type: [ItineraryCityGroupDto] }) cityGroups!: ItineraryCityGroupDto[];
   @ApiProperty({ type: [ItineraryDayResponseDto], maxItems: 60 }) days!: ItineraryDayResponseDto[];
   @ApiProperty() _id!: string;
   @ApiProperty() ownerId!: string;
