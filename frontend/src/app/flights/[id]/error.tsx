@@ -1,5 +1,6 @@
 'use client'; // Error boundaries must be Client Components.
 
+import Link from 'next/link';
 import { useEffect } from 'react';
 import { Button } from '../../../components/ui/button';
 
@@ -15,7 +16,15 @@ export default function FlightDetailsError({ error, retry }: { error: Error & { 
       <p className="text-sm text-zinc-500 dark:text-zinc-400">
         The flight service is unavailable or did not respond. Check your connection and try again.
       </p>
-      <Button onClick={() => retry()}>Try again</Button>
+      <div className="flex items-center gap-4">
+        <Button onClick={() => retry()}>Try again</Button>
+        <Link
+          href="/"
+          className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+        >
+          Back to home
+        </Link>
+      </div>
     </div>
   );
 }

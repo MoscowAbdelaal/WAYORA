@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Card } from '../../components/ui/card';
 import {
   describeCancellationTiers,
@@ -11,6 +12,14 @@ import type { FlightDetails, FlightEndpoint } from '../../types/flights';
 export function FlightDetailsView({ flight }: { flight: FlightDetails }) {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+      <nav aria-label="Breadcrumb">
+        <Link
+          href="/"
+          className="inline-flex items-center text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+        >
+          ← Back to home
+        </Link>
+      </nav>
       <header className="flex items-center gap-4">
         {flight.airline.logoUrl && (
           // Logos are served by the media service from configurable hosts, so a plain img is used instead of next/image.

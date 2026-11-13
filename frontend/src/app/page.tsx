@@ -4,12 +4,35 @@ import { env } from '../lib/config/env';
 
 export default function Home() {
   const apiOrigin = env.apiUrl.replace(/\/api\/?$/, '');
+  const workflows = [
+    {
+      step: 'Step 1',
+      title: 'Search & Inspect Flights',
+      description:
+        'Filter one-way or round-trip flights by airport local date, compare cabin fares and free baggage, and inspect cancellation refund tiers before booking.',
+      nextAction: 'Endpoints: GET /api/flights/search → GET /api/flights/:id',
+    },
+    {
+      step: 'Step 2',
+      title: 'Plan & Organize Itineraries',
+      description:
+        'Create a trip with destination countries and start date, add or reorder sequential city days (up to 60 days), and switch visibility between Private and Public.',
+      nextAction: 'Endpoints: POST /api/itineraries → POST /api/itineraries/:id/days',
+    },
+    {
+      step: 'Step 3',
+      title: 'Publish Stories & Attach Itineraries',
+      description:
+        'Draft or publish travel posts with tags and up to 5 photos, attach an owned itinerary, and engage readers through likes, comments, and ranked search.',
+      nextAction: 'Endpoints: POST /api/posts → PATCH /api/posts/:id/itinerary',
+    },
+  ];
   const domains = [
     {
       title: 'Flights & Inventory',
       owner: 'Sokkary & Azzazy',
       description: 'Search scheduled flights, manage cabin categories, seat hold expiry, and e-ticket generation.',
-      status: 'Scheduled',
+      status: 'Active',
     },
     {
       title: 'Hotels & Rooms',
@@ -27,13 +50,13 @@ export default function Home() {
       title: 'Itineraries & Budgeting',
       owner: 'Maleeka',
       description: 'Day-by-day itinerary planning, city clustering, multi-currency budgeting with FXRatesAPI, and cloning.',
-      status: 'Scheduled',
+      status: 'Active',
     },
     {
       title: 'Blog & Community',
       owner: 'Ritaj',
-      description: 'Travel stories, draft/publish lifecycle, comments, single-user likes, and content reporting.',
-      status: 'Scheduled',
+      description: 'Travel stories, draft/publish lifecycle, itinerary attachments, comments, single-user likes, and ranked search.',
+      status: 'Active',
     },
     {
       title: 'Auth & Administration',
@@ -94,6 +117,26 @@ export default function Home() {
                 Check API health ↗
               </a>
             </div>
+          </div>
+        </section>
+
+        {/* Principal User Workflows */}
+        <section className="mb-12" aria-labelledby="workflows-heading">
+          <div className="flex items-center justify-between mb-6">
+            <h2 id="workflows-heading" className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+              Principal user workflows
+            </h2>
+            <span className="text-xs text-zinc-500">Step-by-step journeys</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {workflows.map((workflow) => (
+              <Card key={workflow.title} title={workflow.title} subtitle={workflow.step}>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">{workflow.description}</p>
+                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 text-xs font-mono text-blue-600 dark:text-blue-400">
+                  {workflow.nextAction}
+                </div>
+              </Card>
+            ))}
           </div>
         </section>
 
