@@ -441,3 +441,59 @@ Used to:
 - Update API contracts, integration guidance, acceptance mapping and manual Swagger scenarios. Leave changes uncommitted/unpushed for review.
 
 ================================================
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-09, ITN-05, ITN-14, ACC-11
+Prompt:
+
+\## Overview\
+Implement the backend logic for grouping consecutive itinerary days in the same city and calculating group-level summaries.\
+\
+\## Functional Requirements\
+\- Require every itinerary day to have a city.\
+\- Group consecutive days that share the same city.\
+\- Return each group's day count.\
+\- Return each group's budget subtotal.\
+\- Recalculate groups when days are added, deleted, reordered, or assigned to a different city.\
+\- Restrict access to private itinerary data according to its ownership rules.\
+\
+\## Acceptance Criteria\
+\- Every valid itinerary day has a city.\
+\- Consecutive days in the same city are represented as one group.\
+\- Non-consecutive days in the same city remain separate groups.\
+\- Each group reports the correct number of days.\
+\- Group budget subtotals reflect the relevant day budgets.\
+\- Changes to itinerary days produce consistent group results.\
+\
+\## Dependencies\
+\- Requirement ID: ITN-09\
+\- GitHub issue dependency: #59\
+\
+\## Implementation Notes\
+\- Reuse budget calculations from ITN-14 when available.\
+\- Keep grouping logic in a reusable service.\
+\- Do not persist duplicate group data if it can be derived reliably from itinerary days.\
+\
+\## Definition of Done\
+\- City grouping and subtotal calculations are implemented.\
+\- Automated tests cover consecutive and non-consecutive city visits.\
+\- API responses and calculation behavior are documented.\
+\
+\## Official Reference Data Integration\
+\- City grouping must use canonical \`city_id\` values from the seeded \`Cities.csv\` dataset (#39/#59), not city-name strings.\
+\- Resolve city names for display from shared reference records and preserve stable IDs through grouping and subtotal calculations.
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-09-city-grouping branch, existing ITN-08 derived grouping, canonical city/day validation, ownership controls and available backend budget code.
+- Add an exported reusable ItineraryCityGroupingService around the existing grouping algorithm and use it for owner reads and day-mutation responses, preserving canonical IDs and reference display names without persisting groups.
+- Expose budgetSubtotal null and budgetStatus pending-itn14 in responses and Swagger rather than inventing amounts, currencies or a separate budget implementation. Mark actual subtotal calculation and full completion pending ITN-14.
+- Add 15 unit/HTTP/OpenAPI tests covering grouping, equal names with distinct IDs, membership/counts/dates, all day mutations, invalid cities, empty results, no duplicate persistence and private access across all roles.
+- Verify those 15 tests and 26 existing reorder tests passed against compiled production code and isolated local MongoDB; build and lint passed with existing unrelated flight-test warnings.
+- Attempt the existing Jest day suite; it failed at TypeScript parsing before any tests executed. Preserve dependencies and document separate standalone-runner/CI limitations.
+- Update API contracts, add integration guidance, an acceptance/result matrix and manual Swagger scenarios. Leave changes uncommitted and unpushed for manual testing and review.
+
+================================================
