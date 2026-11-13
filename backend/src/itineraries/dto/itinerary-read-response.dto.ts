@@ -21,6 +21,11 @@ class ItineraryDayResponseDto {
 }
 
 class ItineraryCityGroupDto {
+  @ApiProperty({ type: 'number', nullable: true, example: null,
+    description: 'Currently null: budget amounts, currency and aggregation are pending ITN-14. Never interpret null as zero.' })
+  budgetSubtotal!: number | null;
+  @ApiProperty({ type: String, enum: ['pending-itn14'], description: 'Budget calculation is not yet available.' })
+  budgetStatus!: 'pending-itn14';
   @ApiProperty() cityId!: string;
   @ApiProperty({ type: ItineraryCityDto }) city!: ItineraryCityDto;
   @ApiProperty({ type: [String] }) dayIds!: string[];

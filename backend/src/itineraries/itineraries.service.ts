@@ -18,7 +18,8 @@ import { Country } from '../common/reference/country.schema';
 import { City } from '../common/reference/city.schema';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
-import { deriveItineraryDays, groupConsecutiveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
+import { deriveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
+import { ItineraryCityGroupingService } from './itinerary-city-grouping.service';
 import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
 import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 
@@ -31,6 +32,7 @@ export class ItinerariesService {
     private readonly resourceAccess: ResourceAccessPolicy,
     @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
     @Optional() @InjectModel(City.name) private readonly cities?: Model<City>,
+    @Optional() private readonly cityGrouping: ItineraryCityGroupingService = new ItineraryCityGroupingService(),
   ) {}
 
   private publicPipeline(id?: Types.ObjectId): PipelineStage[] {
@@ -220,7 +222,7 @@ export class ItinerariesService {
         cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
       } : {}),
       days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day, city: cityMap.get(day.cityId)! })),
-      cityGroups: groupConsecutiveItineraryDays(record.startDate, record.days ?? [])
+      cityGroups: this.cityGrouping.summarize(record.startDate, record.days ?? [])
         .map((group) => ({ ...group, city: cityMap.get(group.cityId)! })),
     }));
   }
