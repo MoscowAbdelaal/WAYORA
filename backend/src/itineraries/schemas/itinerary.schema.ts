@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 import { MAX_ITINERARY_DAYS } from '../itinerary-days';
+import { ItineraryActivity, ItineraryActivitySchema } from './itinerary-activity.schema';
 
 @Schema({ _id: true, versionKey: false })
 export class ItineraryDay {
@@ -11,6 +12,9 @@ export class ItineraryDay {
 
   @Prop({ type: String, default: '' })
   notes!: string;
+
+  @Prop({ type: [ItineraryActivitySchema], default: [] })
+  activities!: ItineraryActivity[];
 }
 
 const ItineraryDaySchema = SchemaFactory.createForClass(ItineraryDay);

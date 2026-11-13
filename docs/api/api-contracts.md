@@ -356,9 +356,9 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Deletes day; renumbers remaining days and recalculates dates |
 | `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Body `{dayId, position}` uses a stable day ID and one-based integer position. Atomically reorders and returns derived numbers/dates/consecutive city groups. Budget recalculation is pending ITN-14. |
 | `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Requires JSON body `{"confirm":true}`; atomically deletes the selected day and refreshes count/cities; remaining numbers/dates derive from array order/startDate. Budget recalculation remains pending ITN-14. |
-| `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner | Adds activity (name, description, optional time/cost) |
-| `PATCH` | `/api/activities/:id` | ITN-10 | Owner | Edits activity |
-| `DELETE`| `/api/activities/:id` | ITN-10 | Owner | Deletes activity |
+| `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner (all roles) | Implemented: adds custom or canonical-attraction activity; required name, optional description/time/decimal cost/attractionId |
+| `PATCH` | `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: nonempty partial edit; null clears time, cost or attractionId; ownership/day cannot be changed |
+| `DELETE`| `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: removes the embedded activity and returns {deleted:true} |
 | `POST` | `/api/activities/:id/images` | ITN-12, GEN-08 | Owner | Attaches image to activity (JPG/PNG <= 5MB) |
 | `DELETE`| `/api/activities/:id/images/:imageId` | ITN-12 | Owner | Removes image from activity |
 | `POST` | `/api/itineraries/:id/days/:dayId/budgets` | ITN-14 | Owner | Adds day budget entry (food, lodging, in-city transport, activities) |

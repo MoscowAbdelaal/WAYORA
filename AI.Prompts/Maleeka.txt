@@ -497,3 +497,71 @@ Used to:
 - Update API contracts, add integration guidance, an acceptance/result matrix and manual Swagger scenarios. Leave changes uncommitted and unpushed for manual testing and review.
 
 ================================================
+================================================
+Date: 2026-11-14
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-10, ITN-05, ITN-14, ITN-18, ACC-11
+Prompt:
+
+\## Overview\
+Allow itinerary owners to manage activities associated with individual itinerary days.\
+\
+\## Functional Requirements\
+\- Allow the owner to add activities to an itinerary day.\
+\- Allow the owner to edit and delete activities.\
+\- Support activity name and description.\
+\- Support optional activity time and optional cost.\
+\- Validate that the target day belongs to the specified itinerary.\
+\- Prevent unauthorized users from modifying activities in private itineraries.\
+\
+\## Acceptance Criteria\
+\- The owner can create, edit, and delete activities.\
+\- Required fields are validated.\
+\- Optional time and cost may be omitted.\
+\- Invalid activity costs are rejected according to the defined data rules.\
+\- Activities cannot be attached to nonexistent days or unrelated itineraries.\
+\- Unauthorized modification attempts are rejected.\
+\
+\## Dependencies\
+\- Requirement ID: ITN-10\
+\- GitHub issue dependency: #59\
+\
+\## Reference Data\
+\- Where an activity represents one of the provided attractions, support linking it to the canonical attraction record from \`Attractions.csv\` using \`attraction_id\` and \`city_id\`.\
+\- Keep user-created/custom activities supported; the attraction dataset is reference data, not a restriction that every activity must be a listed attraction.\
+\- Validate that a selected attraction belongs to the itinerary day's city when a city-specific attraction is selected.\
+\
+\## Implementation Notes\
+\- Keep activity costs accessible to the itinerary budget calculation.\
+\- Image attachment is covered separately by ITN-12.\
+\- Do not implement external activity booking in this issue.\
+\
+\## Definition of Done\
+\- Activity CRUD APIs are implemented.\
+\- Automated tests cover validation, ownership, and day associations.\
+\- API documentation is updated.\
+\
+\## Official Reference Data Integration\
+\- When an itinerary activity represents a supplied attraction, allow it to reference the canonical \`attraction_id\` from seeded \`Attractions.csv\` (#39); validate that the attraction's \`city_id\` matches the itinerary day city.\
+\- Keep custom user-created activities supported; an activity does not have to be a seeded attraction.\
+\- Do not copy attraction names/city values into a separate competing reference list. Preserve the attraction reference when one is selected.
+
+Follow-up prompts:
+Which is better?
+
+Use decimal amounts instead
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-10-activity-management branch, issue #63, existing stable itinerary/day model, authorization, reference seeding and planned activity/budget contracts.
+- Implement owner-only create, edit and delete routes using embedded stable activity IDs, strict field validation, optional time/description/decimal cost, and canonical attraction links validated against the day city.
+- Follow the user's decimal-amount selection: accept non-negative numeric amounts with at most two decimal places, persist Decimal128 and expose numeric API amounts; leave currency/conversion and budget aggregation to ITN-14/ITN-18.
+- Preserve current stored contents through owner/day/city-scoped atomic pipeline updates. Reject city changes while attractions remain linked and guard concurrent city/link edits against invalid associations.
+- Expose activities through owner itinerary reads/day responses; preserve them through reorder and remove them with their containing day, without separate orphan records or copied attraction display data.
+- Add 37 standalone unit/HTTP/OpenAPI tests. Correct omitted description handling found by the first run; verify the final 78-test combined activity/grouping/reorder run passed against compiled code and fresh temporary local MongoDB databases.
+- Verify backend build and lint passed with existing unrelated flight-test warnings. Attempt the existing Jest day suite, which failed at TypeScript parsing before executing tests; preserve dependencies/configuration and document standalone CI limitations.
+- Update API contracts, integration guidance, acceptance/test mapping and pending manual Swagger scenarios. Leave changes unstaged, uncommitted and unpushed for review.
+
+================================================

@@ -7,6 +7,9 @@ import { Country, CountrySchema } from '../common/reference/country.schema';
 import { City, CitySchema } from '../common/reference/city.schema';
 import { PublicItinerariesController } from './public-itineraries.controller';
 import { ItineraryCityGroupingService } from './itinerary-city-grouping.service';
+import { Attraction, AttractionSchema } from '../common/reference/attraction.schema';
+import { ItineraryActivitiesController } from './itinerary-activities.controller';
+import { ItineraryActivitiesService } from './itinerary-activities.service';
 
 @Module({})
 export class ItinerariesModule {
@@ -19,12 +22,13 @@ export class ItinerariesModule {
               { name: Itinerary.name, schema: ItinerarySchema },
               { name: Country.name, schema: CountrySchema },
               { name: City.name, schema: CitySchema },
+              { name: Attraction.name, schema: AttractionSchema },
             ]),
           ]
         : [],
-      controllers: [PublicItinerariesController, ItinerariesController],
-      providers: [ItinerariesService, ItineraryCityGroupingService],
-      exports: [ItinerariesService, ItineraryCityGroupingService],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService],
+      exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService],
     };
   }
 }
