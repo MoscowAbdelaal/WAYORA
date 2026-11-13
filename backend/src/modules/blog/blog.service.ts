@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { MediaEntityType, UploadedMediaFile } from '../media/media.constants';
+import {
+  MAX_IMAGES_PER_ENTITY,
+  MediaEntityType,
+  UploadedMediaFile,
+} from '../media/media.constants';
 import { MediaUploadService } from '../media/media-upload.service';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import {
@@ -546,6 +550,135 @@ export class BlogService {
       .exec();
     if (result.matchedCount === 0)
       throw new NotFoundException('Post not found');
+  }
+
+  async attachImages(
+    postId: string,
+    author: AuthenticatedUser,
+    files: UploadedMediaFile[] = [],
+  ): Promise<BlogPostResponseDto> {
+    if (!Types.ObjectId.isValid(postId)) {
+      throw new NotFoundException('Post not found');
+    }
+    const posts = this.requirePosts();
+    const id = new Types.ObjectId(postId);
+    const post = await posts
+      .findOne({ _id: id, authorId: author.id, deletedAt: null })
+      .exec();
+    if (!post) throw new NotFoundException('Post not found');
+
+    if (!files?.length) {
+      throw new BadRequestException('At least one image file is required');
+    }
+    const existingCount = post.images?.length ?? 0;
+    if (existingCount + files.length > MAX_IMAGES_PER_ENTITY) {
+      throw new BadRequestException(
+        `A blog post can have at most ${MAX_IMAGES_PER_ENTITY} images`,
+      );
+    }
+
+    const uploaded = await this.media.upload(
+      MediaEntityType.BlogPost,
+      String(post._id),
+      author.id,
+      files,
+    );
+    const newImages = uploaded.images.map(({ id: assetId, url }) => ({
+      assetId,
+      url,
+    }));
+
+    let updated: BlogPostDocument | null = null;
+    try {
+      updated = await posts
+        .findOneAndUpdate(
+          {
+            _id: id,
+            authorId: author.id,
+            deletedAt: null,
+            [`images.${MAX_IMAGES_PER_ENTITY - files.length}`]: {
+              $exists: false,
+            },
+          },
+          { $push: { images: { $each: newImages } } },
+          { returnDocument: 'after', runValidators: true },
+        )
+        .exec();
+    } catch (error) {
+      await Promise.all(
+        uploaded.images.map((image) =>
+          this.media
+            .removeForEntity(
+              image.id,
+              MediaEntityType.BlogPost,
+              String(post._id),
+            )
+            .catch(() => undefined),
+        ),
+      );
+      throw error;
+    }
+
+    if (!updated) {
+      await Promise.all(
+        uploaded.images.map((image) =>
+          this.media
+            .removeForEntity(
+              image.id,
+              MediaEntityType.BlogPost,
+              String(post._id),
+            )
+            .catch(() => undefined),
+        ),
+      );
+      throw new BadRequestException(
+        `A blog post can have at most ${MAX_IMAGES_PER_ENTITY} images`,
+      );
+    }
+    return this.toResponse(updated);
+  }
+
+  async removeImage(
+    postId: string,
+    imageId: string,
+    author: AuthenticatedUser,
+  ): Promise<BlogPostResponseDto> {
+    if (!Types.ObjectId.isValid(postId)) {
+      throw new NotFoundException('Post not found');
+    }
+    const normalizedImageId = imageId.trim();
+    if (!normalizedImageId) {
+      throw new NotFoundException('Image not found');
+    }
+
+    const posts = this.requirePosts();
+    const id = new Types.ObjectId(postId);
+    const post = await posts
+      .findOne({ _id: id, authorId: author.id, deletedAt: null })
+      .exec();
+    if (!post) throw new NotFoundException('Post not found');
+
+    const hasImage = (post.images ?? []).some(
+      (image) => image.assetId === normalizedImageId,
+    );
+    if (!hasImage) {
+      throw new NotFoundException('Image not found');
+    }
+
+    await this.media.removeForEntity(
+      normalizedImageId,
+      MediaEntityType.BlogPost,
+      String(post._id),
+    );
+    const updated = await posts
+      .findOneAndUpdate(
+        { _id: id, authorId: author.id, deletedAt: null },
+        { $pull: { images: { assetId: normalizedImageId } } },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!updated) throw new NotFoundException('Post not found');
+    return this.toResponse(updated);
   }
 
   private requirePosts(): Model<BlogPost> {

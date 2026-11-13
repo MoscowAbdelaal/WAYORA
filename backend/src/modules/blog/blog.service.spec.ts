@@ -1002,6 +1002,8 @@ describe('BlogService (BLG-01)', () => {
       'listMine',
       'update',
       'delete',
+      'attachImages',
+      'removeImage',
       'createComment',
       'likePost',
       'unlikePost',
@@ -1055,5 +1057,206 @@ describe('BlogService (BLG-01)', () => {
     expect(editDto.content).toHaveLength(500);
     await expect(validate(dto)).resolves.toHaveLength(0);
     await expect(validate(editDto)).resolves.toHaveLength(0);
+  });
+
+  it('attaches images to an owned post via GEN-08 MediaUploadService and persists references (BLG-10)', async () => {
+    const postId = new Types.ObjectId();
+    const existingPost = storedPost({
+      _id: postId,
+      title: 'Trip photos',
+      body: 'Gallery',
+      status: BlogPostStatus.Published,
+      authorId: author.id,
+      images: [{ assetId: 'asset-1', url: '/api/media/files/1.png' }],
+    });
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(existingPost),
+    });
+    media.upload.mockResolvedValue({
+      images: [{ id: 'asset-2', url: '/api/media/files/2.png' }],
+    });
+    const updatedPost = {
+      ...existingPost,
+      images: [
+        { assetId: 'asset-1', url: '/api/media/files/1.png' },
+        { assetId: 'asset-2', url: '/api/media/files/2.png' },
+      ],
+    };
+    posts.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(updatedPost),
+    });
+
+    const files = [
+      { buffer: Buffer.from('png-data'), mimetype: 'image/png', size: 8 },
+    ];
+    const result = await service.attachImages(postId.toString(), author, files);
+
+    expect(media.upload).toHaveBeenCalledWith(
+      MediaEntityType.BlogPost,
+      postId.toString(),
+      author.id,
+      files,
+    );
+    expect(posts.findOneAndUpdate).toHaveBeenCalledWith(
+      {
+        _id: postId,
+        authorId: author.id,
+        deletedAt: null,
+        'images.4': { $exists: false },
+      },
+      {
+        $push: {
+          images: {
+            $each: [{ assetId: 'asset-2', url: '/api/media/files/2.png' }],
+          },
+        },
+      },
+      { returnDocument: 'after', runValidators: true },
+    );
+    expect(result.images).toEqual([
+      { assetId: 'asset-1', url: '/api/media/files/1.png' },
+      { assetId: 'asset-2', url: '/api/media/files/2.png' },
+    ]);
+  });
+
+  it('rejects attaching images when no files are sent or the post would exceed 5 images (BLG-10)', async () => {
+    const postId = new Types.ObjectId();
+    const postWithFourImages = storedPost({
+      _id: postId,
+      authorId: author.id,
+      images: [
+        { assetId: '1', url: '/1.png' },
+        { assetId: '2', url: '/2.png' },
+        { assetId: '3', url: '/3.png' },
+        { assetId: '4', url: '/4.png' },
+      ],
+    });
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(postWithFourImages),
+    });
+
+    await expect(
+      service.attachImages(postId.toString(), author, []),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.attachImages(postId.toString(), author, [
+        { buffer: Buffer.from('a'), mimetype: 'image/png', size: 1 },
+        { buffer: Buffer.from('b'), mimetype: 'image/png', size: 1 },
+      ]),
+    ).rejects.toThrow(BadRequestException);
+    expect(media.upload).not.toHaveBeenCalled();
+  });
+
+  it('cleans up uploaded images if persisting attached images to the post fails (BLG-10)', async () => {
+    const postId = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({ _id: postId, authorId: author.id, images: [] }),
+      ),
+    });
+    media.upload.mockResolvedValue({
+      images: [{ id: 'asset-new', url: '/api/media/files/new.jpg' }],
+    });
+    posts.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockRejectedValue(new Error('write failure')),
+    });
+
+    await expect(
+      service.attachImages(postId.toString(), author, [
+        { buffer: Buffer.from('jpg'), mimetype: 'image/jpeg', size: 3 },
+      ]),
+    ).rejects.toThrow('write failure');
+    expect(media.removeForEntity).toHaveBeenCalledWith(
+      'asset-new',
+      MediaEntityType.BlogPost,
+      postId.toString(),
+    );
+  });
+
+  it('rejects attaching or removing images on invalid post IDs or posts not owned by the caller (BLG-10)', async () => {
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    const otherPostId = new Types.ObjectId().toString();
+
+    await expect(
+      service.attachImages('invalid-id', author, [
+        { buffer: Buffer.from('img'), mimetype: 'image/png', size: 3 },
+      ]),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.attachImages(otherPostId, author, [
+        { buffer: Buffer.from('img'), mimetype: 'image/png', size: 3 },
+      ]),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.removeImage('invalid-id', 'asset-1', author),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.removeImage(otherPostId, 'asset-1', author),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(media.upload).not.toHaveBeenCalled();
+    expect(media.removeForEntity).not.toHaveBeenCalled();
+  });
+
+  it('removes an existing image from an owned post and cleans it up via MediaUploadService (BLG-10)', async () => {
+    const postId = new Types.ObjectId();
+    const existingPost = storedPost({
+      _id: postId,
+      authorId: author.id,
+      images: [
+        { assetId: 'asset-1', url: '/api/media/files/1.png' },
+        { assetId: 'asset-2', url: '/api/media/files/2.png' },
+      ],
+    });
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(existingPost),
+    });
+    posts.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        ...existingPost,
+        images: [{ assetId: 'asset-2', url: '/api/media/files/2.png' }],
+      }),
+    });
+
+    const result = await service.removeImage(
+      postId.toString(),
+      'asset-1',
+      author,
+    );
+
+    expect(media.removeForEntity).toHaveBeenCalledWith(
+      'asset-1',
+      MediaEntityType.BlogPost,
+      postId.toString(),
+    );
+    expect(posts.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: postId, authorId: author.id, deletedAt: null },
+      { $pull: { images: { assetId: 'asset-1' } } },
+      { returnDocument: 'after' },
+    );
+    expect(result.images).toEqual([
+      { assetId: 'asset-2', url: '/api/media/files/2.png' },
+    ]);
+  });
+
+  it('does not remove media assets that are not attached to the specified post (BLG-10)', async () => {
+    const postId = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({
+          _id: postId,
+          authorId: author.id,
+          images: [{ assetId: 'asset-1', url: '/api/media/files/1.png' }],
+        }),
+      ),
+    });
+
+    await expect(
+      service.removeImage(postId.toString(), 'other-entity-asset', author),
+    ).rejects.toThrow(NotFoundException);
+    expect(media.removeForEntity).not.toHaveBeenCalled();
   });
 });

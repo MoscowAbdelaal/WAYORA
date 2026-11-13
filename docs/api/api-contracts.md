@@ -396,8 +396,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `DELETE`| `/api/comments/:id` | BLG-07 | Commenter | Deletes an owned comment (204) and decrements the post comment counter |
 | `POST` | `/api/posts/:id/like` | BLG-06 | Registered User | Likes a published post once per user; returns current like state and count |
 | `DELETE`| `/api/posts/:id/like` | BLG-06 | Registered User | Removes the authenticated user's like; returns current like state and count |
-| `POST` | `/api/posts/:id/images` | BLG-10, GEN-08 | Author | Attaches up to 5 images to post |
-| `DELETE`| `/api/posts/:id/images/:imageId` | BLG-10 | Author | Deletes image from post |
+| `POST` | `/api/posts/:id/images` | BLG-10, GEN-08 | Author | Attaches JPG/PNG images (<= 5 MB each, max 5 total per post) via the shared GEN-08 media service |
+| `DELETE`| `/api/posts/:id/images/:imageId` | BLG-10 | Author | Removes an attached image from an owned post and cleans up its stored media asset |
 | `GET` | `/api/tags/:tag/posts` | BLG-08, BLG-11 | Public | Paginated published posts matching the exact tag (case-insensitive) |
 | `GET` | `/api/authors/:id` | BLG-12 | Public | Public author profile showing posts and public itineraries |
 | `PATCH` | `/api/posts/:id/itinerary` | BLG-13 (Bonus) | Author | Attaches itinerary to blog post |
@@ -441,6 +441,10 @@ Tag values are normalized to lowercase and duplicates are rejected after normali
 ### BLG-09 blog post search and ranking
 
 `GET /api/posts?search=<keyword>` (or `q` / `keyword`) and `GET /api/posts/search` are public and search Published, non-deleted posts case-insensitively across `title`, `tags`, and author `name`. Each item includes `title`, `authorId` (and resolved `authorName`), `createdAt`, `excerpt` (up to 160 characters), `likeCount`, `commentCount`, and `interactionScore` (`likeCount + commentCount`). Results are ranked by `interactionScore` descending, with newer posts (`createdAt` descending) first when scores are equal. Draft and soft-deleted posts are excluded. When no posts match, the endpoint returns a valid empty page (`items: []`, `total: 0`, `totalPages: 0`).
+
+### BLG-10 blog post image management
+
+`POST /api/posts/:id/images` and `DELETE /api/posts/:id/images/:imageId` require an authenticated registered user and enforce post ownership (`authorId`). `POST /api/posts/:id/images` accepts `multipart/form-data` with one to five JPG/PNG files under `files` (at most 5 MB per image) using the shared GEN-08 `MediaUploadService`, enforces a maximum of five total images per post, and returns the updated post with persisted `{ assetId, url }` references. `DELETE /api/posts/:id/images/:imageId` verifies the image belongs to the owned post, removes the file and media record via `MediaUploadService.removeForEntity`, removes the reference from `images`, and returns the updated post. Invalid formats, missing files, or exceeding five images return `400`; files over 5 MB return `413`; guests receive `401`, disallowed roles receive `403`, and invalid IDs, missing images, or posts not owned by the caller return `404`.
 
 ## 10. Shared Data Contracts & Cross-Module Interfaces
 
