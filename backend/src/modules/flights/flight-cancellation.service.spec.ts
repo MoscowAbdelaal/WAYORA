@@ -35,7 +35,9 @@ import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightInventoryService } from './flight-inventory.service';
 import { FlightStatus, bookableFlightFilter } from './flight-status';
 import { FlightsService } from './flights.service';
+import { FlightSeatsService } from './flight-seats.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
+import { FlightSeatAssignment, FlightSeatAssignmentSchema } from './schemas/flight-seat-assignment.schema';
 
 jest.setTimeout(180_000);
 
@@ -46,6 +48,7 @@ describe('Flight cancellation (FLT-06)', () => {
   let users: Model<User>;
   let airlines: Model<Airline>;
   let bookings: Model<FlightBooking>;
+  let seatAssignments: Model<FlightSeatAssignment>;
   let refunds: Model<Refund>;
   let notificationModel: Model<Notification>;
   let flightsService: FlightsService;
@@ -67,13 +70,14 @@ describe('Flight cancellation (FLT-06)', () => {
     bookings = model<FlightBooking>(FlightBooking.name, FlightBookingSchema);
     refunds = model<Refund>(Refund.name, RefundSchema);
     notificationModel = model<Notification>(Notification.name, NotificationSchema);
+    seatAssignments = model<FlightSeatAssignment>(FlightSeatAssignment.name, FlightSeatAssignmentSchema);
     const airports = model<Airport>(Airport.name, AirportSchema);
     const cities = model<City>(City.name, CitySchema);
     const countries = model<Country>(Country.name, CountrySchema);
     const attractions = model<Attraction>(Attraction.name, AttractionSchema);
     await seedReferenceData({ airports, cities, countries, attractions }, await loadReferenceDatasets());
     // Collections must exist before they are written inside a transaction.
-    await Promise.all([flights, users, airlines, bookings, refunds, notificationModel].map((entry) => entry.createCollection()));
+    await Promise.all([flights, users, airlines, bookings, refunds, notificationModel, seatAssignments].map((entry) => entry.createCollection()));
     await Promise.all([flights.createIndexes(), refunds.createIndexes()]);
 
     airportService = new AirportReferenceService(airports, cities, countries);
@@ -86,7 +90,7 @@ describe('Flight cancellation (FLT-06)', () => {
   });
 
   beforeEach(async () => {
-    await Promise.all(([flights, users, airlines, bookings, refunds, notificationModel] as Model<any>[]).map((entry) => entry.deleteMany({})));
+    await Promise.all(([flights, users, airlines, bookings, refunds, notificationModel, seatAssignments] as Model<any>[]).map((entry) => entry.deleteMany({})));
     egyptAir = await airline('MS');
     moderator = await account(UserRole.AirlineModerator, egyptAir);
   });
@@ -97,7 +101,10 @@ describe('Flight cancellation (FLT-06)', () => {
   });
 
   const service = (handler: FlightCancellationHandler | null = bookingHandler) =>
-    new FlightCancellationService(flightsService, airportService, notifications, handler ?? undefined, flights, connection);
+    new FlightCancellationService(
+      flightsService, airportService, notifications, handler ?? undefined, flights, connection, undefined,
+      new FlightSeatsService(flights, seatAssignments),
+    );
 
   async function airline(code: string, status = ProviderStatus.Active) {
     return (await airlines.create({ name: `${code} Air`, code, status, logo: { assetId: 'a', url: 'http://x/y.png' } }))._id;
@@ -186,6 +193,23 @@ describe('Flight cancellation (FLT-06)', () => {
       }),
       expect.objectContaining({ bookingId: confirmed[1]._id, amount: { value: 45050, currency: 'EGP' }, percentage: 100 }),
     ]);
+  });
+
+  it("releases the flight's seat selections in the same transaction (FLT-28), and keeps them on rollback", async () => {
+    const { target, confirmed } = await populatedFlight();
+    const other = await flight({ flightNumber: 'MS986', departureLocalDate: '2030-12-02', departureTime: new Date('2030-12-02T12:30:00Z'), arrivalTime: new Date('2030-12-02T18:45:00Z') });
+    const seat = (flightDoc: typeof target, seatId: string) => ({
+      flightId: flightDoc._id, cabinId: flightDoc.cabins[0]._id, seatId, bookingId: confirmed[0]._id, passengerId: new Types.ObjectId(), assignedAt: new Date(),
+    });
+    await seatAssignments.insertMany([seat(target, '1A'), seat(target, '1B'), seat(other, '1A')]);
+
+    const failing: FlightCancellationHandler = { handleFlightCancelled: () => Promise.reject(new Error('booking step failed')) };
+    await expect(service(failing).cancel(moderator, target.id)).rejects.toThrow('booking step failed');
+    expect(await seatAssignments.countDocuments({ flightId: target._id })).toBe(2);
+
+    await service().cancel(moderator, target.id);
+    expect(await seatAssignments.countDocuments({ flightId: target._id })).toBe(0);
+    expect(await seatAssignments.countDocuments({ flightId: other._id })).toBe(1);
   });
 
   it('keeps every booking and refund record (nothing is deleted)', async () => {
