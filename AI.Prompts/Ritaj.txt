@@ -270,3 +270,15 @@ approved , same process with 112 https://github.com/MoscowAbdelaal/WAYORA/issues
 How the output was used:
 Synced develop after PR #171 merged, created feature/BLG-13-attach-itineraries, and implemented BLG-13 (#112) blog post itinerary attachment (PATCH /api/posts/:id/itinerary and optional itineraryId on create/update) reusing the existing BlogPost and Itinerary models with post and itinerary ownership checks, public visibility enforcement on retrieval, safe handling of missing or invalid itinerary references, Swagger/API contract documentation, and automated unit tests.
 ================================================
+
+================================================
+Date: 2026-11-14
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: GEN-15
+Prompt:
+lastly , https://github.com/MoscowAbdelaal/WAYORA/issues/116 task 116 and then we will have a nice rest because the rest of my tasks are blocked , so sync branch , and lets keep up the same procedure with 116
+
+How the output was used:
+Synced develop after PR #173 merged, created feature/GEN-15-intuitive-ui, reviewed the integrated frontend pages and cross-module workflows for GEN-15 (#116), added step-by-step principal workflow guidance on the Home page, consistent return navigation on FlightDetailsView and FlightDetailsError, cross-module StatusBadge states (Published, Draft, Public, Private, Deactivated), safe default button types and aria-busy attributes on UI primitives, updated docs/usability-review.md, and added frontend unit tests.
+================================================
