@@ -24,6 +24,7 @@ import type { FlightSeatHoldReleaser } from './flight-booking-integration';
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
 import type { FlightClock } from './flight-clock';
 import { assertFlightAllows, bookableFlightFilter } from './flight-status';
+import { FlightSeatsService } from './flight-seats.service';
 import { FlightsService, validationFailed } from './flights.service';
 import { Flight } from './schemas/flight.schema';
 
@@ -41,6 +42,7 @@ export class FlightCabinsService {
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @Inject(FLIGHT_SEAT_HOLD_RELEASER) private readonly holdReleaser?: FlightSeatHoldReleaser,
     @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
+    @Optional() private readonly seats?: FlightSeatsService,
   ) {}
 
   /**
@@ -75,6 +77,11 @@ export class FlightCabinsService {
     if (input.totalSeats !== undefined && this.holdReleaser) {
       // Expired holds must not count toward the limit; the booking module releases them first.
       await this.holdReleaser.releaseExpiredHolds(flightId);
+    }
+    if (input.totalSeats !== undefined && this.seats) {
+      // FLT-28: the seat layout is generated from totalSeats, so a lower count must not remove a selected seat.
+      const cabin = flight.cabins.find((entry) => entry._id.equals(cabinObjectId))!;
+      await this.seats.assertResizeKeepsHeldSeats(flight._id, cabin, input.totalSeats, now);
     }
 
     const set: Record<string, number | string> = {};

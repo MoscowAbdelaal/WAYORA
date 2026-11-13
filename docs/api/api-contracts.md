@@ -81,6 +81,7 @@ All platform transaction amounts use `PLATFORM_CURRENCY`, validated against the 
 | `POST` | `/api/flights` | FLT-03 | Airline Mod | Creates flight in airport local time, stored in UTC |
 | `GET` | `/api/flights/search` | FLT-11, FLT-12, FLT-15 | Public | Searches scheduled flights: one-way (FLT-11), round-trip (FLT-12), price filter and sorting (FLT-15) |
 | `GET` | `/api/flights/:id` | FLT-17 | Public | Implemented: flight details, cabin availability, free baggage, and cancellation policy |
+| `GET` | `/api/flights/:id/seats` | FLT-28 (Bonus) | Public | Implemented: seat map per cabin with only an `available` flag (additional endpoint supporting seat selection) |
 | `PATCH` | `/api/flights/:id` | FLT-05 | Airline Mod | Edits flight times, cabin prices, seat counts |
 | `POST` | `/api/flights/:id/cancel` | FLT-06 | Airline Mod | Cancels flight, marks bookings cancelled with 100% refund |
 | `POST` | `/api/flights/:id/cabins` | FLT-04 | Airline Mod | Adds cabin category (Economy, Premium, Business, First) |
@@ -243,6 +244,12 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - No bookings or passenger data are returned. `503` if the database, reference data or platform currency is unavailable or inconsistent.
 - The frontend page is `/flights/[id]` (dynamic SSR).
 
+**`GET /api/flights/:id/seats` (FLT-28, optional bonus)** is public, with the same visibility and the same `404 Flight not found` as flight details.
+- **Response `200`:** `{ flightId, cabins: [{ cabinId, type, seatLetters, rows, seats: [{ seatId, row, letter, available }] }] }`. Seat IDs are row + letter (`12A`), numbered from row 1 **within each cabin** (so a seat is `cabinId` + `seatId`). The layout is generated from the cabin's `totalSeats`: First/Business rows `A C D F`, Premium Economy/Economy rows `A`–`F`, last row possibly partial.
+- `available: false` while a passenger of a Confirmed booking, or of a Pending Payment booking with an unexpired hold, holds the seat. Seats of expired or cancelled bookings are available again. It never reveals who holds a seat, and it is not a reservation: selection rechecks it atomically.
+- Lowering a cabin's `totalSeats` (FLT-05) is rejected with `409` (field `totalSeats`) if it would remove a seat a passenger holds. Cancelling a flight (FLT-06) releases its seats.
+- `PATCH /api/flight-bookings/:id/seat` follows once FLT-19 passenger records (with IDs) are merged. Contract and rules: `docs/architecture/flight-seat-selection.md`.
+
 **Price filter and sorting (FLT-15).** Optional on one-way and round-trip searches; without them, results and order are unchanged.
 - **`minPrice` / `maxPrice`:** inclusive fares **per passenger**, as whole numbers ≥ 0 in **minor units of the platform currency** (PAY-04). For example, 450.50 is sent as `45050`. There is no currency parameter and no conversion. Either, both or neither may be sent. `minPrice` may equal `maxPrice`; a greater `minPrice` returns `400` (`minPrice cannot exceed maxPrice`).
 - **Cabins:** only cabins that can seat every passenger are considered. Each one is kept only if its fare is inside the range. A flight is returned if at least one cabin remains, and **only those cabins are listed**.
@@ -281,7 +288,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `POST` | `/api/flight-bookings/:id/cancel` | FLT-26 | Owner | Cancels confirmed booking; computes refund tier |
 | `GET` | `/api/flight-bookings/:id/e-ticket` | FLT-23 | Owner | Generates / downloads e-ticket PDF |
 | `PATCH` | `/api/flight-bookings/:id/change-flight` | FLT-27 (Bonus) | Owner | Changes flight date/time with fare difference |
-| `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Selects seat |
+| `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Selects seat (planned after FLT-19 passengers; contract in `docs/architecture/flight-seat-selection.md`) |
 
 ---
 

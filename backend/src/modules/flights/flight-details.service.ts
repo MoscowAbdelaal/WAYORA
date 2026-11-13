@@ -7,12 +7,11 @@ import { utcOffsetAt, utcToLocalTime } from './airport-time';
 import { CabinType } from './cabin-type';
 import { AirportDto } from './dto/airport-response.dto';
 import { FlightDetailsEndpointDto, FlightDetailsResponseDto } from './dto/flight-details-response.dto';
-import { PublicFlightRow, publicFlightStages } from './flight-availability.pipeline';
+import { PublicFlightRow, publicFlightByIdStages } from './flight-availability.pipeline';
 import { assertStoredCabinCurrency } from './flight-cabins.service';
 import { FlightCancellationPolicyService } from './flight-cancellation-policy.service';
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
 import type { FlightClock } from './flight-clock';
-import { bookableFlightFilter } from './flight-status';
 import { Flight } from './schemas/flight.schema';
 
 const CABIN_ORDER = Object.values(CabinType);
@@ -37,10 +36,7 @@ export class FlightDetailsService {
     const flights = this.requireFlights();
     if (!Types.ObjectId.isValid(flightId)) throw flightNotFound();
     const [row] = await flights
-      .aggregate<PublicFlightRow>([
-        { $match: { _id: new Types.ObjectId(flightId), ...bookableFlightFilter(now) } },
-        ...publicFlightStages(now),
-      ])
+      .aggregate<PublicFlightRow>(publicFlightByIdStages(new Types.ObjectId(flightId), now))
       .exec();
     if (!row) throw flightNotFound();
 

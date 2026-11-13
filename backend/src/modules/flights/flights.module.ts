@@ -17,6 +17,8 @@ import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightDetailsController } from './flight-details.controller';
 import { FlightDetailsService } from './flight-details.service';
 import { FlightEditingService } from './flight-editing.service';
+import { FlightSeatsController } from './flight-seats.controller';
+import { FlightSeatsService } from './flight-seats.service';
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
 import { FlightDepartureJob } from './flight-departure.job';
 import { FlightInventoryService } from './flight-inventory.service';
@@ -25,6 +27,7 @@ import { FlightSearchService } from './flight-search.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
+import { FlightSeatAssignment, FlightSeatAssignmentSchema } from './schemas/flight-seat-assignment.schema';
 
 @Module({})
 export class FlightsModule {
@@ -45,6 +48,7 @@ export class FlightsModule {
                 { name: City.name, schema: CitySchema },
                 { name: Country.name, schema: CountrySchema },
                 { name: Flight.name, schema: FlightSchema },
+                { name: FlightSeatAssignment.name, schema: FlightSeatAssignmentSchema },
                 { name: Airline.name, schema: AirlineSchema },
                 { name: User.name, schema: UserSchema },
               ]),
@@ -53,7 +57,7 @@ export class FlightsModule {
         ...(options.imports ?? []),
       ],
       // FlightSearchController precedes FlightsController so `search` is matched before any `:id` route.
-      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController],
+      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController, FlightSeatsController],
       providers: [
         AirportReferenceService,
         FlightsService,
@@ -65,6 +69,7 @@ export class FlightsModule {
         FlightBaggageService,
         FlightSearchService,
         FlightDetailsService,
+        FlightSeatsService,
         FlightDepartureJob,
         { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
         ...(options.providers ?? []),
@@ -78,6 +83,7 @@ export class FlightsModule {
         FlightBaggageService,
         FlightSearchService,
         FlightDetailsService,
+        FlightSeatsService,
         FLIGHT_CLOCK,
       ],
     };

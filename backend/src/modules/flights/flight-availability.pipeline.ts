@@ -1,6 +1,7 @@
 import { PipelineStage, Types } from 'mongoose';
 import { ProviderStatus } from '../../common/provider-status';
 import type { CabinType } from './cabin-type';
+import { bookableFlightFilter } from './flight-status';
 import { AirlineSchema } from '../airlines/schemas/airline.schema';
 import { FlightBookingStatus } from '../flight-bookings/flight-booking-status';
 import { FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
@@ -24,6 +25,8 @@ export interface PublicFlightRow {
     currency: string;
     freeBaggageAllowance: number;
     maxBaggageWeightKg: number;
+    /** Configured seat count; internal (used for FLT-28 seat layouts), never exposed by search or details. */
+    totalSeats: number;
     availableSeats: number;
   }[];
 }
@@ -93,6 +96,7 @@ export function publicFlightStages(now: Date): PipelineStage[] {
               currency: '$$cabin.currency',
               freeBaggageAllowance: '$$cabin.freeBaggageAllowance',
               maxBaggageWeightKg: '$$cabin.maxBaggageWeightKg',
+              totalSeats: '$$cabin.totalSeats',
               availableSeats: {
                 $max: [
                   0,
@@ -109,5 +113,42 @@ export function publicFlightStages(now: Date): PipelineStage[] {
         },
       },
     },
+  ];
+}
+
+/** A publicly visible flight by ID (FLT-17 details, FLT-28 seat map): bookable now and of an active airline. */
+export function publicFlightByIdStages(flightId: Types.ObjectId, now: Date): PipelineStage[] {
+  return [{ $match: { _id: flightId, ...bookableFlightFilter(now) } }, ...publicFlightStages(now)];
+}
+
+/**
+ * Stages to run on flight_seat_assignments that keep only assignments still holding their seat (FLT-28):
+ * the booking is Confirmed, or Pending Payment with a hold that has not expired (a missing expiry counts as
+ * unexpired). Assignments of Expired, Cancelled or Completed bookings, or of expired holds that FLT-22 has not
+ * processed yet, release their seat without anyone having to delete them.
+ */
+export function activeSeatAssignmentStages(now: Date): PipelineStage[] {
+  return [
+    {
+      $lookup: {
+        from: FLIGHT_BOOKINGS_COLLECTION,
+        localField: 'bookingId',
+        foreignField: '_id',
+        pipeline: [
+          {
+            $match: {
+              $or: [
+                { status: FlightBookingStatus.Confirmed },
+                { status: FlightBookingStatus.PendingPayment, $or: [{ holdExpiresAt: null }, { holdExpiresAt: { $gt: now } }] },
+              ],
+            },
+          },
+          { $project: { _id: 1 } },
+        ],
+        as: 'activeBooking',
+      },
+    },
+    { $match: { 'activeBooking.0': { $exists: true } } },
+    { $project: { activeBooking: 0 } },
   ];
 }
