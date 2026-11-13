@@ -17,3 +17,7 @@
 ## BLG-07 — Comment editing and deletion
 
 `PATCH /api/comments/:id` requires an authenticated registered user who authored the comment and updates `content` (trimmed, 1–500 characters), returning `200` with the updated comment while preserving `createdAt` ordering and `commentCount`. `DELETE /api/comments/:id` requires the authenticated comment author, removes the comment, atomically decrements the parent post's `commentCount`, and returns `204 No Content`. Invalid content returns `400`; guests receive `401`, disallowed roles receive `403`, and invalid IDs, missing comments, or comments owned by another user return `404`.
+
+## BLG-09 — Blog post search and ranking
+
+`GET /api/posts?search=<keyword>` (or `q` / `keyword`) and `GET /api/posts/search` allow guests and registered users to search Published, non-deleted posts by keyword (1–100 characters) across post `title`, `tags`, and author `name`. Each result includes `title`, `authorId` / `authorName`, `createdAt`, `excerpt`, `likeCount`, `commentCount`, and `interactionScore` (`likeCount + commentCount`). Results are ranked by `interactionScore` descending, breaking ties with newer `createdAt` timestamps first. Drafts and deleted posts are excluded, and no-match searches return `{ items: [], total: 0, page, limit, totalPages: 0 }`.

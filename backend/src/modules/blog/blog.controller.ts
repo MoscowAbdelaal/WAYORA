@@ -118,14 +118,14 @@ export class BlogController {
 
   @Get()
   @ApiOperation({
-    summary: 'List published blog posts (BLG-02)',
+    summary: 'List or search published blog posts (BLG-02, BLG-09)',
     description:
-      'Public paginated results. Draft and soft-deleted posts are excluded; an optional tag filters exact case-insensitive matches.',
+      'Public paginated results. Draft and soft-deleted posts are excluded; an optional tag filters exact case-insensitive matches, and an optional keyword (search/q) matches title, tags, and author name ranked by interaction score (likes + comments) descending with newer posts first on ties.',
   })
   @ApiOkResponse({ type: PublishedBlogPostPageResponseDto })
   @ApiBadRequestResponse({
     description:
-      'page must be positive; limit must be between 1 and 100; tag must contain 1 to 30 characters.',
+      'page must be positive; limit must be between 1 and 100; tag must contain 1 to 30 characters; search/q must contain 1 to 100 characters.',
   })
   @ApiServiceUnavailableResponse({
     description: 'The database is not configured.',
@@ -145,8 +145,71 @@ export class BlogController {
     example: 'cairo',
     maxLength: 30,
   })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    example: 'cairo',
+    maxLength: 100,
+    description: 'Keyword matched case-insensitively against title, tags, and author name.',
+  })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    type: String,
+    example: 'cairo',
+    maxLength: 100,
+    description: 'Alias for search keyword.',
+  })
   findPublished(@Query() query: ListPublishedPostsQueryDto) {
     return this.blog.findPublished(query);
+  }
+
+  @Get('search')
+  @ApiOperation({
+    summary: 'Search and rank published blog posts (BLG-09)',
+    description:
+      'Searches published, non-deleted posts by keyword across title, tags, and author name, ranked by interaction score (likes + comments) descending with newer posts first on ties.',
+  })
+  @ApiOkResponse({ type: PublishedBlogPostPageResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'page must be positive; limit must be between 1 and 100; tag must contain 1 to 30 characters; search/q must contain 1 to 100 characters.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The database is not configured.',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 20,
+    description: 'Maximum 100.',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    example: 'cairo',
+    maxLength: 100,
+  })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    type: String,
+    example: 'cairo',
+    maxLength: 100,
+  })
+  @ApiQuery({
+    name: 'tag',
+    required: false,
+    type: String,
+    example: 'cairo',
+    maxLength: 30,
+  })
+  searchPublished(@Query() query: ListPublishedPostsQueryDto) {
+    return this.blog.searchPublished(query);
   }
 
   @Get('mine')

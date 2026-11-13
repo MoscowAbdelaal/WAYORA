@@ -10,6 +10,7 @@ import { MediaModule } from '../media/media.module';
 import { BlogPost, BlogPostSchema } from './schemas/blog-post.schema';
 import { BlogComment, BlogCommentSchema } from './schemas/blog-comment.schema';
 import { BlogLike, BlogLikeSchema } from './schemas/blog-like.schema';
+import { User, UserSchema } from '../auth/schemas/user.schema';
 
 @Module({})
 export class BlogModule {
@@ -24,6 +25,7 @@ export class BlogModule {
                 { name: BlogPost.name, schema: BlogPostSchema },
                 { name: BlogComment.name, schema: BlogCommentSchema },
                 { name: BlogLike.name, schema: BlogLikeSchema },
+                { name: User.name, schema: UserSchema },
               ]),
             ]
           : []),
