@@ -5,6 +5,7 @@ import { BlogService } from './blog.service';
 import { MediaModule } from '../media/media.module';
 import { BlogPost, BlogPostSchema } from './schemas/blog-post.schema';
 import { BlogComment, BlogCommentSchema } from './schemas/blog-comment.schema';
+import { BlogLike, BlogLikeSchema } from './schemas/blog-like.schema';
 
 @Module({})
 export class BlogModule {
@@ -18,6 +19,7 @@ export class BlogModule {
               MongooseModule.forFeature([
                 { name: BlogPost.name, schema: BlogPostSchema },
                 { name: BlogComment.name, schema: BlogCommentSchema },
+                { name: BlogLike.name, schema: BlogLikeSchema },
               ]),
             ]
           : []),

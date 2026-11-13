@@ -9,3 +9,7 @@
 `POST /api/posts/:id/comments` requires an authenticated registered user and a JSON body containing `content` (trimmed, 1–500 characters). The response is `201` with the comment's ID, post ID, author ID, content, and creation time. Invalid/blank/oversized content returns `400`; unauthenticated users receive `401`, disallowed roles receive `403`, and invalid, draft, deleted, or missing posts return `404`. Successful creation increments the post's `commentCount`.
 
 `GET /api/posts/:id/comments` is public and returns comments for a Published, non-deleted post in chronological order (creation time, then ID). Draft, deleted, invalid, or missing posts return `404`. This same list is included in the published post detail response.
+
+## BLG-06 — Blog post likes
+
+`POST /api/posts/:id/like` requires an authenticated registered user and likes a Published, non-deleted post. `DELETE /api/posts/:id/like` removes that user's like. Both return `{ "liked": boolean, "likeCount": number }`. Repeated requests are idempotent, and a unique `(postId, userId)` index prevents duplicate likes under concurrent requests. The count is atomically incremented or decremented only when the user's like state changes. Public post lists/details and author summaries expose the current `likeCount`. Invalid IDs and unpublished, deleted, or missing posts return `404`; guests receive `401`.

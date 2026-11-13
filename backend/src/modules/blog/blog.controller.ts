@@ -48,6 +48,7 @@ import {
 import { BlogService } from './blog.service';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
+import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
 
 @ApiTags('Blog posts')
 @Controller('posts')
@@ -200,6 +201,33 @@ export class BlogController {
   @ApiNotFoundResponse({ description: 'Published post not found.' })
   findComments(@Param('id') id: string) {
     return this.blog.findComments(id);
+  }
+
+  @Post(':id/like')
+  @Authorize(UserRole.RegisteredUser)
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Like a published blog post (BLG-06)' })
+  @ApiOkResponse({ type: BlogPostLikeResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may like posts.' })
+  @ApiNotFoundResponse({ description: 'Published post not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database is not configured.' })
+  likePost(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.blog.likePost(id, request.authUser);
+  }
+
+  @Delete(':id/like')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Remove the authenticated user’s like (BLG-06)' })
+  @ApiOkResponse({ type: BlogPostLikeResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may unlike posts.' })
+  @ApiNotFoundResponse({ description: 'Published post not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database is not configured.' })
+  unlikePost(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.blog.unlikePost(id, request.authUser);
   }
 
   @Get(':id')

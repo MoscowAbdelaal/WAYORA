@@ -22,6 +22,7 @@ import { BlogPost, BlogPostStatus } from './schemas/blog-post.schema';
 import { BlogService } from './blog.service';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
+import { BlogLike, BlogLikeSchema } from './schemas/blog-like.schema';
 
 describe('BlogService (BLG-01)', () => {
   const author: AuthenticatedUser = {
@@ -33,6 +34,7 @@ describe('BlogService (BLG-01)', () => {
   };
   let posts: Record<string, jest.Mock>;
   let comments: Record<string, jest.Mock>;
+  let likes: Record<string, jest.Mock>;
   let media: { upload: jest.Mock; removeForEntity: jest.Mock };
   let service: BlogService;
 
@@ -50,6 +52,7 @@ describe('BlogService (BLG-01)', () => {
       sort: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
     });
     comments.deleteOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
+    likes = { updateOne: jest.fn(), deleteOne: jest.fn() };
     media = {
       upload: jest.fn(),
       removeForEntity: jest.fn().mockResolvedValue({ message: 'removed' }),
@@ -58,6 +61,7 @@ describe('BlogService (BLG-01)', () => {
       media as unknown as MediaUploadService,
       posts as unknown as Model<BlogPost>,
       comments as unknown as Model,
+      likes as unknown as Model<BlogLike>,
     );
   });
 
@@ -306,6 +310,130 @@ describe('BlogService (BLG-01)', () => {
     expect(sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
     posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
     await expect(service.findComments(id.toString())).rejects.toThrow(NotFoundException);
+  });
+
+  it('creates one like for an authenticated user and increments the count', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(storedPost({ _id: id, status: BlogPostStatus.Published })),
+    });
+    likes.updateOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ upsertedCount: 1 }),
+    });
+    posts.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ _id: id, likeCount: 1 }),
+    });
+
+    await expect(service.likePost(id.toString(), author)).resolves.toEqual({
+      liked: true,
+      likeCount: 1,
+    });
+    expect(likes.updateOne).toHaveBeenCalledWith(
+      { postId: id.toString(), userId: author.id },
+      { $setOnInsert: { postId: id.toString(), userId: author.id } },
+      { upsert: true },
+    );
+    expect(posts.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: id, status: BlogPostStatus.Published, deletedAt: null },
+      { $inc: { likeCount: 1 } },
+      { returnDocument: 'after' },
+    );
+  });
+
+  it('does not increment the count for a repeated like request', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(storedPost({ _id: id, status: BlogPostStatus.Published, likeCount: 3 })),
+    });
+    likes.updateOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ upsertedCount: 0 }),
+    });
+
+    await expect(service.likePost(id.toString(), author)).resolves.toEqual({
+      liked: true,
+      likeCount: 3,
+    });
+    expect(posts.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('treats a concurrent unique-index conflict as an already-created like', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({ _id: id, status: BlogPostStatus.Published, likeCount: 5 }),
+      ),
+    });
+    likes.updateOne.mockReturnValue({
+      exec: jest.fn().mockRejectedValue(Object.assign(new Error('duplicate'), { code: 11000 })),
+    });
+
+    await expect(service.likePost(id.toString(), author)).resolves.toEqual({
+      liked: true,
+      likeCount: 5,
+    });
+    expect(posts.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('removes an existing like and decrements the count once', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(storedPost({ _id: id, status: BlogPostStatus.Published, likeCount: 2 })),
+    });
+    likes.deleteOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ deletedCount: 1 }),
+    });
+    posts.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ _id: id, likeCount: 1 }),
+    });
+
+    await expect(service.unlikePost(id.toString(), author)).resolves.toEqual({
+      liked: false,
+      likeCount: 1,
+    });
+    expect(likes.deleteOne).toHaveBeenCalledWith({
+      postId: id.toString(), userId: author.id,
+    });
+    expect(posts.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: id },
+      { $inc: { likeCount: -1 } },
+      { returnDocument: 'after' },
+    );
+  });
+
+  it('keeps the count unchanged when a user removes a like twice', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(storedPost({ _id: id, status: BlogPostStatus.Published, likeCount: 2 })),
+    });
+    likes.deleteOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ deletedCount: 0 }),
+    });
+
+    await expect(service.unlikePost(id.toString(), author)).resolves.toEqual({
+      liked: false,
+      likeCount: 2,
+    });
+    expect(posts.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(['likePost', 'unlikePost'] as const)(
+    'rejects %s for invalid and unpublished post IDs',
+    async (operation) => {
+      posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+      await expect(service[operation]('not-an-id', author)).rejects.toThrow(NotFoundException);
+      await expect(
+        service[operation](new Types.ObjectId().toString(), author),
+      ).rejects.toThrow(NotFoundException);
+      expect(likes.updateOne).not.toHaveBeenCalled();
+      expect(likes.deleteOne).not.toHaveBeenCalled();
+    },
+  );
+
+  it('enforces one persisted like per post and user', () => {
+    expect(BlogLikeSchema.indexes()).toContainEqual([
+      { postId: 1, userId: 1 },
+      { unique: true },
+    ]);
   });
 
   it('lists only the authenticated author posts, including drafts, as paginated summaries', async () => {
@@ -591,7 +719,14 @@ describe('BlogService (BLG-01)', () => {
   });
 
   it('protects listing, editing, deletion, and comment creation with registered-user authentication', () => {
-    for (const handler of ['listMine', 'update', 'delete', 'createComment'] as const) {
+    for (const handler of [
+      'listMine',
+      'update',
+      'delete',
+      'createComment',
+      'likePost',
+      'unlikePost',
+    ] as const) {
       const guards = Reflect.getMetadata(
         GUARDS_METADATA,
         BlogController.prototype[handler],
