@@ -1797,3 +1797,171 @@ Used to:
 - Add a FLT-15 service spec (inclusive bounds, cabins in range, seat-limited cabins, price/duration sorting incl. a New York DST case, tie-breakers, criteria and eligibility, pagination, round trips, validation) and HTTP e2e cases; mutation-check the inclusive bound, tie-breaker and price basis.
 ================================================
 
+Date: 2026-11-13
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-17 (issue #25)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Frontend: Next.js (App Router), React, and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight details according to FLT-17 of the official WAYORA requirements workbook. Guests and registered users can inspect a flight's information before booking:
+
+* airline and flight number
+* airports
+* local times and duration
+* cabin options with prices, remaining seats, and baggage allowances
+* the airline's cancellation policy
+
+This issue covers the backend endpoint and, if the frontend exists, the details page.
+
+The project description maps this endpoint to FLT-17:
+
+* GET /api/flights/:id (FLT-17)
+
+Out of scope for this issue:
+
+* seat holds, passenger details, booking, and payment
+* moderator or admin views of non-public flights
+* changes to search, editing, or policy configuration
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture, both backend and frontend.
+2. Review the official FLT-17 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): the flight search service, its result shape, and the shared bookable-flight filter (time-aware, if the flight status rules issue has been merged)
+   * any existing flight detail service or GET /api/flights/:id endpoint
+   * FLT-04: cabin configuration, prices, seat counts, and the free baggage allowance
+   * FLT-22: the authoritative booked and active held seat calculation
+   * FLT-09: the cancellation policy and the service method that returns it for a flight
+   * FLT-08: the extra baggage rules, if they exist
+   * FLT-02 and GEN-12: the seeded airport, city, and country reference data, including each airport's IANA time_zone
+   * ACC-15 and FLT-01: how an airline is marked active or deactivated
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Check whether the Next.js frontend exists yet, and whether a flight search results page exists to link from. If the frontend does not exist, implement only the backend part and report this. Do not create the frontend project from scratch.
+5. Clarify which cabins are shown. Report whether cabins with no remaining seats should be hidden or shown as sold out. If it is unclear, present the options and wait for my decision.
+6. Clarify whether the extra baggage rules (FLT-08) should also be shown alongside the free allowance. If the specification only requires the free allowance, show only that and identify it.
+7. Identify the existing authentication mechanism for public endpoints, validation patterns, error-handling and API response conventions, frontend data-fetching patterns, shared UI components, and coding conventions.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+==================================================
+Backend: GET /api/flights/:id
+==================================================
+
+Access requirements:
+
+* Make the endpoint public. Guests and registered users can access it without restriction, using the project's existing mechanism for public endpoints.
+* Return details only for flights that would be visible in public search: flights that match the shared bookable-flight filter and belong to an active airline.
+* For Cancelled flights, departed flights, overdue Scheduled flights, flights of deactivated airlines, and IDs that do not exist, return 404 with the same response. Do not reveal that a hidden flight exists.
+* Validate the ID format, and return 400 or 404 for malformed IDs following the project's conventions.
+
+Response requirements:
+
+* Return:
+  * the flight ID and flight number
+  * the airline name, code, and logo
+  * the departure and arrival airports, with their iata_code, name, city name, and country name, resolved from the canonical seeded airport, city, and country records
+  * the departure and arrival times, both in UTC and in the local time of each airport, converted using each airport's seeded IANA time_zone, and including the time-zone identifier or offset
+  * the total flight duration, calculated as the arrival time minus the departure time in UTC
+  * each cabin category to be shown (following step 5), with its price, remaining seats, free baggage allowance (bag count), and maximum weight per bag (kg)
+  * the airline's cancellation policy tiers, obtained through the FLT-09 service method
+* Calculate remaining seats per cabin as total seats minus booked seats minus active held seats, using the authoritative FLT-22 calculation.
+* Show prices in the single platform currency defined by PAY-04.
+* Do not hardcode or duplicate prices, remaining seats, policies, or airport, city, and country names. Always read them from the backend data.
+* Do not expose private passenger or booking information. Return only aggregate seat counts.
+
+Implementation requirements:
+
+* Reuse the existing flight search and flight detail services, and the FLT-11 result shape where it fits. Do not duplicate the availability or time-zone logic.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Document the endpoint and its response with Swagger, including the local-time fields, the duration definition, the remaining-seats formula, the visibility rules, and the 404 behavior.
+
+==================================================
+Frontend: flight details page (only if the frontend exists)
+==================================================
+
+* Add a flight details page, for example at /flights/[id], following the project's existing route structure.
+* Let users open it from each flight in the search results.
+* Use dynamic server-side rendering, since prices and remaining seats change. Use Client Components only where interactivity is needed. Explain the rendering choice in the PR, since it must be justified during evaluation.
+* Display:
+  * the airline name, logo, and flight number
+  * the departure and arrival airports, with city and country names
+  * the departure and arrival times in each airport's local time zone, clearly labeled
+  * the total duration
+  * each cabin with its price, remaining seats, and free baggage allowance
+  * the cancellation policy tiers, in a readable form (for example, "30 or more days before departure: 100% refund")
+* Use the formatted values from the API. Do not recalculate prices, seats, time zones, or policies on the frontend.
+* Handle the loading state, the error state (for example, a network or server error), and the not-found state for 404 responses, with meaningful messages.
+* Make the page responsive.
+* Do not add booking actions beyond a link or button to the next step, if that step already exists.
+
+==================================================
+Testing and completion
+==================================================
+
+* Add backend tests covering:
+  * a valid public flight returning all the required fields
+  * airport, city, and country names coming from the reference data
+  * local times being correct for airports in different time zones, including one with daylight saving time
+  * the duration being calculated correctly across time zones
+  * remaining seats subtracting booked seats and active holds, with expired holds ignored
+  * cabin visibility following the step 5 decision
+  * the cancellation policy being returned
+  * Cancelled, departed, overdue, and deactivated-airline flights returning 404
+  * a non-existent ID returning 404, and a malformed ID returning the documented error
+  * guests being able to access the endpoint without authentication
+  * no passenger or booking data appearing in the response
+* If the frontend part is implemented, add tests for the page's main states (data, loading, error, and not found), following the project's frontend testing setup, if one exists.
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified, grouped into backend and frontend.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-17-flight-details.
+* Use Conventional Commit messages that reference FLT-17, for example: feat(flights): add flight details endpoint (FLT-17). Keep backend and frontend changes in separate commits.
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-17 and the related GitHub issue in the PR description, and include the rendering-strategy justification if the page was added.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-17), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Users can open a flight's details from search results.
+* Airline and flight information is displayed correctly.
+* Departure and arrival times use the appropriate local time zones.
+* Duration is calculated correctly.
+* Each available cabin category displays its price.
+* Remaining seats are displayed accurately.
+* Baggage allowances are displayed correctly.
+* The cancellation policy is visible.
+* Unavailable or invalid flight IDs are handled appropriately.
+* The page does not expose flights that should be excluded from public search.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: sold-out cabins are shown with soldOut: true (not hidden); frontend scope "Page + add Vitest/RTL" (add the /flights/[id] page and introduce a frontend test runner with tests for the data, loading, error and not-found states).
+
+How the output was used:
+Used to:
+- Confirm FLT-11/12/15/30, FLT-04, the FLT-22 seat counters, FLT-09 getPolicyForFlight, FLT-08 rules, the seeded reference data and airline status are in place; report that GET /api/flights/:id did not exist, that issue #25 only asks for the free baggage allowance, and that the frontend is a scaffold with no search results page and no test setup.
+- Backend: add the public GET /api/flights/:id (FlightDetailsController/FlightDetailsService) that matches _id with bookableFlightFilter(now) and runs the same airline/availability stages as search, extracted into flight-availability.pipeline.ts; return airports with city and country names (new AirportReferenceService.describeAirports), UTC and local times with IANA zone and UTC offset, durationMinutes, every cabin with availableSeats and soldOut, free baggage, and the FLT-09 policy; one identical 404 for hidden, unknown and malformed IDs; Swagger and docs.
+- Backend tests (in-memory MongoDB with seeded reference data, fixed clock): required fields, reference-data names, New York/London DST offsets, duration across time zones, booked/active/expired holds, sold-out cabins, policies, every 404 case, legacy airlines, no booking data, currency mismatch; HTTP e2e for guest/registered access, identical 404s, /search routing and Swagger.
+- Frontend: add /flights/[id] as an async Server Component rendered per request (connection() and a no-store fetch), with loading, error (retry) and not-found states, a responsive presentational view, formatting helpers that only format API values, and flightDetailsPath() for future search-result links.
+- Introduce Vitest + React Testing Library (pinned versions at least two weeks old) with tests for the page states, the API wrapper and the formatters, a launcher that works from a lower-case Windows drive path, and a frontend test step in CI; smoke-test the built frontend against the real backend.
+================================================
+

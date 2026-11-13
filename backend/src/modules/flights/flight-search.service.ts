@@ -1,14 +1,11 @@
 import { BadRequestException, Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, PipelineStage, Types } from 'mongoose';
+import { Model, PipelineStage } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
-import { ProviderStatus } from '../../common/provider-status';
 import { Airport } from '../../common/reference/airport.schema';
-import { AirlineSchema } from '../airlines/schemas/airline.schema';
-import { FlightBookingStatus } from '../flight-bookings/flight-booking-status';
-import { FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
 import { AirportReferenceService } from './airport-reference.service';
 import { localDateToUtcRange, localToday, utcToLocalTime } from './airport-time';
+import { PublicFlightRow, publicFlightStages } from './flight-availability.pipeline';
 import { CabinType } from './cabin-type';
 import {
   FlightSearchResponseDto,
@@ -27,28 +24,9 @@ import { ROUND_TRIP_COMPATIBILITY_DESCRIPTION, ROUND_TRIP_COMPATIBILITY_RULE, Tr
 import { Flight } from './schemas/flight.schema';
 import { normalizeAirportCode } from './validators/is-airport-code.decorator';
 
-const AIRLINES_COLLECTION: string = AirlineSchema.get('collection')!;
-const FLIGHT_BOOKINGS_COLLECTION: string = FlightBookingSchema.get('collection')!;
 const CABIN_ORDER = Object.values(CabinType);
 
-interface SearchRow {
-  _id: Types.ObjectId;
-  flightNumber: string;
-  departureAirport: string;
-  arrivalAirport: string;
-  departureTime: Date;
-  arrivalTime: Date;
-  airline: { _id: Types.ObjectId; name: string; code: string; logo?: { url?: string } };
-  cabins: {
-    _id: Types.ObjectId;
-    type: CabinType;
-    price: number;
-    currency: string;
-    freeBaggageAllowance: number;
-    maxBaggageWeightKg: number;
-    availableSeats: number;
-  }[];
-}
+type SearchRow = PublicFlightRow;
 
 type LocalDay = { start: Date; end: Date };
 
@@ -292,12 +270,8 @@ export class FlightSearchService {
 /**
  * One aggregation for all candidate flights: route + bookableFlightFilter(now) (FLT-30: Scheduled and not yet
  * departed, even if the departure job has not written Departed yet) + local-day UTC range (served by
- * the departureAirport/arrivalAirport/status/departureTime index), active airline, and per-cabin availability.
- *
- * Availability uses the authoritative FLT-22 cabin counters (totalSeats - bookedSeats - heldSeats, as in
- * reserveSeats()). Holds whose 10-minute window has passed but which FLT-22 has not yet released are still in
- * heldSeats, so their seats (Pending Payment bookings with holdExpiresAt <= now) are discounted; once FLT-22
- * releases expired holds this correction is zero.
+ * the departureAirport/arrivalAirport/status/departureTime index), then the shared publicFlightStages (active
+ * airline and per-cabin availability, also used by FLT-17 flight details).
  */
 function searchPipeline(input: {
   departureAirport: string;
@@ -314,17 +288,6 @@ function searchPipeline(input: {
   /** Round trip (FLT-12): also return the departure/arrival bounds of all matches. */
   withBounds?: boolean;
 } & Refinements): PipelineStage[] {
-  const expiredSeatsInCabin = {
-    $sum: {
-      $map: {
-        input: { $filter: { input: '$expiredHolds', as: 'hold', cond: { $eq: ['$$hold._id', '$$cabin._id'] } } },
-        as: 'hold',
-        in: '$$hold.seats',
-      },
-    },
-  };
-  const activeHeldSeats = { $max: [0, { $subtract: [{ $ifNull: ['$$cabin.heldSeats', 0] }, expiredSeatsInCabin] }] };
-
   return [
     {
       $match: {
@@ -340,59 +303,12 @@ function searchPipeline(input: {
         ],
       },
     },
+    ...publicFlightStages(input.now),
     {
-      $lookup: {
-        from: AIRLINES_COLLECTION,
-        localField: 'airlineId',
-        foreignField: '_id',
-        // Airlines without a status are legacy records and count as Active (ACC-15).
-        pipeline: [{ $match: { status: { $ne: ProviderStatus.Deactivated } } }, { $project: { name: 1, code: 1, 'logo.url': 1 } }],
-        as: 'airline',
-      },
-    },
-    { $unwind: '$airline' },
-    {
-      $lookup: {
-        from: FLIGHT_BOOKINGS_COLLECTION,
-        localField: '_id',
-        foreignField: 'flightId',
-        pipeline: [
-          { $match: { status: FlightBookingStatus.PendingPayment, holdExpiresAt: { $lte: input.now } } },
-          { $group: { _id: '$cabinId', seats: { $sum: '$seats' } } },
-        ],
-        as: 'expiredHolds',
-      },
-    },
-    {
-      $project: {
-        flightNumber: 1,
-        departureAirport: 1,
-        arrivalAirport: 1,
-        departureTime: 1,
-        arrivalTime: 1,
-        airline: 1,
+      $addFields: {
         cabins: {
           $filter: {
-            input: {
-              $map: {
-                input: '$cabins',
-                as: 'cabin',
-                in: {
-                  _id: '$$cabin._id',
-                  type: '$$cabin.type',
-                  price: '$$cabin.price',
-                  currency: '$$cabin.currency',
-                  freeBaggageAllowance: '$$cabin.freeBaggageAllowance',
-                  maxBaggageWeightKg: '$$cabin.maxBaggageWeightKg',
-                  availableSeats: {
-                    $subtract: [
-                      '$$cabin.totalSeats',
-                      { $add: [{ $ifNull: ['$$cabin.bookedSeats', 0] }, activeHeldSeats] },
-                    ],
-                  },
-                },
-              },
-            },
+            input: '$cabins',
             as: 'cabin',
             // A cabin is listed only if it can seat every passenger and (FLT-15) its per-passenger fare is
             // inside the inclusive [minPrice, maxPrice] range.

@@ -46,6 +46,10 @@
 - Every segment search passes the same `refinements` through `runSegment`, so round trips filter and sort each segment independently. The pairing bounds are computed on the filtered sets.
 - The one-way response (`OneWaySearchResponseDto`) echoes `criteria` and `filters`; the round-trip response echoes `filters` next to `criteria`. Segment pages keep the plain GEN-05 shape.
 
+### FLT-17 (flight details): implemented
+- `FlightDetailsService.getPublicFlight()` (`GET /api/flights/:id`, `FlightDetailsController`, registered **after** `FlightSearchController` so `/search` is never read as an ID) matches `_id` together with `bookableFlightFilter(now)`, then runs the same `publicFlightStages(now)` as search (`flight-availability.pipeline.ts`): active airline, expired-hold correction and per-cabin `availableSeats`. Search adds its seat and price cabin filter on top; details lists every cabin with `soldOut`.
+- Airport names come from `AirportReferenceService.describeAirports()`, which shares the name resolution with `GET /api/airports`.
+
 ### ITN-26 (itinerary flight search)
 - `FlightSearchService` is exported from `FlightsModule`. Call `search(query)` instead of querying flights directly.
 

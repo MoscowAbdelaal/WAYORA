@@ -32,7 +32,28 @@ export class AirportReferenceService {
       this.requireModel(this.airports).find({}, AIRPORT_FIELDS).sort({ iata_code: 1 }).lean<Airport[]>().exec(),
     );
     if (airports.length === 0) throw unseeded();
+    return { airports: await this.withNames(airports) };
+  }
 
+  /**
+   * Resolves stored airport codes (e.g. a flight's departure and arrival) to their seeded records with city and
+   * country names, keyed by iata_code. A code missing from the reference data means the stored data is
+   * inconsistent, so it fails with 503 rather than a client error (FLT-17).
+   */
+  async describeAirports(codes: string[]): Promise<Map<string, AirportDto>> {
+    const unique = [...new Set(codes)];
+    const airports = await this.readReference(() =>
+      this.requireModel(this.airports).find({ iata_code: { $in: unique } }, AIRPORT_FIELDS).lean<Airport[]>().exec(),
+    );
+    const missing = unique.filter((code) => !airports.some((airport) => airport.iata_code === code));
+    if (missing.length > 0) {
+      throw new ServiceUnavailableException(`Airport reference data has no record for ${missing.join(', ')}`);
+    }
+    return new Map((await this.withNames(airports)).map((airport) => [airport.iata_code, airport]));
+  }
+
+  /** Adds city and country names from the seeded Cities.csv and Countries.csv records. */
+  private async withNames(airports: Airport[]): Promise<AirportDto[]> {
     const [cities, countries] = await this.readReference(() =>
       Promise.all([
         this.requireModel(this.cities)
@@ -48,26 +69,24 @@ export class AirportReferenceService {
     const cityNames = new Map(cities.map((city) => [city.city_id, city.name]));
     const countryNames = new Map(countries.map((country) => [country.code, country.name]));
 
-    return {
-      airports: airports.map((airport): AirportDto => {
-        const cityName = cityNames.get(airport.city_id);
-        const countryName = countryNames.get(airport.country_code);
-        if (cityName === undefined || countryName === undefined) {
-          throw new ServiceUnavailableException(
-            `Airport reference data is inconsistent: ${airport.iata_code} references an unseeded city or country`,
-          );
-        }
-        return {
-          iata_code: airport.iata_code,
-          name: airport.name,
-          city_id: airport.city_id,
-          country_code: airport.country_code,
-          time_zone: airport.time_zone,
-          city: { city_id: airport.city_id, name: cityName },
-          country: { code: airport.country_code, name: countryName },
-        };
-      }),
-    };
+    return airports.map((airport): AirportDto => {
+      const cityName = cityNames.get(airport.city_id);
+      const countryName = countryNames.get(airport.country_code);
+      if (cityName === undefined || countryName === undefined) {
+        throw new ServiceUnavailableException(
+          `Airport reference data is inconsistent: ${airport.iata_code} references an unseeded city or country`,
+        );
+      }
+      return {
+        iata_code: airport.iata_code,
+        name: airport.name,
+        city_id: airport.city_id,
+        country_code: airport.country_code,
+        time_zone: airport.time_zone,
+        city: { city_id: airport.city_id, name: cityName },
+        country: { code: airport.country_code, name: countryName },
+      };
+    });
   }
 
   /**
