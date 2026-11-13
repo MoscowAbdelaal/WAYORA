@@ -16,6 +16,7 @@ import { REQUIRED_ROLES_METADATA } from '../authorization/roles.decorator';
 import { MediaEntityType } from '../media/media.constants';
 import { MediaUploadService } from '../media/media-upload.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
+import { ListPublishedPostsQueryDto } from './dto/list-published-posts-query.dto';
 import { BlogController } from './blog.controller';
 import { BlogPost, BlogPostStatus } from './schemas/blog-post.schema';
 import { BlogService } from './blog.service';
@@ -37,6 +38,7 @@ describe('BlogService (BLG-01)', () => {
     posts = {
       create: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
       countDocuments: jest.fn(),
       findOneAndUpdate: jest.fn(),
       updateOne: jest.fn(),
@@ -134,7 +136,7 @@ describe('BlogService (BLG-01)', () => {
     );
   });
 
-  it('queries only Published posts for the public list', async () => {
+  it('returns a paginated published-only list with exact case-insensitive tag filtering', async () => {
     const published = storedPost({
       title: 'Public',
       body: 'Story',
@@ -142,13 +144,95 @@ describe('BlogService (BLG-01)', () => {
       authorId: author.id,
     });
     const exec = jest.fn().mockResolvedValue([published]);
-    const sort = jest.fn().mockReturnValue({ exec });
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
     posts.find.mockReturnValue({ sort });
-    await expect(service.findPublished()).resolves.toHaveLength(1);
+    posts.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(1),
+    });
+
+    await expect(
+      service.findPublished({ page: 2, limit: 10, tag: 'Cairo' }),
+    ).resolves.toMatchObject({
+      items: [expect.objectContaining({ title: 'Public' })],
+      total: 1,
+      page: 2,
+      limit: 10,
+      totalPages: 1,
+    });
     expect(posts.find).toHaveBeenCalledWith({
       status: BlogPostStatus.Published,
       deletedAt: null,
+      tags: /^Cairo$/i,
     });
+    expect(skip).toHaveBeenCalledWith(10);
+  });
+
+  it('returns an empty paginated result when no published posts match', async () => {
+    const exec = jest.fn().mockResolvedValue([]);
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
+    posts.find.mockReturnValue({ sort });
+    posts.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(0),
+    });
+
+    await expect(
+      service.findPublished({ page: 1, limit: 20 }),
+    ).resolves.toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 0,
+    });
+  });
+
+  it('returns published post details, including author identity and an empty comments list', async () => {
+    const id = new Types.ObjectId();
+    const published = storedPost({
+      _id: id,
+      title: 'Public',
+      body: 'Story',
+      tags: ['cairo'],
+      status: BlogPostStatus.Published,
+      authorId: author.id,
+      likeCount: 4,
+      commentCount: 0,
+    });
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(published),
+    });
+
+    await expect(
+      service.findPublishedById(id.toString()),
+    ).resolves.toMatchObject({
+      title: 'Public',
+      authorId: author.id,
+      createdAt: published.createdAt,
+      body: 'Story',
+      tags: ['cairo'],
+      images: [],
+      likeCount: 4,
+      comments: [],
+    });
+    expect(posts.findOne).toHaveBeenCalledWith({
+      _id: id,
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+    });
+  });
+
+  it('does not expose a draft or invalid post ID through the detail endpoint', async () => {
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    await expect(
+      service.findPublishedById(new Types.ObjectId().toString()),
+    ).rejects.toThrow(NotFoundException);
+    await expect(service.findPublishedById('not-an-id')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('lists only the authenticated author posts, including drafts, as paginated summaries', async () => {
@@ -394,6 +478,43 @@ describe('BlogService (BLG-01)', () => {
     const dto = plainToInstance(UpdateBlogPostDto, input);
     const errors = await validate(dto);
     expect(errors.map((error) => error.property)).toContain(property);
+  });
+
+  it('validates public pagination and optional tag filters', async () => {
+    const valid = plainToInstance(ListPublishedPostsQueryDto, {
+      page: '2',
+      limit: '50',
+      tag: ' Cairo ',
+    });
+    expect(valid.page).toBe(2);
+    expect(valid.limit).toBe(50);
+    expect(valid.tag).toBe('Cairo');
+    await expect(validate(valid)).resolves.toHaveLength(0);
+
+    const invalid = plainToInstance(ListPublishedPostsQueryDto, {
+      page: '0',
+      limit: '101',
+      tag: ' ',
+    });
+    const errors = await validate(invalid);
+    expect(errors.map((error) => error.property)).toEqual(
+      expect.arrayContaining(['page', 'limit', 'tag']),
+    );
+  });
+
+  it('keeps public browsing and published detail routes unauthenticated', () => {
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        BlogController.prototype.findPublished,
+      ),
+    ).toBeUndefined();
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        BlogController.prototype.findPublishedById,
+      ),
+    ).toBeUndefined();
   });
 
   it('protects listing, editing, and deletion with registered-user authentication', () => {

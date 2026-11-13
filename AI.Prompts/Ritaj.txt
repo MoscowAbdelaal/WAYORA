@@ -153,3 +153,27 @@ hello , moving forward we have 3 tasks to do , [BLG-08] Implement Blog Post Tag 
 How the output was used:
 Used the three issue descriptions and existing WAYORA architecture to implement post tag normalization and published tag lookup, an authenticated paginated author post list, and author-scoped editing and soft deletion. Added tests and Swagger/API contract documentation, then followed the repository feature branch workflow.
 ================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-02
+Prompt:
+Workflow for the day
+ Ritaj:
+1.⁠ ⁠https://github.com/MoscowAbdelaal/WAYORA/issues/67
+2.⁠ ⁠https://github.com/MoscowAbdelaal/WAYORA/issues/702.
+
+Notes & Updates:
+
+1.⁠ ⁠Create a new branch for each feature/issue available in your backlog
+2.⁠ ⁠Create a specified pull request matching the pr template for each branch you merge with develop branch
+3.⁠ ⁠Make sure to implement changes into your prompts.txt file
+4.⁠ ⁠DO NOT implement your next feature until I approve and merge the available merge requests and given you the green light to go ahead ( many conflicts may occur from now on )
+
+Goodluck,
+
+How the output was used:
+Used issue #67 to implement the public published-post browsing and detail APIs, tests, and API documentation on a dedicated BLG-02 branch. The linked issue #702 was not found and remains unimplemented pending approval and clarification.
+================================================
