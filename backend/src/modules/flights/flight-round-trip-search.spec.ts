@@ -23,6 +23,11 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
 
 jest.setTimeout(120_000);
 
+// FLT-19 (#159) makes booking passengers required; ignored by the current minimal booking schema.
+const WITH_PASSENGER: Record<string, unknown> = {
+  passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
+};
+
 /** Fixed clock: 2030-12-01 12:00 in Cairo (UTC+2), 10:00 in London, 05:00 in New York, 19:00 in Tokyo. */
 const NOW = new Date('2030-12-01T10:00:00.000Z');
 
@@ -140,7 +145,7 @@ describe('Round-trip flight search (FLT-12)', () => {
       const userId = new Types.ObjectId();
       await bookings.create({
         userId, flightId: outbound._id, cabinId: outbound.cabins[0]._id, seats: 1, status: FlightBookingStatus.Confirmed,
-        totalAmount: { value: 50000, currency: 'EGP' },
+        totalAmount: { value: 50000, currency: 'EGP' }, ...WITH_PASSENGER,
       });
 
       const result = await roundTrip();
