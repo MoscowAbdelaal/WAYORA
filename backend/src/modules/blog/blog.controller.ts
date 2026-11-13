@@ -46,6 +46,8 @@ import {
   PublishedBlogPostPageResponseDto,
 } from './dto/blog-post-list-response.dto';
 import { BlogService } from './blog.service';
+import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
+import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 
 @ApiTags('Blog posts')
 @Controller('posts')
@@ -172,6 +174,32 @@ export class BlogController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.blog.listMine(request.authUser, query);
+  }
+
+  @Post(':id/comments')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Add a comment to a published post (BLG-05)' })
+  @ApiBody({ type: CreateBlogCommentDto })
+  @ApiCreatedResponse({ type: BlogCommentResponseDto })
+  @ApiBadRequestResponse({ description: 'Content must contain 1 to 500 characters.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may comment.' })
+  @ApiNotFoundResponse({ description: 'Published post not found.' })
+  createComment(
+    @Param('id') id: string,
+    @Body() input: CreateBlogCommentDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.createComment(id, request.authUser, input);
+  }
+
+  @Get(':id/comments')
+  @ApiOperation({ summary: 'List comments on a published post (BLG-05)' })
+  @ApiOkResponse({ type: BlogCommentResponseDto, isArray: true })
+  @ApiNotFoundResponse({ description: 'Published post not found.' })
+  findComments(@Param('id') id: string) {
+    return this.blog.findComments(id);
   }
 
   @Get(':id')
