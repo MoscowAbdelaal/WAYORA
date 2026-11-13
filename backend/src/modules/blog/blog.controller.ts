@@ -356,6 +356,86 @@ export class BlogController {
   ): Promise<void> {
     await this.blog.delete(id, request.authUser);
   }
+
+  @Post(':id/images')
+  @Authorize(UserRole.RegisteredUser)
+  @UseInterceptors(new MediaFilesInterceptor())
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'Attach images to an owned blog post (BLG-10, GEN-08)',
+    description:
+      'Uploads JPG/PNG images (up to 5 MB each) through the shared GEN-08 media service and attaches them to the post, enforcing a maximum of 5 total images per post.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['files'],
+      properties: {
+        files: {
+          type: 'array',
+          maxItems: 5,
+          items: { type: 'string', format: 'binary' },
+          description: 'JPG/PNG images, at most 5 MB each and 5 total per post.',
+        },
+      },
+    },
+  })
+  @ApiCreatedResponse({ type: BlogPostResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Files missing, unsupported format, or post would exceed 5 images.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may attach post images.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Post not found or not owned by the authenticated user.',
+  })
+  @ApiPayloadTooLargeResponse({
+    description: 'An image exceeds the shared 5 MB limit.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The database or shared media service is unavailable.',
+  })
+  attachImages(
+    @Param('id') id: string,
+    @UploadedFiles() files: UploadedMediaFile[] | undefined,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.attachImages(id, request.authUser, files);
+  }
+
+  @Delete(':id/images/:imageId')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'Remove an image from an owned blog post (BLG-10)',
+  })
+  @ApiOkResponse({ type: BlogPostResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may remove post images.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Post or image not found, or post not owned by the authenticated user.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The database or shared media service is unavailable.',
+  })
+  removeImage(
+    @Param('id') id: string,
+    @Param('imageId') imageId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.removeImage(id, imageId, request.authUser);
+  }
 }
 
 @ApiTags('Blog tags')

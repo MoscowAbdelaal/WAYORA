@@ -246,3 +246,15 @@ ok approved, same thing now for #73 https://github.com/MoscowAbdelaal/WAYORA/iss
 How the output was used:
 Synced develop after PR #167 merged, created feature/BLG-09-post-search-ranking, and implemented BLG-09 (#73) public blog post search and ranking across title, tags, and author name with summary excerpts, interaction score ranking (likeCount + commentCount descending, newer posts first on ties), draft exclusion, empty-result handling, Swagger/API contract documentation, and automated unit tests.
 ================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-10
+Prompt:
+approved, now again , task 88 https://github.com/MoscowAbdelaal/WAYORA/issues/88 , same process , sync branch first and start working with the same procedure we've been following you are doing great work !
+
+How the output was used:
+Synced develop after PR #170 merged, created feature/BLG-10-post-image-management, and implemented BLG-10 (#88) blog post image attachment (POST /api/posts/:id/images) and removal (DELETE /api/posts/:id/images/:imageId) reusing the shared GEN-08 MediaUploadService with author ownership checks, 5-image per-post cap enforcement, rollback cleanup on failure, Swagger/API contract documentation, and unit tests.
+================================================

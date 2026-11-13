@@ -21,3 +21,7 @@
 ## BLG-09 — Blog post search and ranking
 
 `GET /api/posts?search=<keyword>` (or `q` / `keyword`) and `GET /api/posts/search` allow guests and registered users to search Published, non-deleted posts by keyword (1–100 characters) across post `title`, `tags`, and author `name`. Each result includes `title`, `authorId` / `authorName`, `createdAt`, `excerpt`, `likeCount`, `commentCount`, and `interactionScore` (`likeCount + commentCount`). Results are ranked by `interactionScore` descending, breaking ties with newer `createdAt` timestamps first. Drafts and deleted posts are excluded, and no-match searches return `{ items: [], total: 0, page, limit, totalPages: 0 }`.
+
+## BLG-10 — Blog post image management
+
+`POST /api/posts/:id/images` requires the authenticated post author and accepts `multipart/form-data` (`files`) with JPG/PNG images up to 5 MB each via the shared GEN-08 `MediaUploadService`, allowing at most 5 total images per post and persisting `{ assetId, url }` on the post. `DELETE /api/posts/:id/images/:imageId` requires the authenticated post author, verifies the image belongs to that post, removes the stored asset through `MediaUploadService.removeForEntity`, and removes the reference from the post's `images` array.
