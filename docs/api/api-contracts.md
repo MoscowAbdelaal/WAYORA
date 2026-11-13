@@ -353,6 +353,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `DELETE`| `/api/itineraries/:id` | ITN-01 | Owner | Deletes itinerary after confirmation |
 | `POST` | `/api/itineraries/:id/days` | ITN-05 | Owner | Adds sequential day with city and notes (max 60 days) |
 | `PATCH` | `/api/itineraries/:id/days/:dayId` | ITN-05 | Owner | Edits day city or notes |
+| `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Deletes day; renumbers remaining days and recalculates dates |
+| `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Body `{dayId, position}` uses a stable day ID and one-based integer position. Atomically reorders and returns derived numbers/dates/consecutive city groups. Budget recalculation is pending ITN-14. |
 | `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Requires JSON body `{"confirm":true}`; atomically deletes the selected day and refreshes count/cities; remaining numbers/dates derive from array order/startDate. Budget recalculation remains pending ITN-14. |
 | `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Reorders days; recalculates dates, city groups, and budgets |
 | `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner | Adds activity (name, description, optional time/cost) |

@@ -30,6 +30,7 @@ import { ItinerariesService } from './itineraries.service';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { ItineraryListResponseDto, ItineraryReadResponseDto } from './dto/itinerary-read-response.dto';
 import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
+import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
 import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 
 @ApiTags('Itineraries')
@@ -61,6 +62,20 @@ export class ItinerariesController {
   @ApiUnauthorizedResponse({ description: 'Authentication required.' })
   addDay(@Param('id') id: string, @Body() input: CreateItineraryDayDto, @Req() request: AuthenticatedRequest) {
     return this.itineraries.addDay(id, request.authUser, input);
+  }
+
+  // Register the literal reorder route before the dynamic :dayId edit route.
+  @Patch(':id/days/reorder')
+  @Authorize()
+  @ApiOperation({ summary: 'Move an owned itinerary day to a one-based position (ITN-08)',
+    description: 'Atomic reorder preserving stable IDs/content. Refreshes numbers, UTC dates and consecutive city groups. Budget recalculation remains pending ITN-14.' })
+  @ApiOkResponse({ type: ItineraryReadResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid position or request fields.' })
+  @ApiNotFoundResponse({ description: 'Itinerary/day missing or itinerary not owned.' })
+  @ApiConflictResponse({ description: 'Day sequence changed concurrently; reload and retry.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required.' })
+  reorderDay(@Param('id') id: string, @Body() input: ReorderItineraryDayDto, @Req() request: AuthenticatedRequest) {
+    return this.itineraries.reorderDay(id, request.authUser, input);
   }
 
   @Patch(':id/days/:dayId')

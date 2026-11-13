@@ -388,3 +388,56 @@ Used to:
 - Mark ITN-07 partially implemented rather than complete. Preserve the previously executed test results and unrelated lint/build limitations; no production code changed and no commit or push was performed.
 
 ================================================
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-08, ITN-05, ITN-14, ACC-11
+Prompt:
+
+## Overview
+Allow itinerary owners to change the order of itinerary days while preserving correct numbering, dates, and city groupings.
+
+## Functional Requirements
+- Allow the owner to move an itinerary day to a new position.
+- Renumber all affected days sequentially.
+- Recalculate day dates.
+- Recalculate city groupings and related budget totals where affected.
+- Reject invalid positions and days that do not belong to the specified itinerary.
+- Restrict reordering to the itinerary owner.
+
+## Acceptance Criteria
+- A day can be moved to a valid position.
+- The resulting day order matches the requested order.
+- Day numbers remain sequential.
+- Dates are recalculated consistently.
+- Related city groupings and budget calculations remain consistent.
+- Unauthorized requests are rejected.
+
+## Dependencies
+- Requirement ID: ITN-08
+- GitHub issue dependency: #59
+
+## Implementation Notes
+- Perform reordering as one consistent operation to avoid partially updated day sequences.
+- Reuse shared itinerary recalculation logic.
+- Do not implement frontend drag-and-drop in this issue.
+
+## Definition of Done
+- Day-reordering API is implemented.
+- Automated tests cover moving the first, middle, and last day.
+- API documentation is updated.
+
+How the output was used:
+
+Used to:
+- Inspect the existing clean ITN-08 branch and ITN-05 schema, shared day-write pipeline, authentication, ownership and date derivation.
+- Add PATCH /api/itineraries/:id/days/reorder with strict canonical day ID and one-based integer position validation, registering it before the dynamic day-edit route.
+- Atomically compare the current day sequence and reconstruct it from stable IDs using current stored contents, preserving concurrent notes edits and rejecting stale sequence writes with 409.
+- Reuse day-count/city-summary refresh and date/ordinal derivation; add derived consecutive city groups with canonical display data without persisting duplicate group records.
+- Add standalone Node built-in HTTP/MongoDB integration tests because installed Jest 25/ts-jest 25 mismatch the manifest's Jest 30/ts-jest 29. Do not install or modify dependencies; document that this suite is run separately from existing Jest CI discovery.
+- Document budget recalculation and future group subtotals as pending ITN-14 rather than inventing totals or a competing budget model.
+- Verify 25 standalone Node tests passed against the real compiled API and isolated MongoDB, backend build passed, and lint exited successfully with existing unrelated flight-test warnings.
+- Update API contracts, integration guidance, acceptance mapping and manual Swagger scenarios. Leave changes uncommitted/unpushed for review.
+
+================================================
