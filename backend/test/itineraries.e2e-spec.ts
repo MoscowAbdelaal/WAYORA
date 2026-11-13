@@ -130,6 +130,29 @@ describe('Itinerary authorization (HTTP)', () => {
     await request(app.getHttpServer()).patch(`/api/itineraries/${itineraryId}/days/${new Types.ObjectId()}`).send({ notes: 'no' }).expect(401);
   });
 
+  it('requires authentication for deleting a day', async () => {
+    await request(app.getHttpServer()).delete(`/api/itineraries/${itineraryId}/days/${new Types.ObjectId()}`).send({ confirm: true }).expect(401);
+  });
+
+  it.each([{}, { confirm: false }, { confirm: 'true' }, { confirm: 1 }, { confirm: null }, { confirm: true, ownerId: 'spoofed' }])('rejects invalid day deletion confirmation %j', async (body) => {
+    await request(app.getHttpServer()).delete(`/api/itineraries/${itineraryId}/days/${new Types.ObjectId()}`)
+      .set('Cookie', 'access_token=1:owner').send(body).expect(400);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.values(UserRole))('%s may delete own days but cannot delete another owner\'s days', async (role) => {
+    const dayId = new Types.ObjectId();
+    const row = { ...input, _id: itineraryId, ownerId, days: [{ _id: dayId, cityId: 'cairo', notes: '' }] };
+    model.findOne.mockImplementation((filter: { ownerId: Types.ObjectId }) => ({ lean: () => ({ exec: async () => filter.ownerId.equals(ownerId) ? row : null }) }));
+    model.findOneAndUpdate.mockReturnValue({ lean: () => ({ exec: async () => ({ ...row, days: [], cityIds: [], numberOfDays: 0 }) }) });
+    await request(app.getHttpServer()).delete(`/api/itineraries/${itineraryId}/days/${dayId}`)
+      .set('Cookie', `access_token=${Object.values(UserRole).indexOf(role)}:owner`).send({ confirm: true }).expect(200);
+    model.findOneAndUpdate.mockClear();
+    await request(app.getHttpServer()).delete(`/api/itineraries/${itineraryId}/days/${dayId}`)
+      .set('Cookie', `access_token=${Object.values(UserRole).indexOf(role)}:other`).send({ confirm: true }).expect(404);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
   it.each([{ cityId: 'cairo', dayNumber: 8 }, { cityId: 'cairo', date: '2026-12-20' }, { cityId: 5 }, { cityId: '' }, { cityId: null }, { cityId: 'cairo', notes: 42 }, { cityId: 'cairo', notes: null }])('rejects invalid day creation payload %j', async (body) => {
     await request(app.getHttpServer()).post(`/api/itineraries/${itineraryId}/days`)
       .set('Cookie', 'access_token=1:owner').send(body).expect(400);

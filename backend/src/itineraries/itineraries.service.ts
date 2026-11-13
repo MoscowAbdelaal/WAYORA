@@ -19,6 +19,7 @@ import { City } from '../common/reference/city.schema';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
 import { deriveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
+import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 
 @Injectable()
 export class ItinerariesService {
@@ -137,7 +138,21 @@ export class ItinerariesService {
     } }, { 'days._id': new Types.ObjectId(dayId) });
   }
 
-  private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object) {
+  async deleteDay(id: string, dayId: string, actor: AuthenticatedUser, input: DeleteItineraryDayDto) {
+    const record = await this.ownedRecord(id, actor);
+    if (!Types.ObjectId.isValid(dayId) || !(record.days ?? []).some((day) => day._id.toString() === dayId)) {
+      throw new NotFoundException('Itinerary day not found');
+    }
+    if (input?.confirm !== true) throw new BadRequestException('Explicit confirmation is required to delete a day');
+    // Embedded day content is removed atomically; survivor IDs and order are preserved.
+    // ITN-14 must integrate its future budget model here before budget consistency can be claimed.
+    return this.writeDays(id, actor, { $filter: {
+      input: '$days', as: 'day', cond: { $ne: ['$$day._id', new Types.ObjectId(dayId)] },
+    } }, { 'days._id': new Types.ObjectId(dayId) }, 'Itinerary changed; reload before confirming deletion again');
+  }
+
+  private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object,
+    conflictMessage = 'Itinerary changed or reached the day limit; reload and retry') {
     // Single-document atomic update: concurrent appends cannot bypass the 60-day bound.
     const result = await this.requireItineraryModel().findOneAndUpdate({
       _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id), ...condition,
@@ -145,7 +160,7 @@ export class ItinerariesService {
       { $set: { days } },
       { $set: { numberOfDays: { $size: '$days' }, cityIds: { $setUnion: [{ $map: { input: '$days', as: 'day', in: '$$day.cityId' } }, []] } } },
     ], { returnDocument: 'after', updatePipeline: true }).lean().exec();
-    if (!result) throw new ConflictException('Itinerary changed or reached the day limit; reload and retry');
+    if (!result) throw new ConflictException(conflictMessage);
     return (await this.resolveReferences([result]))[0];
   }
 
