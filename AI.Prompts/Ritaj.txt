@@ -189,3 +189,36 @@ Prompt:
 How the output was used:
 Used issue #70 to add authenticated comment creation for published blog posts, public chronological comment retrieval, comment validation and author association, comment counter maintenance, tests, Swagger schemas, and API contract documentation on a dedicated BLG-05 branch.
 ================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-06
+Prompt:
+“ok TA says now this task (and ofcourse always sync branch first): [https://github.com/MoscowAbdelaal/WAYORA/issues/71]”. The preceding instruction was to wait for Moscow to approve/merge #70 before starting the next task; verify that PR #163 is approved and merged, sync develop, then implement issue #71 [BLG-06] Implement Blog Post Likes and Unlike Actions on its own branch and prepare a separate PR. Continue waiting for review before starting later features.
+
+How the output was used:
+Used issue #71 to implement authenticated, idempotent likes and unlikes for published blog posts, persistence-level per-user uniqueness, atomic counter updates, API response schemas, tests, and endpoint documentation on a dedicated BLG-06 branch.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-06
+Prompt:
+i was working with codex but i have hit my free limit , ill tell you where we stopped and provide you with the same sources so you can continue the work, i will show you where we stopped
+ok i have added the file in a new project , ill give you all the instructions i gave codex :
+Notes & Updates:
+1. Create a new branch for each feature/issue available in your backlog
+2. Create a specified pull request matching the pr template for each branch you merge with develop branch
+3. Make sure to implement changes into your prompts.txt file
+4. DO NOT implement your next feature until I approve and merge the available merge requests and given you the green light to go ahead ( many conflicts may occur from now on )
+" ALL FEATURES SHOULD HAVE SEPARATE BRANCHES AND SEPARATE PULL REQUESTS "
+always sync branch before starting to work on a new feature
+dont start a new feature until i have told you so , and until its been approved
+
+How the output was used:
+Reviewed the in-progress BLG-06 implementation on feature/BLG-06-post-likes, verified backend unit tests, linting, and builds, updated the prompt log, and committed, pushed, and opened the pull request against develop following the repository PR template.
+================================================

@@ -371,10 +371,11 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `PATCH` | `/api/posts/:id` | BLG-04, BLG-08 | Author | Updates one or more of title, body, and full tags array (max 5 tags) |
 | `DELETE`| `/api/posts/:id` | BLG-04 | Author | Soft-deletes an owned post (204); retained for associated-data integrity |
 | `POST` | `/api/posts/:id/comments` | BLG-05 | Registered User | Comments on post (max 500 characters) |
+| `GET` | `/api/posts/:id/comments` | BLG-05 | Public | Chronological comments on a published post |
 | `PATCH` | `/api/comments/:id` | BLG-07 | Commenter | Edits comment |
 | `DELETE`| `/api/comments/:id` | BLG-07 | Commenter / Admin | Deletes comment |
-| `POST` | `/api/posts/:id/like` | BLG-06 | Registered User | Likes post (at most once per user) |
-| `DELETE`| `/api/posts/:id/like` | BLG-06 | Registered User | Removes like |
+| `POST` | `/api/posts/:id/like` | BLG-06 | Registered User | Likes a published post once per user; returns current like state and count |
+| `DELETE`| `/api/posts/:id/like` | BLG-06 | Registered User | Removes the authenticated user's like; returns current like state and count |
 | `POST` | `/api/posts/:id/images` | BLG-10, GEN-08 | Author | Attaches up to 5 images to post |
 | `DELETE`| `/api/posts/:id/images/:imageId` | BLG-10 | Author | Deletes image from post |
 | `GET` | `/api/tags/:tag/posts` | BLG-08, BLG-11 | Public | Paginated published posts matching the exact tag (case-insensitive) |
@@ -391,19 +392,23 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 
 `GET /api/posts?page=1&limit=20&tag=cairo` is public and returns a paginated `items` array with `total`, `page`, `limit`, and `totalPages`. It includes Published, non-deleted posts only. The optional `tag` value must contain 1–30 characters and matches an exact tag case-insensitively. Invalid pagination or tag input returns `400`; an empty result is a valid page with an empty `items` array.
 
-`GET /api/posts/:id` returns a single Published, non-deleted post with its author ID, creation date, body, tags, images, like/comment counters, and a `comments` array. Drafts, deleted posts, invalid IDs, and missing IDs return `404`. The current checkout has no comment model/service yet, so `comments` is empty until BLG-05 is implemented.
+`GET /api/posts/:id` returns a single Published, non-deleted post with its author ID, creation date, body, tags, images, like/comment counters, and a `comments` array ordered oldest first. Drafts, deleted posts, invalid IDs, and missing IDs return `404`.
 
 ### BLG-03 author post listing
 
 `GET /api/posts/mine` requires a registered-user access cookie and never accepts an author ID from the caller. Optional `page` (default `1`) and `limit` (default `20`, maximum `100`) parameters use the shared pagination convention. The response contains `items` with only `id`, `title`, `status`, `createdAt`, `likeCount`, and `commentCount`, plus `total`, `page`, `limit`, and `totalPages`. Draft and Published posts are included; soft-deleted posts are omitted. Empty results return an empty `items` array and `total: 0`.
 
-The summary counters are denormalized fields on the post and default to zero. Comment and like features can increment them when those modules are implemented.
+The summary counters are denormalized fields on the post and default to zero. Comment and like operations update their respective counters.
 
 ### BLG-04 post edits and deletion
 
 `PATCH /api/posts/:id` requires a registered-user access cookie and updates one or more of `title`, `body`, and `tags`. Titles are trimmed and limited to 1–160 characters; bodies are trimmed and non-empty. A supplied tags array replaces the current tags and must contain at most five unique, non-empty strings of at most 30 characters. Tags are trimmed and stored in lowercase. Empty updates, invalid values, missing posts, and posts owned by another account are rejected.
 
-`DELETE /api/posts/:id` is author-only and returns `204 No Content`. Deletion is soft: `deletedAt` is set while the record remains available for future comment/like references. Published-post and author-list queries exclude deleted posts. The existing comment and like modules are not implemented yet, so no dependent rows exist to cascade today.
+`DELETE /api/posts/:id` is author-only and returns `204 No Content`. Deletion is soft: `deletedAt` is set while the record remains available for comment/like references. Published-post and author-list queries exclude deleted posts.
+
+### BLG-06 likes
+
+`POST /api/posts/:id/like` and `DELETE /api/posts/:id/like` require an authenticated registered user. Likes are unique per post and user. Repeated likes and repeated unlikes are idempotent and do not change `likeCount` after the first state transition. Both endpoints return `{ liked, likeCount }`; post list, detail, and author-list responses also expose `likeCount`. Invalid IDs and posts that are unpublished or deleted return `404`; guests receive `401` and disallowed roles receive `403`.
 
 ### BLG-08 tag search
 

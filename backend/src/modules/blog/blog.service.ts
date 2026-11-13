@@ -25,6 +25,8 @@ import { BlogPostSummaryDto } from './dto/blog-post-list-response.dto';
 import { BlogComment, BlogCommentDocument } from './schemas/blog-comment.schema';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
+import { BlogLike } from './schemas/blog-like.schema';
+import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
 
 @Injectable()
 export class BlogService {
@@ -36,6 +38,9 @@ export class BlogService {
     @Optional()
     @InjectModel(BlogComment.name)
     private readonly comments?: Model<BlogComment>,
+    @Optional()
+    @InjectModel(BlogLike.name)
+    private readonly likes?: Model<BlogLike>,
   ) {}
 
   async create(
@@ -204,6 +209,111 @@ export class BlogService {
     };
   }
 
+  async likePost(
+    postId: string,
+    user: AuthenticatedUser,
+  ): Promise<BlogPostLikeResponseDto> {
+    const id = this.parsePublishedPostId(postId);
+    const posts = this.requirePosts();
+    const postFilter = {
+      _id: id,
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+    };
+    const post = await posts.findOne(postFilter).exec();
+    if (!post) throw new NotFoundException('Published post not found');
+
+    const likes = this.requireLikes();
+    const likeKey = { postId: String(id), userId: user.id };
+    let inserted = false;
+    try {
+      const result = await likes
+        .updateOne(likeKey, { $setOnInsert: likeKey }, { upsert: true })
+        .exec();
+      inserted = result.upsertedCount === 1;
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+      // The unique compound index resolves simultaneous first-like requests.
+    }
+
+    if (!inserted) {
+      const current = await posts.findOne(postFilter).exec();
+      if (!current) throw new NotFoundException('Published post not found');
+      return { liked: true, likeCount: current.likeCount ?? 0 };
+    }
+
+    let updated;
+    try {
+      updated = await posts
+        .findOneAndUpdate(postFilter, { $inc: { likeCount: 1 } }, {
+          returnDocument: 'after',
+        })
+        .exec();
+    } catch (error) {
+      await likes.deleteOne(likeKey).exec().catch(() => null);
+      throw error;
+    }
+    if (!updated) {
+      await likes.deleteOne(likeKey).exec();
+      throw new NotFoundException('Published post not found');
+    }
+    return { liked: true, likeCount: updated.likeCount ?? 1 };
+  }
+
+  async unlikePost(
+    postId: string,
+    user: AuthenticatedUser,
+  ): Promise<BlogPostLikeResponseDto> {
+    const id = this.parsePublishedPostId(postId);
+    const posts = this.requirePosts();
+    const postFilter = {
+      _id: id,
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+    };
+    const post = await posts.findOne(postFilter).exec();
+    if (!post) throw new NotFoundException('Published post not found');
+
+    const likes = this.requireLikes();
+    const likeKey = { postId: String(id), userId: user.id };
+    const result = await likes.deleteOne(likeKey).exec();
+    if (result.deletedCount === 1) {
+      try {
+        const updated = await posts
+          .findOneAndUpdate(
+            { _id: id },
+            { $inc: { likeCount: -1 } },
+            { returnDocument: 'after' },
+          )
+          .exec();
+        if (!updated) throw new NotFoundException('Post not found');
+        return { liked: false, likeCount: Math.max(updated.likeCount ?? 0, 0) };
+      } catch (error) {
+        await likes
+          .updateOne(likeKey, { $setOnInsert: likeKey }, { upsert: true })
+          .exec()
+          .catch(() => null);
+        throw error;
+      }
+    }
+    const current = await posts.findOne(postFilter).exec();
+    if (!current) throw new NotFoundException('Published post not found');
+    return { liked: false, likeCount: current.likeCount ?? 0 };
+  }
+
+  private parsePublishedPostId(postId: string): Types.ObjectId {
+    if (!Types.ObjectId.isValid(postId)) {
+      throw new NotFoundException('Published post not found');
+    }
+    return new Types.ObjectId(postId);
+  }
+
+  private requireLikes(): Model<BlogLike> {
+    if (!this.likes)
+      throw new ServiceUnavailableException('The database is not configured');
+    return this.likes;
+  }
+
   async listMine(author: AuthenticatedUser, query: ListMyPostsQueryDto) {
     const posts = this.requirePosts();
     const page = query.page ?? 1;
@@ -344,4 +454,13 @@ interface BlogPostSummaryRecord {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 11000
+  );
 }
