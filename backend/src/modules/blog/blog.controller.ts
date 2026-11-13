@@ -47,6 +47,7 @@ import {
 } from './dto/blog-post-list-response.dto';
 import { BlogService } from './blog.service';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
+import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
 
@@ -323,5 +324,66 @@ export class BlogTagsController {
     @Query() query: ListMyPostsQueryDto,
   ) {
     return this.blog.findPublishedByTag(tag, query);
+  }
+}
+
+@ApiTags('Blog comments')
+@Controller('comments')
+export class BlogCommentsController {
+  constructor(private readonly blog: BlogService) {}
+
+  @Patch(':id')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Edit an owned blog comment (BLG-07)' })
+  @ApiConsumes('application/json')
+  @ApiBody({ type: UpdateBlogCommentDto })
+  @ApiOkResponse({ type: BlogCommentResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Content must contain 1 to 500 characters.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may edit comments.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Comment not found or not owned by the authenticated user.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The database is not configured.',
+  })
+  updateComment(
+    @Param('id') id: string,
+    @Body() input: UpdateBlogCommentDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.updateComment(id, request.authUser, input);
+  }
+
+  @Delete(':id')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete an owned blog comment (BLG-07)' })
+  @ApiNoContentResponse({ description: 'Comment deleted.' })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may delete comments.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Comment not found or not owned by the authenticated user.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The database is not configured.',
+  })
+  async deleteComment(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<void> {
+    await this.blog.deleteComment(id, request.authUser);
   }
 }

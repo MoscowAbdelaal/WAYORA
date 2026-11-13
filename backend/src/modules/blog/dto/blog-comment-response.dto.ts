@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class BlogCommentResponseDto {
   @ApiProperty() id!: string;
@@ -6,4 +6,5 @@ export class BlogCommentResponseDto {
   @ApiProperty() authorId!: string;
   @ApiProperty({ maxLength: 500 }) content!: string;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) updatedAt?: Date;
 }

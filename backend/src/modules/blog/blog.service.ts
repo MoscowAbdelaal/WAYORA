@@ -24,6 +24,7 @@ import { ListMyPostsQueryDto } from './dto/list-my-posts-query.dto';
 import { BlogPostSummaryDto } from './dto/blog-post-list-response.dto';
 import { BlogComment, BlogCommentDocument } from './schemas/blog-comment.schema';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
+import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogLike } from './schemas/blog-like.schema';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
@@ -183,6 +184,69 @@ export class BlogService {
     return this.loadComments(String(post._id));
   }
 
+  async updateComment(
+    commentId: string,
+    author: AuthenticatedUser,
+    input: UpdateBlogCommentDto,
+  ): Promise<BlogCommentResponseDto> {
+    if (!Types.ObjectId.isValid(commentId)) {
+      throw new NotFoundException('Comment not found');
+    }
+    const comment = await this.requireComments()
+      .findOneAndUpdate(
+        { _id: new Types.ObjectId(commentId), authorId: author.id },
+        { $set: { content: input.content } },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+    if (!comment) throw new NotFoundException('Comment not found');
+    return this.toCommentResponse(comment);
+  }
+
+  async deleteComment(
+    commentId: string,
+    author: AuthenticatedUser,
+  ): Promise<void> {
+    if (!Types.ObjectId.isValid(commentId)) {
+      throw new NotFoundException('Comment not found');
+    }
+    const comments = this.requireComments();
+    const posts = this.requirePosts();
+    const comment = await comments
+      .findOneAndDelete({
+        _id: new Types.ObjectId(commentId),
+        authorId: author.id,
+      })
+      .exec();
+    if (!comment) throw new NotFoundException('Comment not found');
+
+    if (Types.ObjectId.isValid(comment.postId)) {
+      try {
+        await posts
+          .updateOne(
+            {
+              _id: new Types.ObjectId(comment.postId),
+              commentCount: { $gt: 0 },
+            },
+            { $inc: { commentCount: -1 } },
+          )
+          .exec();
+      } catch (error) {
+        await comments
+          .create({
+            _id: comment._id,
+            postId: comment.postId,
+            authorId: comment.authorId,
+            content: comment.content,
+            createdAt: comment.createdAt,
+            updatedAt: comment.updatedAt,
+          })
+          .catch(() => null);
+        throw error;
+      }
+    }
+  }
+
   private async loadComments(postId: string): Promise<BlogCommentResponseDto[]> {
     const records = await this.requireComments()
       .find({ postId })
@@ -206,6 +270,7 @@ export class BlogService {
       authorId: comment.authorId,
       content: comment.content,
       createdAt: comment.createdAt as Date,
+      ...(comment.updatedAt ? { updatedAt: comment.updatedAt as Date } : {}),
     };
   }
 

@@ -17,11 +17,12 @@ import { MediaEntityType } from '../media/media.constants';
 import { MediaUploadService } from '../media/media-upload.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { ListPublishedPostsQueryDto } from './dto/list-published-posts-query.dto';
-import { BlogController } from './blog.controller';
+import { BlogCommentsController, BlogController } from './blog.controller';
 import { BlogPost, BlogPostStatus } from './schemas/blog-post.schema';
 import { BlogService } from './blog.service';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
+import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogLike, BlogLikeSchema } from './schemas/blog-like.schema';
 
 describe('BlogService (BLG-01)', () => {
@@ -47,7 +48,13 @@ describe('BlogService (BLG-01)', () => {
       findOneAndUpdate: jest.fn(),
       updateOne: jest.fn(),
     };
-    comments = { create: jest.fn(), find: jest.fn(), deleteOne: jest.fn() };
+    comments = {
+      create: jest.fn(),
+      find: jest.fn(),
+      deleteOne: jest.fn(),
+      findOneAndUpdate: jest.fn(),
+      findOneAndDelete: jest.fn(),
+    };
     comments.find.mockReturnValue({
       sort: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
     });
@@ -310,6 +317,128 @@ describe('BlogService (BLG-01)', () => {
     expect(sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
     posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
     await expect(service.findComments(id.toString())).rejects.toThrow(NotFoundException);
+  });
+
+  it('edits an owned comment without altering creation order or commentCount', async () => {
+    const commentId = new Types.ObjectId();
+    const postId = new Types.ObjectId().toString();
+    const createdAt = new Date('2026-11-13T10:00:00Z');
+    const updatedAt = new Date('2026-11-13T11:00:00Z');
+    comments.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        _id: commentId,
+        postId,
+        authorId: author.id,
+        content: 'Updated comment text',
+        createdAt,
+        updatedAt,
+      }),
+    });
+
+    const result = await service.updateComment(commentId.toString(), author, {
+      content: 'Updated comment text',
+    } as UpdateBlogCommentDto);
+
+    expect(comments.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: commentId, authorId: author.id },
+      { $set: { content: 'Updated comment text' } },
+      { returnDocument: 'after', runValidators: true },
+    );
+    expect(posts.updateOne).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      id: commentId.toString(),
+      postId,
+      authorId: author.id,
+      content: 'Updated comment text',
+      createdAt,
+      updatedAt,
+    });
+  });
+
+  it('rejects comment edits for invalid IDs, missing comments, or another user comment', async () => {
+    comments.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    await expect(
+      service.updateComment('invalid-id', author, { content: 'Updated' }),
+    ).rejects.toThrow(NotFoundException);
+    expect(comments.findOneAndUpdate).not.toHaveBeenCalled();
+
+    await expect(
+      service.updateComment(new Types.ObjectId().toString(), author, {
+        content: 'Updated',
+      }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('deletes an owned comment and atomically decrements the post commentCount', async () => {
+    const commentId = new Types.ObjectId();
+    const postId = new Types.ObjectId();
+    comments.findOneAndDelete.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        _id: commentId,
+        postId: postId.toString(),
+        authorId: author.id,
+        content: 'To delete',
+        createdAt: new Date('2026-11-13T10:00:00Z'),
+        updatedAt: new Date('2026-11-13T10:00:00Z'),
+      }),
+    });
+    posts.updateOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+    });
+
+    await expect(
+      service.deleteComment(commentId.toString(), author),
+    ).resolves.toBeUndefined();
+    expect(comments.findOneAndDelete).toHaveBeenCalledWith({
+      _id: commentId,
+      authorId: author.id,
+    });
+    expect(posts.updateOne).toHaveBeenCalledWith(
+      { _id: postId, commentCount: { $gt: 0 } },
+      { $inc: { commentCount: -1 } },
+    );
+  });
+
+  it('restores a deleted comment if decrementing the post commentCount fails', async () => {
+    const commentId = new Types.ObjectId();
+    const postId = new Types.ObjectId();
+    const deletedComment = {
+      _id: commentId,
+      postId: postId.toString(),
+      authorId: author.id,
+      content: 'Keep consistent',
+      createdAt: new Date('2026-11-13T10:00:00Z'),
+      updatedAt: new Date('2026-11-13T10:05:00Z'),
+    };
+    comments.findOneAndDelete.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(deletedComment),
+    });
+    posts.updateOne.mockReturnValue({
+      exec: jest.fn().mockRejectedValue(new Error('counter update failed')),
+    });
+    comments.create.mockResolvedValue(deletedComment);
+
+    await expect(
+      service.deleteComment(commentId.toString(), author),
+    ).rejects.toThrow('counter update failed');
+    expect(comments.create).toHaveBeenCalledWith(deletedComment);
+  });
+
+  it('rejects comment deletion for invalid IDs, missing comments, or another user comment without changing commentCount', async () => {
+    comments.findOneAndDelete.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    await expect(service.deleteComment('invalid-id', author)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(comments.findOneAndDelete).not.toHaveBeenCalled();
+
+    await expect(
+      service.deleteComment(new Types.ObjectId().toString(), author),
+    ).rejects.toThrow(NotFoundException);
+    expect(posts.updateOne).not.toHaveBeenCalled();
   });
 
   it('creates one like for an authenticated user and increments the count', async () => {
@@ -740,6 +869,20 @@ describe('BlogService (BLG-01)', () => {
       );
       expect(roles).toEqual([UserRole.RegisteredUser]);
     }
+    for (const handler of ['updateComment', 'deleteComment'] as const) {
+      const guards = Reflect.getMetadata(
+        GUARDS_METADATA,
+        BlogCommentsController.prototype[handler],
+      ) as Function[];
+      const roles = Reflect.getMetadata(
+        REQUIRED_ROLES_METADATA,
+        BlogCommentsController.prototype[handler],
+      );
+      expect(guards).toEqual(
+        expect.arrayContaining([AccessTokenGuard, RoleGuard]),
+      );
+      expect(roles).toEqual([UserRole.RegisteredUser]);
+    }
   });
 
   it.each([
@@ -747,14 +890,20 @@ describe('BlogService (BLG-01)', () => {
     ['comment over 500 characters', 'a'.repeat(501)],
     ['missing comment', undefined],
   ])('validates %s', async (_label, content) => {
-    const dto = plainToInstance(CreateBlogCommentDto, { content });
-    const errors = await validate(dto);
-    expect(errors.map((error) => error.property)).toContain('content');
+    const createDto = plainToInstance(CreateBlogCommentDto, { content });
+    const updateDto = plainToInstance(UpdateBlogCommentDto, { content });
+    const createErrors = await validate(createDto);
+    const updateErrors = await validate(updateDto);
+    expect(createErrors.map((error) => error.property)).toContain('content');
+    expect(updateErrors.map((error) => error.property)).toContain('content');
   });
 
   it('accepts comment content with 1 to 500 trimmed characters', async () => {
     const dto = plainToInstance(CreateBlogCommentDto, { content: ` ${'x'.repeat(500)} ` });
+    const editDto = plainToInstance(UpdateBlogCommentDto, { content: ` ${'x'.repeat(500)} ` });
     expect(dto.content).toHaveLength(500);
+    expect(editDto.content).toHaveLength(500);
     await expect(validate(dto)).resolves.toHaveLength(0);
+    await expect(validate(editDto)).resolves.toHaveLength(0);
   });
 });
