@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ItineraryActivityResponseDto } from './itinerary-activity.dto';
 
 class ItineraryCountryDto {
   @ApiProperty() code!: string;
@@ -12,6 +13,8 @@ class ItineraryCityDto {
 }
 
 class ItineraryDayResponseDto {
+  @ApiProperty({ type: [ItineraryActivityResponseDto], description: 'Day activities with stable IDs; optional decimal costs remain available for ITN-14.' })
+  activities!: ItineraryActivityResponseDto[];
   @ApiProperty() _id!: string;
   @ApiProperty() cityId!: string;
   @ApiProperty() notes!: string;

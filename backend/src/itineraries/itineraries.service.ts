@@ -22,6 +22,7 @@ import { deriveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
 import { ItineraryCityGroupingService } from './itinerary-city-grouping.service';
 import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
 import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
+import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
 
 @Injectable()
 export class ItinerariesService {
@@ -132,13 +133,20 @@ export class ItinerariesService {
     }
     if (input.cityId === undefined && input.notes === undefined) throw new BadRequestException('Provide cityId or notes to update');
     if (input.cityId !== undefined) await this.requireCity(input.cityId);
+    const day = record.days.find((item) => item._id.toString() === dayId)!;
+    const cityChanged = input.cityId !== undefined && input.cityId !== day.cityId;
+    if (cityChanged && day.activities?.some((activity) => activity.attractionId != null)) {
+      throw new BadRequestException('Unlink attraction activities before changing the day city');
+    }
     const changes = { ...(input.cityId !== undefined ? { cityId: input.cityId } : {}), ...(input.notes !== undefined ? { notes: input.notes } : {}) };
     return this.writeDays(id, actor, { $map: {
       input: '$days', as: 'day', in: { $cond: [
         { $eq: ['$$day._id', new Types.ObjectId(dayId)] },
         { $mergeObjects: ['$$day', { $literal: changes }] }, '$$day',
       ] },
-    } }, { 'days._id': new Types.ObjectId(dayId) });
+    } }, cityChanged ? { days: { $elemMatch: { _id: new Types.ObjectId(dayId), cityId: day.cityId,
+      activities: { $not: { $elemMatch: { attractionId: { $exists: true, $ne: null } } } },
+    } } } : { 'days._id': new Types.ObjectId(dayId) });
   }
 
   async reorderDay(id: string, actor: AuthenticatedUser, input: ReorderItineraryDayDto) {
@@ -221,7 +229,8 @@ export class ItinerariesService {
         cityIds: [...new Set(record.days.map((day) => day.cityId))],
         cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
       } : {}),
-      days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day, city: cityMap.get(day.cityId)! })),
+      days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day,
+        activities: (day.activities ?? []).map(serializeItineraryActivity), city: cityMap.get(day.cityId)! })),
       cityGroups: this.cityGrouping.summarize(record.startDate, record.days ?? [])
         .map((group) => ({ ...group, city: cityMap.get(group.cityId)! })),
     }));
