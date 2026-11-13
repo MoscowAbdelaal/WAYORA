@@ -6,10 +6,22 @@ import { IsAirportCode } from '../validators/is-airport-code.decorator';
 
 export const LOCAL_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+/** FLT-15 sort fields; no other field is supported. */
+export enum FlightSortField {
+  Price = 'price',
+  Duration = 'duration',
+}
+
+/** GEN-05 sort direction. */
+export enum SortOrder {
+  Asc = 'asc',
+  Desc = 'desc',
+}
+
 /**
- * Flight search criteria: one-way (FLT-11) and round-trip (FLT-12). FLT-15 price filters and sorting are
- * added later as optional properties, so existing requests stay valid. Whether returnDate/returnPage/
- * returnLimit fit the tripType is checked by FlightSearchService, together with the route and dates.
+ * Flight search criteria: one-way (FLT-11), round-trip (FLT-12), and the optional FLT-15 price filter and
+ * sort. Cross-field rules (return* only for round trips, minPrice <= maxPrice, order only with sort) are
+ * checked by FlightSearchService together with the route and dates, so all field errors are reported at once.
  */
 export class SearchFlightsQueryDto {
   @ApiPropertyOptional({
@@ -70,6 +82,50 @@ export class SearchFlightsQueryDto {
   @Min(1)
   @Max(50)
   limit: number = 10;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    example: 30000,
+    description:
+      'FLT-15: inclusive minimum fare per passenger, a whole number in minor units of the platform currency ' +
+      '(PAY-04; e.g. 300.00 is sent as 30000). Only cabins whose fare is >= minPrice are kept.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'minPrice must be a whole number of minor currency units' })
+  @Min(0, { message: 'minPrice must not be negative' })
+  minPrice?: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    example: 60000,
+    description:
+      'FLT-15: inclusive maximum fare per passenger, in minor units of the platform currency. Only cabins whose ' +
+      'fare is <= maxPrice are kept. Must not be lower than minPrice (equal is allowed).',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'maxPrice must be a whole number of minor currency units' })
+  @Min(0, { message: 'maxPrice must not be negative' })
+  maxPrice?: number;
+
+  @ApiPropertyOptional({
+    enum: FlightSortField,
+    description:
+      'FLT-15: price = the lowest fare among the listed cabins (those with enough seats and inside the price range); ' +
+      'duration = arrivalTime - departureTime in UTC. Ties: earlier departureTime, then flight ID. Without sort, ' +
+      'results keep the default order (departureTime, then flight ID).',
+  })
+  @IsOptional()
+  @IsEnum(FlightSortField, { message: 'sort must be price or duration' })
+  sort?: FlightSortField;
+
+  @ApiPropertyOptional({ enum: SortOrder, default: SortOrder.Asc, description: 'Direction for sort (requires sort). The tie-breaker is always ascending.' })
+  @IsOptional()
+  @IsEnum(SortOrder, { message: 'order must be asc or desc' })
+  order?: SortOrder;
 
   @ApiPropertyOptional({ type: 'integer', default: 1, minimum: 1, description: 'Round trip only: page of return results.' })
   @IsOptional()

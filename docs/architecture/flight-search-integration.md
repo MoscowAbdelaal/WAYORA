@@ -1,4 +1,4 @@
-# Flight Search (FLT-11, FLT-12) and Hand-off to FLT-15, FLT-22 and ITN-26
+# Flight Search (FLT-11, FLT-12, FLT-15) and Hand-off to FLT-22 and ITN-26
 
 `GET /api/flights/search` is the public one-way flight search. The API contract is in `docs/api/api-contracts.md` §3. This page explains how the search is built and what the other owners can rely on.
 
@@ -40,9 +40,11 @@
 - **Pairing** (`isRoundTripCompatible`, `round-trip.ts`): the return departs (UTC) after the outbound arrives. The first pair of aggregations also returns each segment's earliest/latest arrival and departure (`withBounds`). Only when an option has no partner is that segment re-run with `arrivalBefore` (latest return departure) or `departureAfter` (earliest outbound arrival). This is correct because those two bounds always belong to a compatible pair when one exists. Usually only two aggregations run in total. If either segment ends up empty, both are returned empty.
 - The booking contract is in `docs/api/round-trip-booking-contract.md`, and the types are in `flight-booking-integration.ts`.
 
-### FLT-15 (price filters and sorting)
-- Add **optional** properties to `SearchFlightsQueryDto`. Unknown parameters are rejected today, so new parameters are additive and no current request changes meaning.
-- Price filters can be added as an extra `cond` on the cabin `$filter`. Sort options replace the fixed `$sort` in the `$facet`. Both apply to each round-trip segment through `runSegment`.
+### FLT-15 (price filter and sorting): implemented
+- Optional `minPrice`/`maxPrice` (inclusive, per passenger, whole minor units), `sort` (`price` | `duration`) and `order` (`asc` | `desc`, requires `sort`). Cross-field errors come from `refinementErrors()` in the service.
+- The price range is an extra condition on the cabin `$filter`, next to the seat check, so only in-range cabins with enough seats are listed. `$addFields.sortValue` is the lowest listed fare (`$min: '$cabins.price'`) or `arrivalTime - departureTime` (UTC milliseconds). The `$facet` sorts by `{ sortValue, departureTime: 1, _id: 1 }` before `$skip`/`$limit`.
+- Every segment search passes the same `refinements` through `runSegment`, so round trips filter and sort each segment independently. The pairing bounds are computed on the filtered sets.
+- The one-way response (`OneWaySearchResponseDto`) echoes `criteria` and `filters`; the round-trip response echoes `filters` next to `criteria`. Segment pages keep the plain GEN-05 shape.
 
 ### ITN-26 (itinerary flight search)
 - `FlightSearchService` is exported from `FlightsModule`. Call `search(query)` instead of querying flights directly.
