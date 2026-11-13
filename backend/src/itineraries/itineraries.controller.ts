@@ -14,6 +14,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -29,12 +30,27 @@ import { ItinerariesService } from './itineraries.service';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { ItineraryListResponseDto, ItineraryReadResponseDto } from './dto/itinerary-read-response.dto';
 import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
+import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 
 @ApiTags('Itineraries')
 @ApiCookieAuth('accessCookie')
 @Controller('itineraries')
 export class ItinerariesController {
   constructor(private readonly itineraries: ItinerariesService) {}
+
+  @Delete(':id/days/:dayId')
+  @Authorize()
+  @ApiOperation({ summary: 'Delete an owned day after explicit confirmation (ITN-07)',
+    description: 'Send {"confirm":true}. Remaining days are renumbered and dates derived from startDate. Budget recalculation is pending ITN-14; no budget totals are currently implemented.' })
+  @ApiOkResponse({ type: ItineraryReadResponseDto, description: 'Updated itinerary; survivor IDs preserved, day count and city summaries refreshed.' })
+  @ApiBadRequestResponse({ description: 'Missing or invalid confirmation.' })
+  @ApiNotFoundResponse({ description: 'Itinerary/day not found or itinerary not owned.' })
+  @ApiConflictResponse({ description: 'Concurrent change: reload and confirm again.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required.' })
+  deleteDay(@Param('id') id: string, @Param('dayId') dayId: string,
+    @Body() input: DeleteItineraryDayDto, @Req() request: AuthenticatedRequest) {
+    return this.itineraries.deleteDay(id, dayId, request.authUser, input);
+  }
 
   @Post(':id/days')
   @Authorize()
