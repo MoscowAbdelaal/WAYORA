@@ -2,4 +2,10 @@
 
 `GET /api/posts?page=1&limit=20&tag=cairo` is public and returns a paginated `items` array with `total`, `page`, `limit`, and `totalPages`. Only Published, non-deleted posts are included. `tag` is optional, limited to 1–30 characters, and matches an exact tag case-insensitively. Invalid pagination or tag values return `400`; an empty result returns an empty `items` array.
 
-`GET /api/posts/:id` returns one Published, non-deleted post with its author ID, createdAt date, body, tags, images, like/comment counters, and comments array. Drafts, deleted posts, invalid IDs, and missing posts return `404`. The current repository has no comment model/service yet; comments therefore return as an empty array until BLG-05 is implemented.
+`GET /api/posts/:id` returns one Published, non-deleted post with its author ID, createdAt date, body, tags, images, like/comment counters, and comments array ordered oldest first. Drafts, deleted posts, invalid IDs, and missing posts return `404`.
+
+## BLG-05 — Blog post comments
+
+`POST /api/posts/:id/comments` requires an authenticated registered user and a JSON body containing `content` (trimmed, 1–500 characters). The response is `201` with the comment's ID, post ID, author ID, content, and creation time. Invalid/blank/oversized content returns `400`; unauthenticated users receive `401`, disallowed roles receive `403`, and invalid, draft, deleted, or missing posts return `404`. Successful creation increments the post's `commentCount`.
+
+`GET /api/posts/:id/comments` is public and returns comments for a Published, non-deleted post in chronological order (creation time, then ID). Draft, deleted, invalid, or missing posts return `404`. This same list is included in the published post detail response.

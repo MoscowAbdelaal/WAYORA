@@ -177,3 +177,15 @@ Goodluck,
 How the output was used:
 Used issue #67 to implement the public published-post browsing and detail APIs, tests, and API documentation on a dedicated BLG-02 branch. The linked issue #702 was not found and remains unimplemented pending approval and clarification.
 ================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-05
+Prompt:
+“ok TA says start working on 70 once you've synced the branch” and “the second task gets you page not found because its written 702, its meant to be #70, [BLG-05] Implement Blog Post Comments #70”. Implement the approved issue #70 after syncing the approved branch to develop. TA workflow: create a separate feature branch and pull request for each issue, update this prompt log, and do not implement another feature until the current pull request is approved/merged and the TA gives a green light.
+
+How the output was used:
+Used issue #70 to add authenticated comment creation for published blog posts, public chronological comment retrieval, comment validation and author association, comment counter maintenance, tests, Swagger schemas, and API contract documentation on a dedicated BLG-05 branch.
+================================================
