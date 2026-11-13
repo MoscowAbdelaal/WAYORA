@@ -1,4 +1,4 @@
-# Flight Search (FLT-11) and Hand-off to FLT-12, FLT-15, FLT-22 and ITN-26
+# Flight Search (FLT-11, FLT-12, FLT-15) and Hand-off to FLT-22 and ITN-26
 
 `GET /api/flights/search` is the public one-way flight search. The API contract is in `docs/api/api-contracts.md` §3. This page explains how the search is built and what the other owners can rely on.
 
@@ -35,11 +35,20 @@
   - release expired holds (or apply the same discount) before `reserveSeats()`. Otherwise a seat that search shows as free can still be rejected until the release runs.
 - **Next-step input.** A search result supplies `flightId` and `cabinId`, which are exactly the arguments `reserveSeats(flightId, cabinId, seats)` needs. Search never creates holds, and the hold must revalidate everything (it already does, atomically).
 
-### FLT-12 (filters and sorting) and FLT-15 (round trip, passenger types, cabin class)
-- Add **optional** properties to `SearchFlightsQueryDto`. Unknown parameters are rejected today, so new parameters are additive and no current request changes meaning.
-- Cabin-class filters can be added as an extra `cond` on the cabin `$filter`. Price filters and sort options replace the fixed `$sort` in the `$facet`.
-- For passenger types (FLT-15), decide which types need a seat. The seat requirement is currently `passengers`.
-- A round trip can run the same pipeline twice (outbound and return) and pair the results.
+### FLT-12 (round trip): implemented
+- `tripType=round-trip` with `returnDate`. `FlightSearchService.searchRoundTrip()` runs the same segment search (`runSegment`, the FLT-11 aggregation) for the outbound and the reverse route **in parallel**. The return date is resolved in the destination airport's time zone, and errors carry the right field (`returnDate`).
+- **Pairing** (`isRoundTripCompatible`, `round-trip.ts`): the return departs (UTC) after the outbound arrives. The first pair of aggregations also returns each segment's earliest/latest arrival and departure (`withBounds`). Only when an option has no partner is that segment re-run with `arrivalBefore` (latest return departure) or `departureAfter` (earliest outbound arrival). This is correct because those two bounds always belong to a compatible pair when one exists. Usually only two aggregations run in total. If either segment ends up empty, both are returned empty.
+- The booking contract is in `docs/api/round-trip-booking-contract.md`, and the types are in `flight-booking-integration.ts`.
+
+### FLT-15 (price filter and sorting): implemented
+- Optional `minPrice`/`maxPrice` (inclusive, per passenger, whole minor units), `sort` (`price` | `duration`) and `order` (`asc` | `desc`, requires `sort`). Cross-field errors come from `refinementErrors()` in the service.
+- The price range is an extra condition on the cabin `$filter`, next to the seat check, so only in-range cabins with enough seats are listed. `$addFields.sortValue` is the lowest listed fare (`$min: '$cabins.price'`) or `arrivalTime - departureTime` (UTC milliseconds). The `$facet` sorts by `{ sortValue, departureTime: 1, _id: 1 }` before `$skip`/`$limit`.
+- Every segment search passes the same `refinements` through `runSegment`, so round trips filter and sort each segment independently. The pairing bounds are computed on the filtered sets.
+- The one-way response (`OneWaySearchResponseDto`) echoes `criteria` and `filters`; the round-trip response echoes `filters` next to `criteria`. Segment pages keep the plain GEN-05 shape.
+
+### FLT-17 (flight details): implemented
+- `FlightDetailsService.getPublicFlight()` (`GET /api/flights/:id`, `FlightDetailsController`, registered **after** `FlightSearchController` so `/search` is never read as an ID) matches `_id` together with `bookableFlightFilter(now)`, then runs the same `publicFlightStages(now)` as search (`flight-availability.pipeline.ts`): active airline, expired-hold correction and per-cabin `availableSeats`. Search adds its seat and price cabin filter on top; details lists every cabin with `soldOut`.
+- Airport names come from `AirportReferenceService.describeAirports()`, which shares the name resolution with `GET /api/airports`.
 
 ### ITN-26 (itinerary flight search)
 - `FlightSearchService` is exported from `FlightsModule`. Call `search(query)` instead of querying flights directly.

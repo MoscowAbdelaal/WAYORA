@@ -36,6 +36,8 @@ import { Authorize } from '../authorization/authorize.decorator';
 import { MediaFilesInterceptor } from '../media/media-files.interceptor';
 import type { UploadedMediaFile } from '../media/media.constants';
 import { BlogPostResponseDto } from './dto/blog-post-response.dto';
+import { BlogPostDetailResponseDto } from './dto/blog-post-detail-response.dto';
+import { ListPublishedPostsQueryDto } from './dto/list-published-posts-query.dto';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { ListMyPostsQueryDto } from './dto/list-my-posts-query.dto';
@@ -44,6 +46,8 @@ import {
   PublishedBlogPostPageResponseDto,
 } from './dto/blog-post-list-response.dto';
 import { BlogService } from './blog.service';
+import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
+import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 
 @ApiTags('Blog posts')
 @Controller('posts')
@@ -113,14 +117,34 @@ export class BlogController {
   @Get()
   @ApiOperation({
     summary: 'List published blog posts (BLG-02)',
-    description: 'Draft posts are excluded. Supports published posts only.',
+    description:
+      'Public paginated results. Draft and soft-deleted posts are excluded; an optional tag filters exact case-insensitive matches.',
   })
-  @ApiOkResponse({ type: BlogPostResponseDto, isArray: true })
+  @ApiOkResponse({ type: PublishedBlogPostPageResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'page must be positive; limit must be between 1 and 100; tag must contain 1 to 30 characters.',
+  })
   @ApiServiceUnavailableResponse({
     description: 'The database is not configured.',
   })
-  findPublished() {
-    return this.blog.findPublished();
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 20,
+    description: 'Maximum 100.',
+  })
+  @ApiQuery({
+    name: 'tag',
+    required: false,
+    type: String,
+    example: 'cairo',
+    maxLength: 30,
+  })
+  findPublished(@Query() query: ListPublishedPostsQueryDto) {
+    return this.blog.findPublished(query);
   }
 
   @Get('mine')
@@ -150,6 +174,43 @@ export class BlogController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.blog.listMine(request.authUser, query);
+  }
+
+  @Post(':id/comments')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Add a comment to a published post (BLG-05)' })
+  @ApiBody({ type: CreateBlogCommentDto })
+  @ApiCreatedResponse({ type: BlogCommentResponseDto })
+  @ApiBadRequestResponse({ description: 'Content must contain 1 to 500 characters.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may comment.' })
+  @ApiNotFoundResponse({ description: 'Published post not found.' })
+  createComment(
+    @Param('id') id: string,
+    @Body() input: CreateBlogCommentDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.createComment(id, request.authUser, input);
+  }
+
+  @Get(':id/comments')
+  @ApiOperation({ summary: 'List comments on a published post (BLG-05)' })
+  @ApiOkResponse({ type: BlogCommentResponseDto, isArray: true })
+  @ApiNotFoundResponse({ description: 'Published post not found.' })
+  findComments(@Param('id') id: string) {
+    return this.blog.findComments(id);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a published blog post by ID (BLG-02)' })
+  @ApiOkResponse({ type: BlogPostDetailResponseDto })
+  @ApiNotFoundResponse({ description: 'Published post not found.' })
+  @ApiServiceUnavailableResponse({
+    description: 'The database is not configured.',
+  })
+  findPublishedById(@Param('id') id: string) {
+    return this.blog.findPublishedById(id);
   }
 
   @Patch(':id')

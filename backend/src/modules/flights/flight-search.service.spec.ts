@@ -113,7 +113,11 @@ describe('FlightSearchService (FLT-11)', () => {
 
       const result = await search();
 
-      expect(result).toEqual({ items: [expect.any(Object)], total: 1, page: 1, limit: 10, totalPages: 1 });
+      expect(result).toEqual({
+        items: [expect.any(Object)], total: 1, page: 1, limit: 10, totalPages: 1,
+        criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 1 },
+        filters: { minPrice: null, maxPrice: null, sort: null, order: null },
+      });
       expect(result.items[0]).toEqual({
         flightId: created.id,
         flightNumber: created.flightNumber,
@@ -145,14 +149,20 @@ describe('FlightSearchService (FLT-11)', () => {
 
       expect(json).not.toContain(userId.toString());
       expect(json).not.toContain(booking.id);
-      for (const key of ['userId', 'bookingId', 'passengers', 'bookedSeats', 'heldSeats', 'totalSeats', 'expiredHolds']) {
+      for (const key of ['userId', 'bookingId', 'bookedSeats', 'heldSeats', 'totalSeats', 'expiredHolds']) {
         expect(json).not.toContain(`"${key}"`);
       }
+      // criteria.passengers is the requested count; passenger records would be an array.
+      expect(json).not.toContain('"passengers":[');
     });
 
     it('returns 200-shaped empty results when nothing matches', async () => {
       await flight({ arrivalAirport: 'DXB' });
-      await expect(search()).resolves.toEqual({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+      await expect(search()).resolves.toEqual({
+        items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+        criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 1 },
+        filters: { minPrice: null, maxPrice: null, sort: null, order: null },
+      });
     });
 
     it('fails closed when a stored cabin currency differs from the platform currency', async () => {

@@ -79,8 +79,8 @@ All platform transaction amounts use `PLATFORM_CURRENCY`, validated against the 
 | `PATCH` | `/api/airlines/:id` | FLT-01 | Airline Mod | Updates airline profile (name, code, logo) |
 | `GET` | `/api/airports` | FLT-02, FLT-11 | Public | Predefined list of airports with IANA time zones |
 | `POST` | `/api/flights` | FLT-03 | Airline Mod | Creates flight in airport local time, stored in UTC |
-| `GET` | `/api/flights/search` | FLT-11, FLT-12, FLT-15 | Public | Searches scheduled flights (FLT-11 one-way implemented; FLT-12 filters/sorting and FLT-15 round-trip pending) |
-| `GET` | `/api/flights/:id` | FLT-17 | Public | Flight details, cabin inventory, and policies |
+| `GET` | `/api/flights/search` | FLT-11, FLT-12, FLT-15 | Public | Searches scheduled flights: one-way (FLT-11), round-trip (FLT-12), price filter and sorting (FLT-15) |
+| `GET` | `/api/flights/:id` | FLT-17 | Public | Implemented: flight details, cabin availability, free baggage, and cancellation policy |
 | `PATCH` | `/api/flights/:id` | FLT-05 | Airline Mod | Edits flight times, cabin prices, seat counts |
 | `POST` | `/api/flights/:id/cancel` | FLT-06 | Airline Mod | Cancels flight, marks bookings cancelled with 100% refund |
 | `POST` | `/api/flights/:id/cabins` | FLT-04 | Airline Mod | Adds cabin category (Economy, Premium, Business, First) |
@@ -224,14 +224,42 @@ The other two FLT-04 rows are implemented with the requirements that carry their
   - `503` covers an unavailable database, reference data, platform currency, or booking integration. In every `503` case nothing changes.
 - See `docs/architecture/flight-cancellation-integration.md`.
 
-**`GET /api/flights/search` (FLT-11)** is public: guests and registered users get the same results, and a session cookie is neither required nor rejected. It is a one-way search. FLT-12 filters/sorting and the FLT-15 round-trip, passenger-type and cabin-class criteria will be added as optional query parameters, so current requests stay valid.
+**`GET /api/flights/search` (FLT-11)** is public: guests and registered users get the same results, and a session cookie is neither required nor rejected. `tripType=one-way` (the default) is described here; `tripType=round-trip` (FLT-12) and the FLT-15 price filter and sorting are described below.
 - **Query:** `departureAirport`, `arrivalAirport` (seeded `iata_code`, case-insensitive, must differ), `departureDate` (`YYYY-MM-DD`, no time), `passengers` (whole number ≥ 1; no maximum is defined by the specification), and GEN-05 `page` (default `1`) and `limit` (default `10`, max `50`). Unknown parameters are rejected.
 - **Local date:** `departureDate` is the calendar date at the departure airport. The start and end of that local day are converted to UTC with the airport's seeded IANA `time_zone` (23/25-hour days on DST changes), and flights are matched by their UTC `departureTime` in `[start, end)`. Dates before today at the departure airport return a field-level `400`; flights that have already departed (including earlier today) are excluded.
 - **Results:** only flights matching `bookableFlightFilter(now)` (`Scheduled` with `departureTime > now`, FLT-30), of airlines whose `status` is not `Deactivated` (legacy airlines without a status count as Active), on the requested route and local date. Per cabin, `availableSeats = totalSeats - bookedSeats - active heldSeats`; expired holds that FLT-22 has not released yet do not count. A flight is returned when at least one cabin can seat every passenger, and only those cabins are listed. Sorted by `departureTime`, then ID.
-- **Response `200`:** `{ items: [{ flightId, flightNumber, airline: { id, name, code, logoUrl }, departureAirport, arrivalAirport, departureTime, arrivalTime, departureLocalTime, arrivalLocalTime, cabins: [{ cabinId, type, price, currency, availableSeats, freeBaggageAllowance, maxBaggageWeightKg }] }], total, page, limit, totalPages }`. No match returns the same shape with `items: []`. Prices are minor units of the platform currency (PAY-04). No booking records, passenger data, user IDs or raw seat counters are returned.
+- **Response `200`:** `{ items, total, page, limit, totalPages, criteria: { departureAirport, arrivalAirport, departureDate, passengers }, filters: { minPrice, maxPrice, sort, order } }` (`criteria`/`filters` echo what was applied; `filters` values are `null` when not applied). Each item is `{ flightId, flightNumber, airline: { id, name, code, logoUrl }, departureAirport, arrivalAirport, departureTime, arrivalTime, departureLocalTime, arrivalLocalTime, cabins: [{ cabinId, type, price, currency, availableSeats, freeBaggageAllowance, maxBaggageWeightKg }] }], total, page, limit, totalPages }`. No match returns the same shape with `items: []`. Prices are minor units of the platform currency (PAY-04). No booking records, passenger data, user IDs or raw seat counters are returned.
 - **Next step:** the chosen `flightId` and `cabinId` are the inputs of the FLT-22 seat hold (`FlightInventoryService.reserveSeats(flightId, cabinId, seats)`). Search results are not a reservation guarantee; `reserveSeats()` and `confirmHeldSeats()` revalidate status and inventory atomically.
 - **Errors:** `400` field-level errors for missing/malformed/unknown/identical airports, malformed, non-existent or past dates, invalid passenger counts or pagination. `503` when the database, airport reference data or platform currency is unavailable, or a stored cabin currency does not match the configured one.
 - See `docs/architecture/flight-search-integration.md`.
+
+**`GET /api/flights/:id` (FLT-17)** is public (guests and registered users get the same response).
+- **Visibility:** only flights that public search could list: effectively Scheduled (not Cancelled or Departed, departure time not reached; FLT-30) and operated by an active airline. Every other flight, an unknown ID and a malformed ID return the **same `404 Flight not found`**, so hidden flights are not revealed.
+- **Response `200`:** `{ flightId, flightNumber, airline: { id, name, code, logoUrl }, departure, arrival, durationMinutes, cabins, cancellationPolicy }`.
+  - `departure`/`arrival` = `{ airport: { iataCode, name, city: { id, name }, country: { code, name } }, time, localTime, timeZone, utcOffset }`. Names come from the seeded Airports/Cities/Countries records. `time` is UTC. `localTime` (`YYYY-MM-DDTHH:mm`) and `utcOffset` (e.g. `+02:00`, including daylight saving time) use the airport's seeded IANA `timeZone`.
+  - `durationMinutes` = arrival time − departure time in UTC.
+  - `cabins`: every configured cabin in category order, `{ cabinId, type, price, currency, availableSeats, soldOut, freeBaggageAllowance, maxBaggageWeightKg }`. `availableSeats` = total − booked − active (unexpired) held seats (the same calculation as search). Sold-out cabins are listed with `soldOut: true`. Prices are minor units of the platform currency (PAY-04). Only the free allowance is shown; FLT-08 extra-bag rules are not part of FLT-17.
+  - `cancellationPolicy`: the airline's current FLT-09 policy `{ airlineId, configured, version, tiers: [{ daysBeforeDeparture, refundPercentage }], updatedAt }`, from `FlightCancellationPolicyService.getPolicyForFlight()`.
+- No bookings or passenger data are returned. `503` if the database, reference data or platform currency is unavailable or inconsistent.
+- The frontend page is `/flights/[id]` (dynamic SSR).
+
+**Price filter and sorting (FLT-15).** Optional on one-way and round-trip searches; without them, results and order are unchanged.
+- **`minPrice` / `maxPrice`:** inclusive fares **per passenger**, as whole numbers ≥ 0 in **minor units of the platform currency** (PAY-04). For example, 450.50 is sent as `45050`. There is no currency parameter and no conversion. Either, both or neither may be sent. `minPrice` may equal `maxPrice`; a greater `minPrice` returns `400` (`minPrice cannot exceed maxPrice`).
+- **Cabins:** only cabins that can seat every passenger are considered. Each one is kept only if its fare is inside the range. A flight is returned if at least one cabin remains, and **only those cabins are listed**.
+- **`sort`:** `price` orders by the lowest listed cabin fare; `duration` orders by `arrivalTime − departureTime` in UTC. **`order`:** `asc` (default) or `desc` (GEN-05), and it requires `sort`. **Tie-breaker** (always ascending): earlier `departureTime`, then flight ID. Without `sort`, the default order (`departureTime`, then flight ID) is kept.
+- Filtering and sorting run in the database before pagination, so every page is a slice of the full filtered and sorted result. They never change the search criteria or the FLT-11/FLT-12 eligibility rules.
+- **Round trip:** the same filter and sort apply to the outbound and return segments independently. Pairing is judged on the filtered segments, and the response echoes `filters` next to `criteria`.
+- **Errors:** field-level `400` for a negative, fractional or non-numeric price, `minPrice > maxPrice`, a `sort` other than `price`/`duration`, an `order` other than `asc`/`desc`, `order` without `sort`, or any unknown parameter (e.g. `currency`).
+
+**Round trip: `GET /api/flights/search?tripType=round-trip` (FLT-12).** Same endpoint, same public access.
+- **Query:** the one-way criteria plus `tripType=round-trip` and `returnDate` (`YYYY-MM-DD`, required), with optional `returnPage`/`returnLimit` (defaults `1`/`10`, max `50`). `page`/`limit` page the outbound segment.
+  - `returnDate` is the local date at the **arrival (destination) airport**, where the return segment departs. It may equal `departureDate`, but not be earlier (`400`). It must not be before today at that airport.
+  - The same `passengers` count applies to both segments.
+  - A round trip without `returnDate`, or `returnDate`/`returnPage`/`returnLimit` on a one-way search, returns a field-level `400`. An unknown `tripType` also returns `400`.
+- **Segments:** outbound is `departureAirport -> arrivalAirport` on `departureDate`; return is `arrivalAirport -> departureAirport` on `returnDate`. Each segment is the one-way search above (same validation, time-zone, status, airline and seat rules), run in parallel.
+- **Pairing rule (`return-departs-after-outbound-arrives`):** a return option can be combined with an outbound option only if its UTC `departureTime` is later than the outbound `arrivalTime`. Only options with at least one compatible partner are listed (and counted). If either segment has none, **both** are empty.
+- **Response `200`:** `{ tripType: 'round-trip', criteria: { departureAirport, arrivalAirport, departureDate, returnDate, passengers }, filters: { minPrice, maxPrice, sort, order }, compatibility: { rule, description }, outbound: <one-way page>, return: <one-way page> }`. The shape is the same when empty. Each option carries its `flightId` and its cabins' `cabinId`. No booking or passenger data is returned. One-way requests keep the one-way response.
+- **Booking:** the selected outbound and return `flightId`/`cabinId` are booked as **one** booking with two segments, one payment and one booking reference. It is cancelled only as a whole, with the refund tier of the outbound segment. See `docs/api/round-trip-booking-contract.md`. Results are not a reservation guarantee: FLT-22 revalidates both segments atomically.
 
 **Flight status lifecycle (FLT-30).** Statuses are `Scheduled`, `Cancelled` and `Departed`. New flights are `Scheduled`; the only transitions are `Scheduled -> Cancelled` (FLT-06) and `Scheduled -> Departed` (from the UTC departure instant). `Cancelled` and `Departed` are final, and no request accepts a `status` (unknown-field `400`).
 - A `Scheduled` flight whose departure time has been reached is treated and reported as `Departed` everywhere, even before the departure job (every minute) writes `Departed` and `departedAt`.
@@ -347,8 +375,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/posts` | BLG-01 | Registered User | Creates a post (Draft by default or Published); optional tags and up to five JPG/PNG images via the shared GEN-08 media service |
-| `GET` | `/api/posts` | BLG-02, BLG-09, BLG-11 | Public | Paginated published posts with tag/keyword search |
-| `GET` | `/api/posts/:id` | BLG-02 | Public | Full post details, author, comments, likes |
+| `GET` | `/api/posts?page=1&limit=20&tag=cairo` | BLG-02 | Public | Paginated published posts with optional exact tag filtering |
+| `GET` | `/api/posts/:id` | BLG-02 | Public | Published post details; drafts and deleted posts return 404 |
 | `GET` | `/api/posts/mine` | BLG-03 | Registered User | Paginated summaries of the authenticated author's posts, including drafts |
 | `PATCH` | `/api/posts/:id` | BLG-04, BLG-08 | Author | Updates one or more of title, body, and full tags array (max 5 tags) |
 | `DELETE`| `/api/posts/:id` | BLG-04 | Author | Soft-deletes an owned post (204); retained for associated-data integrity |
@@ -367,7 +395,13 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 
 ### BLG-01 creation contract
 
-`POST /api/posts` accepts JSON or multipart form data. `title` (trimmed, 1–160 characters) and `body` (trimmed, non-empty) are required. `status` is `Draft` or `Published` and defaults to `Draft`. `tags` is optional, contains up to five unique strings of at most 30 characters, and is sent as a JSON array string for multipart requests. Multipart requests may include up to five JPG/PNG files under `files`; the shared GEN-08 service enforces file signatures, MIME agreement, and a 5 MB per-image limit. The response includes the generated post ID, authenticated author's ID, status, tags, image asset IDs/URLs, and timestamps. `GET /api/posts` returns only Published records.
+`POST /api/posts` accepts JSON or multipart form data. `title` (trimmed, 1–160 characters) and `body` (trimmed, non-empty) are required. `status` is `Draft` or `Published` and defaults to `Draft`. `tags` is optional, contains up to five unique strings of at most 30 characters, and is sent as a JSON array string for multipart requests. Multipart requests may include up to five JPG/PNG files under `files`; the shared GEN-08 service enforces file signatures, MIME agreement, and a 5 MB per-image limit. The response includes the generated post ID, authenticated author's ID, status, tags, image asset IDs/URLs, and timestamps. `GET /api/posts` returns only Published, non-deleted records and uses `page` (default `1`) and `limit` (default `20`, maximum `100`). An optional `tag` filters exact case-insensitive matches.
+
+### BLG-02 published post browsing and details
+
+`GET /api/posts?page=1&limit=20&tag=cairo` is public and returns a paginated `items` array with `total`, `page`, `limit`, and `totalPages`. It includes Published, non-deleted posts only. The optional `tag` value must contain 1–30 characters and matches an exact tag case-insensitively. Invalid pagination or tag input returns `400`; an empty result is a valid page with an empty `items` array.
+
+`GET /api/posts/:id` returns a single Published, non-deleted post with its author ID, creation date, body, tags, images, like/comment counters, and a `comments` array. Drafts, deleted posts, invalid IDs, and missing IDs return `404`. The current checkout has no comment model/service yet, so `comments` is empty until BLG-05 is implemented.
 
 ### BLG-03 author post listing
 

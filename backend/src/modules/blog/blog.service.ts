@@ -17,9 +17,14 @@ import {
 } from './schemas/blog-post.schema';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { BlogPostResponseDto } from './dto/blog-post-response.dto';
+import { BlogPostDetailResponseDto } from './dto/blog-post-detail-response.dto';
+import { ListPublishedPostsQueryDto } from './dto/list-published-posts-query.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { ListMyPostsQueryDto } from './dto/list-my-posts-query.dto';
 import { BlogPostSummaryDto } from './dto/blog-post-list-response.dto';
+import { BlogComment, BlogCommentDocument } from './schemas/blog-comment.schema';
+import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
+import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 
 @Injectable()
 export class BlogService {
@@ -28,6 +33,9 @@ export class BlogService {
     @Optional()
     @InjectModel(BlogPost.name)
     private readonly posts?: Model<BlogPost>,
+    @Optional()
+    @InjectModel(BlogComment.name)
+    private readonly comments?: Model<BlogComment>,
   ) {}
 
   async create(
@@ -72,13 +80,128 @@ export class BlogService {
     }
   }
 
-  async findPublished(): Promise<BlogPostResponseDto[]> {
+  async findPublished(query: ListPublishedPostsQueryDto) {
     const posts = this.requirePosts();
-    const records = await posts
-      .find({ status: BlogPostStatus.Published, deletedAt: null })
-      .sort({ createdAt: -1 })
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const filter = {
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+      ...(query.tag
+        ? { tags: new RegExp(`^${escapeRegExp(query.tag)}$`, 'i') }
+        : {}),
+    };
+    const [records, total] = await Promise.all([
+      posts
+        .find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .exec(),
+      posts.countDocuments(filter).exec(),
+    ]);
+    return {
+      items: records.map((post) => this.toResponse(post)),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async findPublishedById(id: string): Promise<BlogPostDetailResponseDto> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new NotFoundException('Published post not found');
+    }
+    const post = await this.requirePosts()
+      .findOne({
+        _id: new Types.ObjectId(id),
+        status: BlogPostStatus.Published,
+        deletedAt: null,
+      })
       .exec();
-    return records.map((post) => this.toResponse(post));
+    if (!post) throw new NotFoundException('Published post not found');
+    const comments = await this.loadComments(String(post._id));
+    return { ...this.toResponse(post), comments };
+  }
+
+  async createComment(
+    postId: string,
+    author: AuthenticatedUser,
+    input: CreateBlogCommentDto,
+  ): Promise<BlogCommentResponseDto> {
+    if (!Types.ObjectId.isValid(postId)) {
+      throw new NotFoundException('Published post not found');
+    }
+    const posts = this.requirePosts();
+    const id = new Types.ObjectId(postId);
+    const post = await posts
+      .findOne({ _id: id, status: BlogPostStatus.Published, deletedAt: null })
+      .exec();
+    if (!post) throw new NotFoundException('Published post not found');
+
+    const comments = this.requireComments();
+    const comment = await comments.create({
+      postId: String(post._id),
+      authorId: author.id,
+      content: input.content,
+    });
+    try {
+      const result = await posts
+        .updateOne(
+          { _id: id, status: BlogPostStatus.Published, deletedAt: null },
+          { $inc: { commentCount: 1 } },
+        )
+        .exec();
+      if (result.matchedCount === 0) {
+        throw new NotFoundException('Published post not found');
+      }
+    } catch (error) {
+      await comments.deleteOne({ _id: comment._id }).exec().catch(() => null);
+      throw error;
+    }
+    return this.toCommentResponse(comment);
+  }
+
+  async findComments(postId: string): Promise<BlogCommentResponseDto[]> {
+    if (!Types.ObjectId.isValid(postId)) {
+      throw new NotFoundException('Published post not found');
+    }
+    const post = await this.requirePosts()
+      .findOne({
+        _id: new Types.ObjectId(postId),
+        status: BlogPostStatus.Published,
+        deletedAt: null,
+      })
+      .exec();
+    if (!post) throw new NotFoundException('Published post not found');
+    return this.loadComments(String(post._id));
+  }
+
+  private async loadComments(postId: string): Promise<BlogCommentResponseDto[]> {
+    const records = await this.requireComments()
+      .find({ postId })
+      .sort({ createdAt: 1, _id: 1 })
+      .exec();
+    return records.map((comment) => this.toCommentResponse(comment));
+  }
+
+  private requireComments(): Model<BlogComment> {
+    if (!this.comments)
+      throw new ServiceUnavailableException('The database is not configured');
+    return this.comments;
+  }
+
+  private toCommentResponse(
+    comment: BlogCommentDocument,
+  ): BlogCommentResponseDto {
+    return {
+      id: String(comment._id),
+      postId: comment.postId,
+      authorId: comment.authorId,
+      content: comment.content,
+      createdAt: comment.createdAt as Date,
+    };
   }
 
   async listMine(author: AuthenticatedUser, query: ListMyPostsQueryDto) {

@@ -16,10 +16,12 @@ import { REQUIRED_ROLES_METADATA } from '../authorization/roles.decorator';
 import { MediaEntityType } from '../media/media.constants';
 import { MediaUploadService } from '../media/media-upload.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
+import { ListPublishedPostsQueryDto } from './dto/list-published-posts-query.dto';
 import { BlogController } from './blog.controller';
 import { BlogPost, BlogPostStatus } from './schemas/blog-post.schema';
 import { BlogService } from './blog.service';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
+import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
 
 describe('BlogService (BLG-01)', () => {
   const author: AuthenticatedUser = {
@@ -30,6 +32,7 @@ describe('BlogService (BLG-01)', () => {
     mustChangePassword: false,
   };
   let posts: Record<string, jest.Mock>;
+  let comments: Record<string, jest.Mock>;
   let media: { upload: jest.Mock; removeForEntity: jest.Mock };
   let service: BlogService;
 
@@ -37,10 +40,16 @@ describe('BlogService (BLG-01)', () => {
     posts = {
       create: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
       countDocuments: jest.fn(),
       findOneAndUpdate: jest.fn(),
       updateOne: jest.fn(),
     };
+    comments = { create: jest.fn(), find: jest.fn(), deleteOne: jest.fn() };
+    comments.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+    });
+    comments.deleteOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
     media = {
       upload: jest.fn(),
       removeForEntity: jest.fn().mockResolvedValue({ message: 'removed' }),
@@ -48,6 +57,7 @@ describe('BlogService (BLG-01)', () => {
     service = new BlogService(
       media as unknown as MediaUploadService,
       posts as unknown as Model<BlogPost>,
+      comments as unknown as Model,
     );
   });
 
@@ -134,7 +144,7 @@ describe('BlogService (BLG-01)', () => {
     );
   });
 
-  it('queries only Published posts for the public list', async () => {
+  it('returns a paginated published-only list with exact case-insensitive tag filtering', async () => {
     const published = storedPost({
       title: 'Public',
       body: 'Story',
@@ -142,13 +152,160 @@ describe('BlogService (BLG-01)', () => {
       authorId: author.id,
     });
     const exec = jest.fn().mockResolvedValue([published]);
-    const sort = jest.fn().mockReturnValue({ exec });
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
     posts.find.mockReturnValue({ sort });
-    await expect(service.findPublished()).resolves.toHaveLength(1);
+    posts.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(1),
+    });
+
+    await expect(
+      service.findPublished({ page: 2, limit: 10, tag: 'Cairo' }),
+    ).resolves.toMatchObject({
+      items: [expect.objectContaining({ title: 'Public' })],
+      total: 1,
+      page: 2,
+      limit: 10,
+      totalPages: 1,
+    });
     expect(posts.find).toHaveBeenCalledWith({
       status: BlogPostStatus.Published,
       deletedAt: null,
+      tags: /^Cairo$/i,
     });
+    expect(skip).toHaveBeenCalledWith(10);
+  });
+
+  it('returns an empty paginated result when no published posts match', async () => {
+    const exec = jest.fn().mockResolvedValue([]);
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
+    posts.find.mockReturnValue({ sort });
+    posts.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(0),
+    });
+
+    await expect(
+      service.findPublished({ page: 1, limit: 20 }),
+    ).resolves.toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 0,
+    });
+  });
+
+  it('returns published post details, including author identity and comments', async () => {
+    const id = new Types.ObjectId();
+    const published = storedPost({
+      _id: id,
+      title: 'Public',
+      body: 'Story',
+      tags: ['cairo'],
+      status: BlogPostStatus.Published,
+      authorId: author.id,
+      likeCount: 4,
+      commentCount: 0,
+    });
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(published),
+    });
+
+    await expect(
+      service.findPublishedById(id.toString()),
+    ).resolves.toMatchObject({
+      title: 'Public',
+      authorId: author.id,
+      createdAt: published.createdAt,
+      body: 'Story',
+      tags: ['cairo'],
+      images: [],
+      likeCount: 4,
+      comments: [],
+    });
+    expect(posts.findOne).toHaveBeenCalledWith({
+      _id: id,
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+    });
+  });
+
+  it('does not expose a draft or invalid post ID through the detail endpoint', async () => {
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    await expect(
+      service.findPublishedById(new Types.ObjectId().toString()),
+    ).rejects.toThrow(NotFoundException);
+    await expect(service.findPublishedById('not-an-id')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('creates a comment for a published post and increments its count', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ _id: id }) });
+    posts.updateOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+    });
+    comments.create.mockImplementation(async (input) => ({
+      _id: new Types.ObjectId(),
+      createdAt: new Date('2026-11-13T12:00:00Z'),
+      ...input,
+    }));
+
+    const result = await service.createComment(id.toString(), author, {
+      content: '  Great post!  ',
+    } as CreateBlogCommentDto);
+
+    expect(comments.create).toHaveBeenCalledWith({
+      postId: id.toString(), authorId: author.id, content: '  Great post!  ',
+    });
+    expect(posts.updateOne).toHaveBeenCalledWith(
+      { _id: id, status: BlogPostStatus.Published, deletedAt: null },
+      { $inc: { commentCount: 1 } },
+    );
+    expect(result).toMatchObject({
+      postId: id.toString(), authorId: author.id, content: '  Great post!  ',
+    });
+  });
+
+  it('rejects comments on drafts and missing posts, including invalid IDs', async () => {
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    const id = new Types.ObjectId().toString();
+    await expect(service.createComment(id, author, { content: 'Hi' })).rejects.toThrow(NotFoundException);
+    await expect(service.createComment('bad-id', author, { content: 'Hi' })).rejects.toThrow(NotFoundException);
+    expect(comments.create).not.toHaveBeenCalled();
+  });
+
+  it('removes a created comment if the post stops being public before count update', async () => {
+    const id = new Types.ObjectId();
+    const commentId = new Types.ObjectId();
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ _id: id }) });
+    posts.updateOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ matchedCount: 0 }) });
+    comments.create.mockResolvedValue({
+      _id: commentId, postId: id.toString(), authorId: author.id,
+      content: 'Hello', createdAt: new Date(),
+    });
+    await expect(service.createComment(id.toString(), author, { content: 'Hello' })).rejects.toThrow(NotFoundException);
+    expect(comments.deleteOne).toHaveBeenCalledWith({ _id: commentId });
+  });
+
+  it('returns comments chronologically and excludes drafts from public retrieval', async () => {
+    const id = new Types.ObjectId();
+    const older = { _id: new Types.ObjectId(), postId: id.toString(), authorId: 'a', content: 'first', createdAt: new Date('2026-01-01') };
+    const newer = { ...older, _id: new Types.ObjectId(), content: 'second', createdAt: new Date('2026-01-02') };
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ _id: id }) });
+    const exec = jest.fn().mockResolvedValue([older, newer]);
+    const sort = jest.fn().mockReturnValue({ exec });
+    comments.find.mockReturnValue({ sort });
+    await expect(service.findComments(id.toString())).resolves.toMatchObject([
+      { content: 'first' }, { content: 'second' },
+    ]);
+    expect(sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    await expect(service.findComments(id.toString())).rejects.toThrow(NotFoundException);
   });
 
   it('lists only the authenticated author posts, including drafts, as paginated summaries', async () => {
@@ -396,8 +553,45 @@ describe('BlogService (BLG-01)', () => {
     expect(errors.map((error) => error.property)).toContain(property);
   });
 
-  it('protects listing, editing, and deletion with registered-user authentication', () => {
-    for (const handler of ['listMine', 'update', 'delete'] as const) {
+  it('validates public pagination and optional tag filters', async () => {
+    const valid = plainToInstance(ListPublishedPostsQueryDto, {
+      page: '2',
+      limit: '50',
+      tag: ' Cairo ',
+    });
+    expect(valid.page).toBe(2);
+    expect(valid.limit).toBe(50);
+    expect(valid.tag).toBe('Cairo');
+    await expect(validate(valid)).resolves.toHaveLength(0);
+
+    const invalid = plainToInstance(ListPublishedPostsQueryDto, {
+      page: '0',
+      limit: '101',
+      tag: ' ',
+    });
+    const errors = await validate(invalid);
+    expect(errors.map((error) => error.property)).toEqual(
+      expect.arrayContaining(['page', 'limit', 'tag']),
+    );
+  });
+
+  it('keeps public browsing and published detail routes unauthenticated', () => {
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        BlogController.prototype.findPublished,
+      ),
+    ).toBeUndefined();
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        BlogController.prototype.findPublishedById,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('protects listing, editing, deletion, and comment creation with registered-user authentication', () => {
+    for (const handler of ['listMine', 'update', 'delete', 'createComment'] as const) {
       const guards = Reflect.getMetadata(
         GUARDS_METADATA,
         BlogController.prototype[handler],
@@ -411,5 +605,21 @@ describe('BlogService (BLG-01)', () => {
       );
       expect(roles).toEqual([UserRole.RegisteredUser]);
     }
+  });
+
+  it.each([
+    ['blank comment', '   '],
+    ['comment over 500 characters', 'a'.repeat(501)],
+    ['missing comment', undefined],
+  ])('validates %s', async (_label, content) => {
+    const dto = plainToInstance(CreateBlogCommentDto, { content });
+    const errors = await validate(dto);
+    expect(errors.map((error) => error.property)).toContain('content');
+  });
+
+  it('accepts comment content with 1 to 500 trimmed characters', async () => {
+    const dto = plainToInstance(CreateBlogCommentDto, { content: ` ${'x'.repeat(500)} ` });
+    expect(dto.content).toHaveLength(500);
+    await expect(validate(dto)).resolves.toHaveLength(0);
   });
 });
