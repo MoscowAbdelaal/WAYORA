@@ -23,6 +23,7 @@ import type { FlightCancellationHandler, FlightCancellationOutcome } from './fli
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
 import type { FlightClock } from './flight-clock';
 import { FlightStatus, assertFlightAllows, bookableFlightFilter } from './flight-status';
+import { FlightSeatsService } from './flight-seats.service';
 import { FlightsService, toFlightResponse } from './flights.service';
 import { Flight, FlightDocument } from './schemas/flight.schema';
 
@@ -39,6 +40,7 @@ export class FlightCancellationService {
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @InjectConnection() private readonly connection?: Connection,
     @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
+    @Optional() private readonly seats?: FlightSeatsService,
   ) {}
 
   /**
@@ -92,6 +94,8 @@ export class FlightCancellationService {
         );
         if (!cancelled) throw new ConflictException('This flight was cancelled or changed by another request');
         outcome = await this.bookings!.handleFlightCancelled({ flightId: flight._id.toString(), cancelledAt }, session);
+        // FLT-28: the flight's seat selections go with it (they would no longer count anyway, see FlightSeatsService).
+        await this.seats?.releaseFlightSeats(flight._id, session);
       });
     } finally {
       await session.endSession();

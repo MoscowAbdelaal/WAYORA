@@ -1965,3 +1965,161 @@ Used to:
 - Introduce Vitest + React Testing Library (pinned versions at least two weeks old) with tests for the page states, the API wrapper and the formatters, a launcher that works from a lower-case Windows drive path, and a frontend test step in CI; smoke-test the built frontend against the real backend.
 ================================================
 
+Date: 2026-11-13
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-28 (issue #108, optional bonus)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight seat selection according to FLT-28 of the official WAYORA requirements workbook. A registered user can select a seat for a passenger as part of the flight booking process. FLT-28 is an optional bonus requirement, so it must not change or break any mandatory flight search or booking behavior.
+
+The project description maps this endpoint to FLT-28:
+
+* PATCH /api/flight-bookings/:id/seat (FLT-28, optional)
+
+A read endpoint for seat-selection information is also needed, for example GET /api/flights/:id/seats or GET /api/flight-bookings/:id/seats. It is not listed in the project description, so propose it as a justified additional endpoint.
+
+Out of scope for this issue:
+
+* flight booking changes (FLT-27, optional)
+* booking creation, holds, confirmation, and payment
+* changes to the mandatory search, booking, or cancellation behavior beyond what is needed to release seats
+* the frontend seat map
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-28 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): flight search and the shared bookable-flight filter (time-aware, if the flight status rules issue has been merged)
+   * FLT-04: cabin configuration (cabin categories and seat counts)
+   * FLT-19: passenger records on bookings
+   * FLT-21, FLT-22, and FLT-23: the booking model, booking statuses, seat holds, and booking confirmation
+   * FLT-06 and FLT-26: flight cancellation and user booking cancellation
+   * the Moderator Assignment and the airline model (FLT-01), if moderators configure seat layouts
+   If the booking or passenger models are missing, report it before implementing anything. Do not build placeholder booking or passenger logic.
+4. The current cabin configuration stores only a seat count, with no individual seats. Propose a seat-selection data contract and wait for my approval. Cover at least:
+   * how seats are identified (for example, a row number plus a seat letter, such as 12A)
+   * how each cabin's seat layout is defined (for example, generated from the cabin's seat count with a fixed number of seats per row, or configured by the airline moderator), and who owns that definition
+   * how selected seats are stored (for example, a separate seat-assignment collection with flight ID, seat ID, booking ID, and passenger ID, rather than embedding them in the flight)
+   * how the layout stays consistent with the cabin's seat count when a moderator changes the seat count (FLT-05)
+5. Clarify the selection rules with the official specification, and report anything it does not define:
+   * which booking states allow seat selection (for example, held, confirmed, or both)
+   * whether seat selection is free or has a price
+   * whether a passenger can change a selected seat
+   * whether seats are selected per passenger, and whether infants without their own seat are excluded (if passenger types exist)
+   * whether a selected seat must be in the passenger's booked cabin
+   * what happens to selected seats when a booking or flight is cancelled, or when a hold expires
+   If the specification is unclear, present the options and wait for my decision.
+6. Identify the existing authentication guards, role decorators, ownership checks, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Seat information requirements:
+
+* Provide a read endpoint that returns the seat-selection information for a flight, grouped by cabin, showing which seats are available and which are taken.
+* Never expose who took a seat. Return only whether each seat is available.
+* Return seat information only for flights that are effectively Scheduled and belong to an active airline. Return 404 for hidden or non-existent flights.
+* Decide, following the official specification, whether this endpoint is public or limited to the owner of a booking, and document the decision.
+
+Seat selection requirements:
+
+* Allow an authenticated registered user to select a seat for a passenger on their own booking, through PATCH /api/flight-bookings/:id/seat.
+* Determine ownership on the backend from the authenticated user. Reject attempts to select seats on another user's booking.
+* Accept the passenger and the seat ID in the request.
+* Validate that:
+  * the booking exists, belongs to the user, and is in a state that allows seat selection
+  * the passenger belongs to the booking
+  * the flight is effectively Scheduled
+  * the seat ID exists in the flight's seat layout
+  * the seat is in the passenger's booked cabin, if the decision in step 5 requires it
+  * the seat is currently available
+* Reject invalid selections with clear, field-level errors.
+* Associate a successful selection with the booking and the passenger, and return the selected seat.
+
+Concurrency requirements:
+
+* Never assume that a seat is still available between the time it was shown and the time it is submitted.
+* Guarantee that two passengers can never hold the same seat on the same flight, for example with a unique index on flight ID and seat ID in the seat-assignment collection. Treat a duplicate-key error as "seat no longer available".
+* When a passenger changes seats, release the old seat and assign the new one atomically, so that a failure never leaves the passenger with two seats or none.
+* Return a clear result (for example, 409 Conflict) when the requested seat cannot be selected because it was taken.
+
+Seat release requirements:
+
+* Release selected seats according to the decisions in step 5, for example when a booking is cancelled (FLT-26), when a flight is cancelled (FLT-06), or when an unconfirmed hold expires (FLT-22).
+* Keep these changes minimal and coordinated with the owners of those modules. Report every place outside the seat-selection code that you need to change.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture, and reuse the existing flight, cabin, booking, and passenger models where appropriate.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid input, 401 for unauthenticated requests, 403 for another user's booking, 404 for a missing booking, passenger, flight, or seat, and 409 for an unavailable seat or a booking state that does not allow selection).
+* Document both endpoints and their DTOs with Swagger, including the seat ID format, the selection rules, the fact that availability is checked at submission time, auth requirements, and error responses. Mark FLT-28 as optional in the documentation.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * the seat information endpoint returning available and taken seats per cabin, without revealing who took them
+  * hidden or non-existent flights returning 404 from the seat information endpoint
+  * a user selecting an available seat for a passenger on their own booking
+  * the selection being associated with the correct booking and passenger
+  * a non-existent seat ID, a seat in the wrong cabin, and a passenger not on the booking being rejected
+  * a booking in a state that does not allow selection being rejected
+  * a selection on a Cancelled, departed, or overdue flight being rejected
+  * another user's booking and unauthenticated requests being rejected
+  * a seat already taken being rejected
+  * two concurrent requests for the same seat resulting in exactly one success
+  * changing a seat releasing the old seat atomically, if changes are allowed
+  * seats being released when a booking or flight is cancelled, or a hold expires, according to the step 5 decisions
+  * existing flight search and booking tests still passing unchanged
+* Run lint, the full test suite, tsc --noEmit, and the build, and confirm that all of them pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-28-seat-selection.
+* Use Conventional Commit messages that reference FLT-28, for example: feat(flights): add seat selection (FLT-28).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-28 and the related GitHub issue in the PR description, state that it is an optional bonus requirement, and summarize the approved seat data contract and selection rules.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-28), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Seat-selection functionality is available for the applicable flight-booking flow.
+* The backend validates submitted seat selections.
+* Invalid selections are rejected.
+* An unavailable seat cannot be accepted.
+* Successful selections are associated with the appropriate booking or passenger information.
+* Automated tests cover valid selections, invalid selections, and unavailable seats.
+* Existing flight search and booking behavior continues to work.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: split delivery (part 1 now: seat layout, seat-assignment model, GET /api/flights/:id/seats, FLT-05 guard; part 2, PATCH /api/flight-bookings/:id/seat, after FLT-19 #159 merges with passenger IDs); selection allowed for Pending Payment and Confirmed bookings; status-based, self-healing seat release; layouts generated from the cabin seat count.
+- "is the bonus requirement made?" (answered: only part 1; the seat-selection PATCH, the core of FLT-28, waits for FLT-19 passenger records).
+
+How the output was used:
+Used to:
+- Report that FLT-19 passenger records are not on develop (only in Azzazy's unmerged PR #159, whose passengers have no IDs), that FLT-21/22/23/26 are not implemented, that the specification defines none of the seat rules, and that #159's CI fails on a Flights test fixture.
+- Implement part 1: seat-layout.ts (row + letter IDs per cabin, generated from totalSeats), the flight_seat_assignments model with unique (flightId, cabinId, seatId) and (bookingId, passengerId) indexes, status-based release (activeSeatAssignmentStages), and the public GET /api/flights/:id/seats with flight-details visibility and only an available flag per seat.
+- Add the FLT-05 guard (no seat-count reduction that removes a held seat) and seat release inside the FLT-06 cancellation transaction; reuse a shared publicFlightByIdStages for details and seats.
+- Add layout, service, cancellation and e2e tests (including concurrent inserts on the same seat), and update Flights booking fixtures with a passenger so #159's required passengers field passes; verify all Flights tests on a trial merge with #159.
+- Document the approved contract, rules and the part 2 plan (including the passenger _id request for #159) in docs/architecture/flight-seat-selection.md and api-contracts.md.
+================================================
+
