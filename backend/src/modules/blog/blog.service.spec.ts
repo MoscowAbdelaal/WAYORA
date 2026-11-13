@@ -36,6 +36,7 @@ describe('BlogService (BLG-01)', () => {
   let posts: Record<string, jest.Mock>;
   let comments: Record<string, jest.Mock>;
   let likes: Record<string, jest.Mock>;
+  let users: Record<string, jest.Mock>;
   let media: { upload: jest.Mock; removeForEntity: jest.Mock };
   let service: BlogService;
 
@@ -60,6 +61,15 @@ describe('BlogService (BLG-01)', () => {
     });
     comments.deleteOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
     likes = { updateOne: jest.fn(), deleteOne: jest.fn() };
+    users = {
+      find: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
+    };
     media = {
       upload: jest.fn(),
       removeForEntity: jest.fn().mockResolvedValue({ message: 'removed' }),
@@ -69,6 +79,7 @@ describe('BlogService (BLG-01)', () => {
       posts as unknown as Model<BlogPost>,
       comments as unknown as Model,
       likes as unknown as Model<BlogLike>,
+      users as unknown as Model,
     );
   });
 
@@ -207,6 +218,137 @@ describe('BlogService (BLG-01)', () => {
       limit: 20,
       totalPages: 0,
     });
+  });
+
+  it('searches published posts by keyword across title, tags, and author name and ranks by interaction score then recency (BLG-09)', async () => {
+    users.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([
+            { _id: 'author-1', name: 'Nadia Cairo' },
+            { _id: 'author-2', name: 'Omar Traveler' },
+          ]),
+        }),
+      }),
+    });
+
+    const longBody = `${'Exploring historic streets and local markets in the city. '.repeat(4)}Final note.`;
+    const olderTiePost = storedPost({
+      _id: new Types.ObjectId('650000000000000000000001'),
+      title: 'Cairo Museums Guide',
+      body: 'Short body',
+      tags: ['history'],
+      status: BlogPostStatus.Published,
+      authorId: 'author-2',
+      likeCount: 2,
+      commentCount: 3, // score = 5
+      createdAt: new Date('2026-11-10T10:00:00Z'),
+    });
+    const newerTiePost = storedPost({
+      _id: new Types.ObjectId('650000000000000000000002'),
+      title: 'Hidden Gems',
+      body: longBody,
+      tags: ['cairo'],
+      status: BlogPostStatus.Published,
+      authorId: 'author-2',
+      likeCount: 4,
+      commentCount: 1, // score = 5, newer than olderTiePost
+      createdAt: new Date('2026-11-12T10:00:00Z'),
+    });
+    const topScoredAuthorMatchPost = storedPost({
+      _id: new Types.ObjectId('650000000000000000000003'),
+      title: 'Red Sea Diving',
+      body: 'Coral reefs and clear waters',
+      tags: ['diving'],
+      status: BlogPostStatus.Published,
+      authorId: 'author-1', // matched by author name "Nadia Cairo"
+      likeCount: 6,
+      commentCount: 4, // score = 10
+      createdAt: new Date('2026-11-08T10:00:00Z'),
+    });
+    const draftPost = storedPost({
+      _id: new Types.ObjectId('650000000000000000000004'),
+      title: 'Cairo Draft Secret',
+      body: 'Unpublished draft',
+      tags: ['cairo'],
+      status: BlogPostStatus.Draft,
+      authorId: 'author-1',
+      likeCount: 99,
+      commentCount: 99,
+    });
+
+    posts.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue([
+          olderTiePost,
+          draftPost,
+          newerTiePost,
+          topScoredAuthorMatchPost,
+        ]),
+      }),
+    });
+
+    const result = await service.findPublished({
+      page: 1,
+      limit: 20,
+      search: 'Cairo',
+    });
+
+    expect(posts.find).toHaveBeenCalledWith({
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+      $or: [
+        { title: /Cairo/i },
+        { tags: /Cairo/i },
+        { authorId: { $in: ['author-1', 'author-2'] } },
+      ],
+    });
+    expect(result.total).toBe(3);
+    expect(result.totalPages).toBe(1);
+    expect(result.items.map((item) => item.title)).toEqual([
+      'Red Sea Diving',
+      'Hidden Gems',
+      'Cairo Museums Guide',
+    ]);
+    expect(result.items[0]).toMatchObject({
+      title: 'Red Sea Diving',
+      authorId: 'author-1',
+      authorName: 'Nadia Cairo',
+      excerpt: 'Coral reefs and clear waters',
+      interactionScore: 10,
+      createdAt: topScoredAuthorMatchPost.createdAt,
+    });
+    expect(result.items[1].excerpt).toHaveLength(163);
+    expect(result.items[1].excerpt?.endsWith('...')).toBe(true);
+    expect(result.items[1].interactionScore).toBe(5);
+    expect(result.items[2].interactionScore).toBe(5);
+  });
+
+  it('returns a valid empty search result when no published posts match a keyword (BLG-09)', async () => {
+    posts.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue([]),
+      }),
+    });
+
+    await expect(
+      service.searchPublished({ page: 1, limit: 20, q: 'nonexistent-keyword' }),
+    ).resolves.toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 0,
+    });
+  });
+
+  it('rejects blank or oversized search keywords in searchPublished (BLG-09)', async () => {
+    await expect(
+      service.searchPublished({ page: 1, limit: 20, search: '   ' }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.searchPublished({ page: 1, limit: 20, q: 'a'.repeat(101) }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('returns published post details, including author identity and comments', async () => {
@@ -825,18 +967,26 @@ describe('BlogService (BLG-01)', () => {
       page: '0',
       limit: '101',
       tag: ' ',
+      search: '   ',
+      q: 'a'.repeat(101),
     });
     const errors = await validate(invalid);
     expect(errors.map((error) => error.property)).toEqual(
-      expect.arrayContaining(['page', 'limit', 'tag']),
+      expect.arrayContaining(['page', 'limit', 'tag', 'search', 'q']),
     );
   });
 
-  it('keeps public browsing and published detail routes unauthenticated', () => {
+  it('keeps public browsing, search, and published detail routes unauthenticated', () => {
     expect(
       Reflect.getMetadata(
         GUARDS_METADATA,
         BlogController.prototype.findPublished,
+      ),
+    ).toBeUndefined();
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        BlogController.prototype.searchPublished,
       ),
     ).toBeUndefined();
     expect(

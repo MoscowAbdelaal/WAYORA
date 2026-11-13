@@ -28,6 +28,7 @@ import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogLike } from './schemas/blog-like.schema';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
+import { User } from '../auth/schemas/user.schema';
 
 @Injectable()
 export class BlogService {
@@ -42,6 +43,9 @@ export class BlogService {
     @Optional()
     @InjectModel(BlogLike.name)
     private readonly likes?: Model<BlogLike>,
+    @Optional()
+    @InjectModel(User.name)
+    private readonly users?: Model<User>,
   ) {}
 
   async create(
@@ -87,6 +91,10 @@ export class BlogService {
   }
 
   async findPublished(query: ListPublishedPostsQueryDto) {
+    const rawSearch = query.search ?? query.q ?? query.keyword;
+    if (rawSearch !== undefined) {
+      return this.searchPublished(query);
+    }
     const posts = this.requirePosts();
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -106,12 +114,78 @@ export class BlogService {
         .exec(),
       posts.countDocuments(filter).exec(),
     ]);
+    const authorMap = await this.resolveAuthorNames(records);
     return {
-      items: records.map((post) => this.toResponse(post)),
+      items: records.map((post) =>
+        this.toResponse(post, authorMap.get(post.authorId)),
+      ),
       total,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async searchPublished(query: ListPublishedPostsQueryDto) {
+    const posts = this.requirePosts();
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const rawSearch = query.search ?? query.q ?? query.keyword;
+    const searchKeyword = rawSearch?.trim();
+    if (rawSearch !== undefined && (!searchKeyword || searchKeyword.length > 100)) {
+      throw new BadRequestException(
+        'search keyword must contain 1 to 100 characters',
+      );
+    }
+
+    const keywordRegex = searchKeyword
+      ? new RegExp(escapeRegExp(searchKeyword), 'i')
+      : undefined;
+    const matchingAuthors = keywordRegex
+      ? await this.findUsers({ name: keywordRegex })
+      : [];
+    const matchingAuthorIds = matchingAuthors.map((user) => String(user._id));
+
+    const filter: Record<string, unknown> = {
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+      ...(query.tag
+        ? { tags: new RegExp(`^${escapeRegExp(query.tag)}$`, 'i') }
+        : {}),
+      ...(keywordRegex
+        ? {
+            $or: [
+              { title: keywordRegex },
+              { tags: keywordRegex },
+              ...(matchingAuthorIds.length > 0
+                ? [{ authorId: { $in: matchingAuthorIds } }]
+                : []),
+            ],
+          }
+        : {}),
+    };
+
+    const records = await this.findMatchingPosts(posts, filter);
+    const publishedRecords = records.filter(
+      (post) =>
+        post.status === BlogPostStatus.Published &&
+        (post.deletedAt === null || post.deletedAt === undefined),
+    );
+    const ranked = [...publishedRecords].sort(
+      comparePostsByInteractionAndRecency,
+    );
+    const total = ranked.length;
+    const paged = ranked.slice((page - 1) * limit, page * limit);
+    const authorMap = await this.resolveAuthorNames(paged, matchingAuthors);
+
+    return {
+      items: paged.map((post) =>
+        this.toResponse(post, authorMap.get(post.authorId)),
+      ),
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
     };
   }
 
@@ -480,20 +554,118 @@ export class BlogService {
     return this.posts;
   }
 
-  private toResponse(post: BlogPostDocument): BlogPostResponseDto {
+  private toResponse(
+    post: BlogPostDocument,
+    resolvedAuthorName?: string,
+  ): BlogPostResponseDto {
+    const likeCount = post.likeCount ?? 0;
+    const commentCount = post.commentCount ?? 0;
+    const authorName =
+      resolvedAuthorName ??
+      (post as unknown as { authorName?: string }).authorName;
     return {
       id: String(post._id),
       title: post.title,
       body: post.body,
+      excerpt: buildExcerpt(post.body),
       tags: post.tags,
       status: post.status,
       authorId: post.authorId,
+      ...(authorName !== undefined ? { authorName } : {}),
       images: post.images,
       createdAt: post.createdAt as Date,
       updatedAt: post.updatedAt as Date,
-      likeCount: post.likeCount ?? 0,
-      commentCount: post.commentCount ?? 0,
+      likeCount,
+      commentCount,
+      interactionScore: likeCount + commentCount,
     };
+  }
+
+  private async findMatchingPosts(
+    posts: Model<BlogPost>,
+    filter: Record<string, unknown>,
+  ): Promise<BlogPostDocument[]> {
+    const query = posts.find(filter) as unknown as {
+      sort?: (spec: Record<string, 1 | -1>) => unknown;
+      exec?: () => Promise<BlogPostDocument[]>;
+    };
+    const sorted =
+      typeof query?.sort === 'function'
+        ? query.sort({ createdAt: -1, _id: -1 })
+        : query;
+    if (
+      typeof (sorted as { exec?: () => Promise<BlogPostDocument[]> })?.exec ===
+      'function'
+    ) {
+      return await (
+        sorted as { exec: () => Promise<BlogPostDocument[]> }
+      ).exec();
+    }
+    if (typeof query?.exec === 'function') {
+      return await query.exec();
+    }
+    return (await (sorted as Promise<BlogPostDocument[]>)) ?? [];
+  }
+
+  private async findUsers(
+    filter: Record<string, unknown>,
+  ): Promise<Array<{ _id: Types.ObjectId | string; name: string }>> {
+    if (!this.users) return [];
+    const query = this.users.find(filter) as unknown as {
+      select?: (fields: string) => unknown;
+      lean?: () => unknown;
+      exec?: () => Promise<
+        Array<{ _id: Types.ObjectId | string; name: string }>
+      >;
+    };
+    const selected =
+      typeof query?.select === 'function' ? query.select('_id name') : query;
+    const leaned =
+      typeof (selected as { lean?: () => unknown })?.lean === 'function'
+        ? (selected as { lean: () => unknown }).lean()
+        : selected;
+    if (
+      typeof (leaned as { exec?: () => Promise<unknown> })?.exec === 'function'
+    ) {
+      return (
+        (await (
+          leaned as {
+            exec: () => Promise<
+              Array<{ _id: Types.ObjectId | string; name: string }>
+            >;
+          }
+        ).exec()) ?? []
+      );
+    }
+    return (
+      (await (leaned as Promise<
+        Array<{ _id: Types.ObjectId | string; name: string }>
+      >)) ?? []
+    );
+  }
+
+  private async resolveAuthorNames(
+    records: BlogPostDocument[],
+    preloaded: Array<{ _id: Types.ObjectId | string; name: string }> = [],
+  ): Promise<Map<string, string>> {
+    const map = new Map<string, string>();
+    for (const user of preloaded) {
+      map.set(String(user._id), user.name);
+    }
+    if (!this.users || records.length === 0) return map;
+    const missingIds = [
+      ...new Set(
+        records
+          .map((post) => post.authorId)
+          .filter((authorId) => Boolean(authorId) && !map.has(authorId)),
+      ),
+    ];
+    if (missingIds.length === 0) return map;
+    const loaded = await this.findUsers({ _id: { $in: missingIds } });
+    for (const user of loaded) {
+      map.set(String(user._id), user.name);
+    }
+    return map;
   }
 
   private toSummary(post: BlogPostSummaryRecord): BlogPostSummaryDto {
@@ -519,6 +691,33 @@ interface BlogPostSummaryRecord {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const EXCERPT_MAX_LENGTH = 160;
+
+function buildExcerpt(body: string): string {
+  const normalized = (body ?? '').trim().replace(/\s+/g, ' ');
+  if (normalized.length <= EXCERPT_MAX_LENGTH) {
+    return normalized;
+  }
+  return `${normalized.slice(0, EXCERPT_MAX_LENGTH).trimEnd()}...`;
+}
+
+function comparePostsByInteractionAndRecency(
+  a: BlogPostDocument,
+  b: BlogPostDocument,
+): number {
+  const scoreA = (a.likeCount ?? 0) + (a.commentCount ?? 0);
+  const scoreB = (b.likeCount ?? 0) + (b.commentCount ?? 0);
+  if (scoreB !== scoreA) {
+    return scoreB - scoreA;
+  }
+  const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+  const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+  if (timeB !== timeA) {
+    return timeB - timeA;
+  }
+  return String(b._id ?? '').localeCompare(String(a._id ?? ''));
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

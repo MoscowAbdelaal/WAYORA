@@ -384,7 +384,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/posts` | BLG-01 | Registered User | Creates a post (Draft by default or Published); optional tags and up to five JPG/PNG images via the shared GEN-08 media service |
-| `GET` | `/api/posts?page=1&limit=20&tag=cairo` | BLG-02 | Public | Paginated published posts with optional exact tag filtering |
+| `GET` | `/api/posts?page=1&limit=20&tag=cairo&search=cairo` | BLG-02, BLG-09 | Public | Paginated published posts with optional exact tag filtering and keyword search/ranking |
+| `GET` | `/api/posts/search?search=cairo&page=1&limit=20` | BLG-09 | Public | Searches published posts across title, tags, and author name, ranked by interaction score |
 | `GET` | `/api/posts/:id` | BLG-02 | Public | Published post details; drafts and deleted posts return 404 |
 | `GET` | `/api/posts/mine` | BLG-03 | Registered User | Paginated summaries of the authenticated author's posts, including drafts |
 | `PATCH` | `/api/posts/:id` | BLG-04, BLG-08 | Author | Updates one or more of title, body, and full tags array (max 5 tags) |
@@ -436,6 +437,10 @@ The summary counters are denormalized fields on the post and default to zero. Co
 ### BLG-08 tag search
 
 Tag values are normalized to lowercase and duplicates are rejected after normalization (for example, `Cairo` and ` cairo ` are duplicates). `GET /api/tags/:tag/posts?page=1&limit=20` is public and returns a paginated list of exact, case-insensitive tag matches among Published, non-deleted posts only. A tag must contain 1–30 characters. The route shares the existing post schema; it does not create a separate tag collection.
+
+### BLG-09 blog post search and ranking
+
+`GET /api/posts?search=<keyword>` (or `q` / `keyword`) and `GET /api/posts/search` are public and search Published, non-deleted posts case-insensitively across `title`, `tags`, and author `name`. Each item includes `title`, `authorId` (and resolved `authorName`), `createdAt`, `excerpt` (up to 160 characters), `likeCount`, `commentCount`, and `interactionScore` (`likeCount + commentCount`). Results are ranked by `interactionScore` descending, with newer posts (`createdAt` descending) first when scores are equal. Draft and soft-deleted posts are excluded. When no posts match, the endpoint returns a valid empty page (`items: []`, `total: 0`, `totalPages: 0`).
 
 ## 10. Shared Data Contracts & Cross-Module Interfaces
 

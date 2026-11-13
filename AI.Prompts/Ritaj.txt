@@ -234,3 +234,15 @@ ok , it is approved , we can continue to #72 https://github.com/MoscowAbdelaal/W
 How the output was used:
 Synced develop after PR #166 merged, created feature/BLG-07-comment-edit-delete, and implemented BLG-07 (#72) comment editing (PATCH /api/comments/:id) and deletion (DELETE /api/comments/:id) with 1–500 character validation, author ownership enforcement, atomic commentCount maintenance on deletion with rollback on failure, Swagger/API contract documentation, and unit tests.
 ================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-09
+Prompt:
+ok approved, same thing now for #73 https://github.com/MoscowAbdelaal/WAYORA/issues/73 , sync branch first then start working following the same procedure we've been doing
+
+How the output was used:
+Synced develop after PR #167 merged, created feature/BLG-09-post-search-ranking, and implemented BLG-09 (#73) public blog post search and ranking across title, tags, and author name with summary excerpts, interaction score ranking (likeCount + commentCount descending, newer posts first on ties), draft exclusion, empty-result handling, Swagger/API contract documentation, and automated unit tests.
+================================================
