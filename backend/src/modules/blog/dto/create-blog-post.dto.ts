@@ -52,6 +52,16 @@ export class CreateBlogPostDto {
   @IsOptional()
   @IsEnum(BlogPostStatus)
   status?: BlogPostStatus;
+
+  @ApiPropertyOptional({
+    description: 'Optional owned itinerary ID to attach to the post (BLG-13).',
+    example: '65f1a2b3c4d5e6f7a8b9c0d1',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  itineraryId?: string;
 }
 
 function normalizeTags(value: unknown): unknown {

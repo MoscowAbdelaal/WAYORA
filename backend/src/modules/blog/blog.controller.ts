@@ -50,6 +50,7 @@ import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
 import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
+import { AttachBlogItineraryDto } from './dto/attach-blog-itinerary.dto';
 
 @ApiTags('Blog posts')
 @Controller('posts')
@@ -61,9 +62,9 @@ export class BlogController {
   @UseInterceptors(new MediaFilesInterceptor())
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
-    summary: 'Create a travel blog post (BLG-01)',
+    summary: 'Create a travel blog post (BLG-01, BLG-13)',
     description:
-      'Creates a draft by default. Published posts become visible through the public published-post query. Optional JPG/PNG images use the shared GEN-08 media service.',
+      'Creates a draft by default. Published posts become visible through the public published-post query. Optional JPG/PNG images use the shared GEN-08 media service, and an optional owned itinerary can be attached.',
   })
   @ApiConsumes('application/json', 'multipart/form-data')
   @ApiBody({
@@ -82,6 +83,10 @@ export class BlogController {
             'JSON requests send an array; multipart requests send a JSON array string.',
         },
         status: { type: 'string', enum: ['Draft', 'Published'] },
+        itineraryId: {
+          type: 'string',
+          description: 'Optional owned itinerary ID to attach (BLG-13).',
+        },
         files: {
           type: 'array',
           maxItems: 5,
@@ -435,6 +440,42 @@ export class BlogController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.blog.removeImage(id, imageId, request.authUser);
+  }
+
+  @Patch(':id/itinerary')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'Attach an owned itinerary to an owned blog post (BLG-13)',
+    description:
+      'Associates an owned itinerary with an owned blog post while preserving itinerary ownership and visibility rules.',
+  })
+  @ApiConsumes('application/json')
+  @ApiBody({ type: AttachBlogItineraryDto })
+  @ApiOkResponse({ type: BlogPostResponseDto })
+  @ApiBadRequestResponse({
+    description: 'itineraryId is missing, blank, or malformed.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description:
+      'Only registered users may attach itineraries to blog posts.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Post or itinerary not found, or not owned by the authenticated user.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The database is not configured.',
+  })
+  attachItinerary(
+    @Param('id') id: string,
+    @Body() input: AttachBlogItineraryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.attachItinerary(id, request.authUser, input);
   }
 }
 

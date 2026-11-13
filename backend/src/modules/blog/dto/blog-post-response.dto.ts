@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BlogPostStatus } from '../schemas/blog-post.schema';
+import { BlogPostItinerarySummaryDto } from './attach-blog-itinerary.dto';
 
 export class BlogPostResponseDto {
   @ApiProperty() id!: string;
@@ -14,6 +15,18 @@ export class BlogPostResponseDto {
   @ApiProperty() authorId!: string;
   @ApiPropertyOptional({ description: 'Display name of the post author.' })
   authorName?: string;
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Attached itinerary ID (BLG-13).',
+  })
+  itineraryId?: string | null;
+  @ApiPropertyOptional({
+    type: BlogPostItinerarySummaryDto,
+    nullable: true,
+    description:
+      'Attached itinerary reference when available and visible (BLG-13).',
+  })
+  itinerary?: BlogPostItinerarySummaryDto | null;
   @ApiProperty({ type: [Object] }) images!: Array<{
     assetId: string;
     url: string;

@@ -44,6 +44,9 @@ export class BlogPost {
   @Prop({ required: true, index: true })
   authorId!: string;
 
+  @Prop({ type: String, default: null, index: true })
+  itineraryId?: string | null;
+
   // Denormalized counters for author summaries; interaction modules update these atomically.
   @Prop({ type: Number, default: 0, min: 0 })
   likeCount!: number;

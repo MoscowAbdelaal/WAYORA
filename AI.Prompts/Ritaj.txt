@@ -258,3 +258,15 @@ approved, now again , task 88 https://github.com/MoscowAbdelaal/WAYORA/issues/88
 How the output was used:
 Synced develop after PR #170 merged, created feature/BLG-10-post-image-management, and implemented BLG-10 (#88) blog post image attachment (POST /api/posts/:id/images) and removal (DELETE /api/posts/:id/images/:imageId) reusing the shared GEN-08 MediaUploadService with author ownership checks, 5-image per-post cap enforcement, rollback cleanup on failure, Swagger/API contract documentation, and unit tests.
 ================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-13
+Prompt:
+approved , same process with 112 https://github.com/MoscowAbdelaal/WAYORA/issues/112  , sync branch and start using same procedure we've been doing , good work thank you
+
+How the output was used:
+Synced develop after PR #171 merged, created feature/BLG-13-attach-itineraries, and implemented BLG-13 (#112) blog post itinerary attachment (PATCH /api/posts/:id/itinerary and optional itineraryId on create/update) reusing the existing BlogPost and Itinerary models with post and itinerary ownership checks, public visibility enforcement on retrieval, safe handling of missing or invalid itinerary references, Swagger/API contract documentation, and automated unit tests.
+================================================
