@@ -22,6 +22,8 @@ import { CancellationPolicy } from './schemas/cancellation-policy.schema';
 /** Airline cancellation-policy configuration (FLT-09). Evaluation lives in cancellation-refund.ts. */
 @Injectable()
 export class AirlineCancellationPolicyService {
+  private readonly activePolicySaves = new Set<string>();
+
   constructor(
     private readonly resourceAccess: ResourceAccessPolicy,
     @Optional() @InjectModel(Airline.name) private readonly airlines?: Model<Airline>,
@@ -30,8 +32,21 @@ export class AirlineCancellationPolicyService {
 
   /** Replaces the airline's whole policy. Only the airline's own assigned moderator may do this. */
   async setPolicy(actor: AuthenticatedUser, airlineId: string, input: CancellationPolicyDto): Promise<CancellationPolicyResponseDto> {
-    const airlines = this.requireAirlines();
     if (!Types.ObjectId.isValid(airlineId)) throw airlineNotFound();
+    if (this.activePolicySaves.has(airlineId)) {
+      throw policyConflict();
+    }
+
+    this.activePolicySaves.add(airlineId);
+    try {
+      return await this.savePolicy(actor, airlineId, input);
+    } finally {
+      this.activePolicySaves.delete(airlineId);
+    }
+  }
+
+  private async savePolicy(actor: AuthenticatedUser, airlineId: string, input: CancellationPolicyDto): Promise<CancellationPolicyResponseDto> {
+    const airlines = this.requireAirlines();
     this.resourceAccess.assertAirlineModeratorProfileAccess(
       { id: actor.id, role: actor.role, assignedProviderId: await this.assignedAirlineId(actor.id) },
       airlineId,
@@ -119,4 +134,8 @@ function assertUniqueThresholds(tiers: { daysBeforeDeparture: number }[]): void 
 
 function airlineNotFound(): NotFoundException {
   return new NotFoundException('Airline not found');
+}
+
+function policyConflict(): ConflictException {
+  return new ConflictException('The cancellation policy was changed by another request; reload and try again');
 }
