@@ -145,6 +145,8 @@ describe('Round-trip flight search (FLT-12)', () => {
       const userId = new Types.ObjectId();
       await bookings.create({
         userId, flightId: outbound._id, cabinId: outbound.cabins[0]._id, seats: 1, status: FlightBookingStatus.Confirmed,
+        passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
+        totalAmount: { value: 50000, currency: 'EGP' },
         totalAmount: { value: 50000, currency: 'EGP' }, ...WITH_PASSENGER,
       });
 

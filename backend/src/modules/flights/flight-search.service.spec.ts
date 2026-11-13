@@ -141,6 +141,7 @@ describe('FlightSearchService (FLT-11)', () => {
       const userId = new Types.ObjectId();
       const booking = await bookings.create({
         userId, flightId: created._id, cabinId: created.cabins[0]._id, seats: 1, status: FlightBookingStatus.PendingPayment,
+        passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
         totalAmount: { value: 50000, currency: 'EGP' }, holdExpiresAt: new Date(NOW.getTime() - 60_000),
       });
 
@@ -276,6 +277,9 @@ describe('FlightSearchService (FLT-11)', () => {
       const hold = (cabinId: Types.ObjectId, seats: number, holdExpiresAt: Date, status = FlightBookingStatus.PendingPayment) =>
         bookings.create({
           userId: new Types.ObjectId(), flightId: created._id, cabinId, seats, status,
+          passengers: Array.from({ length: seats }, (_, index) => ({
+            firstName: `Test${index + 1}`, lastName: 'Passenger', email: `passenger${index + 1}@example.com`, extraBags: 0,
+          })),
           totalAmount: { value: 50000 * seats, currency: 'EGP' }, holdExpiresAt,
         });
       // Economy heldSeats = 5: 3 still counted by an expired hold FLT-22 has not released yet, 2 by an active hold.
@@ -286,6 +290,9 @@ describe('FlightSearchService (FLT-11)', () => {
       // A booking on another flight must not leak into this one.
       await bookings.create({
         userId: new Types.ObjectId(), flightId: new Types.ObjectId(), cabinId: business, seats: 2,
+        passengers: [1, 2].map((index) => ({
+          firstName: `Test${index}`, lastName: 'Passenger', email: `passenger${index}@example.com`, extraBags: 0,
+        })),
         status: FlightBookingStatus.PendingPayment, totalAmount: { value: 1, currency: 'EGP' }, holdExpiresAt: new Date(0),
       });
 

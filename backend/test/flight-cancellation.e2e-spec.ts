@@ -154,7 +154,13 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
       cabins: [{ type: CabinType.Economy, totalSeats: 100, price: 45050, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 1, heldSeats: 1 }],
       ...overrides,
     });
-    const base = { flightId: flight._id, cabinId: flight.cabins[0]._id, seats: 1, totalAmount: { value: 45050, currency: 'EGP' } };
+    const base = {
+      flightId: flight._id,
+      cabinId: flight.cabins[0]._id,
+      seats: 1,
+      passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
+      totalAmount: { value: 45050, currency: 'EGP' },
+    };
     await bookings.create([
       { ...base, userId: new Types.ObjectId(), status: FlightBookingStatus.Confirmed },
       { ...base, userId: new Types.ObjectId(), status: FlightBookingStatus.PendingPayment, holdExpiresAt: new Date(Date.now() + 600_000) },

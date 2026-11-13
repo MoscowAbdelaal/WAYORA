@@ -135,6 +135,9 @@ describe('Flight cancellation (FLT-06)', () => {
     const created = await flights.findById(flightId);
     return bookings.create({
       userId: new Types.ObjectId(), flightId, cabinId: created!.cabins[0]._id, seats: 1, status,
+      passengers: Array.from({ length: overrides.seats ?? 1 }, (_, index) => ({
+        firstName: `Test${index + 1}`, lastName: 'Passenger', email: `passenger${index + 1}@example.com`, extraBags: 0,
+      })),
       totalAmount: { value: 45050, currency: 'EGP' },
       holdExpiresAt: status === FlightBookingStatus.PendingPayment ? new Date(Date.now() + 10 * 60_000) : null,
       ...overrides,

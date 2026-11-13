@@ -14,9 +14,25 @@ export class FlightBookingAmount {
   currency!: string;
 }
 
+@Schema({ _id: false, versionKey: false })
+export class FlightBookingPassenger {
+  @Prop({ required: true, trim: true, maxlength: 100 })
+  firstName!: string;
+
+  @Prop({ required: true, trim: true, maxlength: 100 })
+  lastName!: string;
+
+  @Prop({ required: true, trim: true, lowercase: true, maxlength: 254 })
+  email!: string;
+
+  /** Number of paid extra bags selected for this passenger. */
+  @Prop({ required: true, min: 0, validate: Number.isInteger, default: 0 })
+  extraBags!: number;
+}
+
 /**
- * Flight booking. MINIMAL VERSION created for FLT-06 with only the fields cancellation needs. The
- * FLT-19/22/23 owner adds passengers, baggage, booking reference, payment linkage, e-ticket data,
+ * Flight booking. Passenger and extra baggage selections are captured at creation (FLT-19/21).
+ * Booking reference, payment linkage, e-ticket data,
  * and the hold/confirmation workflows. See docs/architecture/flight-cancellation-integration.md.
  */
 @Schema({ collection: 'flight_bookings', timestamps: true, versionKey: false })
@@ -34,6 +50,10 @@ export class FlightBooking {
   /** Seats held (Pending Payment) or booked (Confirmed) in the cabin. */
   @Prop({ required: true, min: 1, validate: Number.isInteger })
   seats!: number;
+
+  /** Passenger details and baggage selections supplied by the booking owner. */
+  @Prop({ type: [FlightBookingPassenger], required: true, validate: (value: unknown[]) => value.length > 0 })
+  passengers!: FlightBookingPassenger[];
 
   @Prop({ type: String, enum: Object.values(FlightBookingStatus), required: true })
   status!: FlightBookingStatus;

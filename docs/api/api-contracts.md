@@ -282,7 +282,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/flight-bookings/hold` | FLT-22 | Registered User | Atomically reserves seats; holds for 10 minutes |
-| `POST` | `/api/flight-bookings` | FLT-19, FLT-21 | Registered User | Creates booking with passenger & baggage details |
+| `POST` | `/api/flight-bookings` | FLT-19, FLT-21 | Registered User | Creates a Pending Payment booking with passenger and extra-baggage details; reserves one seat per passenger for 10 minutes |
 | `GET` | `/api/flight-bookings` | FLT-25 | Registered User | User's bookings grouped: Upcoming, Past, Cancelled |
 | `GET` | `/api/flight-bookings/:id` | FLT-25, ACC-11 | Owner / Admin | Detailed flight booking inspection |
 | `POST` | `/api/flight-bookings/:id/cancel` | FLT-26 | Owner | Cancels confirmed booking; computes refund tier |
