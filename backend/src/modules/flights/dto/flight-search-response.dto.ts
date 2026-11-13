@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CabinType } from '../cabin-type';
 import { ROUND_TRIP_COMPATIBILITY_DESCRIPTION, ROUND_TRIP_COMPATIBILITY_RULE, TripType } from '../round-trip';
+import { FlightSortField, SortOrder } from './search-flights-query.dto';
 
 export class FlightSearchAirlineDto {
   @ApiProperty({ example: '6712f8a64ed426807929a456' })
@@ -96,6 +97,45 @@ export class FlightSearchResponseDto {
   totalPages!: number;
 }
 
+/** FLT-15 price filter and sort that were applied (null = not applied). Applies to every segment. */
+export class SearchFiltersDto {
+  @ApiProperty({ type: 'integer', nullable: true, example: 30000, description: 'Inclusive minimum fare per passenger (minor units).' })
+  minPrice!: number | null;
+
+  @ApiProperty({ type: 'integer', nullable: true, example: 60000, description: 'Inclusive maximum fare per passenger (minor units).' })
+  maxPrice!: number | null;
+
+  @ApiProperty({ enum: FlightSortField, nullable: true, example: FlightSortField.Price, description: 'null = default order (departureTime, then flight ID).' })
+  sort!: FlightSortField | null;
+
+  @ApiProperty({ enum: SortOrder, nullable: true, example: SortOrder.Asc, description: 'null when sort is null.' })
+  order!: SortOrder | null;
+}
+
+/** The criteria a one-way search applied, after normalization. */
+export class OneWaySearchCriteriaDto {
+  @ApiProperty({ example: 'CAI' })
+  departureAirport!: string;
+
+  @ApiProperty({ example: 'LHR' })
+  arrivalAirport!: string;
+
+  @ApiProperty({ example: '2026-12-01', description: 'Local date at the departure airport.' })
+  departureDate!: string;
+
+  @ApiProperty({ example: 2 })
+  passengers!: number;
+}
+
+/** One-way search result: the GEN-05 page plus the applied criteria and FLT-15 filters, so the client can keep them. */
+export class OneWaySearchResponseDto extends FlightSearchResponseDto {
+  @ApiProperty({ type: OneWaySearchCriteriaDto })
+  criteria!: OneWaySearchCriteriaDto;
+
+  @ApiProperty({ type: SearchFiltersDto })
+  filters!: SearchFiltersDto;
+}
+
 /** The criteria a round-trip search applied, after normalization. */
 export class RoundTripSearchCriteriaDto {
   @ApiProperty({ example: 'CAI', description: 'Origin; departure airport of the outbound segment.' })
@@ -134,6 +174,9 @@ export class RoundTripSearchResponseDto {
 
   @ApiProperty({ type: RoundTripSearchCriteriaDto })
   criteria!: RoundTripSearchCriteriaDto;
+
+  @ApiProperty({ type: SearchFiltersDto, description: 'Applied to the outbound and return segments independently.' })
+  filters!: SearchFiltersDto;
 
   @ApiProperty({ type: RoundTripCompatibilityDto })
   compatibility!: RoundTripCompatibilityDto;

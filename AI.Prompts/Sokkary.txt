@@ -1636,3 +1636,164 @@ Used to:
 - Add a round-trip service spec and HTTP e2e cases (segments, pairing, same-day returns, pagination, empty results, time zones, exclusions, identifiers, validation, Swagger); keep the existing one-way tests unchanged; mutation-check the pairing and return-time-zone logic.
 ================================================
 
+Date: 2026-11-13
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-15 (issue #24)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight search result filtering and sorting according to FLT-15 of the official WAYORA requirements workbook. Guests and registered users can narrow flight search results with an inclusive minimum and maximum price, and sort the results by price or flight duration, while keeping their original search criteria.
+
+The project description maps this endpoint to FLT-15:
+
+* GET /api/flights/search (FLT-11, FLT-12, FLT-15)
+
+Out of scope for this issue:
+
+* changes to the FLT-11 eligibility rules or the FLT-12 round-trip rules
+* sorting by departure time or any other field (not in the official FLT-15 requirement; it needs separate approval as a bonus)
+* seat holds, booking, and payment
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-15 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): the flight search service, its query DTO, its response shape, any pagination, and its tests
+   * FLT-12 (GitHub issue #23): the round-trip parameters and the outbound and return result sets
+   * FLT-04 and PAY-04: how cabin prices are stored (number type, minor units) in the single platform currency
+   If FLT-11 is missing, report it before implementing anything. If FLT-12 is not merged yet, design the parameters so they will apply to both segments, and report this.
+4. Clarify which price is compared and sorted, since a flight has several cabins with different prices. Report whether the official specification uses:
+   * the lowest available cabin fare of the flight
+   * the fare of a selected cabin category
+   * the price per passenger or the total for all passengers
+   If it is unclear, present the options and wait for my decision.
+5. Clarify how the price filter affects the cabins inside a flight. Report whether a matching flight should list all its available cabins, or only the cabins within the price range. If it is unclear, present the options and wait for my decision.
+6. Clarify sort direction. Report whether the specification requires only ascending order, or also descending order. If it is unclear, support ascending as the default and identify this.
+7. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Price filter requirements:
+
+* Add optional minimum price and maximum price query parameters. Either one, both, or neither may be supplied.
+* Make both boundaries inclusive. Flights priced exactly at the minimum or maximum must be included.
+* Validate that each value is a valid non-negative number in the platform currency, represented in the same way as stored prices. If amounts are stored in minor units, document how clients must send them.
+* Reject a request where the minimum price is greater than the maximum price.
+* Allow a minimum equal to the maximum.
+* Compare prices against the backend's authoritative cabin fares, in the single platform currency defined by PAY-04. Do not accept a client-supplied currency or perform currency conversion.
+* Only consider cabins with enough available seats for the requested passenger count when determining a flight's price.
+
+Sorting requirements:
+
+* Add an optional sort parameter that supports exactly these values: price and duration.
+* Reject any other sort value with a field-level validation error.
+* Sort by price using the price definition decided in step 4.
+* Calculate flight duration as the arrival time minus the departure time in UTC. Never use local-time strings.
+* Apply deterministic ordering when results have the same primary sort value, for example by departure time and then by flight ID, and document the tie-breaker.
+* If no sort is supplied, keep the existing FLT-11 default order.
+
+Search criteria preservation requirements:
+
+* Apply filters and sorting on top of the existing FLT-11 search, by extending the existing search service and query DTO. Do not create a separate search implementation.
+* Make sure filters and sorting never change the original search criteria (airports, dates, passenger count, and return date), and never relax the FLT-11 eligibility rules.
+* Echo the applied search criteria, price filter, and sort option in the response, so that the frontend can show them and keep them across changes.
+* If the search is paginated, apply the filters and sorting before pagination, so that each page is a correct slice of the full filtered and sorted result.
+* Perform filtering and sorting on the backend, preferably in the database query or aggregation, so that all API consumers get the same results.
+
+Round-trip requirements:
+
+* For round-trip searches (FLT-12), apply the price filter and sort option to the outbound and return result sets independently, unless the official specification says otherwise.
+* Keep the round-trip search criteria and the association between the outbound and return results intact.
+* If the specification requires filtering or sorting by the combined round-trip price instead, identify this and wait for my decision.
+
+Empty result and validation requirements:
+
+* If no flights satisfy the search and filter criteria, return 200 with an empty result in the same response shape as non-empty results. Do not return 404.
+* Return field-level validation errors for invalid price values, a minimum greater than the maximum, and unsupported sort options, following the project's conventions.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing Flights search service and models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Keep existing one-way and round-trip requests without the new parameters working exactly as before.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid filter or sort values, and 200 for both empty and non-empty results).
+* Document the new query parameters with Swagger, including the inclusive boundaries, the price definition, the currency and units, the supported sort values, the duration definition, the tie-breaker, and the error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a minimum price filter including a flight priced exactly at the minimum
+  * a maximum price filter including a flight priced exactly at the maximum
+  * a filter with both a minimum and a maximum, including both boundaries
+  * a minimum equal to the maximum
+  * flights outside the range being excluded
+  * a minimum greater than the maximum being rejected
+  * negative or non-numeric price values being rejected
+  * an unsupported sort value being rejected
+  * sorting by price ordering results correctly
+  * sorting by duration ordering results correctly, including flights across different time zones
+  * equal sort values being ordered deterministically by the documented tie-breaker
+  * filters and sorting together keeping the original search criteria and FLT-11 eligibility rules
+  * cabins without enough seats being ignored when determining a flight's price
+  * round-trip searches applying filters and sorting to the outbound and return results correctly
+  * pagination returning correct slices of the filtered and sorted results, if pagination exists
+  * a filter with no matches returning an empty result in the same response shape
+  * existing search tests passing unchanged when no filter or sort is supplied
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-15-search-filters-sorting.
+* Use Conventional Commit messages that reference FLT-15, for example: feat(flights): add price filter and sorting to search (FLT-15).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-15 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-15), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Users can apply an inclusive minimum price filter.
+* Users can apply an inclusive maximum price filter.
+* Flights priced exactly at either boundary are included.
+* Original search criteria remain unchanged when filters are applied.
+* The system rejects a minimum price greater than the maximum.
+* Sorting by price orders results correctly.
+* Sorting by flight duration orders results correctly.
+* Sorting preserves the selected search criteria and price filters.
+* Empty results are handled correctly.
+* Invalid filter values and unsupported sort options produce validation errors.
+* Automated tests cover inclusive boundaries, invalid ranges, sorting, and empty results.
+* Swagger documentation is updated where applicable.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: the price filter keeps only cabins whose fare is within the range (a flight matches if any cabin remains; sort=price uses the cheapest listed cabin); prices are per passenger; order=asc|desc per the GEN-05 convention (default asc); the one-way response echoes criteria and filters.
+- After being told that the echo changes 7 exact-equality assertions in existing search tests (not 1): "Echo + update 7 asserts" (only the new keys are added to those expected objects).
+
+How the output was used:
+Used to:
+- Confirm FLT-11 and FLT-12 (#160) are merged, that cabin prices are whole minor units of the platform currency, and that api-conventions.md already defines sort/order (asc|desc, default asc) and the "minPrice cannot exceed maxPrice" message; report that issue #24 does not define the price basis, per-passenger vs total, sort direction or the response echo.
+- Extend SearchFlightsQueryDto with minPrice/maxPrice (whole numbers >= 0, minor units), sort (price | duration) and order (asc | desc), with cross-field checks (minPrice <= maxPrice, order requires sort) reported with the existing field errors.
+- Extend the existing search aggregation: the price range is part of the cabin filter (only in-range cabins with enough seats are listed), sortValue is the lowest listed fare or the UTC duration, and the $facet sorts by sortValue, then departureTime and _id, before pagination; the same refinements apply to both round-trip segments before pairing.
+- Echo criteria and filters in the one-way response (OneWaySearchResponseDto) and filters in the round-trip response; document parameters, units, price basis, duration, tie-breaker and errors in Swagger and the docs.
+- Report that the echo also affected 2 more existing assertions (a privacy key check now targets passenger records, and a Swagger schema name), and update only the new keys in the existing expectations.
+- Add a FLT-15 service spec (inclusive bounds, cabins in range, seat-limited cabins, price/duration sorting incl. a New York DST case, tie-breakers, criteria and eligibility, pagination, round trips, validation) and HTTP e2e cases; mutation-check the inclusive bound, tie-breaker and price basis.
+================================================
+

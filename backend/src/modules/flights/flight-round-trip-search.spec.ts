@@ -261,6 +261,7 @@ describe('Round-trip flight search (FLT-12)', () => {
       expect(result).toEqual({
         tripType: TripType.RoundTrip,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-10', passengers: 2 },
+        filters: { minPrice: null, maxPrice: null, sort: null, order: null },
         compatibility: { rule: ROUND_TRIP_COMPATIBILITY_RULE, description: expect.any(String) },
         outbound: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 },
         return: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 },

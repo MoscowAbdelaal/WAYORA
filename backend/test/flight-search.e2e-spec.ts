@@ -155,6 +155,8 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       page: 1,
       limit: 10,
       totalPages: 1,
+      criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 },
+      filters: { minPrice: null, maxPrice: null, sort: null, order: null },
     });
   });
 
@@ -174,7 +176,11 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
   it('returns 200 with an empty list in the same shape when nothing matches', async () => {
     await scheduledFlight();
     const response = await search({ ...criteria, passengers: '9' }).expect(200);
-    expect(response.body).toEqual({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+    expect(response.body).toEqual({
+      items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+      criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 9 },
+      filters: { minPrice: null, maxPrice: null, sort: null, order: null },
+    });
   });
 
   it.each([
@@ -245,6 +251,7 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       expect(response.body).toEqual({
         tripType: 'round-trip',
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-10', passengers: 2 },
+        filters: { minPrice: null, maxPrice: null, sort: null, order: null },
         compatibility: { rule: 'return-departs-after-outbound-arrives', description: expect.any(String) },
         outbound: {
           items: [expect.objectContaining({ flightId: outbound.id, cabins: [expect.objectContaining({ cabinId: outbound.cabins[0]._id.toString() })] })],
@@ -271,7 +278,7 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       await scheduledFlight();
       await returnFlight();
       const response = await search({ ...criteria, tripType: 'one-way' }).expect(200);
-      expect(Object.keys(response.body).sort()).toEqual(['items', 'limit', 'page', 'total', 'totalPages']);
+      expect(Object.keys(response.body).sort()).toEqual(['criteria', 'filters', 'items', 'limit', 'page', 'total', 'totalPages']);
       expect(response.body).toEqual((await search(criteria).expect(200)).body);
     });
 
@@ -297,11 +304,73 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       const schema = (operation.responses['200'] as { content: Record<string, { schema: { oneOf: { $ref: string }[] } }> })
         .content['application/json'].schema;
       expect(schema.oneOf.map((entry) => entry.$ref)).toEqual([
-        '#/components/schemas/FlightSearchResponseDto',
+        '#/components/schemas/OneWaySearchResponseDto',
         '#/components/schemas/RoundTripSearchResponseDto',
       ]);
       expect(operation.description).toContain('departs (UTC) after the outbound arrives');
       expect(operation.description).toContain('ONE booking with two segments, one payment and one booking reference');
+    });
+  });
+  describe('price filter and sorting (FLT-15)', () => {
+    it('filters by an inclusive price range, sorts, and echoes the criteria and filters', async () => {
+      const created = await scheduledFlight([
+        { type: CabinType.Economy, totalSeats: 10, bookedSeats: 0, heldSeats: 0 },
+      ]);
+
+      const atBoundary = await search({ ...criteria, minPrice: '45050', maxPrice: '45050', sort: 'price', order: 'desc' }).expect(200);
+      expect(atBoundary.body).toMatchObject({
+        items: [expect.objectContaining({ flightId: created.id })],
+        total: 1,
+        criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 },
+        filters: { minPrice: 45050, maxPrice: 45050, sort: 'price', order: 'desc' },
+      });
+
+      const outside = await search({ ...criteria, minPrice: '45051' }).expect(200);
+      expect(outside.body).toEqual({
+        items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+        criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 },
+        filters: { minPrice: 45051, maxPrice: null, sort: null, order: null },
+      });
+    });
+
+    it.each([
+      ['a negative minPrice', { minPrice: '-1' }, 'minPrice'],
+      ['a non-numeric minPrice', { minPrice: 'cheap' }, 'minPrice'],
+      ['a fractional maxPrice (prices are whole minor units)', { maxPrice: '450.5' }, 'maxPrice'],
+      ['a negative maxPrice', { maxPrice: '-5' }, 'maxPrice'],
+      ['minPrice greater than maxPrice', { minPrice: '500', maxPrice: '499' }, 'minPrice'],
+      ['an unsupported sort', { sort: 'departureTime' }, 'sort'],
+      ['an unsupported order', { sort: 'price', order: 'up' }, 'order'],
+      ['order without sort', { order: 'desc' }, 'order'],
+      ['a client-supplied currency', { currency: 'USD' }, 'currency'],
+    ])('rejects %s with a field-level 400', async (_label, override, field) => {
+      const response = await search({ ...criteria, ...override }).expect(400);
+      expect(response.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field })]));
+    });
+
+    it('applies to round trips and echoes the filters there', async () => {
+      await scheduledFlight();
+      const response = await search({ ...criteria, tripType: 'round-trip', returnDate: '2030-12-10', maxPrice: '50000', sort: 'duration' }).expect(200);
+      expect(response.body).toMatchObject({
+        tripType: 'round-trip',
+        filters: { minPrice: null, maxPrice: 50000, sort: 'duration', order: 'asc' },
+        outbound: { items: [], total: 0 },
+        return: { items: [], total: 0 },
+      });
+    });
+
+    it('documents the new parameters in Swagger', () => {
+      const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+      const operation = document.paths['/api/flights/search'].get!;
+      const parameters = operation.parameters as unknown as { name: string; required: boolean; schema: Record<string, unknown> }[];
+      const param = (name: string) => parameters.find((entry) => entry.name === name)!;
+      expect(param('minPrice')).toMatchObject({ required: false, schema: expect.objectContaining({ type: 'integer', minimum: 0 }) });
+      expect(param('maxPrice')).toMatchObject({ required: false, schema: expect.objectContaining({ type: 'integer', minimum: 0 }) });
+      expect(param('sort')).toMatchObject({ required: false, schema: expect.objectContaining({ enum: ['price', 'duration'] }) });
+      expect(param('order')).toMatchObject({ required: false, schema: expect.objectContaining({ enum: ['asc', 'desc'], default: 'asc' }) });
+      expect(operation.description).toContain('inclusive fares per passenger');
+      expect(operation.description).toContain('arrivalTime - departureTime in UTC');
+      expect(operation.description).toContain('Ties are always broken by earlier departureTime, then flight ID');
     });
   });
 });
