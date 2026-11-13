@@ -28,6 +28,7 @@ Student: Maleeka
 Tool: ChatGPT (Codex)
 Related Requirement: ITN-01, ACC-11
 Prompt:
+
 My `POST /api/itineraries` endpoint returns 403 Forbidden.
 
 The login endpoint works, and I successfully logged in as `admin@wayora.com`, whose role is `Administrator`.
@@ -49,6 +50,7 @@ Create a pull request using the pull request template available to develop branc
 also make sure to include changes in the maleeka.txt prompt file that matches the same structure as the ones in moscow.txt and sokkary.txt
 
 How the output was used:
+
 Used to:
 - Inspect the existing ITN-01 controller, DTOs, schema, service, authentication guards, role definitions, and ACC-11 ownership policy.
 - Identify exact-role restrictions that rejected Administrator accounts and update itinerary routes and private-itinerary policy so authenticated accounts can manage only their own itineraries, without an administrator ownership bypass.
@@ -56,13 +58,16 @@ Used to:
 - Add HTTP regression tests for every role, cross-owner denials, absent/invalid authentication, ownership injection, and forced-password-change restrictions, and update authorization integration guidance.
 - Verify 23 relevant unit tests, 15 HTTP tests, backend lint, and backend compilation.
 - Prepare the current ITN-01 implementation, optional DNS_SERVERS configuration and example, tests, documentation, and this prompt log for a Conventional Commit and a pull request targeting develop using its template.
+
 ================================================
+
 ================================================
 Date: 2026-11-09
 Student: Maleeka
 Tool: ChatGPT (Codex)
 Related Requirement: ITN-03, ITN-01, ACC-11, GEN-05
 Prompt:
+
 ## Overview
 Allow users to retrieve their itineraries and open the full details of an itinerary they are authorized to access.
 
@@ -105,6 +110,7 @@ Allow users to retrieve their itineraries and open the full details of an itiner
 - Use the same country references as ITN-01 (#41); do not introduce separate itinerary-only country values. (issue #58, implement the following after reviewing the develop branch, and make sure to follow all necessary steps such as prompt.txt file implementation/addition )
 
 How the output was used:
+
 Used to:
 - Review latest develop, merged ITN-01 (#41), ACC-11 ownership, GEN-05 pagination, and canonical Country/City schemas and CSV seeding.
 - Implement authenticated owner-filtered itinerary listing and detail lookup, updatedAt-descending ordering with an _id tie-break, and pagination with default 10/max 50.
@@ -113,13 +119,16 @@ Used to:
 - Add Swagger response/query DTOs, update API contracts, and add an integration guide documenting security, canonical identifiers, defaults, and deferred public-search/cloning scope.
 - Add service and HTTP regression tests for owner isolation across all roles, pagination/sorting queries, canonical names, empty results, legacy defaults, missing references, validation, and authentication.
 - Prepare a feature branch, Conventional Commit, and template-based pull request against develop for issue #58. Focused verification uses mocked persistence, not a live MongoDB integration test.
+
 ================================================
+
 ================================================
 Date: 2026-11-10
 Student: Maleeka
 Tool: ChatGPT (Codex)
 Related Requirement: ITN-05, NEW-05, ITN-01, ACC-11
 Prompt:
+
 ## Overview
 Implement the backend APIs for adding itinerary days and managing each day's city and notes.
 
@@ -166,6 +175,7 @@ Implement the backend APIs for adding itinerary days and managing each day's cit
 - Return city display names from reference data while storing the stable identifier.
 
 How the output was used:
+
 Used to:
 - Extend the existing Itinerary document with embedded days containing stable day IDs, canonical city IDs and notes.
 - Add owner-only day creation and editing endpoints with strict DTO validation and canonical city/country relationship validation.
@@ -174,54 +184,16 @@ Used to:
 - Update Swagger responses, API documentation and integration guidance, and supply manual Swagger acceptance scenarios.
 - Add unit, HTTP and isolated MongoDB tests covering canonical references, invalid payloads, owner isolation, date boundaries, persistence, start-date reconciliation and concurrent final-slot appends.
 - Preserve the user's workflow: leave changes uncommitted for Swagger acceptance testing; do not push, open a PR, or merge without explicit authorization. Future PRs should target develop and request MoscowAbdelaal as reviewer when authorized.
+
 ================================================
+
 ================================================
 Date: 2026-11-10
 Student: Maleeka
 Tool: ChatGPT (Codex)
-Date: 2026-11-10
-Student: Maleeka
-Tool: ChatGPT (Codex)
-Related Requirement: ITN-20, GEN-05
-Prompt:
-I'm testing ITN-20 (GitHub issue #76).
-
-The endpoint `GET /api/itineraries/public/search` works correctly when called directly in the browser.
-
-However, Swagger UI incorrectly displays the query parameters `page` and `limit` as `object` instead of `integer`.
-
-Current Swagger behavior:
-
-- `page`: object, default value 1
-- `limit`: object, default value 10
-
-When I click Execute, Swagger remains stuck on LOADING.
-
-The browser console reports:\
-`Error: Could not parse parameter value string as JSON Object or JSON Array`
-
-Please:
-
-1. Inspect the public itinerary search controller and pagination DTO.
-2. Identify why Swagger generates `object` schemas for these query parameters.
-3. Fix the OpenAPI documentation so both parameters appear as integers.
-4. Preserve the existing pagination behavior and validation.
-5. Run relevant tests, lint, and build.
-6. Update `AI.Prompts/Maleeka.txt` to document this AI interaction using the existing format and the exact prompt text.
-7. Do not modify unrelated functionality.
-8. Do not commit, push, switch branches, or create a Pull Request.
-
-Explain the root cause and show me the files changed and verification results.
-
-How the output was used:
-Used to:
-- Inspect the public search controller and shared pagination DTO, and reproduce generated Swagger Object references for both query parameters in a failing OpenAPI regression test.
-- Verify that the compiled DTO's page and limit properties emitted design:type Object with inferred initializers and no explicit numeric type annotations.
-- Add explicit number annotations and OpenAPI integer types, retaining all defaults, class-transformer conversion and class-validator constraints.
-- Add tests for generated integer schemas, defaults/bounds, numeric query conversion and rejection of invalid pagination.
-- Run relevant unit and HTTP regression tests, lint and build without committing, pushing, switching branches or creating a PR.
 Related Requirement: ITN-05, NEW-05, ACC-11
 Prompt:
+
 I am testing the WAYORA backend APIs for GitHub issue ITN-05.
 
 I have already manually tested these endpoints using Swagger:
@@ -264,6 +236,7 @@ Tasks:
 Do not create a commit or push anything without my permission.
 
 How the output was used:
+
 Used to:
 - Read issue #59 via GitHub and audit its acceptance criteria against the existing Jest, HTTP and isolated MongoDB tests.
 - Add nine persistence test cases covering all 60 sequential service appends, rejection of day 61 without stored changes, edits at capacity, all-role cross-owner denial, invalid city/country relationships on creation and editing, and reconciliation of all 60 dates through list/detail after a start-date change.
@@ -272,6 +245,148 @@ Used to:
 - Record the coverage audit, expected/actual results, reproducible commands, isolation details and user-reported manual Swagger evidence in docs/testing/itn05-testing-report.md.
 - Verify production-source hashes remained unchanged; use only a fresh temporary local MongoDB database, leaving existing user/development data untouched.
 - Leave all changes uncommitted and unpushed, preserving the user's approval workflow.
+
+================================================
+
+================================================
+Date: 2026-11-10
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-20, GEN-05
+Prompt:
+
+I'm testing ITN-20 (GitHub issue #76).
+
+The endpoint `GET /api/itineraries/public/search` works correctly when called directly in the browser.
+
+However, Swagger UI incorrectly displays the query parameters `page` and `limit` as `object` instead of `integer`.
+
+Current Swagger behavior:
+
+- `page`: object, default value 1
+- `limit`: object, default value 10
+
+When I click Execute, Swagger remains stuck on LOADING.
+
+The browser console reports:\
+`Error: Could not parse parameter value string as JSON Object or JSON Array`
+
+Please:
+
+1. Inspect the public itinerary search controller and pagination DTO.
+2. Identify why Swagger generates `object` schemas for these query parameters.
+3. Fix the OpenAPI documentation so both parameters appear as integers.
+4. Preserve the existing pagination behavior and validation.
+5. Run relevant tests, lint, and build.
+6. Update `AI.Prompts/Maleeka.txt` to document this AI interaction using the existing format and the exact prompt text.
+7. Do not modify unrelated functionality.
+8. Do not commit, push, switch branches, or create a Pull Request.
+
+Explain the root cause and show me the files changed and verification results.
+
+How the output was used:
+
+Used to:
+- Inspect the public search controller and shared pagination DTO, and reproduce generated Swagger Object references for both query parameters in a failing OpenAPI regression test.
+- Verify that the compiled DTO's page and limit properties emitted design:type Object with inferred initializers and no explicit numeric type annotations.
+- Add explicit number annotations and OpenAPI integer types, retaining all defaults, class-transformer conversion and class-validator constraints.
+- Add tests for generated integer schemas, defaults/bounds, numeric query conversion and rejection of invalid pagination.
+- Run relevant unit and HTTP regression tests, lint and build without committing, pushing, switching branches or creating a PR.
+
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-07, ITN-14, ACC-11
+Prompt:
+
+## Overview
+Allow itinerary owners to delete a day while keeping the remaining itinerary structure consistent.
+
+## Functional Requirements
+- Allow the itinerary owner to delete a day after confirmation.
+- Renumber the remaining days sequentially.
+- Recalculate the dates of the remaining days from the itinerary start date.
+- Recalculate affected budget totals.
+- Prevent unauthorized users from deleting days from private itineraries.
+
+## Acceptance Criteria
+- The owner can delete a selected day.
+- The remaining days are numbered sequentially without gaps.
+- Dates remain consistent with the itinerary start date.
+- Budget totals are recalculated after deletion.
+- Unauthorized requests are rejected.
+- The backend supports the confirmation workflow without relying solely on frontend checks.
+
+## Dependencies
+- Requirement ID: ITN-07
+- GitHub issue dependency: #59
+
+## Implementation Notes
+- Coordinate budget recalculation with ITN-14.
+- Ensure deleting a day does not leave invalid day references in related records.
+- Keep deletion behavior consistent with the existing itinerary schema.
+
+## Definition of Done
+- Day deletion and recalculation are implemented.
+- Automated tests cover deletion, renumbering, date recalculation, and budget consistency.
+- API documentation is updated.
+
+Follow-up authorization:
+Yes, I authorize you to fetch the latest origin/develop and create feature/ITN-07-itinerary-day-deletion from it.
+
+Please ensure that:
+
+1. All the latest committed team changes from origin/develop are included.
+2. The existing uncommitted changes in backend/test/flight-editing.e2e-spec.ts are preserved exactly.
+3. No existing team work is discarded, overwritten, or accidentally committed.
+4. Do not modify develop or push anything to GitHub.
+5. Switch me to the new ITN-07 branch and verify the branch and working-tree status before implementation.
+
+After that, proceed with ITN-07 implementation and testing. Document the ITN-14 budget dependency rather than inventing a budget implementation.
+
+How the output was used:
+
+Used to:
+- Back up and stash the original flight-editing test, fetch latest origin/develop, and create the authorized ITN-07 branch at 6108882 without moving local develop. The original bytes remain in a verified external backup and retained migration stash.
+- Inspect the auto-applied flight test and identify duplicate imports/providers caused by overlapping upstream fixes. Leave that merged file untouched while reconciliation approval is pending; do not claim its active bytes match the original file.
+- Add owner-only DELETE /api/itineraries/:id/days/:dayId with explicit boolean confirmation, atomic embedded-day removal, and atomic day-count/city-summary refresh.
+- Reuse ITN-05 derived numbering and UTC dates, preserving survivor IDs, order, notes, and other itinerary fields.
+- Add isolated MongoDB and HTTP tests for deletion positions, empty itinerary, repeated/wrong identifiers, confirmation, all-role owner isolation, concurrent deletion, and date boundaries.
+- Verify 67 relevant unit/integration tests and 54 HTTP tests passed. Scoped ITN-07 lint passed; full lint is blocked by the preserved flight-test duplicate import.
+- Document that budget recalculation and future budget/activity/transport reference cleanup remain pending ITN-14; no budget schema or passing budget test was fabricated.
+- Update API documentation and provide a testing report and manual Swagger checklist. No commit, push or PR was created.
+
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-07, ITN-14
+Prompt:
+
+I checked the official ITN-07 requirements. I noticed that budget recalculation is explicitly listed in the Functional Requirements, Acceptance Criteria, and Definition of Done.
+
+Please verify whether there is any existing budget-related implementation we can safely integrate with.
+
+If ITN-14 is genuinely required, do not invent a separate budget model or calculation service. Document exactly what remains incomplete and identify the dependency.
+
+Also, please map every ITN-07 acceptance criterion to its implementation and automated test. I want to know which requirements are fully satisfied and which are still pending.
+
+Do not commit or push anything.
+
+How the output was used:
+
+Used to:
+- Re-read official ITN-07 #60 and ITN-14 #65, inspect local production source and the complete remote develop tree at 6108882, and inspect available remote branch names and PR titles for related implementation work.
+- Confirm no implemented itinerary budget model/calculation service was available in the inspected sources; distinguish canonical currency references and PAY-04 booking currency validation from itinerary budgeting.
+- Add a six-criterion implementation/test traceability matrix and Definition of Done assessment to docs/testing/itn07-testing-report.md.
+- Document missing budget cleanup, totals, currency handling, consistency and integration tests under ITN-14, including its activity/transport dependencies, without inventing a budget implementation.
+- Mark ITN-07 partially implemented rather than complete. Preserve the previously executed test results and unrelated lint/build limitations; no production code changed and no commit or push was performed.
+
 ================================================
 ================================================
 Date: 2026-11-13

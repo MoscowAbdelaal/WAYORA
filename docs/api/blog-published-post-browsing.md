@@ -13,3 +13,7 @@
 ## BLG-06 — Blog post likes
 
 `POST /api/posts/:id/like` requires an authenticated registered user and likes a Published, non-deleted post. `DELETE /api/posts/:id/like` removes that user's like. Both return `{ "liked": boolean, "likeCount": number }`. Repeated requests are idempotent, and a unique `(postId, userId)` index prevents duplicate likes under concurrent requests. The count is atomically incremented or decremented only when the user's like state changes. Public post lists/details and author summaries expose the current `likeCount`. Invalid IDs and unpublished, deleted, or missing posts return `404`; guests receive `401`.
+
+## BLG-07 — Comment editing and deletion
+
+`PATCH /api/comments/:id` requires an authenticated registered user who authored the comment and updates `content` (trimmed, 1–500 characters), returning `200` with the updated comment while preserving `createdAt` ordering and `commentCount`. `DELETE /api/comments/:id` requires the authenticated comment author, removes the comment, atomically decrements the parent post's `commentCount`, and returns `204 No Content`. Invalid content returns `400`; guests receive `401`, disallowed roles receive `403`, and invalid IDs, missing comments, or comments owned by another user return `404`.

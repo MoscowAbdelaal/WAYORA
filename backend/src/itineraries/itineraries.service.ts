@@ -20,6 +20,8 @@ import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
 import { deriveItineraryDays, groupConsecutiveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
 import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
+import { deriveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
+import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 
 @Injectable()
 export class ItinerariesService {
@@ -161,6 +163,17 @@ export class ItinerariesService {
     } }, { $expr: { $eq: [
       { $map: { input: { $ifNull: ['$days', []] }, as: 'day', in: '$$day._id' } }, { $literal: originalIds },
     ] } }, 'Itinerary day order changed; reload and retry');
+  async deleteDay(id: string, dayId: string, actor: AuthenticatedUser, input: DeleteItineraryDayDto) {
+    const record = await this.ownedRecord(id, actor);
+    if (!Types.ObjectId.isValid(dayId) || !(record.days ?? []).some((day) => day._id.toString() === dayId)) {
+      throw new NotFoundException('Itinerary day not found');
+    }
+    if (input?.confirm !== true) throw new BadRequestException('Explicit confirmation is required to delete a day');
+    // Embedded day content is removed atomically; survivor IDs and order are preserved.
+    // ITN-14 must integrate its future budget model here before budget consistency can be claimed.
+    return this.writeDays(id, actor, { $filter: {
+      input: '$days', as: 'day', cond: { $ne: ['$$day._id', new Types.ObjectId(dayId)] },
+    } }, { 'days._id': new Types.ObjectId(dayId) }, 'Itinerary changed; reload before confirming deletion again');
   }
 
   private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object,

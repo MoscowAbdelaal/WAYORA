@@ -355,6 +355,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `PATCH` | `/api/itineraries/:id/days/:dayId` | ITN-05 | Owner | Edits day city or notes |
 | `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Deletes day; renumbers remaining days and recalculates dates |
 | `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Body `{dayId, position}` uses a stable day ID and one-based integer position. Atomically reorders and returns derived numbers/dates/consecutive city groups. Budget recalculation is pending ITN-14. |
+| `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Requires JSON body `{"confirm":true}`; atomically deletes the selected day and refreshes count/cities; remaining numbers/dates derive from array order/startDate. Budget recalculation remains pending ITN-14. |
+| `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Reorders days; recalculates dates, city groups, and budgets |
 | `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner | Adds activity (name, description, optional time/cost) |
 | `PATCH` | `/api/activities/:id` | ITN-10 | Owner | Edits activity |
 | `DELETE`| `/api/activities/:id` | ITN-10 | Owner | Deletes activity |
@@ -389,8 +391,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `DELETE`| `/api/posts/:id` | BLG-04 | Author | Soft-deletes an owned post (204); retained for associated-data integrity |
 | `POST` | `/api/posts/:id/comments` | BLG-05 | Registered User | Comments on post (max 500 characters) |
 | `GET` | `/api/posts/:id/comments` | BLG-05 | Public | Chronological comments on a published post |
-| `PATCH` | `/api/comments/:id` | BLG-07 | Commenter | Edits comment |
-| `DELETE`| `/api/comments/:id` | BLG-07 | Commenter / Admin | Deletes comment |
+| `PATCH` | `/api/comments/:id` | BLG-07 | Commenter | Edits an owned comment (1–500 characters) |
+| `DELETE`| `/api/comments/:id` | BLG-07 | Commenter | Deletes an owned comment (204) and decrements the post comment counter |
 | `POST` | `/api/posts/:id/like` | BLG-06 | Registered User | Likes a published post once per user; returns current like state and count |
 | `DELETE`| `/api/posts/:id/like` | BLG-06 | Registered User | Removes the authenticated user's like; returns current like state and count |
 | `POST` | `/api/posts/:id/images` | BLG-10, GEN-08 | Author | Attaches up to 5 images to post |
@@ -426,6 +428,10 @@ The summary counters are denormalized fields on the post and default to zero. Co
 ### BLG-06 likes
 
 `POST /api/posts/:id/like` and `DELETE /api/posts/:id/like` require an authenticated registered user. Likes are unique per post and user. Repeated likes and repeated unlikes are idempotent and do not change `likeCount` after the first state transition. Both endpoints return `{ liked, likeCount }`; post list, detail, and author-list responses also expose `likeCount`. Invalid IDs and posts that are unpublished or deleted return `404`; guests receive `401` and disallowed roles receive `403`.
+
+### BLG-07 comment edits and deletion
+
+`PATCH /api/comments/:id` and `DELETE /api/comments/:id` require an authenticated registered user and enforce comment ownership (`authorId`). `PATCH /api/comments/:id` accepts `{ content }` (trimmed, 1–500 characters) and returns the updated comment without changing its `createdAt` chronological position or the post's `commentCount`. `DELETE /api/comments/:id` removes the comment, atomically decrements the parent post's `commentCount` (never below zero), and returns `204 No Content`. Blank or oversized content returns `400`; guests receive `401`, disallowed roles receive `403`, and invalid IDs, missing comments, or comments owned by another user return `404`.
 
 ### BLG-08 tag search
 
