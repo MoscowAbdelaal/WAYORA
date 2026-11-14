@@ -2123,3 +2123,24 @@ Used to:
 - Document the approved contract, rules and the part 2 plan (including the passenger _id request for #159) in docs/architecture/flight-seat-selection.md and api-contracts.md.
 ================================================
 
+Date: 2026-11-14
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-28 (issue #108, optional bonus), part 2
+Prompt:
+start with part azzazys pr is merged now
+
+(Continues the FLT-28 task recorded on 2026-11-13: part 2 is PATCH /api/flight-bookings/:id/seat, planned in docs/architecture/flight-seat-selection.md.)
+
+Follow-up prompts:
+- Selected options: "check if passenger id is mentioned to be made in any future issue if not , add _id urself"; the PATCH route lives in the bookings module; another user's booking returns 403 as in the original prompt.
+
+How the output was used:
+Used to:
+- Verify that FLT-19 (#159) and part 1 (#165) are merged, that passengers were still declared _id: false, and that no backlog issue plans passenger IDs; give booking passengers an _id.
+- Implement PATCH /api/flight-bookings/:id/seat in the bookings module (controller, service, DTOs): ownership (403), booking state, passenger, flight status, active airline and cabin-layout checks with field-level errors, and one transaction (conditional flight touch, status-based release of a stale assignment, old seat removal, insert) with duplicate keys mapped to 409.
+- Close the FLT-05 resize race with an updatedAt condition on seat-removing resizes, and share activeSeatBookingFilter and seatOrdinal from the Flights module.
+- Fix duplicate passengers keys left in two Flights spec fixtures by the #159 merge.
+- Add e2e tests on a replica set (selection, change, no-op, invalid seat/cabin/passenger, booking states, flight states, access, taken seat, concurrent requests, status-based release) plus layout and resize-race unit tests; update api-contracts.md and flight-seat-selection.md.
+================================================
+
