@@ -25,6 +25,7 @@ import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
 import type { FlightClock } from './flight-clock';
 import { assertFlightAllows, bookableFlightFilter } from './flight-status';
 import { FlightSeatsService } from './flight-seats.service';
+import { seatsRemovedByResize } from './seat-layout';
 import { FlightsService, validationFailed } from './flights.service';
 import { Flight } from './schemas/flight.schema';
 
@@ -78,9 +79,13 @@ export class FlightCabinsService {
       // Expired holds must not count toward the limit; the booking module releases them first.
       await this.holdReleaser.releaseExpiredHolds(flightId);
     }
+    // FLT-28: the seat layout is generated from totalSeats, so a lower count must not remove a selected seat.
+    // A seat selection touches the flight's updatedAt in its transaction, so when seats would be removed the write
+    // below also requires the updatedAt read before this check: a seat selected in between fails it (409).
+    let unchangedSince: Date | undefined;
     if (input.totalSeats !== undefined && this.seats) {
-      // FLT-28: the seat layout is generated from totalSeats, so a lower count must not remove a selected seat.
       const cabin = flight.cabins.find((entry) => entry._id.equals(cabinObjectId))!;
+      if (seatsRemovedByResize(cabin.type, cabin.totalSeats, input.totalSeats).length > 0) unchangedSince = flight.updatedAt;
       await this.seats.assertResizeKeepsHeldSeats(flight._id, cabin, input.totalSeats, now);
     }
 
@@ -97,6 +102,7 @@ export class FlightCabinsService {
         ...bookableFlightFilter(now),
         'cabins._id': cabinObjectId,
         ...(input.totalSeats !== undefined ? { $expr: seatsCoverReservations(cabinObjectId, input.totalSeats) } : {}),
+        ...(unchangedSince ? { updatedAt: unchangedSince } : {}),
       },
       { $set: set },
       { returnDocument: 'after', runValidators: true, arrayFilters: [{ 'cabin._id': cabinObjectId }] },
@@ -184,7 +190,7 @@ export class FlightCabinsService {
   private async findFlight(flightId: string) {
     const flights = this.requireFlights();
     if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
-    const flight = await flights.findById(flightId).select('airlineId status departureTime cabins');
+    const flight = await flights.findById(flightId).select('airlineId status departureTime cabins updatedAt');
     if (!flight) throw new NotFoundException('Flight not found');
     return flight;
   }

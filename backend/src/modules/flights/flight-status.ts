@@ -38,13 +38,14 @@ export function effectiveFlightStatus(flight: FlightStatusFields, now: Date): Fl
 }
 
 /** Actions that require an effectively Scheduled flight. */
-export type FlightAction = 'edit' | 'configure cabins' | 'cancel' | 'book';
+export type FlightAction = 'edit' | 'configure cabins' | 'cancel' | 'book' | 'select seats';
 
 const ACTION_REJECTIONS: Record<FlightAction, (status: FlightStatus) => string> = {
   edit: (status) => `Only Scheduled flights can be edited; this flight is ${status}`,
   'configure cabins': (status) => `Cabins can only be configured for Scheduled flights; this flight is ${status}`,
   cancel: (status) => `Only Scheduled flights can be cancelled; this flight is ${status}`,
   book: (status) => `This flight is ${status} and cannot be booked`,
+  'select seats': (status) => `Seats can only be selected on Scheduled flights; this flight is ${status}`,
 };
 
 export function canFlightTransition(from: FlightStatus, to: FlightStatus): boolean {

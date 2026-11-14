@@ -32,14 +32,22 @@ export function cabinSeatLayout(type: CabinType, totalSeats: number): SeatPositi
   });
 }
 
+/**
+ * Zero-based position of `seatId` in a cabin of this category (row-major), or null when the ID is malformed or uses
+ * a letter the category does not have. The seat exists while the cabin has more than this many seats.
+ */
+export function seatOrdinal(type: CabinType, seatId: string): number | null {
+  if (!SEAT_ID_PATTERN.test(seatId)) return null;
+  const letters = SEAT_LETTERS[type];
+  const position = letters.indexOf(seatId.slice(-1));
+  if (position < 0) return null;
+  return (Number(seatId.slice(0, -1)) - 1) * letters.length + position;
+}
+
 /** True when `seatId` is a seat of a cabin of this category with `totalSeats` seats. */
 export function isSeatInLayout(type: CabinType, totalSeats: number, seatId: string): boolean {
-  if (!SEAT_ID_PATTERN.test(seatId)) return false;
-  const letters = SEAT_LETTERS[type];
-  const row = Number(seatId.slice(0, -1));
-  const position = letters.indexOf(seatId.slice(-1));
-  if (position < 0) return false;
-  return (row - 1) * letters.length + position < totalSeats;
+  const ordinal = seatOrdinal(type, seatId);
+  return ordinal !== null && ordinal < totalSeats;
 }
 
 /** Seats that exist with `fromSeats` but no longer with `toSeats` (empty when the count does not decrease). */

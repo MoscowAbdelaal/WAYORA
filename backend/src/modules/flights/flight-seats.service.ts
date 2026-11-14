@@ -15,8 +15,8 @@ const CABIN_ORDER = Object.values(CabinType);
 /**
  * Seat maps and seat-layout rules for seat selection (FLT-28, optional). Layouts are generated from each cabin's
  * totalSeats (seat-layout.ts); taken seats come from active seat assignments only, so expired or cancelled
- * bookings release their seats without explicit clean-up. Selecting seats (PATCH /api/flight-bookings/:id/seat)
- * builds on these rules once passenger records exist (FLT-19); see docs/architecture/flight-seat-selection.md.
+ * bookings release their seats without explicit clean-up. Selecting seats (PATCH /api/flight-bookings/:id/seat,
+ * FlightBookingSeatsService) builds on these rules; see docs/architecture/flight-seat-selection.md.
  */
 @Injectable()
 export class FlightSeatsService {
