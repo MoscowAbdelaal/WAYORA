@@ -7,7 +7,8 @@ import { FlightBookingStatus } from '../flight-bookings/flight-booking-status';
 import { FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
 
 const AIRLINES_COLLECTION: string = AirlineSchema.get('collection')!;
-const FLIGHT_BOOKINGS_COLLECTION: string = FlightBookingSchema.get('collection')!;
+const FLIGHT_BOOKINGS_COLLECTION: string =
+  FlightBookingSchema.get('collection')!;
 
 /** A flight as produced by publicFlightStages. */
 export interface PublicFlightRow {
@@ -17,7 +18,12 @@ export interface PublicFlightRow {
   arrivalAirport: string;
   departureTime: Date;
   arrivalTime: Date;
-  airline: { _id: Types.ObjectId; name: string; code: string; logo?: { url?: string } };
+  airline: {
+    _id: Types.ObjectId;
+    name: string;
+    code: string;
+    logo?: { url?: string };
+  };
   cabins: {
     _id: Types.ObjectId;
     type: CabinType;
@@ -46,13 +52,26 @@ export function publicFlightStages(now: Date): PipelineStage[] {
   const expiredSeatsInCabin = {
     $sum: {
       $map: {
-        input: { $filter: { input: '$expiredHolds', as: 'hold', cond: { $eq: ['$$hold._id', '$$cabin._id'] } } },
+        input: {
+          $filter: {
+            input: '$expiredHolds',
+            as: 'hold',
+            cond: { $eq: ['$$hold._id', '$$cabin._id'] },
+          },
+        },
         as: 'hold',
         in: '$$hold.seats',
       },
     },
   };
-  const activeHeldSeats = { $max: [0, { $subtract: [{ $ifNull: ['$$cabin.heldSeats', 0] }, expiredSeatsInCabin] }] };
+  const activeHeldSeats = {
+    $max: [
+      0,
+      {
+        $subtract: [{ $ifNull: ['$$cabin.heldSeats', 0] }, expiredSeatsInCabin],
+      },
+    ],
+  };
 
   return [
     {
@@ -60,7 +79,10 @@ export function publicFlightStages(now: Date): PipelineStage[] {
         from: AIRLINES_COLLECTION,
         localField: 'airlineId',
         foreignField: '_id',
-        pipeline: [{ $match: { status: { $ne: ProviderStatus.Deactivated } } }, { $project: { name: 1, code: 1, 'logo.url': 1 } }],
+        pipeline: [
+          { $match: { status: { $ne: ProviderStatus.Deactivated } } },
+          { $project: { name: 1, code: 1, 'logo.url': 1 } },
+        ],
         as: 'airline',
       },
     },
@@ -68,10 +90,32 @@ export function publicFlightStages(now: Date): PipelineStage[] {
     {
       $lookup: {
         from: FLIGHT_BOOKINGS_COLLECTION,
-        localField: '_id',
-        foreignField: 'flightId',
+        let: { flightId: '$_id' },
         pipeline: [
-          { $match: { status: FlightBookingStatus.PendingPayment, holdExpiresAt: { $lte: now } } },
+          {
+            $match: {
+              status: FlightBookingStatus.PendingPayment,
+              holdExpiresAt: { $lte: now },
+              $expr: {
+                $or: [
+                  { $eq: ['$flightId', '$$flightId'] },
+                  { $eq: ['$returnFlightId', '$$flightId'] },
+                ],
+              },
+            },
+          },
+          {
+            $project: {
+              cabinId: {
+                $cond: [
+                  { $eq: ['$flightId', '$$flightId'] },
+                  '$cabinId',
+                  '$returnCabinId',
+                ],
+              },
+              seats: 1,
+            },
+          },
           { $group: { _id: '$cabinId', seats: { $sum: '$seats' } } },
         ],
         as: 'expiredHolds',
@@ -103,7 +147,12 @@ export function publicFlightStages(now: Date): PipelineStage[] {
                   {
                     $subtract: [
                       '$$cabin.totalSeats',
-                      { $add: [{ $ifNull: ['$$cabin.bookedSeats', 0] }, activeHeldSeats] },
+                      {
+                        $add: [
+                          { $ifNull: ['$$cabin.bookedSeats', 0] },
+                          activeHeldSeats,
+                        ],
+                      },
                     ],
                   },
                 ],
@@ -117,8 +166,14 @@ export function publicFlightStages(now: Date): PipelineStage[] {
 }
 
 /** A publicly visible flight by ID (FLT-17 details, FLT-28 seat map): bookable now and of an active airline. */
-export function publicFlightByIdStages(flightId: Types.ObjectId, now: Date): PipelineStage[] {
-  return [{ $match: { _id: flightId, ...bookableFlightFilter(now) } }, ...publicFlightStages(now)];
+export function publicFlightByIdStages(
+  flightId: Types.ObjectId,
+  now: Date,
+): PipelineStage[] {
+  return [
+    { $match: { _id: flightId, ...bookableFlightFilter(now) } },
+    ...publicFlightStages(now),
+  ];
 }
 
 /**
