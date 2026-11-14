@@ -31,7 +31,7 @@ import { FlightSeatAssignment, FlightSeatAssignmentSchema } from '../src/modules
 
 jest.setTimeout(120_000);
 
-// FLT-19 (#159) makes booking passengers required; ignored by the current minimal booking schema.
+// Booking passengers are required (FLT-19).
 const WITH_PASSENGER: Record<string, unknown> = {
   passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
 };
