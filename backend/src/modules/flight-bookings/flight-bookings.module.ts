@@ -11,7 +11,11 @@ import { FlightBookingSeatsService } from './flight-booking-seats.service';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightBookingService } from './flight-booking.service';
 import { FlightBookingCancellationService } from './flight-booking-cancellation.service';
-import { FlightBooking, FlightBookingSchema } from './schemas/flight-booking.schema';
+import { FlightSeatHoldService } from './flight-seat-hold.service';
+import {
+  FlightBooking,
+  FlightBookingSchema,
+} from './schemas/flight-booking.schema';
 
 /**
  * Flight booking creation and cancellation integration (FLT-19, FLT-21, FLT-06), and seat selection
@@ -38,10 +42,16 @@ export class FlightBookingsModule {
         FlightBookingCancellationService,
         FlightBookingService,
         FlightBookingSeatsService,
+        FlightSeatHoldService,
         FlightInventoryService,
         { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
       ],
-      exports: [FlightBookingCancellationService, FlightBookingService],
+      exports: [
+        FlightBookingCancellationService,
+        FlightBookingService,
+        FlightBookingSeatsService,
+        FlightSeatHoldService,
+      ],
     };
   }
 }
