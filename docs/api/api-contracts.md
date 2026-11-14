@@ -363,8 +363,9 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner (all roles) | Implemented: adds custom or canonical-attraction activity; required name, optional description/time/decimal cost/attractionId |
 | `PATCH` | `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: nonempty partial edit; null clears time, cost or attractionId; ownership/day cannot be changed |
 | `DELETE`| `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: removes the embedded activity and returns {deleted:true} |
-| `POST` | `/api/activities/:id/images` | ITN-12, GEN-08 | Owner | Attaches image to activity (JPG/PNG <= 5MB) |
-| `DELETE`| `/api/activities/:id/images/:imageId` | ITN-12 | Owner | Removes image from activity |
+| `POST` | `/api/activities/:id/images` | ITN-12, GEN-08 | Owner (all roles) | Implemented: multipart files field; JPG/PNG, <= 5 MiB each and <= 5 total images; returns shared media IDs and URLs |
+| `GET` | `/api/activities/:id/images` | ITN-12 | Owner (all roles) | Implemented: lists persisted ready media references for this activity, ordered by slot; empty images array when none |
+| `DELETE`| `/api/activities/:id/images/:imageId` | ITN-12 | Owner (all roles) | Implemented: removes only an image associated with this owned activity; retains bytes referenced by other media metadata |
 | `POST` | `/api/itineraries/:id/days/:dayId/budgets` | ITN-14 | Owner | Adds day budget entry (food, lodging, in-city transport, activities) |
 | `PATCH` | `/api/budgets/:id` | ITN-14 | Owner | Edits budget entry |
 | `DELETE`| `/api/budgets/:id` | ITN-14 | Owner | Deletes budget entry |

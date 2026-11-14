@@ -10,13 +10,15 @@ import { ItineraryCityGroupingService } from './itinerary-city-grouping.service'
 import { Attraction, AttractionSchema } from '../common/reference/attraction.schema';
 import { ItineraryActivitiesController } from './itinerary-activities.controller';
 import { ItineraryActivitiesService } from './itinerary-activities.service';
+import { MediaModule } from '../modules/media/media.module';
+import { ItineraryActivityImagesController } from './itinerary-activity-images.controller';
 
 @Module({})
 export class ItinerariesModule {
   static forRoot(): DynamicModule {
     return {
       module: ItinerariesModule,
-      imports: process.env.MONGODB_URI
+      imports: [MediaModule.forRoot(), ...(process.env.MONGODB_URI
         ? [
             MongooseModule.forFeature([
               { name: Itinerary.name, schema: ItinerarySchema },
@@ -25,8 +27,8 @@ export class ItinerariesModule {
               { name: Attraction.name, schema: AttractionSchema },
             ]),
           ]
-        : [],
-      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController],
+        : [])],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController],
       providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService],
       exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService],
     };
