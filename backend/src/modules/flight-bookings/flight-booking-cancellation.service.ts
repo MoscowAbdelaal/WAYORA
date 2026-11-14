@@ -1,10 +1,22 @@
-import { ConflictException, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
-import type { FlightCancellationHandler, FlightCancellationOutcome } from '../flights/flight-booking-integration';
+import type {
+  FlightCancellationHandler,
+  FlightCancellationOutcome,
+} from '../flights/flight-booking-integration';
+import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { RefundBookingType, RefundReason } from '../payments/refund-status';
 import { RefundService } from '../payments/refund.service';
-import { FlightBookingCloseReason, FlightBookingStatus } from './flight-booking-status';
+import {
+  FlightBookingCloseReason,
+  FlightBookingStatus,
+} from './flight-booking-status';
 import { FlightBooking } from './schemas/flight-booking.schema';
 
 /**
@@ -17,7 +29,10 @@ import { FlightBooking } from './schemas/flight-booking.schema';
 export class FlightBookingCancellationService implements FlightCancellationHandler {
   constructor(
     private readonly refunds: RefundService,
-    @Optional() @InjectModel(FlightBooking.name) private readonly bookings?: Model<FlightBooking>,
+    private readonly inventory: FlightInventoryService,
+    @Optional()
+    @InjectModel(FlightBooking.name)
+    private readonly bookings?: Model<FlightBooking>,
   ) {}
 
   async handleFlightCancelled(
@@ -27,13 +42,29 @@ export class FlightBookingCancellationService implements FlightCancellationHandl
     const bookings = this.requireBookings();
     const flightObjectId = new Types.ObjectId(flightId);
 
-    const confirmed = await bookings.find({ flightId: flightObjectId, status: FlightBookingStatus.Confirmed }).session(session);
-    const pending = await bookings.find({ flightId: flightObjectId, status: FlightBookingStatus.PendingPayment }).session(session);
+    const affected = {
+      $or: [{ flightId: flightObjectId }, { returnFlightId: flightObjectId }],
+    };
+    const confirmed = await bookings
+      .find({ ...affected, status: FlightBookingStatus.Confirmed })
+      .session(session);
+    const pending = await bookings
+      .find({ ...affected, status: FlightBookingStatus.PendingPayment })
+      .session(session);
 
     if (confirmed.length > 0) {
       const result = await bookings.updateMany(
-        { _id: { $in: confirmed.map((booking) => booking._id) }, status: FlightBookingStatus.Confirmed },
-        { $set: { status: FlightBookingStatus.Cancelled, cancelledAt, closeReason: FlightBookingCloseReason.FlightCancelled } },
+        {
+          _id: { $in: confirmed.map((booking) => booking._id) },
+          status: FlightBookingStatus.Confirmed,
+        },
+        {
+          $set: {
+            status: FlightBookingStatus.Cancelled,
+            cancelledAt,
+            closeReason: FlightBookingCloseReason.FlightCancelled,
+          },
+        },
         { session },
       );
       if (result.modifiedCount !== confirmed.length) throw concurrentChange();
@@ -41,21 +72,61 @@ export class FlightBookingCancellationService implements FlightCancellationHandl
     if (pending.length > 0) {
       // Releasing a hold ends the Pending Payment booking; GEN-11 allows only Pending Payment -> Expired.
       const result = await bookings.updateMany(
-        { _id: { $in: pending.map((booking) => booking._id) }, status: FlightBookingStatus.PendingPayment },
-        { $set: { status: FlightBookingStatus.Expired, expiredAt: cancelledAt, closeReason: FlightBookingCloseReason.FlightCancelled } },
+        {
+          _id: { $in: pending.map((booking) => booking._id) },
+          status: FlightBookingStatus.PendingPayment,
+        },
+        {
+          $set: {
+            status: FlightBookingStatus.Expired,
+            expiredAt: cancelledAt,
+            closeReason: FlightBookingCloseReason.FlightCancelled,
+          },
+        },
         { session },
       );
       if (result.modifiedCount !== pending.length) throw concurrentChange();
     }
 
-    const cancelledBookings: FlightCancellationOutcome['cancelledBookings'] = [];
+    // FlightCancellationService has already zeroed the cancelled flight's counters in this transaction.
+    // A round-trip booking also owns seats on its other segment, which must be released here.
+    for (const booking of [...confirmed, ...pending]) {
+      const otherFlightId = booking.flightId.equals(flightObjectId)
+        ? booking.returnFlightId
+        : booking.flightId;
+      const otherCabinId = booking.flightId.equals(flightObjectId)
+        ? booking.returnCabinId
+        : booking.cabinId;
+      if (!otherFlightId || !otherCabinId) continue;
+      if (booking.status === FlightBookingStatus.Confirmed) {
+        await this.inventory.releaseBookedSeats(
+          otherFlightId.toString(),
+          otherCabinId.toString(),
+          booking.seats,
+          session,
+        );
+      } else {
+        await this.inventory.releaseHeldSeats(
+          otherFlightId.toString(),
+          otherCabinId.toString(),
+          booking.seats,
+          session,
+        );
+      }
+    }
+
+    const cancelledBookings: FlightCancellationOutcome['cancelledBookings'] =
+      [];
     for (const booking of confirmed) {
       const { refund } = await this.refunds.requestRefund(
         {
           bookingId: booking._id,
           bookingType: RefundBookingType.Flight,
           userId: booking.userId,
-          paidAmount: { value: booking.totalAmount.value, currency: booking.totalAmount.currency },
+          paidAmount: {
+            value: booking.totalAmount.value,
+            currency: booking.totalAmount.currency,
+          },
           percentage: 100,
           reason: RefundReason.FlightCancelledByAirline,
         },
@@ -65,7 +136,10 @@ export class FlightBookingCancellationService implements FlightCancellationHandl
         bookingId: booking._id.toString(),
         userId: booking.userId.toString(),
         refundId: refund._id.toString(),
-        refundAmount: { value: refund.amount.value, currency: refund.amount.currency },
+        refundAmount: {
+          value: refund.amount.value,
+          currency: refund.amount.currency,
+        },
       });
     }
 
@@ -81,12 +155,16 @@ export class FlightBookingCancellationService implements FlightCancellationHandl
 
   private requireBookings(): Model<FlightBooking> {
     if (!this.bookings) {
-      throw new ServiceUnavailableException('Flight bookings are unavailable because the database is not configured');
+      throw new ServiceUnavailableException(
+        'Flight bookings are unavailable because the database is not configured',
+      );
     }
     return this.bookings;
   }
 }
 
 function concurrentChange(): ConflictException {
-  return new ConflictException('Bookings on this flight changed during cancellation; please retry');
+  return new ConflictException(
+    'Bookings on this flight changed during cancellation; please retry',
+  );
 }
