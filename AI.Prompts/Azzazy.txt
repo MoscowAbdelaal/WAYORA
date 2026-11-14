@@ -122,3 +122,16 @@ FLT-06 currently supplies only the minimal booking schema, cancellation lifecycl
 How the output was used:
 Implemented atomic one-way and round-trip seat holds with Pending Payment bookings, retry-safe idempotency, and 10-minute expiry processing that releases held inventory and transitions bookings to Expired. Updated booking and inventory contracts, authorization, tests, and API/architecture documentation.
 ================================================
+
+
+================================================
+Date: 2026-11-14
+Student: Azzazy
+Tool: Codex
+Related Requirement: FLT-21
+Prompt:
+Implement FLT-21 booking summary using the official issue #27 description. Provide a backend preview API and frontend review interface that display flight segments, passengers, cabin categories, extra baggage, applicable fees, and the backend-calculated final total. Support round-trip drafts as one logical booking, preserve the shared draft when returning to passenger details, block invalid drafts from payment handoff, and keep summary preview separate from booking/seat-hold creation and payment. Add loading/error handling, automated tests, API documentation, and record assumptions where the existing project does not define a payment handoff.
+
+How the output was used:
+Added a read-only summary endpoint and review page that use server-calculated one-way or combined round-trip fares and baggage fees. Preserved the FLT-19 draft for back navigation, document the payment handoff boundary because no payment route exists yet, and added backend/frontend coverage and API documentation.
+================================================

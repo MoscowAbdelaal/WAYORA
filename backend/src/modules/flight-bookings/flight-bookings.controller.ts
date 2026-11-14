@@ -11,6 +11,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiHeader,
+  ApiOkResponse,
   ApiOperation,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -20,11 +21,42 @@ import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { CreateFlightBookingDto } from './dto/create-flight-booking.dto';
 import { FlightBookingService } from './flight-booking.service';
+import { FlightBookingSummaryService } from './flight-booking-summary.service';
+import { CreateFlightBookingSummaryDto } from './dto/create-flight-booking-summary.dto';
 
 @ApiTags('Flight Bookings')
 @Controller('flight-bookings')
 export class FlightBookingsController {
-  constructor(private readonly bookings: FlightBookingService) {}
+  constructor(
+    private readonly bookings: FlightBookingService,
+    private readonly summaries: FlightBookingSummaryService,
+  ) {}
+
+  @Post('summary')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiOperation({
+    summary: 'Preview a flight booking before payment (FLT-21)',
+    description:
+      'Validates the shared booking draft and returns flight, passenger, cabin, baggage, and server-calculated price details. ' +
+      'This preview does not create a booking, reserve inventory, or start a payment hold.',
+  })
+  @ApiOkResponse({
+    description: 'Server-calculated booking summary for review.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'The booking draft or passenger data is incomplete or invalid.',
+  })
+  @ApiConflictResponse({
+    description:
+      'A selected flight is no longer bookable or the round-trip pairing is invalid.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'Flight or currency data is unavailable.',
+  })
+  createSummary(@Body() input: CreateFlightBookingSummaryDto) {
+    return this.summaries.createSummary(input);
+  }
 
   @Post(['', 'hold'])
   @Authorize(UserRole.RegisteredUser)
