@@ -248,7 +248,11 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - **Response `200`:** `{ flightId, cabins: [{ cabinId, type, seatLetters, rows, seats: [{ seatId, row, letter, available }] }] }`. Seat IDs are row + letter (`12A`), numbered from row 1 **within each cabin** (so a seat is `cabinId` + `seatId`). The layout is generated from the cabin's `totalSeats`: First/Business rows `A C D F`, Premium Economy/Economy rows `A`–`F`, last row possibly partial.
 - `available: false` while a passenger of a Confirmed booking, or of a Pending Payment booking with an unexpired hold, holds the seat. Seats of expired or cancelled bookings are available again. It never reveals who holds a seat, and it is not a reservation: selection rechecks it atomically.
 - Lowering a cabin's `totalSeats` (FLT-05) is rejected with `409` (field `totalSeats`) if it would remove a seat a passenger holds. Cancelling a flight (FLT-06) releases its seats.
-- `PATCH /api/flight-bookings/:id/seat` follows once FLT-19 passenger records (with IDs) are merged. Contract and rules: `docs/architecture/flight-seat-selection.md`.
+**`PATCH /api/flight-bookings/:id/seat` (FLT-28, optional bonus)**, Registered User, own booking only.
+- **Body:** `{ "passengerId": "<passenger _id from the booking's passengers>", "seatId": "12A" }`. Malformed values return field-level `400`.
+- **Rules:** the booking is Pending Payment with an unexpired hold, or Confirmed; the flight is effectively Scheduled with an active airline; the seat is in the layout of the **booking's cabin** at its current `totalSeats`. Free; one seat per passenger. A different seat releases the passenger's previous one in the same transaction; re-selecting the current seat changes nothing.
+- **Responses:** `200` `{ bookingId, passengerId, flightId, cabinId, seatId }`. `401` not signed in. `403` not a registered user, or another user's booking. `404` booking not found, passenger not on the booking (field `passengerId`), seat not in the cabin (field `seatId`). `409` seat no longer available (field `seatId`), booking state not allowed, airline inactive, or the flight is not effectively Scheduled (the message names the status).
+- Availability is decided when the request is submitted: a unique `(flightId, cabinId, seatId)` index guarantees two passengers never hold the same seat. Contract and rules: `docs/architecture/flight-seat-selection.md`.
 
 **Price filter and sorting (FLT-15).** Optional on one-way and round-trip searches; without them, results and order are unchanged.
 - **`minPrice` / `maxPrice`:** inclusive fares **per passenger**, as whole numbers ≥ 0 in **minor units of the platform currency** (PAY-04). For example, 450.50 is sent as `45050`. There is no currency parameter and no conversion. Either, both or neither may be sent. `minPrice` may equal `maxPrice`; a greater `minPrice` returns `400` (`minPrice cannot exceed maxPrice`).
@@ -288,7 +292,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `POST` | `/api/flight-bookings/:id/cancel` | FLT-26 | Owner | Cancels confirmed booking; computes refund tier |
 | `GET` | `/api/flight-bookings/:id/e-ticket` | FLT-23 | Owner | Generates / downloads e-ticket PDF |
 | `PATCH` | `/api/flight-bookings/:id/change-flight` | FLT-27 (Bonus) | Owner | Changes flight date/time with fare difference |
-| `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Selects seat (planned after FLT-19 passengers; contract in `docs/architecture/flight-seat-selection.md`) |
+| `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Implemented: selects or changes one passenger's seat in the booking's cabin; availability checked atomically at submission |
 
 ---
 
