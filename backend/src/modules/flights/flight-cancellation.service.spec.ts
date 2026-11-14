@@ -33,6 +33,7 @@ import { CancelFlightDto } from './dto/cancel-flight.dto';
 import { FlightCancellationHandler } from './flight-booking-integration';
 import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightInventoryService } from './flight-inventory.service';
+import { TripType } from './round-trip';
 import { FlightStatus, bookableFlightFilter } from './flight-status';
 import { FlightsService } from './flights.service';
 import { FlightSeatsService } from './flight-seats.service';
@@ -85,8 +86,8 @@ describe('Flight cancellation (FLT-06)', () => {
     notifications = new NotificationService(notificationModel);
     const currency = new PlatformCurrencyService({ get: () => 'EGP' } as unknown as ConfigService, countries);
     refundService = new RefundService(currency, refunds);
-    bookingHandler = new FlightBookingCancellationService(refundService, bookings);
     inventory = new FlightInventoryService(flights);
+    bookingHandler = new FlightBookingCancellationService(refundService, inventory, bookings);
   });
 
   beforeEach(async () => {
@@ -193,6 +194,31 @@ describe('Flight cancellation (FLT-06)', () => {
       }),
       expect.objectContaining({ bookingId: confirmed[1]._id, amount: { value: 45050, currency: 'EGP' }, percentage: 100 }),
     ]);
+  });
+
+  it('releases the surviving segment inventory when an airline cancels a round trip', async () => {
+    const outbound = await flight({ flightNumber: 'MS986' });
+    const inbound = await flight({
+      flightNumber: 'MS987',
+      departureAirport: 'LHR',
+      arrivalAirport: 'CAI',
+      departureTime: new Date('2030-12-02T12:30:00Z'),
+      arrivalTime: new Date('2030-12-02T18:45:00Z'),
+      departureLocalDate: '2030-12-02',
+      cabins: [{ ...outbound.cabins[0].toObject(), bookedSeats: 1, heldSeats: 1 }],
+    });
+    const confirmed = await booking(outbound._id, FlightBookingStatus.Confirmed, {
+      tripType: TripType.RoundTrip, returnFlightId: inbound._id, returnCabinId: inbound.cabins[0]._id,
+    });
+    const pending = await booking(outbound._id, FlightBookingStatus.PendingPayment, {
+      tripType: TripType.RoundTrip, returnFlightId: inbound._id, returnCabinId: inbound.cabins[0]._id,
+    });
+
+    await service().cancel(moderator, outbound.id);
+
+    expect(await bookings.findById(confirmed._id).lean()).toMatchObject({ status: FlightBookingStatus.Cancelled, closeReason: 'flight_cancelled' });
+    expect(await bookings.findById(pending._id).lean()).toMatchObject({ status: FlightBookingStatus.Expired, closeReason: 'flight_cancelled' });
+    expect((await flights.findById(inbound._id).lean())!.cabins[0]).toMatchObject({ bookedSeats: 0, heldSeats: 0 });
   });
 
   it("releases the flight's seat selections in the same transaction (FLT-28), and keeps them on rollback", async () => {
