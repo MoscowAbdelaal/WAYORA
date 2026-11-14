@@ -565,3 +565,60 @@ Used to:
 - Update API contracts, integration guidance, acceptance/test mapping and pending manual Swagger scenarios. Leave changes unstaged, uncommitted and unpushed for review.
 
 ================================================
+================================================
+Date: 2026-11-14
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-12, ITN-10, GEN-08, ACC-11
+Prompt:
+
+\## Overview\
+Implement image attachment and removal for itinerary activities using the shared media-upload service.\
+\
+\## Functional Requirements\
+\- Allow the owner of an itinerary to attach images to an activity.\
+\- Allow the owner to remove an image from an activity.\
+\- Reuse the shared media-upload service implemented under GEN-08.\
+\- Accept only JPG and PNG images.\
+\- Enforce the 5 MB maximum file size and the maximum of 5 images per activity.\
+\- Store uploaded files on the server and expose them through URLs.\
+\- Prevent users from modifying activities or images belonging to other users.\
+\
+\## Acceptance Criteria\
+\- An itinerary owner can attach a valid image to an activity.\
+\- An itinerary owner can remove an existing image.\
+\- Invalid formats and files exceeding 5 MB are rejected.\
+\- An activity cannot have more than 5 images.\
+\- Upload and removal operations persist correctly.\
+\- Unauthorised users cannot add or remove activity images.\
+\- Appropriate validation errors are returned for invalid requests.\
+\
+\## Dependencies\
+\- #37 — Shared Media Upload Service\
+\- #63 — Itinerary Activity Management APIs\
+\
+\## Implementation Notes\
+\- Reuse existing upload and storage logic rather than creating a separate upload implementation.\
+\- Validate ownership on the backend.\
+\- Store image URLs or references with the relevant activity.\
+\- Avoid deleting a shared file if it is still referenced elsewhere.\
+\
+\## Definition of Done\
+\- Image attachment and removal endpoints are implemented.\
+\- Validation and authorisation are enforced.\
+\- Relevant tests pass.\
+\- API documentation is updated.
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-12-activity-image-management branch, ITN-10 activity IDs/ownership and the GEN-08 interceptor, storage, metadata, limits, file serving and feature integration.
+- Add owner-only multipart upload, persisted-image listing and image removal routes under /api/activities/:id/images, delegating to the shared MediaUploadService rather than adding a separate upload implementation.
+- Reuse the media_assets entityType/entityId association as the authoritative activity image reference; validate the real containing itinerary owner for both feature and generic activity media mutations, with no administrator bypass.
+- Normalize activity ObjectId casing to preserve the shared five-image cap and recheck activity ownership after writes to roll back uploads when the activity disappeared during storage.
+- Retain stored bytes if another media metadata record references them, and preserve existing hotel uploader authorization and airline-logo limit/replacement behavior.
+- Add 26 standalone ownership/HTTP/filesystem/OpenAPI tests; verify the combined image/activity/grouping/reorder run passed all 104 tests against fresh temporary MongoDB databases and a dedicated temporary upload directory, including concurrent limits, 5 MiB boundary, rollback and shared-reference retention.
+- Verify backend build and lint passed with existing unrelated flight-test warnings. Attempt the existing media Jest suite, which failed at TypeScript parsing before executing tests; update its fixture for shared-reference checks without changing dependencies or configuration.
+- Update API contracts, shared-media guidance, feature integration, acceptance/results mapping and pending manual Swagger scenarios. Document existing public-by-URL file serving and the separate general orphan-cleanup boundary. Leave work unstaged, uncommitted and unpushed for review.
+
+================================================
