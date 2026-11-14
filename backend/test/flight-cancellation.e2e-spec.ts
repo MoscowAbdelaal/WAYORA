@@ -27,6 +27,7 @@ import { AirportReferenceService } from '../src/modules/flights/airport-referenc
 import { CabinType } from '../src/modules/flights/cabin-type';
 import { FLIGHT_CANCELLATION_HANDLER } from '../src/modules/flights/flight-booking-integration';
 import { FlightCancellationService } from '../src/modules/flights/flight-cancellation.service';
+import { FlightInventoryService } from '../src/modules/flights/flight-inventory.service';
 import { FlightEditingService } from '../src/modules/flights/flight-editing.service';
 import { FlightStatus } from '../src/modules/flights/flight-status';
 import { FlightsController } from '../src/modules/flights/flights.controller';
@@ -91,6 +92,7 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
         AirportReferenceService,
         NotificationService,
         RefundService,
+        FlightInventoryService,
         FlightBookingCancellationService,
         AccessTokenGuard,
         RoleGuard,
