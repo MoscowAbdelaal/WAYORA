@@ -285,6 +285,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/flight-bookings/summary` | FLT-21 | Registered User | Validates a booking draft and returns a server-priced review without creating a booking or hold |
 | `POST` | `/api/flight-bookings/hold` | FLT-22 | Registered User | Idempotently reserves one-way or round-trip seats atomically; holds for 10 minutes |
 | `POST` | `/api/flight-bookings` | FLT-19, FLT-21, FLT-22 | Registered User | Creates one Pending Payment booking with passenger and extra-baggage details; reserves one seat per passenger per segment for 10 minutes |
 | `GET` | `/api/flight-bookings` | FLT-25 | Registered User | User's bookings grouped: Upcoming, Past, Cancelled |

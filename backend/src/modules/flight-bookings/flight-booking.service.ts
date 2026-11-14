@@ -23,6 +23,7 @@ import { FlightBookingStatus } from './flight-booking-status';
 import { CreateFlightBookingDto } from './dto/create-flight-booking.dto';
 import { FlightBooking } from './schemas/flight-booking.schema';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
+import { calculateBookingPrice, normalizePassengers } from './booking-pricing';
 
 export const PAYMENT_HOLD_MS = 10 * 60 * 1000;
 
@@ -124,46 +125,34 @@ export class FlightBookingService {
       if (!inboundCabin) throw new NotFoundException('Return cabin not found');
     }
 
-    const passengers = input.passengers.map((passenger) => ({
-      firstName: passenger.firstName.trim(),
-      lastName: passenger.lastName.trim(),
-      email: passenger.email.trim().toLowerCase(),
-      extraBags: passenger.extraBags,
-    }));
+    const passengers = normalizePassengers(input.passengers);
     const outboundBaggage =
       outboundCabin.extraBaggage ?? outboundAirline.baggagePolicy;
     const inboundBaggage = inboundCabin
       ? (inboundCabin.extraBaggage ?? inboundAirline?.baggagePolicy)
       : null;
-    this.validateBaggage(passengers, outboundBaggage);
-    if (inboundCabin) this.validateBaggage(passengers, inboundBaggage);
 
     const configuredCurrency = await this.currency.getCurrency();
-    if (
-      outboundCabin.currency !== configuredCurrency ||
-      (outboundBaggage && outboundBaggage.currency !== configuredCurrency) ||
-      (inboundCabin &&
-        (inboundCabin.currency !== configuredCurrency ||
-          (inboundBaggage && inboundBaggage.currency !== configuredCurrency)))
-    ) {
-      throw new ServiceUnavailableException(
-        'Flight prices do not match the configured platform currency',
-      );
-    }
-    const extraBags = passengers.reduce(
-      (total, passenger) => total + passenger.extraBags,
-      0,
+    const pricing = calculateBookingPrice(
+      passengers,
+      [
+        {
+          cabinPrice: outboundCabin.price,
+          cabinCurrency: outboundCabin.currency,
+          baggagePolicy: outboundBaggage,
+        },
+        ...(inboundCabin
+          ? [
+              {
+                cabinPrice: inboundCabin.price,
+                cabinCurrency: inboundCabin.currency,
+                baggagePolicy: inboundBaggage,
+              },
+            ]
+          : []),
+      ],
+      configuredCurrency,
     );
-    const totalValue =
-      outboundCabin.price * passengers.length +
-      (inboundCabin?.price ?? 0) * passengers.length +
-      extraBags *
-        ((outboundBaggage?.extraBagPrice ?? 0) +
-          (inboundBaggage?.extraBagPrice ?? 0));
-    if (!Number.isSafeInteger(totalValue) || totalValue < 1)
-      throw new ServiceUnavailableException(
-        'The booking total is outside the supported money range',
-      );
 
     const session = await bookings.db.startSession();
     let booking: HydratedDocument<FlightBooking> | undefined;
@@ -196,7 +185,7 @@ export class FlightBookingService {
               seats: passengers.length,
               passengers,
               status: FlightBookingStatus.PendingPayment,
-              totalAmount: { value: totalValue, currency: configuredCurrency },
+              totalAmount: pricing.total,
               holdExpiresAt: new Date(now.getTime() + PAYMENT_HOLD_MS),
               cancelledAt: null,
               expiredAt: null,
@@ -223,25 +212,6 @@ export class FlightBookingService {
     if (!booking)
       throw new ServiceUnavailableException('Booking could not be created');
     return this.toResponse(booking);
-  }
-
-  private validateBaggage(
-    passengers: { extraBags: number }[],
-    baggage?: Airline['baggagePolicy'] | null,
-  ) {
-    for (const [index, passenger] of passengers.entries()) {
-      if (passenger.extraBags > 0 && !baggage)
-        throw new BadRequestException({
-          message: 'Extra baggage is not available for this cabin',
-          field: `passengers.${index}.extraBags`,
-        });
-      if (baggage && passenger.extraBags > baggage.maxExtraBagsPerPassenger) {
-        throw new BadRequestException({
-          message: `Must be between 0 and ${baggage.maxExtraBagsPerPassenger}`,
-          field: `passengers.${index}.extraBags`,
-        });
-      }
-    }
   }
 
   private async getActiveAirline(airlineId: Types.ObjectId): Promise<Airline> {

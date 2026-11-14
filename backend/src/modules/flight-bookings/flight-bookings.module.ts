@@ -10,6 +10,7 @@ import { FlightBookingSeatsController } from './flight-booking-seats.controller'
 import { FlightBookingSeatsService } from './flight-booking-seats.service';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightBookingService } from './flight-booking.service';
+import { FlightBookingSummaryService } from './flight-booking-summary.service';
 import { FlightBookingCancellationService } from './flight-booking-cancellation.service';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
 import {
@@ -41,6 +42,7 @@ export class FlightBookingsModule {
       providers: [
         FlightBookingCancellationService,
         FlightBookingService,
+        FlightBookingSummaryService,
         FlightBookingSeatsService,
         FlightSeatHoldService,
         FlightInventoryService,
@@ -49,6 +51,7 @@ export class FlightBookingsModule {
       exports: [
         FlightBookingCancellationService,
         FlightBookingService,
+        FlightBookingSummaryService,
         FlightBookingSeatsService,
         FlightSeatHoldService,
       ],

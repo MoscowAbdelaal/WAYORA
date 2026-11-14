@@ -12,4 +12,11 @@ describe('FlightBookingsController authorization (FLT-22)', () => {
     expect(guards).toEqual([AccessTokenGuard, RoleGuard]);
     expect(roles).toEqual([UserRole.RegisteredUser]);
   });
+
+  it('requires an authenticated registered user for booking summary preview', () => {
+    const guards = Reflect.getMetadata(GUARDS_METADATA, FlightBookingsController.prototype.createSummary) as Function[];
+    const roles = Reflect.getMetadata(REQUIRED_ROLES_METADATA, FlightBookingsController.prototype.createSummary) as UserRole[];
+    expect(guards).toEqual([AccessTokenGuard, RoleGuard]);
+    expect(roles).toEqual([UserRole.RegisteredUser]);
+  });
 });
