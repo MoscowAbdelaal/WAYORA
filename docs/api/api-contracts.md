@@ -285,14 +285,16 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/flight-bookings/hold` | FLT-22 | Registered User | Atomically reserves seats; holds for 10 minutes |
-| `POST` | `/api/flight-bookings` | FLT-19, FLT-21 | Registered User | Creates a Pending Payment booking with passenger and extra-baggage details; reserves one seat per passenger for 10 minutes |
+| `POST` | `/api/flight-bookings/hold` | FLT-22 | Registered User | Idempotently reserves one-way or round-trip seats atomically; holds for 10 minutes |
+| `POST` | `/api/flight-bookings` | FLT-19, FLT-21, FLT-22 | Registered User | Creates one Pending Payment booking with passenger and extra-baggage details; reserves one seat per passenger per segment for 10 minutes |
 | `GET` | `/api/flight-bookings` | FLT-25 | Registered User | User's bookings grouped: Upcoming, Past, Cancelled |
 | `GET` | `/api/flight-bookings/:id` | FLT-25, ACC-11 | Owner / Admin | Detailed flight booking inspection |
 | `POST` | `/api/flight-bookings/:id/cancel` | FLT-26 | Owner | Cancels confirmed booking; computes refund tier |
 | `GET` | `/api/flight-bookings/:id/e-ticket` | FLT-23 | Owner | Generates / downloads e-ticket PDF |
 | `PATCH` | `/api/flight-bookings/:id/change-flight` | FLT-27 (Bonus) | Owner | Changes flight date/time with fare difference |
 | `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Implemented: selects or changes one passenger's seat in the booking's cabin; availability checked atomically at submission |
+
+Both booking-creation routes require a stable `Idempotency-Key` header (1–128 printable ASCII characters). A retry with the same authenticated owner, key, and request returns the original booking without reserving inventory again. Reusing a key for different request data returns `409`. Round-trip bodies include `tripType: "round-trip"`, `returnFlightId`, and `returnCabinId`; both segments are validated and held in the booking transaction. Each unpaid booking expires 10 minutes after creation; a background worker marks it `Expired` and releases every segment's held inventory transactionally.
 
 ---
 

@@ -1,6 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
-import { FlightBookingCloseReason, FlightBookingStatus } from '../flight-booking-status';
+import {
+  FlightBookingCloseReason,
+  FlightBookingStatus,
+} from '../flight-booking-status';
+import { TripType } from '../../flights/round-trip';
 
 export type FlightBookingDocument = HydratedDocument<FlightBooking>;
 
@@ -50,15 +54,37 @@ export class FlightBooking {
   @Prop({ type: Types.ObjectId, required: true })
   cabinId!: Types.ObjectId;
 
+  @Prop({
+    type: String,
+    enum: Object.values(TripType),
+    default: TripType.OneWay,
+    required: true,
+  })
+  tripType!: TripType;
+
+  @Prop({ type: Types.ObjectId, default: null })
+  returnFlightId!: Types.ObjectId | null;
+
+  @Prop({ type: Types.ObjectId, default: null })
+  returnCabinId!: Types.ObjectId | null;
+
   /** Seats held (Pending Payment) or booked (Confirmed) in the cabin. */
   @Prop({ required: true, min: 1, validate: Number.isInteger })
   seats!: number;
 
   /** Passenger details and baggage selections supplied by the booking owner. */
-  @Prop({ type: [FlightBookingPassenger], required: true, validate: (value: unknown[]) => value.length > 0 })
+  @Prop({
+    type: [FlightBookingPassenger],
+    required: true,
+    validate: (value: unknown[]) => value.length > 0,
+  })
   passengers!: FlightBookingPassenger[];
 
-  @Prop({ type: String, enum: Object.values(FlightBookingStatus), required: true })
+  @Prop({
+    type: String,
+    enum: Object.values(FlightBookingStatus),
+    required: true,
+  })
   status!: FlightBookingStatus;
 
   /** Agreed total snapshotted at booking time; never re-read from the cabin price (FLT-05). */
@@ -75,9 +101,29 @@ export class FlightBooking {
   @Prop({ type: Date, default: null })
   expiredAt!: Date | null;
 
-  @Prop({ type: String, enum: [...Object.values(FlightBookingCloseReason), null], default: null })
+  @Prop({
+    type: String,
+    enum: [...Object.values(FlightBookingCloseReason), null],
+    default: null,
+  })
   closeReason!: FlightBookingCloseReason | null;
+
+  /** Stable per-owner retry key and request digest for reservation creation. */
+  @Prop({ type: String, default: null })
+  idempotencyKey!: string | null;
+
+  @Prop({ type: String, default: null })
+  requestDigest!: string | null;
 }
 
 export const FlightBookingSchema = SchemaFactory.createForClass(FlightBooking);
 FlightBookingSchema.index({ flightId: 1, status: 1 });
+FlightBookingSchema.index({ returnFlightId: 1, status: 1 });
+FlightBookingSchema.index({ status: 1, holdExpiresAt: 1 });
+FlightBookingSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  },
+);

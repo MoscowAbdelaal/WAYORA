@@ -23,12 +23,21 @@ import { Flight } from './schemas/flight.schema';
 @Injectable()
 export class FlightInventoryService {
   constructor(
-    @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
-    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
+    @Optional()
+    @InjectModel(Flight.name)
+    private readonly flights?: Model<Flight>,
+    @Optional()
+    @Inject(FLIGHT_CLOCK)
+    private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
   /** Holds `seats` in a cabin if enough remain (totalSeats - bookedSeats - heldSeats). */
-  async reserveSeats(flightId: string, cabinId: string, seats: number, session?: ClientSession): Promise<void> {
+  async reserveSeats(
+    flightId: string,
+    cabinId: string,
+    seats: number,
+    session?: ClientSession,
+  ): Promise<void> {
     const ids = this.parseIds(flightId, cabinId);
     const now = this.clock.now();
     const updated = await this.requireFlights().findOneAndUpdate(
@@ -40,7 +49,12 @@ export class FlightInventoryService {
             {
               $subtract: [
                 '$$cabin.totalSeats',
-                { $add: [{ $ifNull: ['$$cabin.bookedSeats', 0] }, { $ifNull: ['$$cabin.heldSeats', 0] }] },
+                {
+                  $add: [
+                    { $ifNull: ['$$cabin.bookedSeats', 0] },
+                    { $ifNull: ['$$cabin.heldSeats', 0] },
+                  ],
+                },
               ],
             },
             seats,
@@ -48,25 +62,105 @@ export class FlightInventoryService {
         }),
       },
       { $inc: { 'cabins.$[cabin].heldSeats': seats } },
-      { arrayFilters: [{ 'cabin._id': ids.cabin }], session, returnDocument: 'after' },
+      {
+        arrayFilters: [{ 'cabin._id': ids.cabin }],
+        session,
+        returnDocument: 'after',
+      },
     );
-    if (!updated) await this.explainRejection(ids, now, session, 'Not enough seats are available in this cabin');
+    if (!updated)
+      await this.explainRejection(
+        ids,
+        now,
+        session,
+        'Not enough seats are available in this cabin',
+      );
   }
 
   /** Converts `seats` held seats into booked seats when a booking is confirmed. */
-  async confirmHeldSeats(flightId: string, cabinId: string, seats: number, session?: ClientSession): Promise<void> {
+  async confirmHeldSeats(
+    flightId: string,
+    cabinId: string,
+    seats: number,
+    session?: ClientSession,
+  ): Promise<void> {
     const ids = this.parseIds(flightId, cabinId);
     const now = this.clock.now();
     const updated = await this.requireFlights().findOneAndUpdate(
       {
         _id: ids.flight,
         ...bookableFlightFilter(now),
-        $expr: cabinMatches(ids.cabin, { $gte: [{ $ifNull: ['$$cabin.heldSeats', 0] }, seats] }),
+        $expr: cabinMatches(ids.cabin, {
+          $gte: [{ $ifNull: ['$$cabin.heldSeats', 0] }, seats],
+        }),
       },
-      { $inc: { 'cabins.$[cabin].heldSeats': -seats, 'cabins.$[cabin].bookedSeats': seats } },
-      { arrayFilters: [{ 'cabin._id': ids.cabin }], session, returnDocument: 'after' },
+      {
+        $inc: {
+          'cabins.$[cabin].heldSeats': -seats,
+          'cabins.$[cabin].bookedSeats': seats,
+        },
+      },
+      {
+        arrayFilters: [{ 'cabin._id': ids.cabin }],
+        session,
+        returnDocument: 'after',
+      },
     );
-    if (!updated) await this.explainRejection(ids, now, session, 'These seats are not held on this flight');
+    if (!updated)
+      await this.explainRejection(
+        ids,
+        now,
+        session,
+        'These seats are not held on this flight',
+      );
+  }
+
+  /** Releases an expired or cancelled hold in the caller's booking transaction. */
+  async releaseHeldSeats(
+    flightId: string,
+    cabinId: string,
+    seats: number,
+    session?: ClientSession,
+  ): Promise<void> {
+    await this.adjustSeats(flightId, cabinId, seats, 'heldSeats', session);
+  }
+
+  /** Releases confirmed inventory for a round trip whose other flight was cancelled. */
+  async releaseBookedSeats(
+    flightId: string,
+    cabinId: string,
+    seats: number,
+    session?: ClientSession,
+  ): Promise<void> {
+    await this.adjustSeats(flightId, cabinId, seats, 'bookedSeats', session);
+  }
+
+  private async adjustSeats(
+    flightId: string,
+    cabinId: string,
+    seats: number,
+    counter: 'heldSeats' | 'bookedSeats',
+    session?: ClientSession,
+  ): Promise<void> {
+    const ids = this.parseIds(flightId, cabinId);
+    const updated = await this.requireFlights().findOneAndUpdate(
+      {
+        _id: ids.flight,
+        $expr: cabinMatches(ids.cabin, {
+          $gte: [{ $ifNull: [`$$cabin.${counter}`, 0] }, seats],
+        }),
+      },
+      { $inc: { [`cabins.$[cabin].${counter}`]: -seats } },
+      {
+        arrayFilters: [{ 'cabin._id': ids.cabin }],
+        session,
+        returnDocument: 'after',
+      },
+    );
+    if (!updated)
+      throw new ConflictException(
+        `The flight ${counter} changed before they could be released`,
+      );
   }
 
   private async explainRejection(
@@ -81,29 +175,46 @@ export class FlightInventoryService {
       .session(session ?? null);
     if (!flight) throw new NotFoundException('Flight not found');
     assertFlightAllows(flight, 'book', now);
-    if (!flight.cabins.some((cabin) => cabin._id.equals(ids.cabin))) throw new NotFoundException('Cabin not found');
+    if (!flight.cabins.some((cabin) => cabin._id.equals(ids.cabin)))
+      throw new NotFoundException('Cabin not found');
     throw new ConflictException(shortageMessage);
   }
 
   private parseIds(flightId: string, cabinId: string) {
-    if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
-    if (!Types.ObjectId.isValid(cabinId)) throw new NotFoundException('Cabin not found');
-    return { flight: new Types.ObjectId(flightId), cabin: new Types.ObjectId(cabinId) };
+    if (!Types.ObjectId.isValid(flightId))
+      throw new NotFoundException('Flight not found');
+    if (!Types.ObjectId.isValid(cabinId))
+      throw new NotFoundException('Cabin not found');
+    return {
+      flight: new Types.ObjectId(flightId),
+      cabin: new Types.ObjectId(cabinId),
+    };
   }
 
   private requireFlights(): Model<Flight> {
     if (!this.flights) {
-      throw new ServiceUnavailableException('Flight inventory is unavailable because the database is not configured');
+      throw new ServiceUnavailableException(
+        'Flight inventory is unavailable because the database is not configured',
+      );
     }
     return this.flights;
   }
 }
 
 /** True when the cabin with `cabinId` satisfies `condition` (evaluated with `$$cabin`). */
-function cabinMatches(cabinId: Types.ObjectId, condition: Record<string, unknown>) {
+function cabinMatches(
+  cabinId: Types.ObjectId,
+  condition: Record<string, unknown>,
+) {
   return {
-    $anyElementTrue: [{
-      $map: { input: '$cabins', as: 'cabin', in: { $and: [{ $eq: ['$$cabin._id', cabinId] }, condition] } },
-    }],
+    $anyElementTrue: [
+      {
+        $map: {
+          input: '$cabins',
+          as: 'cabin',
+          in: { $and: [{ $eq: ['$$cabin._id', cabinId] }, condition] },
+        },
+      },
+    ],
   };
 }

@@ -1,5 +1,20 @@
-import { Body, Controller, Post, Req } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiCreatedResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Headers,
+  Post,
+  Req,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Authorize } from '../authorization/authorize.decorator';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
@@ -11,21 +26,45 @@ import { FlightBookingService } from './flight-booking.service';
 export class FlightBookingsController {
   constructor(private readonly bookings: FlightBookingService) {}
 
-  @Post()
+  @Post(['', 'hold'])
   @Authorize(UserRole.RegisteredUser)
-  @ApiOperation({
-    summary: 'Create a flight booking with passenger and baggage details (FLT-19, FLT-21)',
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
     description:
-      'Creates a Pending Payment booking for the authenticated registered user. One seat is reserved per passenger ' +
-      'atomically with the booking record for 10 minutes. Extra baggage is checked against the cabin override or airline ' +
-      'default; the current cabin and baggage prices are snapshotted in the total. Payment processing and confirmation ' +
-      'are handled by the payment workflow.',
+      'Stable key for safely retrying this booking request (1–128 printable ASCII characters).',
   })
-  @ApiCreatedResponse({ description: 'Pending Payment booking and its passenger details.' })
-  @ApiBadRequestResponse({ description: 'Passenger, flight or baggage input is invalid.' })
-  @ApiConflictResponse({ description: 'Flight is not bookable, airline inactive or cabin has insufficient seats.' })
-  @ApiServiceUnavailableResponse({ description: 'Database, flight inventory or platform currency is unavailable.' })
-  create(@Req() request: AuthenticatedRequest, @Body() input: CreateFlightBookingDto) {
-    return this.bookings.create(request.authUser.id, input);
+  @ApiOperation({
+    summary: 'Create an idempotent flight seat hold (FLT-22)',
+    description:
+      'Creates one Pending Payment booking for the authenticated registered user. Send a stable Idempotency-Key for safe retries. ' +
+      'A round-trip request reserves both segments atomically. Every hold expires after 10 minutes. Extra baggage and cabin prices ' +
+      'are validated and snapshotted; payment processing is separate.',
+  })
+  @ApiCreatedResponse({
+    description: 'Pending Payment booking and its passenger details.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Idempotency-Key, passenger, flight or baggage input is invalid.',
+  })
+  @ApiConflictResponse({
+    description:
+      'Flight is not bookable, airline inactive or cabin has insufficient seats.',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      'Database, flight inventory or platform currency is unavailable.',
+  })
+  create(
+    @Req() request: AuthenticatedRequest,
+    @Body() input: CreateFlightBookingDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    if (!idempotencyKey)
+      throw new BadRequestException(
+        'A valid Idempotency-Key header is required',
+      );
+    return this.bookings.create(request.authUser.id, input, idempotencyKey);
   }
 }
