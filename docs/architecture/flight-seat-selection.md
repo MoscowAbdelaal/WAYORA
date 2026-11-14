@@ -6,8 +6,8 @@ It is delivered in two parts:
 
 | Part | Content | Status |
 | --- | --- | --- |
-| 1 (this PR) | Seat layouts, the seat-assignment model and its indexes, `GET /api/flights/:id/seats`, the FLT-05 seat-count guard, and release on FLT-06 cancellation | Implemented |
-| 2 | `PATCH /api/flight-bookings/:id/seat` | After FLT-19 (#159) is merged with passenger IDs; see "Part 2" |
+| 1 (PR #165) | Seat layouts, the seat-assignment model and its indexes, `GET /api/flights/:id/seats`, the FLT-05 seat-count guard, and release on FLT-06 cancellation | Implemented |
+| 2 | Passenger IDs on bookings, `PATCH /api/flight-bookings/:id/seat`, and the FLT-05 resize race fix | Implemented |
 
 ## Seat data contract (approved)
 
@@ -26,7 +26,7 @@ It is delivered in two parts:
   - Unique `(flightId, cabinId, seatId)`: two passengers can never hold the same seat. A duplicate-key error (11000) means **"seat no longer available" → 409**.
   - Unique `(bookingId, passengerId)`: one seat per passenger.
   - Seats are not embedded in the flight, so selecting a seat never rewrites the flight document.
-- **Seat count changes (FLT-05):** `PATCH /api/flights/:id/cabins/:cabinId` rejects (`409`, field `totalSeats`) a lower `totalSeats` that would remove a seat currently held by an active booking. Removed seats held only by inactive bookings are fine. Remaining race: a seat selected at the same instant as the resize. Part 2 closes it (see below).
+- **Seat count changes (FLT-05):** `PATCH /api/flights/:id/cabins/:cabinId` rejects (`409`, field `totalSeats`) a lower `totalSeats` that would remove a seat currently held by an active booking. Removed seats held only by inactive bookings are fine. A seat selected at the same instant as the resize cannot slip through either (see "Concurrency" below).
 
 ## Selection rules (approved; the specification is silent on all of them)
 
@@ -39,7 +39,7 @@ It is delivered in two parts:
 | Cabin | The seat must be in the booking's cabin |
 | Release | **Status-based:** an assignment holds its seat only while its booking is Confirmed, or Pending Payment with `holdExpiresAt` in the future or unset. Expired holds (even before FLT-22 processes them), Expired, Cancelled and Completed bookings release their seats with no clean-up needed. Cancelling a flight (FLT-06) also deletes its assignments, in the cancellation transaction. |
 
-The rule is implemented once, in `activeSeatAssignmentStages(now)` (`flight-availability.pipeline.ts`). The seat map, the FLT-05 guard and Part 2 all use it.
+The rule is implemented once, in `activeSeatBookingFilter(now)` and `activeSeatAssignmentStages(now)` (`flight-availability.pipeline.ts`). The seat map, the FLT-05 guard and seat selection all use it.
 
 ## `GET /api/flights/:id/seats` (public)
 
@@ -47,24 +47,41 @@ Not in the project description's endpoint list. It is needed so users can see wh
 
 Response: `{ flightId, cabins: [{ cabinId, type, seatLetters, rows, seats: [{ seatId, row, letter, available }] }] }`. It never says who holds a seat. `available` is not a reservation; selection rechecks it atomically. Seat availability is separate from the cabin's bookable seat count (`availableSeats` in search/details). A cabin can be sold out while some booked passengers have not picked a seat yet.
 
-## Part 2: `PATCH /api/flight-bookings/:id/seat` (after #159)
+## `PATCH /api/flight-bookings/:id/seat` (Registered User, own booking)
 
-Planned behaviour, so the booking owner can review it before it is built:
-- `@Authorize(UserRole.RegisteredUser)`. Ownership comes from `booking.userId` and the authenticated user, via the ACC-11 `ResourceAccessPolicy`: another user's booking → 403, a missing booking → 404.
-- Body: `{ passengerId, seatId }`. Validation: the booking is in an allowed state (409 otherwise); the passenger belongs to the booking (404); the flight is effectively Scheduled (409, `assertFlightAllows`); the seat exists in the layout of the booking's cabin at its current `totalSeats` (404/400 field errors).
-- One MongoDB transaction:
-  1. a conditional no-op update on the flight that requires the seat to still be inside the cabin's layout. This also conflicts with a concurrent FLT-05 resize, which closes the race above;
-  2. delete an inactive assignment occupying the requested seat, if any (status-based release);
-  3. delete this passenger's previous assignment;
-  4. insert the new assignment.
+Implemented in the bookings module (`flight-booking-seats.controller.ts` / `flight-booking-seats.service.ts`) on the Flights module's layouts and assignments.
 
-  A duplicate key → `409 Seat no longer available`. The passenger never ends with two seats or none.
-- Response: `{ bookingId, passengerId, flightId, cabinId, seatId }`.
+- **Body:** `{ passengerId, seatId }`. `passengerId` is the passenger's `_id` from the booking's `passengers` array (returned by `POST /api/flight-bookings`).
+- **Checks, in order:**
 
-### Needed from FLT-19 (#159, @hassanazzazy)
-- **Passenger IDs:** `FlightBookingPassenger` is declared `_id: false`, so a seat cannot be tied to a passenger reliably (array positions change if passengers are edited, e.g. FLT-27). Please remove `_id: false`, so each passenger gets an `_id`.
-- The PATCH route lives in the bookings controller (`/api/flight-bookings`). Part 2 would add it there, calling a Flights-module service, unless you prefer to own the route.
-- Test fixtures: `passengers` becomes required with #159. The Flights test fixtures that #159 did not already update (`flight-details`, `flight-round-trip-search`, the seat specs) now include a passenger, so they pass with either schema.
+  | Check | Failure |
+  | --- | --- |
+  | Body format (`passengerId` is an ID, `seatId` like `12A`) | `400`, field-level |
+  | Signed in / registered user | `401` / `403` |
+  | Booking exists | `404 Booking not found` (also for malformed IDs) |
+  | Booking belongs to the user | `403` |
+  | Booking is Pending Payment with an unexpired hold, or Confirmed | `409`, naming the status or the expired hold |
+  | Passenger is on the booking | `404`, field `passengerId` |
+  | Flight is effectively Scheduled (`assertFlightAllows(..., 'select seats')`) | `409`, naming the status |
+  | Airline is active | `409` |
+  | Seat is in the booking cabin's layout at its current `totalSeats` | `404`, field `seatId` |
+  | Seat not held by another active booking | `409 Seat … is no longer available`, field `seatId` |
+
+- **Response `200`:** `{ bookingId, passengerId, flightId, cabinId, seatId }`.
+
+### Concurrency
+
+Everything after the checks runs in one MongoDB transaction:
+1. A conditional write to the flight: it must still match `bookableFlightFilter(now)` and the cabin must still have more seats than the seat's position (`seatOrdinal`). It sets `updatedAt`, so a concurrent FLT-06 cancellation or FLT-05 resize writing the same document conflicts with it.
+2. If the seat already has an assignment, it is either this passenger's (no-op, `200`), held by an active booking (`409`), or held by an inactive one, which is deleted (status-based release).
+3. This passenger's previous assignment is deleted and the new one inserted.
+
+The unique `(flightId, cabinId, seatId)` index turns a seat taken concurrently into a duplicate key, `409 Seat no longer available`; the unique `(bookingId, passengerId)` index does the same for two concurrent changes of one passenger. Any failure rolls the whole transaction back, so a passenger never ends with two seats or none.
+
+**Resize race (FLT-05):** when a lower `totalSeats` would remove seats, `PATCH /api/flights/:id/cabins/:cabinId` also requires the flight's `updatedAt` to equal the value read before the seat check. A seat selected in between changes it, so the resize fails with the existing `409 The cabin changed while it was being edited; reload and try again`.
+
+### Change to the FLT-19 booking schema
+`FlightBookingPassenger` no longer has `_id: false`, so every passenger gets an `_id` (array positions are not a stable reference if passengers are edited, e.g. FLT-27). The booking-creation response now includes each passenger's `_id`; nothing else changes. No issue in the backlog planned passenger IDs. Bookings created before this change have no passenger IDs, but they are all expired holds (no booking is confirmed yet), so no backfill is needed.
 
 ## Not defined by the specification
 - Whether airlines may block or price specific seats (not supported; every seat in the layout is selectable).

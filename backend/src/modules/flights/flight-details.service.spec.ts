@@ -21,7 +21,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
 
 jest.setTimeout(120_000);
 
-// FLT-19 (#159) makes booking passengers required; ignored by the current minimal booking schema.
+// Booking passengers are required (FLT-19).
 const WITH_PASSENGER: Record<string, unknown> = {
   passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
 };
@@ -192,8 +192,6 @@ describe('FlightDetailsService (FLT-17)', () => {
       const created = await flight({ cabins: [{ type: CabinType.Economy, totalSeats: 10, bookedSeats: 3, heldSeats: 4 }] });
       const hold = (seats: number, holdExpiresAt: Date) => bookings.create({
         userId: new Types.ObjectId(), flightId: created._id, cabinId: created.cabins[0]._id, seats,
-        passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
-        status: FlightBookingStatus.PendingPayment, totalAmount: { value: 45050 * seats, currency: 'EGP' }, holdExpiresAt,
         status: FlightBookingStatus.PendingPayment, totalAmount: { value: 45050 * seats, currency: 'EGP' }, holdExpiresAt, ...WITH_PASSENGER,
       });
       await hold(1, new Date(NOW.getTime() - 1)); // expired, still counted in heldSeats
@@ -265,8 +263,6 @@ describe('FlightDetailsService (FLT-17)', () => {
     const userId = new Types.ObjectId();
     const booking = await bookings.create({
       userId, flightId: created._id, cabinId: created.cabins[0]._id, seats: 1, status: FlightBookingStatus.Confirmed,
-      passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
-      totalAmount: { value: 45050, currency: 'EGP' },
       totalAmount: { value: 45050, currency: 'EGP' }, ...WITH_PASSENGER,
     });
 

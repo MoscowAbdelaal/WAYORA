@@ -122,6 +122,19 @@ export function publicFlightByIdStages(flightId: Types.ObjectId, now: Date): Pip
 }
 
 /**
+ * Bookings whose passengers may hold and select seats at `now` (FLT-28): Confirmed, or Pending Payment with an
+ * unexpired (or unset) hold. Expired holds count as released even before FLT-22 marks them Expired.
+ */
+export function activeSeatBookingFilter(now: Date) {
+  return {
+    $or: [
+      { status: FlightBookingStatus.Confirmed },
+      { status: FlightBookingStatus.PendingPayment, $or: [{ holdExpiresAt: null }, { holdExpiresAt: { $gt: now } }] },
+    ],
+  };
+}
+
+/**
  * Stages to run on flight_seat_assignments that keep only assignments still holding their seat (FLT-28):
  * the booking is Confirmed, or Pending Payment with a hold that has not expired (a missing expiry counts as
  * unexpired). Assignments of Expired, Cancelled or Completed bookings, or of expired holds that FLT-22 has not
@@ -135,14 +148,7 @@ export function activeSeatAssignmentStages(now: Date): PipelineStage[] {
         localField: 'bookingId',
         foreignField: '_id',
         pipeline: [
-          {
-            $match: {
-              $or: [
-                { status: FlightBookingStatus.Confirmed },
-                { status: FlightBookingStatus.PendingPayment, $or: [{ holdExpiresAt: null }, { holdExpiresAt: { $gt: now } }] },
-              ],
-            },
-          },
+          { $match: activeSeatBookingFilter(now) },
           { $project: { _id: 1 } },
         ],
         as: 'activeBooking',

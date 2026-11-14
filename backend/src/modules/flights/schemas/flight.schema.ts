@@ -60,6 +60,9 @@ export class Flight {
   /** At most one cabin per category; uniqueness is enforced by the atomic update that adds cabins. */
   @Prop({ type: [CabinSchema], default: [] })
   cabins!: (Cabin & { _id: Types.ObjectId })[];
+
+  /** Maintained by Mongoose timestamps; a FLT-28 seat selection also touches it (see FlightCabinsService.updateCabin). */
+  updatedAt?: Date;
 }
 
 export const FlightSchema = SchemaFactory.createForClass(Flight);

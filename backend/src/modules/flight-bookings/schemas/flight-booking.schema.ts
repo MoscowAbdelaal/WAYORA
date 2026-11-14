@@ -14,8 +14,11 @@ export class FlightBookingAmount {
   currency!: string;
 }
 
-@Schema({ _id: false, versionKey: false })
+/** Each passenger has its own `_id`, so other records (e.g. FLT-28 seat selections) can refer to it. */
+@Schema({ versionKey: false })
 export class FlightBookingPassenger {
+  _id!: Types.ObjectId;
+
   @Prop({ required: true, trim: true, maxlength: 100 })
   firstName!: string;
 

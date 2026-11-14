@@ -1,5 +1,5 @@
 import { CabinType } from './cabin-type';
-import { SEAT_ID_PATTERN, cabinSeatLayout, isSeatInLayout, seatsRemovedByResize } from './seat-layout';
+import { SEAT_ID_PATTERN, cabinSeatLayout, isSeatInLayout, seatOrdinal, seatsRemovedByResize } from './seat-layout';
 
 describe('seat layouts (FLT-28)', () => {
   it('fills rows from 1 with the cabin category letters, leaving the last row partial', () => {
@@ -28,6 +28,15 @@ describe('seat layouts (FLT-28)', () => {
     [CabinType.Economy, 8, '', false],
   ])('%s cabin with %i seats: %s in layout = %s', (type, total, seatId, expected) => {
     expect(isSeatInLayout(type, total, seatId as string)).toBe(expected);
+  });
+
+  it('gives each seat its zero-based layout position, and null for IDs the category cannot have', () => {
+    expect(seatOrdinal(CabinType.Economy, '1A')).toBe(0);
+    expect(seatOrdinal(CabinType.Economy, '2B')).toBe(7);
+    expect(seatOrdinal(CabinType.Business, '3F')).toBe(11);
+    expect(seatOrdinal(CabinType.Business, '1B')).toBeNull();
+    expect(seatOrdinal(CabinType.Economy, '01A')).toBeNull();
+    cabinSeatLayout(CabinType.PremiumEconomy, 20).forEach((seat, index) => expect(seatOrdinal(CabinType.PremiumEconomy, seat.seatId)).toBe(index));
   });
 
   it('lists the seats a lower seat count removes, and none when it does not decrease', () => {

@@ -20,7 +20,7 @@ import { FlightSeatAssignment, FlightSeatAssignmentSchema } from './schemas/flig
 
 jest.setTimeout(120_000);
 
-// FLT-19 (#159) makes booking passengers required; ignored by the current minimal booking schema.
+// Booking passengers are required (FLT-19).
 const WITH_PASSENGER: Record<string, unknown> = {
   passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
 };
@@ -232,6 +232,26 @@ describe('Flight seats (FLT-28)', () => {
 
       await expect(cabinsService.updateCabin(moderator, target.id, target.cabins[0]._id.toString(), { totalSeats: 6 }))
         .resolves.toMatchObject({ cabin: { totalSeats: 6 } });
+    });
+
+    it('rejects a resize when a seat is selected between its seat check and its write (FLT-28 part 2 race)', async () => {
+      const target = await flight({ cabins: [{ type: CabinType.Economy, totalSeats: 12, bookedSeats: 1, heldSeats: 0, price: 45050, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23 }] } as Partial<Flight>);
+      const { booking } = await holding(target, ['1A'], FlightBookingStatus.Confirmed); // 1A survives the resize
+      // Runs the real check, then does what a concurrent seat selection commits: an assignment plus a flight touch.
+      const racing = {
+        assertResizeKeepsHeldSeats: async (...args: Parameters<FlightSeatsService['assertResizeKeepsHeldSeats']>) => {
+          await seats.assertResizeKeepsHeldSeats(...args);
+          await assignments.create({ flightId: target._id, cabinId: target.cabins[0]._id, seatId: '2D', bookingId: booking._id, passengerId: new Types.ObjectId(), assignedAt: NOW });
+          await flights.updateOne({ _id: target._id }, { $currentDate: { updatedAt: true } }, { timestamps: false });
+        },
+      } as unknown as FlightSeatsService;
+      const flightsService = new FlightsService({} as AirportReferenceService, flights, users, airlines, clock);
+      const currency = { getCurrency: async () => 'EGP' } as unknown as PlatformCurrencyService;
+      const racingCabins = new FlightCabinsService(flightsService, currency, flights, undefined, clock, racing);
+
+      await expect(racingCabins.updateCabin(moderator, target.id, target.cabins[0]._id.toString(), { totalSeats: 9 }))
+        .rejects.toThrow('The cabin changed while it was being edited; reload and try again');
+      expect((await flights.findById(target.id).lean())!.cabins[0].totalSeats).toBe(12);
     });
 
     it('does not check seats when the count increases or only the price changes', async () => {
