@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ItineraryActivityResponseDto } from './itinerary-activity.dto';
+import { TransportCostResponseDto } from './transport-cost.dto';
 
 class ItineraryCountryDto {
   @ApiProperty() code!: string;
@@ -40,6 +41,8 @@ class ItineraryCityGroupDto {
 }
 
 export class ItineraryReadResponseDto {
+  @ApiProperty({ type: [TransportCostResponseDto], description: 'Original transport amounts/currencies and stable day/city references; no conversion or totals.' })
+  transportCosts!: TransportCostResponseDto[];
   @ApiProperty({ type: [ItineraryCityGroupDto] }) cityGroups!: ItineraryCityGroupDto[];
   @ApiProperty({ type: [ItineraryDayResponseDto], maxItems: 60 }) days!: ItineraryDayResponseDto[];
   @ApiProperty() _id!: string;

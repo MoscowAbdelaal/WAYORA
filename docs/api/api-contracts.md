@@ -372,9 +372,10 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 | `POST` | `/api/itineraries/:id/days/:dayId/budgets` | ITN-14 | Owner | Adds day budget entry (food, lodging, in-city transport, activities) |
 | `PATCH` | `/api/budgets/:id` | ITN-14 | Owner | Edits budget entry |
 | `DELETE`| `/api/budgets/:id` | ITN-14 | Owner | Deletes budget entry |
-| `POST` | `/api/itineraries/:id/transport-costs` | ITN-16 | Owner | Adds intercity transport cost (mode, from, to, amount, currency, day) |
-| `PATCH` | `/api/transport-costs/:id` | ITN-16 | Owner | Edits transport cost |
-| `DELETE`| `/api/transport-costs/:id` | ITN-16 | Owner | Deletes transport cost |
+| `POST` | `/api/itineraries/:id/transport-costs` | ITN-16 | Owner (all roles) | Implemented: required mode, fromCityId, toCityId, decimal amount, seeded currency and stable dayId belonging to this itinerary |
+| `GET` | `/api/itineraries/:id/transport-costs` | ITN-16 | Owner (all roles) | Implemented: {items:[entries]} with original amounts/currencies; empty array when none |
+| `PATCH` | `/api/transport-costs/:id` | ITN-16 | Owner (all roles) | Implemented: nonempty partial edit; day reassignment is limited to the same itinerary; stale concurrent edits return 409 |
+| `DELETE`| `/api/transport-costs/:id` | ITN-16 | Owner (all roles) | Implemented: removes only this owned entry and returns {deleted:true} |
 | `GET` | `/api/itineraries/:id/budget-summary` | ITN-14, ITN-18 | Owner / Public | Recalculated budget totals converted to preferred currency |
 | `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: paginated Public-only browsing; keyword/duration/country/city filters remain for ITN-21 |
 | `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Read-only public view with author attribution |

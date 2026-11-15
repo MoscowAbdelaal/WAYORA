@@ -23,6 +23,7 @@ import { ItineraryCityGroupingService } from './itinerary-city-grouping.service'
 import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
 import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
+import { serializeTransportCost } from './schemas/transport-cost.schema';
 
 @Injectable()
 export class ItinerariesService {
@@ -194,7 +195,10 @@ export class ItinerariesService {
       _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id), ...condition,
     }, [
       { $set: { days } },
-      { $set: { numberOfDays: { $size: '$days' }, cityIds: { $setUnion: [{ $map: { input: '$days', as: 'day', in: '$$day.cityId' } }, []] } } },
+      { $set: { numberOfDays: { $size: '$days' }, cityIds: { $setUnion: [{ $map: { input: '$days', as: 'day', in: '$$day.cityId' } }, []] },
+        transportCosts: { $filter: { input: { $ifNull: ['$transportCosts', []] }, as: 'cost',
+          cond: { $in: ['$$cost.dayId', { $map: { input: '$days', as: 'day', in: '$$day._id' } }] } } },
+      } },
     ], { returnDocument: 'after', updatePipeline: true }).lean().exec();
     if (!result) throw new ConflictException(conflictMessage);
     return (await this.resolveReferences([result]))[0];
@@ -219,6 +223,7 @@ export class ItinerariesService {
     }
     return records.map((record) => ({
       ...record,
+      transportCosts: (record.transportCosts ?? []).map(serializeTransportCost),
       cityIds: record.cityIds ?? [],
       countries: record.countries.map((code) => countryMap.get(code)!),
       cities: (record.cityIds ?? []).map((id) => cityMap.get(id)!),
