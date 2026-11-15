@@ -622,3 +622,65 @@ Used to:
 - Update API contracts, shared-media guidance, feature integration, acceptance/results mapping and pending manual Swagger scenarios. Document existing public-by-URL file serving and the separate general orphan-cleanup boundary. Leave work unstaged, uncommitted and unpushed for review.
 
 ================================================
+================================================
+Date: 2026-11-14
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-16, ITN-05, ITN-14, ITN-18, ACC-11
+Prompt:
+
+\## Overview\
+Allow itinerary owners to manage transport cost entries associated with travel between cities.\
+\
+\## Functional Requirements\
+\- Allow the owner to add a transport cost entry.\
+\- Support transport mode, origin city, destination city, amount, currency, and itinerary day.\
+\- Allow the owner to edit and delete transport entries.\
+\- Validate that the selected cities and itinerary day exist.\
+\- Reject negative amounts.\
+\- Restrict modifications to the itinerary owner.\
+\
+\## Acceptance Criteria\
+\- The owner can create, edit, and delete transport entries.\
+\- Required fields are validated.\
+\- Negative amounts are rejected.\
+\- City and day references must be valid.\
+\- Transport entries remain associated with the correct itinerary.\
+\- Unauthorized users cannot modify another user's private itinerary transport entries.\
+\
+\## Dependencies\
+\- Requirement ID: ITN-16\
+\- GitHub issue dependency: #59\
+\
+\## Reference Data\
+\- Resolve origin and destination cities using canonical \`city_id\` values from \`Cities.csv\`.\
+\- Reject city references that do not exist in the seeded reference data.\
+\- Do not duplicate city names or create a separate city catalog in the transport-cost feature.\
+\
+\## Implementation Notes\
+\- Keep the entry's original currency and amount available for budget calculations.\
+\- Coordinate with ITN-14 for category totals.\
+\- Currency conversion is handled separately by ITN-18.\
+\
+\## Definition of Done\
+\- Transport-entry APIs are implemented.\
+\- Automated tests cover CRUD operations, validation, and ownership.\
+\- API documentation is updated.\
+\
+\## Official Reference Data Contract\
+\- Origin and destination city values must reference canonical \`city_id\` records from seeded \`Cities.csv\` (#39/#59), not free-text city names.\
+\- Validate city references and their country relationships. Keep transport cost amount/currency independent of city identifiers.
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-16-transport-cost-management branch, official issue #64, stable itinerary/day IDs, canonical City/Country records and existing decimal/currency validation conventions.
+- Implement owner-only transport creation, listing, partial editing and deletion with embedded stable entry IDs and mode/fromCityId/toCityId/Decimal128 amount/original currency/dayId fields.
+- Validate canonical cities and their country references, independently validate the seeded currency, and limit day references/reassignment to the same owned itinerary. Preserve original money without conversion or copied city names.
+- Use owner/day-scoped atomic writes and a compare condition for stale entry edits; preserve concurrent appends, reject intervening day deletion, retain day associations through reorder and remove affected costs during atomic day deletion.
+- Expose numeric transport amounts in personal itinerary list/detail/day responses and add Swagger field/route documentation. Leave ITN-14 category totals and ITN-18 conversion unimplemented rather than inventing budget logic.
+- Add 42 standalone transport unit/service/HTTP/OpenAPI cases and verify the combined 146-test transport/activity/media/grouping/reorder run passed using fresh temporary local MongoDB databases and isolated media storage.
+- Verify backend build and lint passed, with no lint warnings reported in this run. Attempt the existing Jest day suite, which failed at TypeScript parsing before executing tests; preserve dependencies/configuration and document standalone runner limitations.
+- Update API contracts, integration guidance, acceptance/result evidence and pending manual Swagger scenarios. Leave work unstaged, uncommitted and unpushed for review.
+
+================================================
