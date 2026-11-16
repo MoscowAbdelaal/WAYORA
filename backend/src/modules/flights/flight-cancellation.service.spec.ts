@@ -9,6 +9,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
+import { Cabin } from './schemas/cabin.schema';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import { ProviderStatus } from '../../common/provider-status';
 import { Airport, AirportSchema } from '../../common/reference/airport.schema';
@@ -205,7 +206,7 @@ describe('Flight cancellation (FLT-06)', () => {
       departureTime: new Date('2030-12-02T12:30:00Z'),
       arrivalTime: new Date('2030-12-02T18:45:00Z'),
       departureLocalDate: '2030-12-02',
-      cabins: [{ ...outbound.cabins[0].toObject(), bookedSeats: 1, heldSeats: 1 }],
+      cabins: [{ ...(outbound.cabins[0] as unknown as { toObject(): Cabin & { _id: Types.ObjectId } }).toObject(), bookedSeats: 1, heldSeats: 1 }],
     });
     const confirmed = await booking(outbound._id, FlightBookingStatus.Confirmed, {
       tripType: TripType.RoundTrip, returnFlightId: inbound._id, returnCabinId: inbound.cabins[0]._id,
