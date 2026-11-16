@@ -3,6 +3,7 @@ import { HydratedDocument, Types } from 'mongoose';
 import { MAX_ITINERARY_DAYS } from '../itinerary-days';
 import { ItineraryActivity, ItineraryActivitySchema } from './itinerary-activity.schema';
 import { TransportCost, TransportCostSchema } from './transport-cost.schema';
+import { BudgetEntry, BudgetEntrySchema } from './budget-entry.schema';
 
 @Schema({ _id: true, versionKey: false })
 export class ItineraryDay {
@@ -16,6 +17,9 @@ export class ItineraryDay {
 
   @Prop({ type: [ItineraryActivitySchema], default: [] })
   activities!: ItineraryActivity[];
+
+  @Prop({ type: [BudgetEntrySchema], default: [] })
+  budgetEntries!: BudgetEntry[];
 }
 
 const ItineraryDaySchema = SchemaFactory.createForClass(ItineraryDay);

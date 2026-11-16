@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ItineraryActivityResponseDto } from './itinerary-activity.dto';
 import { TransportCostResponseDto } from './transport-cost.dto';
+import { BudgetEntryResponseDto } from './budget-entry.dto';
+import { CurrencyBudgetTotalsDto, UnresolvedActivityCostDto } from './budget-summary.dto';
 
 class ItineraryCountryDto {
   @ApiProperty() code!: string;
@@ -14,6 +16,7 @@ class ItineraryCityDto {
 }
 
 class ItineraryDayResponseDto {
+  @ApiProperty({ type: [BudgetEntryResponseDto] }) budgetEntries!: BudgetEntryResponseDto[];
   @ApiProperty({ type: [ItineraryActivityResponseDto], description: 'Day activities with stable IDs; optional decimal costs remain available for ITN-14.' })
   activities!: ItineraryActivityResponseDto[];
   @ApiProperty() _id!: string;
@@ -26,10 +29,12 @@ class ItineraryDayResponseDto {
 
 class ItineraryCityGroupDto {
   @ApiProperty({ type: 'number', nullable: true, example: null,
-    description: 'Currently null: budget amounts, currency and aggregation are pending ITN-14. Never interpret null as zero.' })
+    deprecated: true, description: 'Deprecated scalar stays null; use exact per-currency budgetSubtotals.' })
   budgetSubtotal!: number | null;
-  @ApiProperty({ type: String, enum: ['pending-itn14'], description: 'Budget calculation is not yet available.' })
-  budgetStatus!: 'pending-itn14';
+  @ApiProperty({ type: [CurrencyBudgetTotalsDto] }) budgetSubtotals!: CurrencyBudgetTotalsDto[];
+  @ApiProperty({ type: [UnresolvedActivityCostDto] }) unresolvedCosts!: UnresolvedActivityCostDto[];
+  @ApiProperty({ type: String, enum: ['complete', 'incomplete'], description: 'Incomplete when a member day has priced activities without currency.' })
+  budgetStatus!: 'complete' | 'incomplete';
   @ApiProperty() cityId!: string;
   @ApiProperty({ type: ItineraryCityDto }) city!: ItineraryCityDto;
   @ApiProperty({ type: [String] }) dayIds!: string[];

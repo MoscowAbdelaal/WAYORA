@@ -684,3 +684,70 @@ Used to:
 - Update API contracts, integration guidance, acceptance/result evidence and pending manual Swagger scenarios. Leave work unstaged, uncommitted and unpushed for review.
 
 ================================================
+================================================
+Date: 2026-11-17
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-14, ITN-10, ITN-16, ITN-07, ITN-08, ITN-09, ITN-18, ACC-11
+Prompt:
+
+\## Overview\
+Implement itinerary day-budget management and calculate totals by category, day, and itinerary.\
+\
+\## Functional Requirements\
+\- Allow the owner to add, edit, and delete budget entries for each day.\
+\- Support the categories Food, Accommodation, In-city Transport, and Activities.\
+\- Support a selected currency for each entry.\
+\- Reject negative budget amounts.\
+\- Calculate total budget by category and by day.\
+\- Include activity costs from ITN-10 under Activities.\
+\- Include intercity transport entries from ITN-16.\
+\- Recalculate totals when budget entries, activities, transport entries, or itinerary days change.\
+\
+\## Acceptance Criteria\
+\- The owner can manage budget entries for each valid itinerary day.\
+\- Invalid categories, currencies, day references, and negative amounts are rejected.\
+\- Category totals include the relevant budget entries.\
+\- Activity costs are included under Activities.\
+\- Intercity transport entries are included in itinerary totals.\
+\- Day and itinerary totals remain consistent after changes or deletion.\
+\- Unauthorized users cannot modify another user's private itinerary budget.\
+\
+\## Dependencies\
+\- Requirement ID: ITN-14\
+\- GitHub issue dependencies: #59, #63, #64\
+\
+\## Reference Data\
+\- Validate each budget-entry currency against the supported currency codes in \`Countries.csv\`.\
+\- Preserve the currency code and original amount on each entry so totals can be converted by ITN-18 without losing source-currency information.\
+\
+\## Implementation Notes\
+\- Coordinate with ITN-18 for conversion into the user's preferred currency.\
+\- Keep calculations in reusable backend services.\
+\- Avoid double-counting activity costs or transport entries.\
+\
+\## Definition of Done\
+\- Budget-entry CRUD and calculations are implemented.\
+\- Automated tests cover category totals, day totals, activity costs, transport costs, and recalculation.\
+\- API documentation is updated.\
+\
+\## Currency and Reference Data Contract\
+\- Validate each budget entry currency against the currency codes supplied in \`Countries.csv\` and seeded by #39.\
+\- Store a currency code, not a display label or free-text currency name.\
+\- Keep per-entry budget currencies distinct from PAY-04's single platform currency for flight/hotel/payment/refund transactions.
+
+Follow-up prompts:
+Yes, use explicit currencies
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-14-itinerary-day-budget-management branch and official issue #65; reuse existing day ownership, source Decimal128 activity/transport costs and canonical seeded currency records.
+- Implement owner-only day-budget create/list/edit/delete and source-currency summary endpoints, strict category/amount/currency validation, stable IDs, atomic writes and stale-edit/deleted-day conflict handling.
+- Follow the user's confirmed explicit-currency rule: add costCurrency for new/edited priced activities; preserve legacy currency-less amounts and report them as unresolved/incomplete rather than guessing a currency or migrating existing data.
+- Add an exported reusable calculator using BigInt hundredths and exact decimal-string results. Include manual categories, activity costs under Activities and intercity transport in its separate bucket once each; keep currencies separate pending ITN-18.
+- Integrate member-day totals with consecutive city groups, preserve the deprecated null scalar, and derive totals after budget/activity/transport/day changes without persisted caches or mirrored expenses.
+- Add 33 Jest unit/HTTP/persistence/OpenAPI tests, automatically discovered by the existing Jest CI command. Verify all 781 tests across 64 Jest suites and all 147 standalone itinerary/media regressions passed; backend build and lint passed.
+- Update Swagger, API contracts, current activity/transport/group integration guidance, an acceptance/results report and pending manual Swagger scenarios. Preserve historical prompts and leave work unstaged, uncommitted and unpushed for review.
+
+================================================
