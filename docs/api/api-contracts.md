@@ -88,8 +88,8 @@ All platform transaction amounts use `PLATFORM_CURRENCY`, validated against the 
 | `PATCH` | `/api/flights/:id/cabins/:cabinId` | FLT-04, FLT-05 | Airline Mod | Updates cabin seats and prices |
 | `PUT` | `/api/airlines/:id/baggage-policy` | FLT-04, FLT-08 | Airline Mod | Sets extra bag price and max extra bags per passenger |
 | `PUT` | `/api/airlines/:id/cancellation-policy`| FLT-09 | Airline Mod | Configures days-before-departure cancellation refund tiers |
-| `GET` | `/api/flights/:id/bookings` | FLT-29 | Airline Mod | Views bookings for assigned airline's flight |
-| `GET` | `/api/flights/:id/passengers/export` | FLT-29 | Airline Mod | Exports flight passenger manifest as CSV |
+| `GET` | `/api/flights/:id/bookings` | FLT-29 | Airline Mod | Implemented: the flight's Confirmed, Cancelled and Completed bookings (paged, `?status=`) and seats remaining per cabin |
+| `GET` | `/api/flights/:id/passengers/export` | FLT-29 | Airline Mod | Implemented: CSV passenger list of Confirmed and Completed bookings |
 
 The FLT-01 airline profile endpoints use multipart form data. Text fields are `name` and `code`, and the logo goes in the GEN-08 `files` field (exactly one JPG/PNG, 5 MB maximum). Responses are `{ id, name, code, logo: { assetId, url } }`.
 - **`POST /api/airlines`**: administrators only (`403` for every other role, `401` without a session). `name`, `code`, and a logo are all required.
@@ -254,6 +254,17 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - **Responses:** `200` `{ bookingId, passengerId, flightId, cabinId, seatId }`. `401` not signed in. `403` not a registered user, or another user's booking. `404` booking not found, passenger not on the booking (field `passengerId`), seat not in the cabin (field `seatId`). `409` seat no longer available (field `seatId`), booking state not allowed, airline inactive, or the flight is not effectively Scheduled (the message names the status).
 - Availability is decided when the request is submitted: a unique `(flightId, cabinId, seatId)` index guarantees two passengers never hold the same seat. Contract and rules: `docs/architecture/flight-seat-selection.md`.
 
+**Airline booking list and passenger export (FLT-29).** Airline moderators only (`401` without a session; `403` for every other role, including administrators, and for moderators without an existing airline or of a deactivated airline). The airline always comes from the moderator's assignment; another airline's flight returns the same `404 Flight not found` as an unknown or malformed ID on both endpoints, and every query is scoped to the moderator's airline. Flights of any status (including `Cancelled` and `Departed`) can be viewed.
+- **`GET /api/flights/:id/bookings`** with optional `status` (`Confirmed`, `Cancelled` or `Completed`), `page` (default `1`) and `limit` (default `10`, max `50`). Pending Payment holds and Expired bookings are never listed.
+  - **Response `200`:** `{ flight: { flightId, flightNumber, departureAirport, arrivalAirport, departureTime, departureLocalDate, status }, cabins: [{ cabinId, type, totalSeats, bookedSeats, heldSeats, seatsRemaining }], items, total, page, limit, totalPages, filters: { status } }`.
+  - **Cabins:** every configured cabin in category order. `seatsRemaining = totalSeats - bookedSeats - heldSeats` (FLT-22, never below 0), where `heldSeats` excludes expired holds not released yet. Cancelled bookings and expired holds never reduce it.
+  - **Items** (oldest first): `{ bookingId, bookingReference, status, tripType, segment, cabin: { cabinId, type }, seats, passengers: [{ passengerId, firstName, lastName, seatId }], createdAt, cancelledAt }`. A round trip appears on both flights; `segment` (`Outbound`/`Return`) and `cabin` describe this flight. `seatId` is the FLT-28 selected seat, `null` when none is selected, on return segments and for Cancelled bookings.
+  - No email, user, amount, payment or Stripe data is returned.
+- **`GET /api/flights/:id/passengers/export`** downloads `passengers-<flightNumber>-<departureLocalDate>.csv` (`Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment`), UTF-8 with a BOM and CRLF line endings.
+  - Columns: `Booking reference, Last name, First name, Cabin, Seat, Booking status, Segment`. One row per passenger of the flight's **Confirmed and Completed** bookings (both segments of round trips), sorted by last name then first name. A flight without passengers returns only the header row.
+  - Values are escaped per RFC 4180 (commas, double quotes and line breaks). Values starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'` so spreadsheets do not evaluate them.
+- **Booking references** are generated at booking creation (8 characters without `0`, `O`, `1`, `I`; unique index; regenerated on the rare collision). Bookings created before they existed show `null` (or an empty CSV cell).
+
 **Price filter and sorting (FLT-15).** Optional on one-way and round-trip searches; without them, results and order are unchanged.
 - **`minPrice` / `maxPrice`:** inclusive fares **per passenger**, as whole numbers ≥ 0 in **minor units of the platform currency** (PAY-04). For example, 450.50 is sent as `45050`. There is no currency parameter and no conversion. Either, both or neither may be sent. `minPrice` may equal `maxPrice`; a greater `minPrice` returns `400` (`minPrice cannot exceed maxPrice`).
 - **Cabins:** only cabins that can seat every passenger are considered. Each one is kept only if its fare is inside the range. A flight is returned if at least one cabin remains, and **only those cabins are listed**.
@@ -287,7 +298,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/flight-bookings/summary` | FLT-21 | Registered User | Validates a booking draft and returns a server-priced review without creating a booking or hold |
 | `POST` | `/api/flight-bookings/hold` | FLT-22 | Registered User | Idempotently reserves one-way or round-trip seats atomically; holds for 10 minutes |
-| `POST` | `/api/flight-bookings` | FLT-19, FLT-21, FLT-22 | Registered User | Creates one Pending Payment booking with passenger and extra-baggage details; reserves one seat per passenger per segment for 10 minutes |
+| `POST` | `/api/flight-bookings` | FLT-19, FLT-21, FLT-22 | Registered User | Creates one Pending Payment booking with passenger and extra-baggage details and a unique `bookingReference` (8 characters, e.g. `K7QM2XWD`); reserves one seat per passenger per segment for 10 minutes |
 | `GET` | `/api/flight-bookings` | FLT-25 | Registered User | User's bookings grouped: Upcoming, Past, Cancelled |
 | `GET` | `/api/flight-bookings/:id` | FLT-25, ACC-11 | Owner / Admin | Detailed flight booking inspection |
 | `POST` | `/api/flight-bookings/:id/cancel` | FLT-26 | Owner | Cancels confirmed booking; computes refund tier |
