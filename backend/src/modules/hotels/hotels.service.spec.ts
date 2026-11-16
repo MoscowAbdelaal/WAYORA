@@ -1,0 +1,207 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose, { Connection, Model, Types } from 'mongoose';
+import { ProviderStatus } from '../../common/provider-status';
+import { City, CitySchema } from '../../common/reference/city.schema';
+import { Country, CountrySchema } from '../../common/reference/country.schema';
+import type { AuthenticatedUser } from '../auth/auth-session.service';
+import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
+import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
+import { MediaEntityType, UploadedMediaFile } from '../media/media.constants';
+import { MediaUploadService } from '../media/media-upload.service';
+import { CreateHotelDto } from './dto/create-hotel.dto';
+import { HotelsService } from './hotels.service';
+import { Hotel, HotelSchema } from './schemas/hotel.schema';
+
+jest.setTimeout(120_000);
+
+describe('HotelsService (HTL-01)', () => {
+  let mongo: MongoMemoryServer;
+  let connection: Connection;
+  let hotels: Model<Hotel>;
+  let users: Model<User>;
+  let cities: Model<City>;
+  let countries: Model<Country>;
+  let media: { upload: jest.Mock; replaceEntityImages: jest.Mock; removeForEntity: jest.Mock };
+  let service: HotelsService;
+  let admin: AuthenticatedUser;
+  const photo: UploadedMediaFile = { buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]), mimetype: 'image/png', size: 4 };
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create();
+    connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotels-test' }).asPromise();
+    hotels = connection.model(Hotel.name, HotelSchema) as Model<Hotel>;
+    users = connection.model(User.name, UserSchema) as Model<User>;
+    cities = connection.model(City.name, CitySchema) as Model<City>;
+    countries = connection.model(Country.name, CountrySchema) as Model<Country>;
+  });
+
+  beforeEach(async () => {
+    await connection.dropDatabase();
+    await Promise.all([cities.createIndexes(), countries.createIndexes()]);
+    await countries.create([
+      { code: 'EG', name: 'Egypt', currency: 'EGP' },
+      { code: 'AE', name: 'United Arab Emirates', currency: 'AED' },
+    ]);
+    await cities.create([
+      { city_id: 'cairo', name: 'Cairo', country_code: 'EG' },
+      { city_id: 'dubai', name: 'Dubai', country_code: 'AE' },
+    ]);
+    let assetCounter = 0;
+    const asset = (entityId: string, count = 1) => {
+      const images = Array.from({ length: count }, () => {
+        assetCounter += 1;
+        return { id: `asset-${assetCounter}`, entityId, url: `http://localhost:4000/api/media/files/hotel-${assetCounter}.png` };
+      });
+      return { images };
+    };
+    media = {
+      upload: jest.fn(async (_type: MediaEntityType, entityId: string, _owner: string, files: UploadedMediaFile[]) =>
+        asset(entityId, files.length),
+      ),
+      replaceEntityImages: jest.fn(async (_type: MediaEntityType, entityId: string, _owner: string, files: UploadedMediaFile[]) =>
+        asset(entityId, files.length),
+      ),
+      removeForEntity: jest.fn().mockResolvedValue({ message: 'Image removed successfully' }),
+    };
+    service = new HotelsService(
+      media as unknown as MediaUploadService,
+      new ResourceAccessPolicy(),
+      hotels,
+      users,
+      cities,
+      countries,
+    );
+    admin = await account(UserRole.Administrator);
+  });
+
+  afterAll(async () => {
+    await connection?.close();
+    await mongo?.stop();
+  });
+
+  async function account(role: UserRole, assignedProviderId: Types.ObjectId | null = null): Promise<AuthenticatedUser> {
+    const user = await users.create({
+      name: `${role} user`,
+      email: `${new Types.ObjectId()}@example.com`,
+      passwordHash: 'hash',
+      role,
+      termsAndPrivacyConsent: true,
+      assignedProviderId,
+    });
+    return { id: user.id, name: user.name, email: user.email, role, mustChangePassword: false };
+  }
+
+  function input(overrides: Partial<CreateHotelDto> = {}): CreateHotelDto {
+    return {
+      name: 'Nile View Hotel',
+      address: '12 Corniche El Nil',
+      cityId: 'cairo',
+      countryCode: 'EG',
+      description: 'A riverside hotel near downtown Cairo.',
+      starClassification: 4,
+      amenities: ['Wi-Fi', 'Pool'],
+      ...overrides,
+    };
+  }
+
+  describe('create', () => {
+    it('stores a valid profile with canonical city and country and GEN-08 photos', async () => {
+      const created = await service.create(admin, input(), [photo]);
+
+      expect(media.upload).toHaveBeenCalledWith(MediaEntityType.Hotel, created.id, admin.id, [photo]);
+      expect(created).toEqual({
+        id: expect.any(String),
+        name: 'Nile View Hotel',
+        address: '12 Corniche El Nil',
+        city: { city_id: 'cairo', name: 'Cairo' },
+        country: { code: 'EG', name: 'Egypt' },
+        description: 'A riverside hotel near downtown Cairo.',
+        photos: [{ assetId: 'asset-1', url: 'http://localhost:4000/api/media/files/hotel-1.png' }],
+        starClassification: 4,
+        amenities: ['Wi-Fi', 'Pool'],
+      });
+      expect(await hotels.findById(created.id).lean()).toMatchObject({
+        name: 'Nile View Hotel',
+        cityId: 'cairo',
+        countryCode: 'EG',
+        status: ProviderStatus.Active,
+      });
+      expect(await service.findById(created.id)).toEqual(created);
+    });
+
+    it('rejects a missing photo and an unknown or mismatched location before uploading', async () => {
+      await expect(service.create(admin, input(), undefined)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create(admin, input({ cityId: 'paris' }), [photo])).rejects.toMatchObject({
+        response: { errors: [{ field: 'cityId' }] },
+      });
+      await expect(service.create(admin, input({ countryCode: 'AE' }), [photo])).rejects.toMatchObject({
+        response: { errors: [{ field: 'countryCode' }] },
+      });
+      expect(media.upload).not.toHaveBeenCalled();
+      expect(await hotels.countDocuments()).toBe(0);
+    });
+
+    it('removes uploaded photos when the profile cannot be stored', async () => {
+      jest.spyOn(hotels, 'create').mockRejectedValueOnce(new Error('write failed') as never);
+      await expect(service.create(admin, input(), [photo])).rejects.toThrow('write failed');
+      expect(media.removeForEntity).toHaveBeenCalledWith('asset-1', MediaEntityType.Hotel, expect.any(String));
+    });
+
+    it('reports that hotel profiles are unavailable without a database', async () => {
+      const offline = new HotelsService(media as unknown as MediaUploadService, new ResourceAccessPolicy());
+      await expect(offline.create(admin, input(), [photo])).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+  });
+
+  describe('update', () => {
+    it('lets the assigned moderator change the profile and reads the change back', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const moderator = await account(UserRole.HotelModerator, new Types.ObjectId(created.id));
+
+      const updated = await service.update(
+        moderator,
+        created.id,
+        { name: 'Nile View Suites', starClassification: 5, cityId: 'dubai', countryCode: 'AE' },
+        [photo, photo],
+      );
+
+      expect(updated.name).toBe('Nile View Suites');
+      expect(updated.starClassification).toBe(5);
+      expect(updated.city).toEqual({ city_id: 'dubai', name: 'Dubai' });
+      expect(updated.country).toEqual({ code: 'AE', name: 'United Arab Emirates' });
+      expect(updated.photos).toHaveLength(2);
+      expect(updated.address).toBe(created.address);
+      expect(await service.findById(created.id)).toEqual(updated);
+    });
+
+    it('rejects another hotel, a missing assignment, and a non-moderator', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const other = await service.create(admin, input({ name: 'Other Hotel' }), [photo]);
+      const moderator = await account(UserRole.HotelModerator, new Types.ObjectId(created.id));
+      const unassigned = await account(UserRole.HotelModerator);
+      const stranger = await account(UserRole.RegisteredUser);
+
+      await expect(service.update(moderator, other.id, { name: 'Taken' }, undefined)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.update(unassigned, created.id, { name: 'Taken' }, undefined)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.update(stranger, created.id, { name: 'Taken' }, undefined)).rejects.toBeInstanceOf(ForbiddenException);
+      expect((await hotels.findById(other.id).lean())?.name).toBe('Other Hotel');
+      expect((await hotels.findById(created.id).lean())?.name).toBe('Nile View Hotel');
+    });
+
+    it('rejects an empty edit and a missing assigned hotel', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const moderator = await account(UserRole.HotelModerator, new Types.ObjectId(created.id));
+      const missingId = new Types.ObjectId();
+      const assignedToMissing = await account(UserRole.HotelModerator, missingId);
+      await expect(service.update(moderator, created.id, {}, undefined)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update(assignedToMissing, missingId.toString(), { name: 'Missing' }, undefined))
+        .rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+});

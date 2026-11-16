@@ -2,11 +2,11 @@
 
 `PATCH /api/admin/providers/:type/:id/deactivate` and `reactivate` are administrator-only. `type` is `airline` or `hotel`. Both routes persist `status` as `Deactivated` or `Active`; records without a status are treated as `Active`. A deactivation leaves bookings untouched, notifies the provider's assigned moderator accounts, and writes an append-only administrator audit event. Reactivation only restores provider status and does not touch bookings or inventory.
 
-Airline status is stored on the existing `airlines` record. Hotel status is written to the existing conventional `hotels` collection without defining a hotel profile schema.
+Airline status is stored on the existing `airlines` record. Hotel status is the `status` field on the HTL-01 `hotels` profile (`Active` by default). HTL-01 does not accept status from create or edit requests.
 
 ## Required consumers
 
-The current `develop` branch has no Hotels module, flight search, flight booking, or hotel reservation module. The status endpoints therefore cannot yet hide provider listings or reject new provider bookings. When those modules are added, they must:
+Hotel search, flight search, flight booking, and hotel reservation are separate requirements. When those modules are added, they must:
 
 - Exclude providers whose `status` is `Deactivated` from search and public listing results.
 - Check provider status again when a new booking is created or confirmed, and reject new bookings for deactivated providers.

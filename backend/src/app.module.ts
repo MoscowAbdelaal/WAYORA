@@ -13,6 +13,7 @@ import { FLIGHT_CANCELLATION_HANDLER } from './modules/flights/flight-booking-in
 import { FlightBookingsModule } from './modules/flight-bookings/flight-bookings.module';
 import { FlightBookingCancellationService } from './modules/flight-bookings/flight-booking-cancellation.service';
 import { AirlinesModule } from './modules/airlines/airlines.module';
+import { HotelsModule } from './modules/hotels/hotels.module';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { BlogModule } from './modules/blog/blog.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
@@ -36,6 +37,7 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
       providers: [{ provide: FLIGHT_CANCELLATION_HANDLER, useExisting: FlightBookingCancellationService }],
     }),
     AirlinesModule.forRoot(),
+    HotelsModule.forRoot(),
     NotificationModule.forRoot(),
     BlogModule.forRoot(),
     ItinerariesModule.forRoot(),

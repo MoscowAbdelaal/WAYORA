@@ -47,6 +47,21 @@ describe('ResourceAccessPolicy', () => {
     )).toThrow(ForbiddenException);
   });
 
+  it('allows hotel moderators to edit only their assigned hotel profile', () => {
+    const moderator = providerActor('hotel-mod-1', UserRole.HotelModerator, 'hotel-1');
+    expect(() => policy.assertHotelModeratorProfileAccess(moderator, 'hotel-1')).not.toThrow();
+    expect(() => policy.assertHotelModeratorProfileAccess(moderator, 'hotel-2'))
+      .toThrow(ForbiddenException);
+    expect(() => policy.assertHotelModeratorProfileAccess(
+      providerActor('hotel-mod-2', UserRole.HotelModerator),
+      'hotel-1',
+    )).toThrow(ForbiddenException);
+    expect(() => policy.assertHotelModeratorProfileAccess(
+      providerActor('admin-1', UserRole.Administrator, 'hotel-1'),
+      'hotel-1',
+    )).toThrow(ForbiddenException);
+  });
+
   it('allows hotel moderators to access reservations for their assigned hotel only', () => {
     const moderator = providerActor('hotel-mod-1', UserRole.HotelModerator, 'hotel-1');
     expect(() => policy.assertHotelModeratorReservationAccess(moderator, 'hotel-1')).not.toThrow();
