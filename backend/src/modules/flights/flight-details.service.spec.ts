@@ -137,6 +137,7 @@ describe('FlightDetailsService (FLT-17)', () => {
         utcOffset: '+00:00',
       },
       durationMinutes: 315,
+      schedule: { departure: { utc: '2030-12-05T10:00:00Z', local: '2030-12-05T12:00:00+02:00', timeZone: 'Africa/Cairo' }, arrival: { utc: '2030-12-05T15:15:00Z', local: '2030-12-05T15:15:00+00:00', timeZone: 'Europe/London' }, durationMinutes: 315 },
       cabins: [
         { cabinId: created.cabins[1]._id.toString(), type: CabinType.Economy, price: 45050, currency: 'EGP', availableSeats: 120, soldOut: false, freeBaggageAllowance: 1, maxBaggageWeightKg: 23 },
         { cabinId: created.cabins[0]._id.toString(), type: CabinType.Business, price: 90000, currency: 'EGP', availableSeats: 4, soldOut: false, freeBaggageAllowance: 2, maxBaggageWeightKg: 32 },

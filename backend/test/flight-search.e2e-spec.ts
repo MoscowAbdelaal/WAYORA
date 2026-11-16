@@ -138,6 +138,7 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
           arrivalTime: '2030-12-05T15:00:00.000Z',
           departureLocalTime: '2030-12-05T12:00',
           arrivalLocalTime: '2030-12-05T15:00',
+          schedule: { departure: { utc: '2030-12-05T10:00:00Z', local: '2030-12-05T12:00:00+02:00', timeZone: 'Africa/Cairo' }, arrival: { utc: '2030-12-05T15:00:00Z', local: '2030-12-05T15:00:00+00:00', timeZone: 'Europe/London' }, durationMinutes: 300 },
           cabins: [
             {
               cabinId: created.cabins[0]._id.toString(),
