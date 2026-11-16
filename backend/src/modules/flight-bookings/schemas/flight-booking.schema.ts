@@ -5,6 +5,7 @@ import {
   FlightBookingStatus,
 } from '../flight-booking-status';
 import { TripType } from '../../flights/round-trip';
+import { BOOKING_REFERENCE_PATTERN } from '../booking-reference';
 
 export type FlightBookingDocument = HydratedDocument<FlightBooking>;
 
@@ -38,12 +39,18 @@ export class FlightBookingPassenger {
 }
 
 /**
- * Flight booking. Passenger and extra baggage selections are captured at creation (FLT-19/21).
- * Booking reference, payment linkage, e-ticket data,
- * and the hold/confirmation workflows. See docs/architecture/flight-cancellation-integration.md.
+ * Flight booking. Passenger and extra baggage selections and the booking reference are captured at creation
+ * (FLT-19/21/29). Payment linkage, e-ticket data and the confirmation workflow belong to FLT-23. See docs/architecture/flight-cancellation-integration.md.
  */
 @Schema({ collection: 'flight_bookings', timestamps: true, versionKey: false })
 export class FlightBooking {
+  /**
+   * Human-readable booking reference, e.g. `K7QM2XWD` (booking-reference.ts), generated at creation and unique.
+   * Bookings created before references existed have none (null).
+   */
+  @Prop({ type: String, default: null, match: BOOKING_REFERENCE_PATTERN })
+  bookingReference!: string | null;
+
   /** The registered user who made the booking. */
   @Prop({ type: Types.ObjectId, required: true, index: true })
   userId!: Types.ObjectId;
@@ -120,6 +127,10 @@ export const FlightBookingSchema = SchemaFactory.createForClass(FlightBooking);
 FlightBookingSchema.index({ flightId: 1, status: 1 });
 FlightBookingSchema.index({ returnFlightId: 1, status: 1 });
 FlightBookingSchema.index({ status: 1, holdExpiresAt: 1 });
+FlightBookingSchema.index(
+  { bookingReference: 1 },
+  { unique: true, partialFilterExpression: { bookingReference: { $type: 'string' } } },
+);
 FlightBookingSchema.index(
   { userId: 1, idempotencyKey: 1 },
   {
