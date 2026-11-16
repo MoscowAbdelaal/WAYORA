@@ -2,6 +2,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PaymentsModule } from '../payments/payments.module';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
+import { Airport, AirportSchema } from '../../common/reference/airport.schema';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { FLIGHT_CLOCK, systemFlightClock } from '../flights/flight-clock';
@@ -34,6 +35,7 @@ export class FlightBookingsModule {
               { name: FlightBooking.name, schema: FlightBookingSchema },
               { name: Flight.name, schema: FlightSchema },
               { name: Airline.name, schema: AirlineSchema },
+              { name: Airport.name, schema: AirportSchema },
               { name: FlightSeatAssignment.name, schema: FlightSeatAssignmentSchema },
             ])]
           : []),
