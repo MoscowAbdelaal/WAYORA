@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import { AirportReferenceService } from './airport-reference.service';
-import { utcOffsetAt, utcToLocalTime } from './airport-time';
+import { requireFlightSchedule, utcOffsetAt, utcToLocalTime } from './airport-time';
 import { CabinType } from './cabin-type';
 import { AirportDto } from './dto/airport-response.dto';
 import { FlightDetailsEndpointDto, FlightDetailsResponseDto } from './dto/flight-details-response.dto';
@@ -46,13 +46,19 @@ export class FlightDetailsService {
       this.policies.getPolicyForFlight(flightId),
     ]);
 
+    const departureAirport = airports.get(row.departureAirport)!;
+    const arrivalAirport = airports.get(row.arrivalAirport)!;
+    // GEN-06: an airport without a valid IANA zone is a 503 (logged), never a wrong local time.
+    const schedule = requireFlightSchedule(row, departureAirport.time_zone, arrivalAirport.time_zone);
+
     return {
       flightId: row._id.toString(),
       flightNumber: row.flightNumber,
       airline: { id: row.airline._id.toString(), name: row.airline.name, code: row.airline.code, logoUrl: row.airline.logo?.url ?? '' },
-      departure: toEndpoint(airports.get(row.departureAirport)!, row.departureTime),
-      arrival: toEndpoint(airports.get(row.arrivalAirport)!, row.arrivalTime),
-      durationMinutes: Math.round((row.arrivalTime.getTime() - row.departureTime.getTime()) / 60_000),
+      departure: toEndpoint(departureAirport, row.departureTime),
+      arrival: toEndpoint(arrivalAirport, row.arrivalTime),
+      durationMinutes: schedule.durationMinutes,
+      schedule,
       cabins: [...row.cabins]
         .sort((a, b) => CABIN_ORDER.indexOf(a.type) - CABIN_ORDER.indexOf(b.type))
         .map((cabin) => {

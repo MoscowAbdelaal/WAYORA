@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { FLIGHT_SCHEDULE_DOC, FlightScheduleDto } from './flight-schedule.dto';
 import { CancellationPolicyResponseDto } from '../../airlines/dto/cancellation-policy-response.dto';
 import { FlightSearchAirlineDto, FlightSearchCabinDto } from './flight-search-response.dto';
 
@@ -77,6 +78,9 @@ export class FlightDetailsResponseDto {
 
   @ApiProperty({ example: 315, description: 'Total duration in minutes: arrival time minus departure time, in UTC.' })
   durationMinutes!: number;
+
+  @ApiProperty({ type: FlightScheduleDto, description: FLIGHT_SCHEDULE_DOC })
+  schedule!: FlightScheduleDto;
 
   @ApiProperty({
     type: [FlightDetailsCabinDto],

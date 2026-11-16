@@ -7,6 +7,7 @@ import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { AirportReferenceService } from './airport-reference.service';
+import { AirportTimeZoneCheck } from './airport-time-zone.check';
 import { AirportsController } from './airports.controller';
 import { FlightBaggageController } from './flight-baggage.controller';
 import { FlightBaggageService } from './flight-baggage.service';
@@ -60,6 +61,7 @@ export class FlightsModule {
       controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController, FlightSeatsController],
       providers: [
         AirportReferenceService,
+        AirportTimeZoneCheck,
         FlightsService,
         FlightCabinsService,
         FlightEditingService,

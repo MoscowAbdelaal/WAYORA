@@ -16,7 +16,7 @@ import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { NotificationCategory, NotificationType } from '../notifications/notification.constants';
 import { NotificationService } from '../notifications/notification.service';
 import { AirportReferenceService } from './airport-reference.service';
-import { utcToLocalTime } from './airport-time';
+import { describeAirportTime } from './airport-time';
 import { CancellationNotificationSummaryDto, FlightCancellationResponseDto } from './dto/flight-cancellation-response.dto';
 import { FLIGHT_CANCELLATION_HANDLER } from './flight-booking-integration';
 import type { FlightCancellationHandler, FlightCancellationOutcome } from './flight-booking-integration';
@@ -130,7 +130,7 @@ export class FlightCancellationService {
       return { sent: 0, failed: 0, skippedReason: 'Notifications are not configured' };
     }
 
-    const departure = `${utcToLocalTime(flight.departureTime, zones.departure).replace('T', ' ')} ${flight.departureAirport} local time`;
+    const departure = describeAirportTime(flight.departureTime, flight.departureAirport, zones.departure);
     const intro = `Flight ${flight.flightNumber} (${flight.departureAirport} to ${flight.arrivalAirport}) departing ${departure} has been cancelled by the airline.`;
     const results = await Promise.allSettled(unique.map((recipient) =>
       this.notifications!.createNotification(recipient.userId, {
