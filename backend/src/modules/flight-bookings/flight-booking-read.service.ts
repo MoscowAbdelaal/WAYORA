@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { createBookingReference } from './schemas/flight-booking.schema';
+import { generateBookingReference } from './booking-reference';
 import { Airline } from '../airlines/schemas/airline.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { UserRole } from '../auth/schemas/user.schema';
@@ -122,7 +122,7 @@ export class FlightBookingReadService {
       if (booking.bookingReference) continue;
       let saved = false;
       for (let attempt = 0; attempt < 3 && !saved; attempt += 1) {
-        const reference = createBookingReference();
+        const reference = generateBookingReference();
         try {
           const update = await model
             .updateOne(
@@ -234,7 +234,7 @@ export class FlightBookingReadService {
       }
       return {
         id: booking._id.toString(),
-        bookingReference: booking.bookingReference,
+        bookingReference: booking.bookingReference!,
         tripType: booking.tripType ?? TripType.OneWay,
         status: booking.status,
         segments,

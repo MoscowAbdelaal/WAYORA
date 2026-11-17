@@ -17,6 +17,8 @@ import type { FlightClock } from '../flights/flight-clock';
 import { assertFlightAllows } from '../flights/flight-status';
 import { isRoundTripCompatible, TripType } from '../flights/round-trip';
 import { Flight } from '../flights/schemas/flight.schema';
+import { Airport } from '../../common/reference/airport.schema';
+import { toFlightSchedule } from '../flights/airport-time';
 import { CreateFlightBookingSummaryDto } from './dto/create-flight-booking-summary.dto';
 import { calculateBookingPrice, normalizePassengers } from './booking-pricing';
 
@@ -33,6 +35,9 @@ export class FlightBookingSummaryService {
     @Optional()
     @Inject(FLIGHT_CLOCK)
     private readonly clock: FlightClock = systemFlightClock,
+    @Optional()
+    @InjectModel(Airport.name)
+    private readonly airports?: Model<Airport>,
   ) {}
 
   /** Returns a server-priced preview only. It never creates a booking or changes held/booked inventory. */
@@ -118,9 +123,11 @@ export class FlightBookingSummaryService {
       configuredCurrency,
     );
 
+    const zones = await this.airportZones([outbound, ...(inbound ? [inbound] : [])]);
     const segments = [
       this.toSegment(
         'outbound',
+        zones,
         outbound,
         outboundAirline,
         outboundCabin,
@@ -132,6 +139,7 @@ export class FlightBookingSummaryService {
         ? [
             this.toSegment(
               'return',
+              zones,
               inbound,
               inboundAirline,
               inboundCabin,
@@ -174,6 +182,7 @@ export class FlightBookingSummaryService {
 
   private toSegment(
     direction: 'outbound' | 'return',
+    zones: Map<string, string>,
     flight: Flight & { _id: Types.ObjectId },
     airline: Airline,
     cabin: Flight['cabins'][number],
@@ -191,6 +200,12 @@ export class FlightBookingSummaryService {
         arrivalAirport: flight.arrivalAirport,
         departureTime: flight.departureTime.toISOString(),
         arrivalTime: flight.arrivalTime.toISOString(),
+        // GEN-06 date-time convention; local fields are null if an airport's reference time zone is invalid.
+        schedule: toFlightSchedule(
+          flight,
+          zones.get(flight.departureAirport),
+          zones.get(flight.arrivalAirport),
+        ),
       },
       cabin: {
         id: cabin._id.toString(),
@@ -209,6 +224,19 @@ export class FlightBookingSummaryService {
         })),
       },
     };
+  }
+
+  /** IANA time zones of the segments' airports from the seeded reference data, in one query (GEN-06). */
+  private async airportZones(flights: Flight[]): Promise<Map<string, string>> {
+    if (!this.airports) return new Map();
+    const codes = [
+      ...new Set(flights.flatMap((flight) => [flight.departureAirport, flight.arrivalAirport])),
+    ];
+    const airports = await this.airports
+      .find({ iata_code: { $in: codes } }, { _id: 0, iata_code: 1, time_zone: 1 })
+      .lean<Pick<Airport, 'iata_code' | 'time_zone'>[]>()
+      .exec();
+    return new Map(airports.map((airport) => [airport.iata_code, airport.time_zone]));
   }
 
   private async getActiveAirline(airlineId: Types.ObjectId): Promise<Airline> {

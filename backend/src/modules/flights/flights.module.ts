@@ -6,7 +6,9 @@ import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { NotificationModule } from '../notifications/notification.module';
+import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
 import { AirportReferenceService } from './airport-reference.service';
+import { AirportTimeZoneCheck } from './airport-time-zone.check';
 import { AirportsController } from './airports.controller';
 import { FlightBaggageController } from './flight-baggage.controller';
 import { FlightBaggageService } from './flight-baggage.service';
@@ -17,6 +19,8 @@ import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightDetailsController } from './flight-details.controller';
 import { FlightDetailsService } from './flight-details.service';
 import { FlightEditingService } from './flight-editing.service';
+import { FlightManifestController } from './flight-manifest.controller';
+import { FlightManifestService } from './flight-manifest.service';
 import { FlightSeatsController } from './flight-seats.controller';
 import { FlightSeatsService } from './flight-seats.service';
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
@@ -49,6 +53,7 @@ export class FlightsModule {
                 { name: Country.name, schema: CountrySchema },
                 { name: Flight.name, schema: FlightSchema },
                 { name: FlightSeatAssignment.name, schema: FlightSeatAssignmentSchema },
+                { name: FlightBooking.name, schema: FlightBookingSchema },
                 { name: Airline.name, schema: AirlineSchema },
                 { name: User.name, schema: UserSchema },
               ]),
@@ -57,9 +62,10 @@ export class FlightsModule {
         ...(options.imports ?? []),
       ],
       // FlightSearchController precedes FlightsController so `search` is matched before any `:id` route.
-      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController, FlightSeatsController],
+      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController, FlightSeatsController, FlightManifestController],
       providers: [
         AirportReferenceService,
+        AirportTimeZoneCheck,
         FlightsService,
         FlightCabinsService,
         FlightEditingService,
@@ -70,6 +76,7 @@ export class FlightsModule {
         FlightSearchService,
         FlightDetailsService,
         FlightSeatsService,
+        FlightManifestService,
         FlightDepartureJob,
         { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
         ...(options.providers ?? []),

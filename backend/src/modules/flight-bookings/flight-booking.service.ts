@@ -21,14 +21,14 @@ import { assertFlightAllows } from '../flights/flight-status';
 import { Flight } from '../flights/schemas/flight.schema';
 import { FlightBookingStatus } from './flight-booking-status';
 import { CreateFlightBookingDto } from './dto/create-flight-booking.dto';
-import {
-  createBookingReference,
-  FlightBooking,
-} from './schemas/flight-booking.schema';
+import { FlightBooking } from './schemas/flight-booking.schema';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
 import { calculateBookingPrice, normalizePassengers } from './booking-pricing';
+import { bookingReferences } from './booking-reference';
 
 export const PAYMENT_HOLD_MS = 10 * 60 * 1000;
+/** Attempts at a fresh booking reference when a generated one already exists (practically never needed). */
+const BOOKING_REFERENCE_ATTEMPTS = 5;
 
 @Injectable()
 export class FlightBookingService {
@@ -157,52 +157,64 @@ export class FlightBookingService {
       configuredCurrency,
     );
 
-    const bookingReference = createBookingReference();
     const session = await bookings.db.startSession();
     let booking: HydratedDocument<FlightBooking> | undefined;
     const now = this.clock.now();
     try {
-      await session.withTransaction(async () => {
-        // Every segment inventory update and its single booking write commit or roll back together.
-        await this.inventory.reserveSeats(
-          input.flightId,
-          input.cabinId,
-          passengers.length,
-          session,
-        );
-        if (isReturn)
-          await this.inventory.reserveSeats(
-            input.returnFlightId!,
-            input.returnCabinId!,
-            passengers.length,
-            session,
-          );
-        const [created] = await bookings.create(
-          [
-            {
-              bookingReference,
-              userId: ownerId,
-              flightId: outbound._id,
-              cabinId: outboundCabin._id,
-              tripType,
-              returnFlightId: inbound?._id ?? null,
-              returnCabinId: inboundCabin?._id ?? null,
-              seats: passengers.length,
-              passengers,
-              status: FlightBookingStatus.PendingPayment,
-              totalAmount: pricing.total,
-              holdExpiresAt: new Date(now.getTime() + PAYMENT_HOLD_MS),
-              cancelledAt: null,
-              expiredAt: null,
-              closeReason: null,
-              idempotencyKey,
-              requestDigest,
-            },
-          ],
-          { session },
-        );
-        booking = created;
-      });
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await session.withTransaction(async () => {
+            // Every segment inventory update and its single booking write commit or roll back together.
+            await this.inventory.reserveSeats(
+              input.flightId,
+              input.cabinId,
+              passengers.length,
+              session,
+            );
+            if (isReturn)
+              await this.inventory.reserveSeats(
+                input.returnFlightId!,
+                input.returnCabinId!,
+                passengers.length,
+                session,
+              );
+            const [created] = await bookings.create(
+              [
+                {
+                  userId: ownerId,
+                  flightId: outbound._id,
+                  cabinId: outboundCabin._id,
+                  tripType,
+                  returnFlightId: inbound?._id ?? null,
+                  returnCabinId: inboundCabin?._id ?? null,
+                  seats: passengers.length,
+                  passengers,
+                  bookingReference: bookingReferences.next(),
+                  status: FlightBookingStatus.PendingPayment,
+                  totalAmount: pricing.total,
+                  holdExpiresAt: new Date(now.getTime() + PAYMENT_HOLD_MS),
+                  cancelledAt: null,
+                  expiredAt: null,
+                  closeReason: null,
+                  idempotencyKey,
+                  requestDigest,
+                },
+              ],
+              { session },
+            );
+            booking = created;
+          });
+          break;
+        } catch (error) {
+          // A generated booking reference collided with an existing one: the transaction rolled back; try a new one.
+          if (
+            isDuplicateKeyOn(error, 'bookingReference') &&
+            attempt < BOOKING_REFERENCE_ATTEMPTS
+          )
+            continue;
+          throw error;
+        }
+      }
     } catch (error) {
       if ((error as { code?: number })?.code === 11000) {
         const replay = await bookings
@@ -242,7 +254,7 @@ export class FlightBookingService {
   private toResponse(booking: HydratedDocument<FlightBooking>) {
     return {
       id: booking._id.toString(),
-      bookingReference: booking.bookingReference,
+      bookingReference: booking.bookingReference ?? null,
       flightId: booking.flightId.toString(),
       cabinId: booking.cabinId.toString(),
       tripType: booking.tripType ?? TripType.OneWay,
@@ -281,4 +293,12 @@ export class FlightBookingService {
       );
     return this.airlines;
   }
+}
+
+function isDuplicateKeyOn(error: unknown, field: string): boolean {
+  const details = error as {
+    code?: number;
+    keyPattern?: Record<string, unknown>;
+  } | null;
+  return details?.code === 11000 && details.keyPattern?.[field] !== undefined;
 }

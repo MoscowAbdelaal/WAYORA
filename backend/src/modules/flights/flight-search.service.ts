@@ -4,7 +4,7 @@ import { Model, PipelineStage } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import { Airport } from '../../common/reference/airport.schema';
 import { AirportReferenceService } from './airport-reference.service';
-import { localDateToUtcRange, localToday, utcToLocalTime } from './airport-time';
+import { FLIGHT_DURATION_MS, assertAirportZones, localDateToUtcRange, localToday, toFlightSchedule, utcToLocalTime } from './airport-time';
 import { PublicFlightRow, publicFlightStages } from './flight-availability.pipeline';
 import { CabinType } from './cabin-type';
 import {
@@ -230,10 +230,16 @@ export class FlightSearchService {
       errors.push({ field: 'arrivalAirport', messages: ['arrivalAirport must be different from departureAirport'] });
     }
     try {
-      return await this.airports.requireAirports({
+      const route = await this.airports.requireAirports({
         departureAirport: query.departureAirport,
         arrivalAirport: query.arrivalAirport,
       });
+      // GEN-06: every result of this route shows both airports' local times, so both zones must be valid (503).
+      assertAirportZones([
+        [route.departureAirport.iata_code, route.departureAirport.time_zone],
+        [route.arrivalAirport.iata_code, route.arrivalAirport.time_zone],
+      ]);
+      return route;
     } catch (error) {
       if (!(error instanceof BadRequestException)) throw error;
       errors.push(...((error.getResponse() as { errors?: FieldError[] }).errors ?? []));
@@ -351,7 +357,7 @@ function searchPipeline(input: {
 /** FLT-15 sort keys: the lowest listed cabin fare, or the UTC duration in milliseconds. */
 const SORT_VALUES: Record<FlightSortField, unknown> = {
   [FlightSortField.Price]: { $min: '$cabins.price' },
-  [FlightSortField.Duration]: { $subtract: ['$arrivalTime', '$departureTime'] },
+  [FlightSortField.Duration]: FLIGHT_DURATION_MS,
 };
 
 /** Primary sort (if any), then the documented, always-ascending tie-breaker: departureTime, then _id. */
@@ -419,6 +425,7 @@ function toSearchResult(row: SearchRow, departureZone: string, arrivalZone: stri
     arrivalTime: row.arrivalTime.toISOString(),
     departureLocalTime: utcToLocalTime(row.departureTime, departureZone),
     arrivalLocalTime: utcToLocalTime(row.arrivalTime, arrivalZone),
+    schedule: toFlightSchedule(row, departureZone, arrivalZone),
     cabins: [...row.cabins]
       .sort((a, b) => CABIN_ORDER.indexOf(a.type) - CABIN_ORDER.indexOf(b.type))
       .map((cabin) => {

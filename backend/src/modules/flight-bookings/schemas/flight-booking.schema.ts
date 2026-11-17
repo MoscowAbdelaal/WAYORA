@@ -1,11 +1,11 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
-import { randomBytes } from 'node:crypto';
 import {
   FlightBookingCloseReason,
   FlightBookingStatus,
 } from '../flight-booking-status';
 import { TripType } from '../../flights/round-trip';
+import { BOOKING_REFERENCE_PATTERN } from '../booking-reference';
 
 export type FlightBookingDocument = HydratedDocument<FlightBooking>;
 
@@ -39,21 +39,17 @@ export class FlightBookingPassenger {
 }
 
 /**
- * Flight booking. Passenger and extra baggage selections are captured at creation (FLT-19/21).
- * Booking reference, payment linkage, e-ticket data,
- * and the hold/confirmation workflows. See docs/architecture/flight-cancellation-integration.md.
+ * Flight booking. Passenger and extra baggage selections and the booking reference are captured at creation
+ * (FLT-19/21/29). Payment linkage, e-ticket data and the confirmation workflow belong to FLT-23. See docs/architecture/flight-cancellation-integration.md.
  */
 @Schema({ collection: 'flight_bookings', timestamps: true, versionKey: false })
 export class FlightBooking {
-  /** Opaque FLT-23 passenger-facing reference, stable for the life of the booking. */
-  @Prop({
-    type: String,
-    required: true,
-    uppercase: true,
-    match: /^[A-F0-9]{16}$/,
-    default: createBookingReference,
-  })
-  bookingReference!: string;
+  /**
+   * Human-readable booking reference, e.g. `K7QM2XWD` (booking-reference.ts), generated at creation and unique.
+   * Bookings created before references existed have none (null).
+   */
+  @Prop({ type: String, default: null, match: BOOKING_REFERENCE_PATTERN })
+  bookingReference!: string | null;
 
   /** The registered user who made the booking. */
   @Prop({ type: Types.ObjectId, required: true, index: true })
@@ -130,7 +126,7 @@ export class FlightBooking {
 export const FlightBookingSchema = SchemaFactory.createForClass(FlightBooking);
 FlightBookingSchema.index(
   { bookingReference: 1 },
-  { unique: true, sparse: true },
+  { unique: true, partialFilterExpression: { bookingReference: { $type: 'string' } } },
 );
 FlightBookingSchema.index({ flightId: 1, status: 1 });
 FlightBookingSchema.index({ returnFlightId: 1, status: 1 });
@@ -142,8 +138,3 @@ FlightBookingSchema.index(
     partialFilterExpression: { idempotencyKey: { $type: 'string' } },
   },
 );
-
-/** 64-bit opaque reference; uniqueness is enforced by the bookingReference index. */
-export function createBookingReference(): string {
-  return randomBytes(8).toString('hex').toUpperCase();
-}

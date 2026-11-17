@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { FLIGHT_SCHEDULE_DOC, FlightScheduleDto } from './flight-schedule.dto';
 import { CabinType } from '../cabin-type';
 import { ROUND_TRIP_COMPATIBILITY_DESCRIPTION, ROUND_TRIP_COMPATIBILITY_RULE, TripType } from '../round-trip';
 import { FlightSortField, SortOrder } from './search-flights-query.dto';
@@ -71,6 +72,9 @@ export class FlightSearchResultDto {
 
   @ApiProperty({ example: '2026-12-01T17:45', description: "Arrival in the arrival airport's local time." })
   arrivalLocalTime!: string;
+
+  @ApiProperty({ type: FlightScheduleDto, description: FLIGHT_SCHEDULE_DOC })
+  schedule!: FlightScheduleDto;
 
   @ApiProperty({
     type: [FlightSearchCabinDto],

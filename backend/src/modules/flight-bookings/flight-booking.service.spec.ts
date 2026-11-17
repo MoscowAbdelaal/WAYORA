@@ -10,6 +10,7 @@ import { CabinType } from '../flights/cabin-type';
 import { TripType } from '../flights/round-trip';
 import { FlightBookingStatus } from './flight-booking-status';
 import { FlightBookingService } from './flight-booking.service';
+import { bookingReferences } from './booking-reference';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
 import {
   FlightBooking,
@@ -113,7 +114,7 @@ describe('FlightBookingService (FLT-22)', () => {
     expect(concurrentRetry.bookingReference).toBe(first.bookingReference);
     expect(replay.bookingReference).toBe(first.bookingReference);
     expect(first.status).toBe(FlightBookingStatus.PendingPayment);
-    expect(first.bookingReference).toMatch(/^[A-F0-9]{16}$/);
+    expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect(first.holdExpiresAt).toBe(
       new Date(now.getTime() + 10 * 60_000).toISOString(),
     );
@@ -121,6 +122,34 @@ describe('FlightBookingService (FLT-22)', () => {
       (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
     ).toBe(1);
     expect(await bookings.countDocuments()).toBe(1);
+  });
+
+  it('gives every new booking a unique booking reference, also on retries (FLT-29)', async () => {
+    const flight = await makeFlight('WA101', 3);
+    const owner = new Types.ObjectId().toString();
+    const first = await service.create(owner, input(flight), 'reference-1');
+    const replay = await service.create(owner, input(flight), 'reference-1');
+    const second = await service.create(owner, input(flight), 'reference-2');
+    expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    expect(replay.bookingReference).toBe(first.bookingReference);
+    expect(second.bookingReference).not.toBe(first.bookingReference);
+    expect((await bookings.findById(first.id).lean())!.bookingReference).toBe(first.bookingReference);
+  });
+
+  it('retries with a new booking reference when the generated one already exists (FLT-29)', async () => {
+    const flight = await makeFlight('WA102', 2);
+    const owner = new Types.ObjectId().toString();
+    const taken = await service.create(owner, input(flight), 'reference-taken');
+    const generate = bookingReferences.next;
+    const queue = [taken.bookingReference!, 'ZZZZ2222'];
+    bookingReferences.next = () => queue.shift() ?? generate();
+    try {
+      const created = await service.create(owner, input(flight), 'reference-retry');
+      expect(created.bookingReference).toBe('ZZZZ2222');
+      expect((await flights.findById(input(flight).flightId).lean())!.cabins[0].heldSeats).toBe(2);
+    } finally {
+      bookingReferences.next = generate;
+    }
   });
 
   it('rejects incomplete round-trip segment data without writing a hold', async () => {

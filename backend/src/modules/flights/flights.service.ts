@@ -15,7 +15,7 @@ import { Airline } from '../airlines/schemas/airline.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { User } from '../auth/schemas/user.schema';
 import { AirportReferenceService } from './airport-reference.service';
-import { LocalTimeError, localTimeToUtc, utcToLocalTime } from './airport-time';
+import { LocalTimeError, localTimeToUtc, requireFlightSchedule, utcToLocalTime } from './airport-time';
 import { CreateFlightDto } from './dto/create-flight.dto';
 import { FlightResponseDto } from './dto/flight-response.dto';
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
@@ -173,6 +173,8 @@ export function toFlightResponse(
   arrivalZone: string,
   now: Date,
 ): FlightResponseDto {
+  // GEN-06: a single-flight response never shows a guessed local time; an invalid zone is a 503.
+  const schedule = requireFlightSchedule(flight, departureZone, arrivalZone);
   return {
     id: flight._id.toString(),
     flightNumber: flight.flightNumber,
@@ -183,6 +185,7 @@ export function toFlightResponse(
     arrivalTime: flight.arrivalTime.toISOString(),
     departureLocalTime: utcToLocalTime(flight.departureTime, departureZone),
     arrivalLocalTime: utcToLocalTime(flight.arrivalTime, arrivalZone),
+    schedule,
     status: effectiveFlightStatus(flight, now),
   };
 }

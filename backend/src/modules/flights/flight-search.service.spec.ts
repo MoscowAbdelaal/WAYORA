@@ -128,6 +128,7 @@ describe('FlightSearchService (FLT-11)', () => {
         arrivalTime: '2030-12-05T15:00:00.000Z',
         departureLocalTime: '2030-12-05T12:00', // Africa/Cairo, UTC+2
         arrivalLocalTime: '2030-12-05T15:00', // Europe/London, GMT
+        schedule: { departure: { utc: '2030-12-05T10:00:00Z', local: '2030-12-05T12:00:00+02:00', timeZone: 'Africa/Cairo' }, arrival: { utc: '2030-12-05T15:00:00Z', local: '2030-12-05T15:00:00+00:00', timeZone: 'Europe/London' }, durationMinutes: 300 },
         cabins: [
           // Canonical cabin order, with the cabin IDs the FLT-22 hold step takes.
           { cabinId: created.cabins[1]._id.toString(), type: CabinType.Economy, price: 50000, currency: 'EGP', availableSeats: 10, freeBaggageAllowance: 1, maxBaggageWeightKg: 23 },

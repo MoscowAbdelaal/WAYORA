@@ -153,7 +153,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
         (booking) => booking.segments[0].flight.flightNumber === 'WA100',
       ),
     ).toMatchObject({
-      bookingReference: expect.stringMatching(/^[A-F0-9]{16}$/),
+      bookingReference: expect.stringMatching(/^[A-HJ-NP-Z2-9]{8}$/),
       segments: [
         {
           flight: {
@@ -207,7 +207,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     );
     expect(result).toMatchObject({
       id: stored._id.toString(),
-      bookingReference: stored.bookingReference,
+      bookingReference: expect.stringMatching(/^[A-HJ-NP-Z2-9]{8}$/),
       tripType: 'round-trip',
       status: FlightBookingStatus.PendingPayment,
       totalAmount: { value: 50000, currency: 'EGP' },
@@ -264,7 +264,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
       actor(ownerId),
       booking._id.toString(),
     );
-    expect(first.bookingReference).toMatch(/^[A-F0-9]{16}$/);
+    expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect(second.bookingReference).toBe(first.bookingReference);
     expect(
       (await bookings.findById(booking._id).lean())?.bookingReference,
