@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import { randomBytes } from 'node:crypto';
 import {
   FlightBookingCloseReason,
   FlightBookingStatus,
@@ -44,6 +45,16 @@ export class FlightBookingPassenger {
  */
 @Schema({ collection: 'flight_bookings', timestamps: true, versionKey: false })
 export class FlightBooking {
+  /** Opaque FLT-23 passenger-facing reference, stable for the life of the booking. */
+  @Prop({
+    type: String,
+    required: true,
+    uppercase: true,
+    match: /^[A-F0-9]{16}$/,
+    default: createBookingReference,
+  })
+  bookingReference!: string;
+
   /** The registered user who made the booking. */
   @Prop({ type: Types.ObjectId, required: true, index: true })
   userId!: Types.ObjectId;
@@ -117,6 +128,10 @@ export class FlightBooking {
 }
 
 export const FlightBookingSchema = SchemaFactory.createForClass(FlightBooking);
+FlightBookingSchema.index(
+  { bookingReference: 1 },
+  { unique: true, sparse: true },
+);
 FlightBookingSchema.index({ flightId: 1, status: 1 });
 FlightBookingSchema.index({ returnFlightId: 1, status: 1 });
 FlightBookingSchema.index({ status: 1, holdExpiresAt: 1 });
@@ -127,3 +142,8 @@ FlightBookingSchema.index(
     partialFilterExpression: { idempotencyKey: { $type: 'string' } },
   },
 );
+
+/** 64-bit opaque reference; uniqueness is enforced by the bookingReference index. */
+export function createBookingReference(): string {
+  return randomBytes(8).toString('hex').toUpperCase();
+}
