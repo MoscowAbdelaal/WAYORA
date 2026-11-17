@@ -1,0 +1,304 @@
+import { INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+import { getModelToken } from '@nestjs/mongoose';
+import { Test } from '@nestjs/testing';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose, { Connection, Model, Types } from 'mongoose';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { City, CitySchema } from '../src/common/reference/city.schema';
+import { Country, CountrySchema } from '../src/common/reference/country.schema';
+import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
+import { HotelsController } from '../src/modules/hotels/hotels.controller';
+import { HotelsService } from '../src/modules/hotels/hotels.service';
+import { Hotel, HotelSchema } from '../src/modules/hotels/schemas/hotel.schema';
+import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
+import { AuthSessionService, AuthenticatedUser } from '../src/modules/auth/auth-session.service';
+import { User, UserRole, UserSchema } from '../src/modules/auth/schemas/user.schema';
+import { ResourceAccessPolicy } from '../src/modules/authorization/resource-access.policy';
+import { RoleGuard } from '../src/modules/authorization/role.guard';
+import { MediaUploadService } from '../src/modules/media/media-upload.service';
+import { MediaAsset, MediaAssetSchema } from '../src/modules/media/schemas/media-asset.schema';
+
+jest.setTimeout(120_000);
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+
+describe('Hotel profile endpoints (e2e, HTL-01)', () => {
+  let mongo: MongoMemoryServer;
+  let connection: Connection;
+  let hotels: Model<Hotel>;
+  let users: Model<User>;
+  let cities: Model<City>;
+  let countries: Model<Country>;
+  let assets: Model<MediaAsset>;
+  let storageDir: string;
+  let app: INestApplication<App>;
+  let sessions: Map<string, AuthenticatedUser>;
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create();
+    connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotels-e2e' }).asPromise();
+    hotels = connection.model(Hotel.name, HotelSchema) as unknown as Model<Hotel>;
+    users = connection.model(User.name, UserSchema) as unknown as Model<User>;
+    cities = connection.model(City.name, CitySchema) as unknown as Model<City>;
+    countries = connection.model(Country.name, CountrySchema) as unknown as Model<Country>;
+    assets = connection.model(MediaAsset.name, MediaAssetSchema) as unknown as Model<MediaAsset>;
+  });
+
+  beforeEach(async () => {
+    await connection.dropDatabase();
+    await Promise.all([cities.createIndexes(), countries.createIndexes(), assets.createIndexes()]);
+    await countries.create([
+      { code: 'EG', name: 'Egypt', currency: 'EGP' },
+      { code: 'AE', name: 'United Arab Emirates', currency: 'AED' },
+    ]);
+    await cities.create([
+      { city_id: 'cairo', name: 'Cairo', country_code: 'EG' },
+      { city_id: 'dubai', name: 'Dubai', country_code: 'AE' },
+    ]);
+    storageDir = await mkdtemp(join(tmpdir(), 'wayora-hotels-e2e-'));
+    sessions = new Map();
+    const config = {
+      get: jest.fn((key: string) => (key === 'media.storageDir' ? storageDir : 'http://localhost:4000')),
+    };
+
+    const fixture = await Test.createTestingModule({
+      controllers: [HotelsController],
+      providers: [
+        HotelsService,
+        ResourceAccessPolicy,
+        AccessTokenGuard,
+        RoleGuard,
+        Reflector,
+        { provide: ConfigService, useValue: config },
+        { provide: getModelToken(Hotel.name), useValue: hotels },
+        { provide: getModelToken(User.name), useValue: users },
+        { provide: getModelToken(City.name), useValue: cities },
+        { provide: getModelToken(Country.name), useValue: countries },
+        {
+          provide: MediaUploadService,
+          useFactory: () => new MediaUploadService(config as unknown as ConfigService, assets),
+        },
+        {
+          provide: AuthSessionService,
+          useValue: {
+            authenticateAccessToken: jest.fn(async (token: string) => {
+              const user = sessions.get(token);
+              if (!user) throw new UnauthorizedException('Invalid or expired session');
+              return user;
+            }),
+          },
+        },
+      ],
+    }).compile();
+
+    app = fixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+      exceptionFactory: validationExceptionFactory,
+    }));
+    app.useGlobalFilters(new HttpExceptionFilter());
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    await rm(storageDir, { recursive: true, force: true });
+  });
+
+  afterAll(async () => {
+    await connection?.close();
+    await mongo?.stop();
+  });
+
+  async function login(role: UserRole, assignedProviderId?: string): Promise<string> {
+    const user = await users.create({
+      name: `${role} account`,
+      email: `${new Types.ObjectId()}@example.com`,
+      passwordHash: 'hash',
+      role,
+      termsAndPrivacyConsent: true,
+      assignedProviderId: assignedProviderId ? new Types.ObjectId(assignedProviderId) : null,
+    });
+    const token = `token-${user.id}`;
+    sessions.set(token, { id: user.id, name: user.name, email: user.email, role, mustChangePassword: false });
+    return `access_token=${token}`;
+  }
+
+  function createRequest(
+    cookie: string | undefined,
+    fields: Record<string, string>,
+    photo: Buffer | null = PNG,
+  ) {
+    const req = request(app.getHttpServer()).post('/api/hotels');
+    if (cookie) req.set('Cookie', cookie);
+    for (const [key, value] of Object.entries(fields)) req.field(key, value);
+    if (photo) req.attach('files', photo, { filename: 'hotel.png', contentType: 'image/png' });
+    return req;
+  }
+
+  const validFields = {
+    name: ' Nile View Hotel ',
+    address: ' 12 Corniche El Nil ',
+    cityId: 'cairo',
+    countryCode: 'eg',
+    description: ' A riverside hotel near downtown Cairo. ',
+    starClassification: '4',
+    amenities: '["Wi-Fi","Pool"]',
+  };
+
+  async function createHotel(name = 'Nile View Hotel') {
+    const admin = await login(UserRole.Administrator);
+    const response = await createRequest(admin, { ...validFields, name }).expect(201);
+    return response.body as { id: string; name: string; photos: Array<{ assetId: string }> };
+  }
+
+  describe('POST /api/hotels', () => {
+    it('lets an administrator create a profile and retrieve the stored fields', async () => {
+      const admin = await login(UserRole.Administrator);
+      const response = await createRequest(admin, validFields).expect(201);
+
+      expect(response.body).toEqual({
+        id: expect.any(String),
+        name: 'Nile View Hotel',
+        address: '12 Corniche El Nil',
+        city: { city_id: 'cairo', name: 'Cairo' },
+        country: { code: 'EG', name: 'Egypt' },
+        description: 'A riverside hotel near downtown Cairo.',
+        photos: [{ assetId: expect.any(String), url: expect.stringMatching(/\/api\/media\/files\/[0-9a-f-]{36}\.png$/) }],
+        starClassification: 4,
+        amenities: ['Wi-Fi', 'Pool'],
+      });
+      const stored = await hotels.findById(response.body.id).lean();
+      expect(stored).toMatchObject({ cityId: 'cairo', countryCode: 'EG', status: 'Active' });
+      const asset = await assets.findById(response.body.photos[0].assetId).lean();
+      expect(asset).toMatchObject({ entityType: 'hotel', entityId: response.body.id, status: 'ready' });
+
+      const retrieved = await request(app.getHttpServer()).get(`/api/hotels/${response.body.id}`).expect(200);
+      expect(retrieved.body).toEqual(response.body);
+    });
+
+    it('rejects unauthenticated requests with 401', async () => {
+      await createRequest(undefined, validFields).expect(401);
+      await createRequest('access_token=forged', validFields).expect(401);
+      expect(await hotels.countDocuments()).toBe(0);
+    });
+
+    it.each([UserRole.RegisteredUser, UserRole.AirlineModerator, UserRole.HotelModerator])(
+      'rejects creation by a %s with 403',
+      async (role) => {
+        const cookie = await login(role);
+        await createRequest(cookie, validFields).expect(403);
+        expect(await hotels.countDocuments()).toBe(0);
+        expect(await assets.countDocuments()).toBe(0);
+      },
+    );
+
+    it.each([
+      ['missing name', { ...validFields, name: '' }, 'name'],
+      ['missing address', { ...validFields, address: '   ' }, 'address'],
+      ['missing description', { ...validFields, description: '' }, 'description'],
+      ['star below 1', { ...validFields, starClassification: '0' }, 'starClassification'],
+      ['star above 5', { ...validFields, starClassification: '6' }, 'starClassification'],
+      ['non-numeric star', { ...validFields, starClassification: 'five' }, 'starClassification'],
+      ['duplicate amenities', { ...validFields, amenities: '["Pool","pool"]' }, 'amenities'],
+      ['empty amenities', { ...validFields, amenities: '[]' }, 'amenities'],
+      ['unknown field', { ...validFields, status: 'Deactivated' }, 'status'],
+    ])('rejects %s with 400', async (_label, fields, field) => {
+      const admin = await login(UserRole.Administrator);
+      const response = await createRequest(admin, fields).expect(400);
+      expect(JSON.stringify(response.body)).toContain(field);
+      expect(await hotels.countDocuments()).toBe(0);
+    });
+
+    it('rejects an unknown city, a mismatched country, and a missing photo', async () => {
+      const admin = await login(UserRole.Administrator);
+      const unknownCity = await createRequest(admin, { ...validFields, cityId: 'paris' }).expect(400);
+      expect(JSON.stringify(unknownCity.body)).toContain('cityId');
+      const mismatch = await createRequest(admin, { ...validFields, countryCode: 'AE' }).expect(400);
+      expect(JSON.stringify(mismatch.body)).toContain('countryCode');
+      await createRequest(admin, validFields, null).expect(400);
+      await createRequest(admin, validFields, Buffer.from('not-an-image')).expect(400);
+      expect(await hotels.countDocuments()).toBe(0);
+    });
+  });
+
+  describe('PATCH /api/hotels/:id', () => {
+    it('lets the assigned moderator edit the profile and returns the persisted change', async () => {
+      const created = await createHotel();
+      const cookie = await login(UserRole.HotelModerator, created.id);
+      const response = await request(app.getHttpServer())
+        .patch(`/api/hotels/${created.id}`)
+        .set('Cookie', cookie)
+        .field('name', 'Nile View Suites')
+        .field('starClassification', '5')
+        .attach('files', PNG, { filename: 'replacement.png', contentType: 'image/png' })
+        .expect(200);
+
+      expect(response.body.name).toBe('Nile View Suites');
+      expect(response.body.starClassification).toBe(5);
+      expect(response.body.photos).toHaveLength(1);
+      expect(response.body.photos[0].assetId).not.toBe(created.photos[0].assetId);
+      const retrieved = await request(app.getHttpServer()).get(`/api/hotels/${created.id}`).expect(200);
+      expect(retrieved.body).toEqual(response.body);
+    });
+
+    it('rejects a moderator editing a different hotel and other roles', async () => {
+      const first = await createHotel('First Hotel');
+      const second = await createHotel('Second Hotel');
+      const owner = await login(UserRole.HotelModerator, first.id);
+      const outsider = await login(UserRole.HotelModerator, second.id);
+      const admin = await login(UserRole.Administrator);
+      const guest = await login(UserRole.RegisteredUser);
+
+      await request(app.getHttpServer())
+        .patch(`/api/hotels/${second.id}`)
+        .set('Cookie', owner)
+        .field('name', 'Not yours')
+        .expect(403);
+      await request(app.getHttpServer())
+        .patch(`/api/hotels/${first.id}`)
+        .set('Cookie', admin)
+        .field('name', 'Admin edit')
+        .expect(403);
+      await request(app.getHttpServer())
+        .patch(`/api/hotels/${first.id}`)
+        .set('Cookie', guest)
+        .field('name', 'Guest edit')
+        .expect(403);
+      await request(app.getHttpServer()).patch(`/api/hotels/${first.id}`).field('name', 'Anon').expect(401);
+      await request(app.getHttpServer())
+        .patch(`/api/hotels/${second.id}`)
+        .set('Cookie', outsider)
+        .field('cityId', 'cairo')
+        .field('countryCode', 'AE')
+        .expect(400);
+
+      expect((await hotels.findById(first.id).lean())?.name).toBe('First Hotel');
+      expect((await hotels.findById(second.id).lean())?.name).toBe('Second Hotel');
+      expect((await hotels.findById(second.id).lean())?.countryCode).toBe('EG');
+    });
+
+    it('returns 404 for an unknown hotel owned by the moderator assignment and 400 for an empty edit', async () => {
+      const missingId = new Types.ObjectId().toString();
+      const cookie = await login(UserRole.HotelModerator, missingId);
+      await request(app.getHttpServer())
+        .patch(`/api/hotels/${missingId}`)
+        .set('Cookie', cookie)
+        .field('name', 'Missing')
+        .expect(404);
+      const created = await createHotel();
+      const owner = await login(UserRole.HotelModerator, created.id);
+      await request(app.getHttpServer()).patch(`/api/hotels/${created.id}`).set('Cookie', owner).expect(400);
+    });
+  });
+});
