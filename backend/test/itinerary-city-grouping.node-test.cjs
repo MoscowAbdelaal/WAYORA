@@ -66,7 +66,8 @@ function assertGroups(body, expected) {
     assert.equal(group.city.city_id, group.cityId);
     assert.equal(group.city.name, 'Shared display name');
     assert.equal(group.budgetSubtotal, null);
-    assert.equal(group.budgetStatus, 'pending-itn14');
+    assert.equal(group.budgetStatus, 'complete');
+    assert.deepEqual(group.budgetSubtotals, []);
     assert.equal(group.numberOfDays, group.endDayNumber - group.startDayNumber + 1);
     assert.equal(group.startDate, body.days[group.startDayNumber - 1].date);
     assert.equal(group.endDate, body.days[group.endDayNumber - 1].date);
@@ -86,7 +87,7 @@ test('unit: empty/single/60-day groups and unknown budgets are explicit', () => 
   for (const count of [1, 60]) {
     const result = grouping.summarize(new Date('2026-12-31'), Array.from({ length: count }, () => ({ _id: new mongoose.Types.ObjectId(), cityId: 'city-a', notes: '' })));
     assert.equal(result.length, 1); assert.equal(result[0].numberOfDays, count);
-    assert.equal(result[0].budgetSubtotal, null); assert.equal(result[0].budgetStatus, 'pending-itn14');
+    assert.equal(result[0].budgetSubtotal, null); assert.equal(result[0].budgetStatus, 'complete');
   }
 });
 test('unit: rejects missing/blank cities rather than creating an undefined group', () => {
@@ -157,9 +158,10 @@ for (const role of Object.values(UserRole)) {
 test('unauthenticated private detail is rejected', async () => {
   const record = await trip(); await call('get', `/${record.id}`, '').expect(401);
 });
-test('OpenAPI documents nullable subtotal and pending dependency explicitly', () => {
+test('OpenAPI documents deprecated scalar and exact source-currency subtotals', () => {
   const doc = SwaggerModule.createDocument(app, new DocumentBuilder().build());
   const properties = doc.components.schemas.ItineraryCityGroupDto.properties;
   assert.equal(properties.budgetSubtotal.type, 'number'); assert.equal(properties.budgetSubtotal.nullable, true);
-  assert.deepEqual(properties.budgetStatus.enum, ['pending-itn14']);
+  assert.deepEqual(properties.budgetStatus.enum, ['complete', 'incomplete']);
+  assert.equal(properties.budgetSubtotals.type, 'array');
 });

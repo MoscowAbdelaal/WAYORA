@@ -33,7 +33,7 @@ before(async () => {
   model = connection.model(Itinerary.name, ItinerarySchema);
   const countries = connection.model(Country.name, CountrySchema), cities = connection.model(City.name, CitySchema);
   attractions = connection.model(Attraction.name, AttractionSchema);
-  await countries.create({ code: 'EG', name: 'Egypt' });
+  await countries.create({ code: 'EG', name: 'Egypt', currency: 'EGP' });
   await cities.create(['cairo', 'alexandria'].map((city_id) => ({ city_id, name: city_id, country_code: 'EG' })));
   await attractions.create([{ attraction_id: 'att-cairo', name: 'Canonical attraction', city_id: 'cairo' },
     { attraction_id: 'att-alex', name: 'Other canonical attraction', city_id: 'alexandria' }]);
@@ -67,7 +67,10 @@ async function trip() {
     days: [{ cityId: 'cairo', notes: 'First' }, { cityId: 'alexandria', notes: 'Second' }] });
 }
 function path(record, dayId = record.days[0]._id) { return `/itineraries/${record.id}/days/${dayId}/activities`; }
-async function add(record, body = { name: 'Custom visit' }) { return (await call('post', path(record)).send(body).expect(201)).body; }
+async function add(record, body = { name: 'Custom visit' }) {
+  if (body.cost != null) body = { costCurrency: 'EGP', ...body };
+  return (await call('post', path(record)).send(body).expect(201)).body;
+}
 
 test('unit: decimal amounts validate strictly, including non-JSON NaN/Infinity', () => {
   for (const cost of [-1, 0.001, '12.50', true, NaN, Infinity, 1000000000]) {
@@ -82,7 +85,7 @@ test('custom activity CRUD works without time, cost or an attraction', async () 
   const record = await trip(); const activity = await add(record);
   assert.equal(activity.name, 'Custom visit'); assert.equal(activity.description, '');
   assert.ok(mongoose.Types.ObjectId.isValid(activity._id)); assert.equal(Object.hasOwn(activity, 'cost'), false);
-  const updated = await call('patch', `/activities/${activity._id}`).send({ name: 'Edited', description: '$literal text', time: '09:30', cost: 12.50 }).expect(200);
+  const updated = await call('patch', `/activities/${activity._id}`).send({ name: 'Edited', description: '$literal text', time: '09:30', cost: 12.50, costCurrency: 'EGP' }).expect(200);
   assert.equal(updated.body._id, activity._id); assert.equal(updated.body.description, '$literal text'); assert.equal(updated.body.cost, 12.5);
   const detail = await call('get', `/itineraries/${record.id}`).expect(200);
   assert.deepEqual(detail.body.days[0].activities[0], updated.body);

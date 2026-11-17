@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Param, Patch, Post, Req } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../modules/auth/access-token.guard';
 import { Authorize } from '../modules/authorization/authorize.decorator';
 import { CreateItineraryActivityDto, ItineraryActivityResponseDto, UpdateItineraryActivityDto } from './dto/itinerary-activity.dto';
@@ -19,6 +19,7 @@ export class ItineraryActivitiesController {
   @Authorize()
   @ApiOperation({ summary: 'Add a custom or canonical-attraction activity to an owned day (ITN-10)' })
   @ApiCreatedResponse({ type: ItineraryActivityResponseDto })
+  @ApiServiceUnavailableResponse({ description: 'Persistence or attraction/currency reference data unavailable; seed currency reference data if empty.' })
   create(@Param('id') id: string, @Param('dayId') dayId: string, @Body() input: CreateItineraryActivityDto, @Req() request: AuthenticatedRequest) {
     return this.activities.create(id, dayId, request.authUser, input);
   }
@@ -27,6 +28,7 @@ export class ItineraryActivitiesController {
   @Authorize()
   @ApiOperation({ summary: 'Edit an owned activity; null clears time, cost or attraction link (ITN-10)' })
   @ApiOkResponse({ type: ItineraryActivityResponseDto })
+  @ApiServiceUnavailableResponse({ description: 'Persistence or attraction/currency reference data unavailable; seed currency reference data if empty.' })
   update(@Param('id') id: string, @Body() input: UpdateItineraryActivityDto, @Req() request: AuthenticatedRequest) {
     return this.activities.update(id, request.authUser, input);
   }

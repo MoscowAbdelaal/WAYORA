@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { AuthenticatedUser } from '../modules/auth/auth-session.service';
 import { Attraction } from '../common/reference/attraction.schema';
+import { Country } from '../common/reference/country.schema';
 import { Itinerary, ItineraryDay, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateItineraryActivityDto, UpdateItineraryActivityDto } from './dto/itinerary-activity.dto';
 import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
@@ -12,6 +13,7 @@ export class ItineraryActivitiesService {
   constructor(
     @Optional() @InjectModel(Itinerary.name) private readonly itineraries?: Model<ItineraryDocument>,
     @Optional() @InjectModel(Attraction.name) private readonly attractions?: Model<Attraction>,
+    @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
   ) {}
 
   private model() {
@@ -37,7 +39,20 @@ export class ItineraryActivitiesService {
     const supplied = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
     return { ...supplied, ...(input.cost !== undefined ? {
       cost: input.cost === null ? null : Types.Decimal128.fromString(String(input.cost)),
-    } : {}) };
+    } : {}), ...(input.cost === null ? { costCurrency: null } : {}) };
+  }
+
+  private async validateCost(cost: unknown, currency: string | null | undefined) {
+    if (cost == null) {
+      if (currency != null) throw new BadRequestException('costCurrency requires an activity cost');
+      return;
+    }
+    if (!currency) throw new BadRequestException('costCurrency is required for a priced activity; supply the original currency');
+    if (!this.countries) throw new ServiceUnavailableException('Currency reference data is unavailable');
+    const codes = (await this.countries.distinct('currency', { currency: { $type: 'string', $ne: '' } }))
+      .filter((value): value is string => typeof value === 'string').map((value) => value.trim().toUpperCase());
+    if (!codes.length) throw new ServiceUnavailableException('Seed currency reference data first');
+    if (!codes.includes(currency)) throw new BadRequestException('costCurrency must match seeded Countries reference data');
   }
 
   private async ownedActivity(id: string, actor: AuthenticatedUser) {
@@ -48,11 +63,12 @@ export class ItineraryActivitiesService {
     return { record, day, activityId, activity: day.activities.find((item) => item._id.equals(activityId))! };
   }
 
-  private async write(recordId: Types.ObjectId, day: ItineraryDay, actor: AuthenticatedUser, activities: object, activityId?: Types.ObjectId) {
+  private async write(recordId: Types.ObjectId, day: ItineraryDay, actor: AuthenticatedUser, activities: object, activityId?: Types.ObjectId, originalCost?: object) {
     // Match city as well as owner/day: concurrent city edits cannot invalidate a checked attraction link.
     const record = await this.model().findOneAndUpdate({
       _id: recordId, ownerId: this.objectId(actor.id), days: { $elemMatch: {
-        _id: day._id, cityId: day.cityId, ...(activityId ? { 'activities._id': activityId } : {}),
+        _id: day._id, cityId: day.cityId, ...(originalCost ? { activities: { $elemMatch: originalCost } } :
+          activityId ? { 'activities._id': activityId } : {}),
       } },
     }, [{ $set: { days: { $map: { input: '$days', as: 'day', in: { $cond: [
       { $eq: ['$$day._id', day._id] }, { $mergeObjects: ['$$day', { activities }] }, '$$day',
@@ -67,6 +83,7 @@ export class ItineraryActivitiesService {
     const day = record?.days.find((item) => item._id.equals(targetDayId));
     if (!record || !day) throw new NotFoundException('Itinerary day not found');
     await this.validateAttraction(input.attractionId, day.cityId);
+    await this.validateCost(input.cost, input.cost === null ? null : input.costCurrency);
     const activity = { _id: new Types.ObjectId(), description: '', ...this.changes(input) };
     const updated = await this.write(record._id, day, actor, { $concatArrays: [
       { $ifNull: ['$$day.activities', []] }, { $literal: [activity] },
@@ -78,11 +95,15 @@ export class ItineraryActivitiesService {
     const { record, day, activityId, activity } = await this.ownedActivity(id, actor);
     if (!Object.keys(this.changes(input)).length) throw new BadRequestException('Provide at least one activity field');
     await this.validateAttraction(input.attractionId === undefined ? activity.attractionId : input.attractionId, day.cityId);
+    const monetaryChanges = this.changes(input);
+    const targetCost = input.cost === undefined ? activity.cost : input.cost;
+    const targetCurrency = input.cost === null ? null : input.costCurrency === undefined ? activity.costCurrency : input.costCurrency;
+    await this.validateCost(targetCost, targetCurrency);
     const updated = await this.write(record._id, day, actor, { $map: {
       input: { $ifNull: ['$$day.activities', []] }, as: 'activity', in: { $cond: [
-        { $eq: ['$$activity._id', activityId] }, { $mergeObjects: ['$$activity', { $literal: this.changes(input) }] }, '$$activity',
+        { $eq: ['$$activity._id', activityId] }, { $mergeObjects: ['$$activity', { $literal: monetaryChanges }] }, '$$activity',
       ] },
-    } }, activityId);
+    } }, activityId, { _id: activityId, cost: activity.cost ?? null, costCurrency: activity.costCurrency ?? null });
     return serializeItineraryActivity(updated.activities.find((item) => item._id.equals(activityId))!);
   }
 

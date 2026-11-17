@@ -33,7 +33,7 @@ Missing/invalid cookies return 401 and forced-password sessions 403. Missing/mal
 
 ## Budget boundary
 
-Original Decimal128 amounts and currencies are directly available under the itinerary for ITN-14 category/day/itinerary calculations. ITN-18 will handle conversion. No category totals, FX rates, activity/transport allocation, or group subtotals are invented here. Existing budgetSubtotal null / budgetStatus pending-itn14 remains unchanged. Day-reference cleanup is implemented but does not prove future budget recalculation complete.
+ITN-14 integration (2026-11-17): original Decimal128 amounts/currencies now feed the reusable budget calculator once per transport record. They appear in a separate intercityTransport bucket, never the manual In-city Transport category, and are included in assigned-day, itinerary and city-group totals. Totals stay separated by source currency and derive on read; ITN-18 still owns conversion. Deleting a day removes its transport records in the existing atomic pipeline. Group budgetSubtotals are calculated per currency; the deprecated scalar remains null.
 
 ## Verification
 

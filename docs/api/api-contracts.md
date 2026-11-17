@@ -374,28 +374,29 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/itineraries` | ITN-01 | Registered User | Creates itinerary (title max 100 chars, countries, start date) |
 | `GET` | `/api/itineraries` | ITN-03 | Authenticated owner (all roles) | Paginated own itineraries, most recently updated first; canonical country/city names |
-| `GET` | `/api/itineraries/:id` | ITN-03, ITN-09, ACC-11 | Owner | Retrieves full details and derived consecutive canonical-city groups; budget subtotals are null/pending ITN-14 |
+| `GET` | `/api/itineraries/:id` | ITN-03, ITN-09, ITN-14, ACC-11 | Owner | Full details with day budgetEntries and city-group budgetSubtotals separated by source currency; legacy currency-less activity costs explicitly unresolved |
 | `PATCH` | `/api/itineraries/:id` | ITN-01, ITN-20 | Owner | Edits title, countries, start date, or visibility (Public/Private) |
 | `DELETE`| `/api/itineraries/:id` | ITN-01 | Owner | Deletes itinerary after confirmation |
 | `POST` | `/api/itineraries/:id/days` | ITN-05 | Owner | Adds sequential day with city and notes (max 60 days) |
 | `PATCH` | `/api/itineraries/:id/days/:dayId` | ITN-05 | Owner | Edits day city or notes |
 | `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Deletes day; renumbers remaining days and recalculates dates |
-| `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08 | Owner | Body `{dayId, position}` uses a stable day ID and one-based integer position. Atomically reorders and returns derived numbers/dates/consecutive city groups. Budget recalculation is pending ITN-14. |
-| `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07 | Owner | Requires JSON body `{"confirm":true}`; atomically deletes the selected day and refreshes count/cities; remaining numbers/dates derive from array order/startDate. Budget recalculation remains pending ITN-14. |
-| `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10 | Owner (all roles) | Implemented: adds custom or canonical-attraction activity; required name, optional description/time/decimal cost/attractionId |
+| `PATCH` | `/api/itineraries/:id/days/reorder` | ITN-08, ITN-14 | Owner | Body `{dayId, position}`; atomically preserves stable IDs/content and derives numbers/dates/groups with per-currency budget subtotals |
+| `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07, ITN-14 | Owner | Requires `{"confirm":true}`; removes the day's budgets/activities and associated transport entries atomically; surviving totals derive on read |
+| `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10, ITN-14 | Owner (all roles) | Implemented: custom or canonical-attraction activity; required name; optional description/time/cost/attractionId; priced activities require seeded costCurrency |
 | `PATCH` | `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: nonempty partial edit; null clears time, cost or attractionId; ownership/day cannot be changed |
 | `DELETE`| `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: removes the embedded activity and returns {deleted:true} |
 | `POST` | `/api/activities/:id/images` | ITN-12, GEN-08 | Owner (all roles) | Implemented: multipart files field; JPG/PNG, <= 5 MiB each and <= 5 total images; returns shared media IDs and URLs |
 | `GET` | `/api/activities/:id/images` | ITN-12 | Owner (all roles) | Implemented: lists persisted ready media references for this activity, ordered by slot; empty images array when none |
 | `DELETE`| `/api/activities/:id/images/:imageId` | ITN-12 | Owner (all roles) | Implemented: removes only an image associated with this owned activity; retains bytes referenced by other media metadata |
-| `POST` | `/api/itineraries/:id/days/:dayId/budgets` | ITN-14 | Owner | Adds day budget entry (food, lodging, in-city transport, activities) |
-| `PATCH` | `/api/budgets/:id` | ITN-14 | Owner | Edits budget entry |
-| `DELETE`| `/api/budgets/:id` | ITN-14 | Owner | Deletes budget entry |
+| `POST` | `/api/itineraries/:id/days/:dayId/budgets` | ITN-14 | Owner (all roles) | Implemented: required category (Food, Accommodation, In-city Transport, Activities), non-negative decimal amount and seeded currency |
+| `GET` | `/api/itineraries/:id/days/:dayId/budgets` | ITN-14 | Owner (all roles) | Implemented: {items:[entries]}, including an empty list |
+| `PATCH` | `/api/budgets/:id` | ITN-14 | Owner (all roles) | Implemented: nonempty partial edit; owner/day cannot be reassigned; stale concurrent edits 409 |
+| `DELETE`| `/api/budgets/:id` | ITN-14 | Owner (all roles) | Implemented: deletes only the selected owned entry; returns {deleted:true} |
 | `POST` | `/api/itineraries/:id/transport-costs` | ITN-16 | Owner (all roles) | Implemented: required mode, fromCityId, toCityId, decimal amount, seeded currency and stable dayId belonging to this itinerary |
 | `GET` | `/api/itineraries/:id/transport-costs` | ITN-16 | Owner (all roles) | Implemented: {items:[entries]} with original amounts/currencies; empty array when none |
 | `PATCH` | `/api/transport-costs/:id` | ITN-16 | Owner (all roles) | Implemented: nonempty partial edit; day reassignment is limited to the same itinerary; stale concurrent edits return 409 |
 | `DELETE`| `/api/transport-costs/:id` | ITN-16 | Owner (all roles) | Implemented: removes only this owned entry and returns {deleted:true} |
-| `GET` | `/api/itineraries/:id/budget-summary` | ITN-14, ITN-18 | Owner / Public | Recalculated budget totals converted to preferred currency |
+| `GET` | `/api/itineraries/:id/budget-summary` | ITN-14 | Owner (all roles) | Implemented: exact decimal-string category/day/itinerary totals by source currency, including activities and intercity transport once; unresolved legacy costs explicit. Preferred-currency conversion belongs to ITN-18 |
 | `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: paginated Public-only browsing; keyword/duration/country/city filters remain for ITN-21 |
 | `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Read-only public view with author attribution |
 | `POST` | `/api/itineraries/:id/clone` | ITN-21 | Registered User | Clones public itinerary into independent private copy with credit |

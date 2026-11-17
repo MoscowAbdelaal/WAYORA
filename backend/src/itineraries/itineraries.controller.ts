@@ -42,7 +42,7 @@ export class ItinerariesController {
   @Delete(':id/days/:dayId')
   @Authorize()
   @ApiOperation({ summary: 'Delete an owned day after explicit confirmation (ITN-07)',
-    description: 'Send {"confirm":true}. Remaining days are renumbered and dates derived from startDate. Budget recalculation is pending ITN-14; no budget totals are currently implemented.' })
+    description: 'Send {"confirm":true}. Removes embedded budgets/activities and affected transport entries atomically; survivor numbers/dates and source-currency budget totals derive from current data (ITN-14).' })
   @ApiOkResponse({ type: ItineraryReadResponseDto, description: 'Updated itinerary; survivor IDs preserved, day count and city summaries refreshed.' })
   @ApiBadRequestResponse({ description: 'Missing or invalid confirmation.' })
   @ApiNotFoundResponse({ description: 'Itinerary/day not found or itinerary not owned.' })
@@ -68,7 +68,7 @@ export class ItinerariesController {
   @Patch(':id/days/reorder')
   @Authorize()
   @ApiOperation({ summary: 'Move an owned itinerary day to a one-based position (ITN-08)',
-    description: 'Atomic reorder preserving stable IDs/content. Refreshes numbers, UTC dates and consecutive city groups. Budget recalculation remains pending ITN-14.' })
+    description: 'Atomic reorder preserving stable IDs/content. Refreshes numbers, UTC dates and consecutive city groups with exact per-currency budgetSubtotals (ITN-14). No FX conversion.' })
   @ApiOkResponse({ type: ItineraryReadResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid position or request fields.' })
   @ApiNotFoundResponse({ description: 'Itinerary/day missing or itinerary not owned.' })

@@ -16,6 +16,7 @@ Create/edit fields:
 | description | Optional string, maximum 2000 characters; defaults to empty string. Empty string clears it; null is invalid. |
 | time | Optional local day time in strict 24-hour HH:mm format. Null clears it. No timezone conversion or external scheduling. |
 | cost | Optional JSON number from 0 through 999999999.99, at most two decimal places. Null clears it. Strings, booleans, negative/excess-precision/nonfinite/out-of-range amounts rejected. Decimal amounts were explicitly selected by the user. |
+| costCurrency | Seeded Countries.csv code, normalized to uppercase, required whenever cost is present (including zero). Clearing cost clears this field. See the ITN-14 legacy rule below. |
 | attractionId | Optional exact seeded Attractions.csv attraction_id. Null unlinks it. Custom activities need no attraction. |
 
 Responses contain _id, name, description and supplied optional fields. Personal itinerary list/detail and day-mutation responses expose each day's activities; legacy days without activities return an empty activity array. Public summary projection remains unchanged. No new activity read endpoint is necessary: owners read activities through itinerary detail.
@@ -34,7 +35,7 @@ Changing a day's city while any activity remains linked to an attraction returns
 
 Persist costs as MongoDB Decimal128; API JSON responses expose numeric amounts. No floating-point sums are performed. ITN-14 should consume the authoritative embedded costs by stable day/activity ID and use decimal arithmetic. Missing/null cost is unknown/unspecified, not an assertion of zero. The explicit zero value is retained.
 
-Currency assignment, conversion, cost allocation and totals remain ITN-14/ITN-18 work. Do not aggregate these nominal amounts across currencies before those rules exist. ITN-09 still reports budgetSubtotal null and budgetStatus pending-itn14. This implementation does not claim to complete ITN-07/08/09 budget requirements or create a separate budget calculation model.
+ITN-14 integration (2026-11-17): costCurrency is now required for new/edited priced activities (including zero). It is validated against seeded Countries.csv currencies independently of city or platform currency. Amount/currency remain optional for unpriced activities; clearing cost also clears costCurrency. Legacy amounts without currency remain unchanged in storage and are explicitly reported as unresolved/incomplete in summaries until the owner supplies their original currency. Priced legacy edits require that currency. Activity costs enter Activities exactly once, alongside independent manual Activities expenses. No mirrored budget entries are persisted. City groups expose budgetSubtotals per source currency; the deprecated single budgetSubtotal remains null. ITN-18 still owns FX conversion.
 
 ## Verification
 
