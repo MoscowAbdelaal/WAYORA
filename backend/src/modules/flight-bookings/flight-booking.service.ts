@@ -21,7 +21,10 @@ import { assertFlightAllows } from '../flights/flight-status';
 import { Flight } from '../flights/schemas/flight.schema';
 import { FlightBookingStatus } from './flight-booking-status';
 import { CreateFlightBookingDto } from './dto/create-flight-booking.dto';
-import { FlightBooking } from './schemas/flight-booking.schema';
+import {
+  createBookingReference,
+  FlightBooking,
+} from './schemas/flight-booking.schema';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
 import { calculateBookingPrice, normalizePassengers } from './booking-pricing';
 
@@ -154,6 +157,7 @@ export class FlightBookingService {
       configuredCurrency,
     );
 
+    const bookingReference = createBookingReference();
     const session = await bookings.db.startSession();
     let booking: HydratedDocument<FlightBooking> | undefined;
     const now = this.clock.now();
@@ -176,6 +180,7 @@ export class FlightBookingService {
         const [created] = await bookings.create(
           [
             {
+              bookingReference,
               userId: ownerId,
               flightId: outbound._id,
               cabinId: outboundCabin._id,
@@ -237,6 +242,7 @@ export class FlightBookingService {
   private toResponse(booking: HydratedDocument<FlightBooking>) {
     return {
       id: booking._id.toString(),
+      bookingReference: booking.bookingReference,
       flightId: booking.flightId.toString(),
       cabinId: booking.cabinId.toString(),
       tripType: booking.tripType ?? TripType.OneWay,
