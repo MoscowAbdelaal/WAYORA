@@ -28,7 +28,7 @@ Student: Azzazy
 Tool: ChatGPT
 Related Requirement: FLT-19, FLT-21
 Prompt:
-do FLT -19
+help with the implementation of FLT-19 don't write the code directly
 
 Follow-up: Use repo contract (Recommended).
 
@@ -135,3 +135,18 @@ Implement FLT-21 booking summary using the official issue #27 description. Provi
 How the output was used:
 Added a read-only summary endpoint and review page that use server-calculated one-way or combined round-trip fares and baggage fees. Preserved the FLT-19 draft for back navigation, document the payment handoff boundary because no payment route exists yet, and added backend/frontend coverage and API documentation.
 ================================================
+================================================
+
+Date: 2026-11-17
+Student: Azzazy
+Tool: Codex
+Related Requirement: FLT-23, FLT-25
+Prompt:
+Implement authenticated flight-booking list and detail endpoints. Scope lists to the authenticated user's persisted bookings, group them into Upcoming, Past and Cancelled, include booking reference, flight segments, dates, cabin, passengers and persisted status/total, and prevent non-owners from reading private booking data. Return empty groups consistently and document grouping rules. Define the minimal FLT-23 booking-reference prerequisite as a persisted, unique reference generated at booking creation and use it in list and detail responses. Add ownership, grouping, empty-list, invalid-ID, and authorization tests; update API documentation.
+
+How the output was used:
+Used to:
+- Add authenticated, owner-scoped flight-booking list and detail endpoints with administrator detail access.
+- Group bookings by persisted status and UTC segment arrival dates, including all three empty arrays.
+- Add stable unique booking references for new records and one-time backfill for older records missing the prerequisite field.
+- Add replica-set service tests and controller authorization tests, and document the API and grouping/reference rules.
