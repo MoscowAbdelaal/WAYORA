@@ -14,6 +14,9 @@ import { MediaModule } from '../modules/media/media.module';
 import { ItineraryActivityImagesController } from './itinerary-activity-images.controller';
 import { TransportCostsController } from './transport-costs.controller';
 import { TransportCostsService } from './transport-costs.service';
+import { BudgetEntriesController } from './budget-entries.controller';
+import { BudgetEntriesService } from './budget-entries.service';
+import { BudgetCalculatorService } from './budget-calculator.service';
 
 @Module({})
 export class ItinerariesModule {
@@ -30,9 +33,9 @@ export class ItinerariesModule {
             ]),
           ]
         : [])],
-      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController],
-      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService],
-      exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService],
+      exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService],
     };
   }
 }

@@ -21,6 +21,9 @@ export class ItineraryActivity {
   } })
   cost?: Types.Decimal128 | null;
 
+  @Prop({ type: String, match: /^[A-Z]{3}$/ })
+  costCurrency?: string | null;
+
   @Prop({ type: String })
   attractionId?: string;
 }

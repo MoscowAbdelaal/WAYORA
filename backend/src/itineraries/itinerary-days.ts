@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import type { ItineraryActivity } from './schemas/itinerary-activity.schema';
+import type { BudgetEntry } from './schemas/budget-entry.schema';
 
 export const MAX_ITINERARY_DAYS = 60;
 
@@ -8,6 +9,7 @@ export interface StoredItineraryDay {
   cityId: string;
   notes: string;
   activities?: ItineraryActivity[];
+  budgetEntries?: BudgetEntry[];
 }
 
 /** Dates and ordinal numbers are derived, never client-written or separately persisted. */

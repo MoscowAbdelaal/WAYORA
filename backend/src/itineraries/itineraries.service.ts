@@ -24,6 +24,7 @@ import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
 import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
 import { serializeTransportCost } from './schemas/transport-cost.schema';
+import { serializeBudgetEntry } from './schemas/budget-entry.schema';
 
 @Injectable()
 export class ItinerariesService {
@@ -182,7 +183,7 @@ export class ItinerariesService {
     }
     if (input?.confirm !== true) throw new BadRequestException('Explicit confirmation is required to delete a day');
     // Embedded day content is removed atomically; survivor IDs and order are preserved.
-    // ITN-14 must integrate its future budget model here before budget consistency can be claimed.
+    // Embedded budgets/activities are removed with the day; transport references refresh below.
     return this.writeDays(id, actor, { $filter: {
       input: '$days', as: 'day', cond: { $ne: ['$$day._id', new Types.ObjectId(dayId)] },
     } }, { 'days._id': new Types.ObjectId(dayId) }, 'Itinerary changed; reload before confirming deletion again');
@@ -235,8 +236,9 @@ export class ItinerariesService {
         cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
       } : {}),
       days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day,
+        budgetEntries: (day.budgetEntries ?? []).map(serializeBudgetEntry),
         activities: (day.activities ?? []).map(serializeItineraryActivity), city: cityMap.get(day.cityId)! })),
-      cityGroups: this.cityGrouping.summarize(record.startDate, record.days ?? [])
+      cityGroups: this.cityGrouping.summarize(record.startDate, record.days ?? [], record.transportCosts ?? [])
         .map((group) => ({ ...group, city: cityMap.get(group.cityId)! })),
     }));
   }
