@@ -16,7 +16,7 @@ import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { NotificationCategory, NotificationType } from '../notifications/notification.constants';
 import { NotificationService } from '../notifications/notification.service';
 import { AirportReferenceService } from './airport-reference.service';
-import { utcToLocalTime } from './airport-time';
+import { airportClock, assertAirportZones } from './airport-time';
 import { FlightScheduleUpdateResponseDto, ScheduleNotificationSummaryDto } from './dto/flight-schedule-update-response.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
 import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from './flight-booking-integration';
@@ -72,6 +72,11 @@ export class FlightEditingService {
     const now = this.clock.now();
     assertFlightAllows(flight, 'edit', now);
     const { departureAirport, arrivalAirport } = await this.storedAirports(flight);
+    // GEN-06: both zones are needed (input conversion, response, notification); never fall back to UTC or a guess.
+    assertAirportZones([
+      [departureAirport.iata_code, departureAirport.time_zone],
+      [arrivalAirport.iata_code, arrivalAirport.time_zone],
+    ]);
 
     const errors: FieldError[] = [];
     const departure = input.departureTime === undefined
@@ -211,12 +216,14 @@ function scheduleChangeMessage(
   after: FlightDocument,
   zones: { departure: string; arrival: string },
 ): string {
-  const local = (date: Date, zone: string) => utcToLocalTime(date, zone).replace('T', ' ');
+  // GEN-06: an airport without a valid zone is shown in UTC (and logged), never as a wrong local time.
+  const change = (from: Date, to: Date, airport: string, zone: string) => {
+    const start = airportClock(from, airport, zone);
+    return `${start.clock} -> ${airportClock(to, airport, zone).clock} (${start.label})`;
+  };
   return (
     `The schedule of flight ${after.flightNumber} (${after.departureAirport} to ${after.arrivalAirport}) has changed. ` +
-    `Departure from ${after.departureAirport}: ${local(before.departureTime, zones.departure)} -> ` +
-    `${local(after.departureTime, zones.departure)} (${after.departureAirport} local time). ` +
-    `Arrival at ${after.arrivalAirport}: ${local(before.arrivalTime, zones.arrival)} -> ` +
-    `${local(after.arrivalTime, zones.arrival)} (${after.arrivalAirport} local time).`
+    `Departure from ${after.departureAirport}: ${change(before.departureTime, after.departureTime, after.departureAirport, zones.departure)}. ` +
+    `Arrival at ${after.arrivalAirport}: ${change(before.arrivalTime, after.arrivalTime, after.arrivalAirport, zones.arrival)}.`
   );
 }

@@ -2147,6 +2147,7 @@ Used to:
 Date: 2026-11-16
 Student: Sokkary
 Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-06 (issue #91)
 Related Requirement: FLT-29 (issue #87)
 Prompt:
 You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
@@ -2157,6 +2158,17 @@ Technology stack:
 * Database: MongoDB Atlas
 * API documentation: Swagger
 
+Task: Make sure flight times are represented and returned consistently using each airport's local time zone. Departure times are returned in the departure airport's local time, arrival times in the arrival airport's local time, and durations always follow the underlying instants in time.
+
+The issue does not state its requirement ID. Confirm the ID from the official WAYORA requirements workbook or the related GitHub issue, and use it in the branch name, commits, PR, and Swagger documentation.
+
+This issue mainly centralizes and verifies time-zone handling in existing features. It does not add new endpoints.
+
+Out of scope for this issue:
+
+* new search, booking, editing, or cancellation features
+* changes to the airport reference dataset itself
+* frontend formatting (the frontend consumes the documented API convention)
 Task: Implement the airline booking list and passenger export according to FLT-29 of the official WAYORA requirements workbook. An airline moderator can view the bookings for each flight managed by their airline, see the seats remaining per cabin, and export the passenger list as a CSV file.
 
 The project description maps these endpoints to FLT-29:
@@ -2177,6 +2189,89 @@ Both endpoints are read-only.
 Before writing code:
 
 1. Inspect the existing repository and understand its architecture.
+2. Review the official requirement for airport time zones and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-02 (GitHub issue #15) and GEN-12 (GitHub issue #39): the seeded airport records and their IANA time_zone values
+   * FLT-03 (GitHub issue #16): flight creation and its local-to-UTC conversion
+   * FLT-17 (GitHub issue #25): flight details and its local-time fields
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Audit every place where flight date-times are accepted, converted, compared, or returned, and list them with the convention each one currently uses. Include:
+   * flight creation (FLT-03) and flight editing (FLT-05)
+   * flight search, including the local-date interpretation (FLT-11, FLT-12) and duration sorting (FLT-15)
+   * flight details (FLT-17)
+   * the flight status rules and the time-based Departed transition
+   * cancellation-policy evaluation (FLT-09)
+   * booking responses, e-tickets, the airline booking list and CSV export (FLT-23, FLT-25, FLT-29), if they exist
+   * schedule-change and cancellation notifications (FLT-05, FLT-06)
+   Report every inconsistency, duplicated conversion, fixed UTC offset, hardcoded time zone, or comparison of local-time strings that you find.
+5. Check which date-time library the project already uses (for example, Luxon, date-fns-tz, or Day.js), and use it. Do not add a second one.
+6. Check whether the team has already agreed on a date-time storage and response convention. If it has, follow it. If not, propose one (see the convention requirements below) and wait for my approval, because the frontend team depends on it.
+7. Clarify how missing or invalid airport time-zone data should be handled at each point (seeding, flight creation, and reading existing flights). If the official specification does not say, present the options and wait for my decision.
+8. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+9. Explain which files you intend to create or modify, and which modules owned by teammates are affected, then wait for my approval before implementing.
+
+Time-zone source requirements:
+
+* Use the exact IANA time_zone identifier from the seeded Airports.csv record of each departure and arrival airport.
+* Do not hardcode airport time zones, infer them from the country or city, or use fixed UTC offsets.
+* Do not copy the time zone into flight records. Resolve it from the canonical airport record, unless an approved booking-time snapshot requires otherwise.
+
+Storage and comparison requirements:
+
+* Store all flight date-times as UTC instants.
+* Perform every comparison, ordering, and calculation on UTC instants. Never compare or subtract local-time strings.
+* Calculate the flight duration as the arrival instant minus the departure instant, and make every feature that reports or sorts by duration use the same shared function.
+
+Response convention requirements:
+
+* Define one documented date-time convention for all flight responses, and apply it everywhere. Unless the team has already agreed on a different one, propose:
+  * the UTC instant in ISO 8601 format (for example, 2026-12-01T12:30:00Z)
+  * the local date-time at the relevant airport in ISO 8601 format with its UTC offset (for example, 2026-12-01T14:30:00+02:00)
+  * the airport's IANA time-zone identifier (for example, Africa/Cairo)
+  * the duration in minutes
+* Return the departure time in the departure airport's local time zone, and the arrival time in the arrival airport's local time zone.
+* Use the same field names and formats in every endpoint that returns flight times.
+* Convert at the API boundary, for example in shared response mappers or DTO builders, and keep the services working with UTC instants.
+* Keep existing response fields working where other modules or tests depend on them. If a field must change, report it as a breaking change and list the affected consumers before changing it.
+
+Cross-time-zone and date-change requirements:
+
+* Handle flights whose departure and arrival airports are in different time zones.
+* Handle date changes caused by time-zone differences correctly, including:
+  * a flight that arrives on the next local calendar day
+  * a flight that arrives on the same or an earlier local calendar date than it departed, for example an eastbound-to-westbound flight across many time zones
+  * a flight whose local date differs from its UTC date
+* Never reject or reorder a flight because its local arrival clock time looks earlier than its local departure clock time. Only the UTC instants decide the order.
+
+Daylight-saving requirements:
+
+* Convert each instant using the offset that applies in that time zone on that date, so that flights before, during, and after a daylight-saving transition show the correct local times.
+* Keep durations correct for flights that span a daylight-saving transition.
+* For local-time input (flight creation and editing), handle local times that do not exist (the spring-forward gap) and local times that occur twice (the fall-back overlap) in one defined, documented way. If FLT-03 already defines this behavior, keep it and make FLT-05 consistent with it. If not, propose a rule and wait for my decision.
+
+Missing or invalid time-zone data requirements:
+
+* Validate that every seeded airport has a non-empty, valid IANA time_zone. Treat a missing or invalid value as a configuration problem: report it clearly during seeding or startup, following the decision in step 7.
+* When creating or editing a flight, reject the request with a clear error if an airport's time zone is missing or invalid. Never fall back to UTC, the server's time zone, or a guessed zone.
+* When reading an existing flight whose airport has a missing or invalid time zone, fail safely according to the step 7 decision. Never return a wrong local time, and never crash the whole request or search for other valid flights.
+* Log these cases so that they can be investigated.
+
+Centralization requirements:
+
+* Put all time-zone logic in one shared place in the backend, for example a time-zone or flight-time utility service, providing:
+  * local date-time plus IANA zone to UTC instant
+  * UTC instant plus IANA zone to local date-time with offset
+  * the UTC range of a local calendar day in a zone (used by search)
+  * the duration between two instants
+  * validation of an IANA identifier
+* Replace duplicated conversion code in the existing features with this shared logic.
+* Keep the changes to teammates' modules minimal, and put them in separate commits per module so that they are easy to review.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture.
+* Do not change business rules while refactoring. Existing flight-search and flight-details behavior must continue to work.
+* Document the date-time convention in Swagger on every affected endpoint and DTO, with examples, and add a short description of the convention to the API documentation folder if the repository has one.
 2. Review the official FLT-29 requirement and this issue's description.
 3. Locate the existing implementations this issue builds on and confirm they are in place:
    * FLT-23 (GitHub issue #29): booking confirmation, the booking model, booking references, and booking statuses
@@ -2253,6 +2348,28 @@ Implementation requirements:
 
 Testing and completion:
 
+* Add automated unit tests for the shared time-zone logic covering:
+  * conversion in both directions for several zones, including Africa/Cairo and zones with daylight saving time such as Europe/Berlin and America/New_York
+  * zones with non-whole-hour offsets, such as Asia/Kolkata
+  * dates before, during, and after daylight-saving transitions
+  * the non-existent and ambiguous local times, following the defined rule
+  * the UTC range of a local day, including days with 23 and 25 hours
+  * an invalid or empty IANA identifier being rejected
+* Add automated tests for flight responses covering:
+  * the correct local departure and arrival times for a flight within one time zone
+  * the correct local times at both airports for a flight that crosses time zones
+  * a flight that arrives on the next local day
+  * a flight whose local arrival clock time is earlier than its local departure clock time, with a correct positive duration
+  * a flight that spans a daylight-saving transition, with the correct duration
+  * the same flight returning identical time fields from search and from flight details
+  * the documented response format being used by every affected endpoint
+* Add automated tests for missing or invalid time-zone data covering:
+  * seeding or startup validation reporting the problem
+  * flight creation and editing being rejected
+  * reading an affected flight failing safely, without breaking results for valid flights
+* Run the full test suite and tsc --noEmit, and confirm that both pass, including the existing tests for flight creation, editing, search, details, status rules, and cancellation policy.
+* Explain how to run the tests.
+* List the files created or modified, grouped by module.
 * Add automated tests covering authorization:
   * a moderator listing bookings and exporting passengers for their own airline's flight
   * a moderator being unable to list or export for another airline's flight
@@ -2284,6 +2401,11 @@ Testing and completion:
 
 Git and pull request requirements:
 
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/<requirement-id>-airport-local-times once the ID is confirmed.
+* Use Conventional Commit messages that reference the requirement ID, for example: feat(flights): centralize airport-local time handling (<requirement-id>).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the requirement ID and the related GitHub issue in the PR description, describe the date-time convention for the frontend team, and list every existing module that was changed.
 * Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-29-airline-bookings-export.
 * Use Conventional Commit messages that reference FLT-29, for example: feat(flights): add airline booking list and passenger export (FLT-29).
 * Open the pull request against develop, never main.
@@ -2294,6 +2416,18 @@ AI prompt log:
 
 * The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
 * Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (the confirmed ID), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Flight responses provide the correct local departure time.
+* Flight responses provide the correct local arrival time.
+* Flights crossing time zones display the correct local times at both airports.
+* Date changes caused by time-zone differences are handled correctly.
+* Duration calculations do not rely on subtracting local clock strings.
+* Missing or invalid airport time-zone data is handled safely.
+* Existing flight-search and flight-details functionality continues to work.
+* API responses use a documented date-time convention.
 * Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-29), Prompt, and How the output was used.
 
 Acceptance criteria:
@@ -2310,6 +2444,15 @@ Acceptance criteria:
 Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
 
 Follow-up prompts:
+- Selected options: add one shared `schedule` object ({ departure, arrival: { utc, local, timeZone }, durationMinutes }) to every flight response and keep the existing fields; for broken airport zones, 503 for single-flight responses and null local fields in lists that mix flights; log invalid zones at startup without refusing to start.
+
+How the output was used:
+Used to:
+- Confirm the requirement ID GEN-06 (issue #91) and that FLT-02/GEN-12, FLT-03 and FLT-17 are in place; audit every flight date-time path and report the inconsistent response shapes, the duplicated duration and zone validation logic, and "Invalid DateTime" output for broken zones in details, search and notifications.
+- Extend airport-time.ts (Luxon) as the single shared place: isValidIanaZone, toUtcIso, toLocalIso, flightDurationMinutes and its database expression, toFlightSchedule/requireFlightSchedule, and safe notification time text; switch the seeder and FLT-09 refunds to the shared validator.
+- Add the `schedule` object to flight creation/editing, search, details and the FLT-21 booking summary; validate both airport zones in search and editing; add a startup check that logs invalid airport zones.
+- Add unit tests for conversion, DST, 23/25-hour days, half-hour offsets and invalid zones, plus service tests for cross-zone, next-day, earlier-date, DST-spanning flights, identical search/details output and broken-zone handling; update existing expectations for the new field.
+- Document the convention for the frontend team in docs/api/api-conventions.md and in Swagger.
 - Selected options: add bookingReference myself (FLT-23 is closed but never added one); seats = seat count plus each passenger's FLT-28 seat; list Confirmed, Cancelled and Completed with a status filter, CSV only Confirmed and Completed; minimal CSV columns (booking reference, last name, first name, cabin, seat, booking status, segment).
 
 How the output was used:

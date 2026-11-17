@@ -1,4 +1,5 @@
-import { DateTime, IANAZone } from 'luxon';
+import { DateTime } from 'luxon';
+import { isValidIanaZone } from '../flights/airport-time';
 
 export interface CancellationTierRule {
   /** Whole days before departure (>= 0) from which this tier applies. */
@@ -45,7 +46,7 @@ export function evaluateCancellationRefund(
   cancelledAt: Date,
   departureTimeZone: string,
 ): CancellationRefundEvaluation {
-  if (!departureTimeZone.includes('/') || !IANAZone.isValidZone(departureTimeZone)) {
+  if (!isValidIanaZone(departureTimeZone)) {
     throw new Error(`Invalid departure airport time zone: ${departureTimeZone}`);
   }
   const daysRemaining = calendarDaysBetween(cancelledAt, departureUtc, departureTimeZone);

@@ -30,7 +30,7 @@ A unique index on `{ airlineId, flightNumber, departureLocalDate }` guarantees o
   - two: the time occurs twice (fall-back overlap), and it is rejected;
   - one: the time converts.
 - Chronology is always compared on UTC instants, never on local strings. For example, `HND 18:00 → JFK 17:00` on the same date is valid, because it is 09:00Z → 22:00Z.
-- `utcToLocalTime(date, timeZone)` formats a stored instant back into airport-local time. FLT-11 search and GEN-06 should use it to present local times.
+- `utcToLocalTime(date, timeZone)` formats a stored instant back into airport-local time. GEN-06 added the rest of the shared helpers here: `toLocalIso`, `flightDurationMinutes`, `isValidIanaZone` and the `toFlightSchedule` response mapper. The response convention is in `docs/api/api-conventions.md` §6.
 
 Seeded zones that observe daylight saving: `Europe/London`, `Europe/Paris`, `Europe/Berlin`, `America/New_York`. The 2030 transitions used in the tests were checked against the runtime's time-zone data.
 

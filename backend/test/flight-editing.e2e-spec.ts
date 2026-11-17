@@ -170,6 +170,7 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
           id: created.id, flightNumber: 'MS985', airlineId: ms.toString(), departureAirport: 'CAI', arrivalAirport: 'LHR',
           departureTime: '2030-12-01T13:00:00.000Z', arrivalTime: '2030-12-01T19:15:00.000Z',
           departureLocalTime: '2030-12-01T15:00', arrivalLocalTime: '2030-12-01T19:15', status: 'Scheduled',
+          schedule: { departure: { utc: '2030-12-01T13:00:00Z', local: '2030-12-01T15:00:00+02:00', timeZone: 'Africa/Cairo' }, arrival: { utc: '2030-12-01T19:15:00Z', local: '2030-12-01T19:15:00+00:00', timeZone: 'Europe/London' }, durationMinutes: 375 },
         },
         notifications: { sent: 1, failed: 0 },
       });

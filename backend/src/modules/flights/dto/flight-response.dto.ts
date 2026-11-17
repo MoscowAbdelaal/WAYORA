@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { FLIGHT_SCHEDULE_DOC, FlightScheduleDto } from './flight-schedule.dto';
 import { FLIGHT_STATUS_RULES_DOC, FlightStatus } from '../flight-status';
 
 export class FlightResponseDto {
@@ -28,6 +29,9 @@ export class FlightResponseDto {
 
   @ApiProperty({ example: '2030-12-01T18:45', description: 'Arrival in the arrival airport\'s local time.' })
   arrivalLocalTime!: string;
+
+  @ApiProperty({ type: FlightScheduleDto, description: FLIGHT_SCHEDULE_DOC })
+  schedule!: FlightScheduleDto;
 
   @ApiProperty({
     enum: FlightStatus,
