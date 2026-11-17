@@ -297,6 +297,13 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 
 Both booking-creation routes require a stable `Idempotency-Key` header (1–128 printable ASCII characters). A retry with the same authenticated owner, key, and request returns the original booking without reserving inventory again. Reusing a key for different request data returns `409`. Round-trip bodies include `tripType: "round-trip"`, `returnFlightId`, and `returnCabinId`; both segments are validated and held in the booking transaction. Each unpaid booking expires 10 minutes after creation; a background worker marks it `Expired` and releases every segment's held inventory transactionally.
 
+**`GET /api/flight-bookings` (FLT-25)** requires a Registered User session and takes no user identifier or filters from the client. It queries only records whose `userId` equals the authenticated account. The response is `{ upcoming: Booking[], past: Booking[], cancelled: Booking[] }`; all three arrays are present when empty. A booking item contains `id`, `bookingReference`, persisted `status`, `tripType`, `segments`, `passengers`, persisted `totalAmount`, `createdAt`, and `holdExpiresAt`. Each segment contains its direction, flight number, airline, airports, UTC departure/arrival times, and selected cabin ID/type. Passenger details come from the stored passenger snapshot. The response does not expose the account `userId`.
+- `Cancelled` and `Expired` statuses are placed in `cancelled`; the original status is still returned unchanged.
+- Other bookings are `past` when their status is `Completed` or the latest segment arrival is at or before the current UTC instant; otherwise they are `upcoming`. A round trip is past only after its return segment arrives.
+- `upcoming` is ordered by next departure ascending; `past` by latest arrival descending; `cancelled` by booking creation time descending.
+
+**`GET /api/flight-bookings/:id` (FLT-25, ACC-11)** returns the same persisted booking and related flight/cabin details. A Registered User can retrieve only their own record; an Administrator may inspect any record. Missing, malformed, and non-owned booking IDs all return `404`, so another account's booking existence is not revealed. The booking reference is an opaque 16-character uppercase hexadecimal value generated from secure random bytes and protected by a unique sparse index. Older records without a reference receive one stable reference on their first read; this backfill does not change booking status or inventory.
+
 ---
 
 ## 5. Hotel Management & Search (Owner: Abu Arab)
