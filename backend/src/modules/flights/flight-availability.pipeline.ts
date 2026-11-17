@@ -38,17 +38,53 @@ export interface PublicFlightRow {
 }
 
 /**
- * Aggregation stages shared by public flight search (FLT-11/12/15) and flight details (FLT-17). Run them after a
- * $match that includes bookableFlightFilter(now). They drop flights of deactivated airlines (airlines without a
- * status are legacy records and count as Active, ACC-15), attach `airline { _id, name, code, logo.url }`, and
- * project every cabin with its public fields plus `availableSeats`.
- *
- * Availability uses the authoritative FLT-22 cabin counters (totalSeats - bookedSeats - heldSeats, as in
- * reserveSeats()). Holds whose 10-minute window has passed but which FLT-22 has not yet released are still in
- * heldSeats, so their seats (Pending Payment bookings with holdExpiresAt <= now) are discounted; once FLT-22
- * releases expired holds this correction is zero. availableSeats never goes below 0.
+ * FLT-22 seats remaining, shared by public search/details and the airline booking list (FLT-29). Run
+ * expiredHoldsStage(now) on a flights pipeline, then use cabinSeatsRemaining() inside a `$map` over `$cabins`
+ * with `as: 'cabin'`:
+ *   seats remaining = totalSeats - bookedSeats - active heldSeats (never below 0),
+ * where active heldSeats discounts holds whose 10-minute window has passed but which FLT-22 has not released yet
+ * (Pending Payment bookings with holdExpiresAt <= now, on either segment of a round trip). Cancelled bookings
+ * already released their seats from bookedSeats/heldSeats.
  */
-export function publicFlightStages(now: Date): PipelineStage[] {
+export function expiredHoldsStage(now: Date): PipelineStage.Lookup {
+  return {
+    $lookup: {
+      from: FLIGHT_BOOKINGS_COLLECTION,
+      let: { flightId: '$_id' },
+      pipeline: [
+        {
+          $match: {
+            status: FlightBookingStatus.PendingPayment,
+            holdExpiresAt: { $lte: now },
+            $expr: {
+              $or: [
+                { $eq: ['$flightId', '$$flightId'] },
+                { $eq: ['$returnFlightId', '$$flightId'] },
+              ],
+            },
+          },
+        },
+        {
+          $project: {
+            cabinId: {
+              $cond: [
+                { $eq: ['$flightId', '$$flightId'] },
+                '$cabinId',
+                '$returnCabinId',
+              ],
+            },
+            seats: 1,
+          },
+        },
+        { $group: { _id: '$cabinId', seats: { $sum: '$seats' } } },
+      ],
+      as: 'expiredHolds',
+    },
+  };
+}
+
+/** Active held seats of `$$cabin` (heldSeats minus expired, unreleased holds); needs expiredHoldsStage(now). */
+export function cabinActiveHeldSeats() {
   const expiredSeatsInCabin = {
     $sum: {
       $map: {
@@ -64,7 +100,7 @@ export function publicFlightStages(now: Date): PipelineStage[] {
       },
     },
   };
-  const activeHeldSeats = {
+  return {
     $max: [
       0,
       {
@@ -72,7 +108,40 @@ export function publicFlightStages(now: Date): PipelineStage[] {
       },
     ],
   };
+}
 
+/** Seats remaining in `$$cabin`: totalSeats - bookedSeats - active heldSeats, never below 0. */
+export function cabinSeatsRemaining() {
+  return {
+    $max: [
+      0,
+      {
+        $subtract: [
+          '$$cabin.totalSeats',
+          {
+            $add: [
+              { $ifNull: ['$$cabin.bookedSeats', 0] },
+              cabinActiveHeldSeats(),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Aggregation stages shared by public flight search (FLT-11/12/15) and flight details (FLT-17). Run them after a
+ * $match that includes bookableFlightFilter(now). They drop flights of deactivated airlines (airlines without a
+ * status are legacy records and count as Active, ACC-15), attach `airline { _id, name, code, logo.url }`, and
+ * project every cabin with its public fields plus `availableSeats`.
+ *
+ * Availability uses the authoritative FLT-22 cabin counters (totalSeats - bookedSeats - heldSeats, as in
+ * reserveSeats()). Holds whose 10-minute window has passed but which FLT-22 has not yet released are still in
+ * heldSeats, so their seats (Pending Payment bookings with holdExpiresAt <= now) are discounted; once FLT-22
+ * releases expired holds this correction is zero. availableSeats never goes below 0.
+ */
+export function publicFlightStages(now: Date): PipelineStage[] {
   return [
     {
       $lookup: {
@@ -87,40 +156,7 @@ export function publicFlightStages(now: Date): PipelineStage[] {
       },
     },
     { $unwind: '$airline' },
-    {
-      $lookup: {
-        from: FLIGHT_BOOKINGS_COLLECTION,
-        let: { flightId: '$_id' },
-        pipeline: [
-          {
-            $match: {
-              status: FlightBookingStatus.PendingPayment,
-              holdExpiresAt: { $lte: now },
-              $expr: {
-                $or: [
-                  { $eq: ['$flightId', '$$flightId'] },
-                  { $eq: ['$returnFlightId', '$$flightId'] },
-                ],
-              },
-            },
-          },
-          {
-            $project: {
-              cabinId: {
-                $cond: [
-                  { $eq: ['$flightId', '$$flightId'] },
-                  '$cabinId',
-                  '$returnCabinId',
-                ],
-              },
-              seats: 1,
-            },
-          },
-          { $group: { _id: '$cabinId', seats: { $sum: '$seats' } } },
-        ],
-        as: 'expiredHolds',
-      },
-    },
+    expiredHoldsStage(now),
     {
       $project: {
         flightNumber: 1,
@@ -141,22 +177,7 @@ export function publicFlightStages(now: Date): PipelineStage[] {
               freeBaggageAllowance: '$$cabin.freeBaggageAllowance',
               maxBaggageWeightKg: '$$cabin.maxBaggageWeightKg',
               totalSeats: '$$cabin.totalSeats',
-              availableSeats: {
-                $max: [
-                  0,
-                  {
-                    $subtract: [
-                      '$$cabin.totalSeats',
-                      {
-                        $add: [
-                          { $ifNull: ['$$cabin.bookedSeats', 0] },
-                          activeHeldSeats,
-                        ],
-                      },
-                    ],
-                  },
-                ],
-              },
+              availableSeats: cabinSeatsRemaining(),
             },
           },
         },
@@ -184,7 +205,10 @@ export function activeSeatBookingFilter(now: Date) {
   return {
     $or: [
       { status: FlightBookingStatus.Confirmed },
-      { status: FlightBookingStatus.PendingPayment, $or: [{ holdExpiresAt: null }, { holdExpiresAt: { $gt: now } }] },
+      {
+        status: FlightBookingStatus.PendingPayment,
+        $or: [{ holdExpiresAt: null }, { holdExpiresAt: { $gt: now } }],
+      },
     ],
   };
 }
