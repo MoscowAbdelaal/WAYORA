@@ -157,6 +157,7 @@ describe('POST /api/flights (e2e, FLT-03)', () => {
       arrivalTime: '2030-12-01T18:45:00.000Z',
       departureLocalTime: '2030-12-01T14:30',
       arrivalLocalTime: '2030-12-01T18:45',
+      schedule: { departure: { utc: '2030-12-01T12:30:00Z', local: '2030-12-01T14:30:00+02:00', timeZone: 'Africa/Cairo' }, arrival: { utc: '2030-12-01T18:45:00Z', local: '2030-12-01T18:45:00+00:00', timeZone: 'Europe/London' }, durationMinutes: 375 },
       status: 'Scheduled',
     });
     expect(await flights.findById(response.body.id).lean()).toMatchObject({

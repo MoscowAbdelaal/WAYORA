@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import configuration from './config/configuration';
 import { DatabaseModule } from './database/database.module';
 import { AppController } from './app.controller';
@@ -9,9 +10,14 @@ import { AuthorizationModule } from './modules/authorization/authorization.modul
 import { AdminModule } from './modules/admin/admin.module';
 import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
-import { FLIGHT_CANCELLATION_HANDLER } from './modules/flights/flight-booking-integration';
+import {
+  FLIGHT_BOOKING_NOTIFICATION_SOURCE,
+  FLIGHT_CANCELLATION_HANDLER,
+  FLIGHT_SEAT_HOLD_RELEASER,
+} from './modules/flights/flight-booking-integration';
 import { FlightBookingsModule } from './modules/flight-bookings/flight-bookings.module';
 import { FlightBookingCancellationService } from './modules/flight-bookings/flight-booking-cancellation.service';
+import { FlightSeatHoldService } from './modules/flight-bookings/flight-seat-hold.service';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { NotificationModule } from './modules/notifications/notification.module';
@@ -27,6 +33,8 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
       envFilePath: ['.env.local', '.env', 'backend/.env'],
     }),
     DatabaseModule.forRoot(),
+    // Periodic jobs, e.g. the FLT-30 flight departure job.
+    ScheduleModule.forRoot(),
     PlatformCurrencyModule.forRoot(),
     AuthModule.forRoot(),
     AuthorizationModule,
@@ -34,7 +42,20 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
     MediaModule.forRoot(),
     FlightsModule.forRoot({
       imports: [FlightBookingsModule.forRoot()],
-      providers: [{ provide: FLIGHT_CANCELLATION_HANDLER, useExisting: FlightBookingCancellationService }],
+      providers: [
+        {
+          provide: FLIGHT_CANCELLATION_HANDLER,
+          useExisting: FlightBookingCancellationService,
+        },
+        {
+          provide: FLIGHT_SEAT_HOLD_RELEASER,
+          useExisting: FlightSeatHoldService,
+        },
+        {
+          provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE,
+          useExisting: FlightSeatHoldService,
+        },
+      ],
     }),
     AirlinesModule.forRoot(),
     HotelsModule.forRoot(),

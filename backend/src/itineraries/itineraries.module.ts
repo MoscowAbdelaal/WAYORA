@@ -6,24 +6,33 @@ import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
 import { Country, CountrySchema } from '../common/reference/country.schema';
 import { City, CitySchema } from '../common/reference/city.schema';
 import { PublicItinerariesController } from './public-itineraries.controller';
+import { ItineraryCityGroupingService } from './itinerary-city-grouping.service';
+import { Attraction, AttractionSchema } from '../common/reference/attraction.schema';
+import { ItineraryActivitiesController } from './itinerary-activities.controller';
+import { ItineraryActivitiesService } from './itinerary-activities.service';
+import { MediaModule } from '../modules/media/media.module';
+import { ItineraryActivityImagesController } from './itinerary-activity-images.controller';
+import { TransportCostsController } from './transport-costs.controller';
+import { TransportCostsService } from './transport-costs.service';
 
 @Module({})
 export class ItinerariesModule {
   static forRoot(): DynamicModule {
     return {
       module: ItinerariesModule,
-      imports: process.env.MONGODB_URI
+      imports: [MediaModule.forRoot(), ...(process.env.MONGODB_URI
         ? [
             MongooseModule.forFeature([
               { name: Itinerary.name, schema: ItinerarySchema },
               { name: Country.name, schema: CountrySchema },
               { name: City.name, schema: CitySchema },
+              { name: Attraction.name, schema: AttractionSchema },
             ]),
           ]
-        : [],
-      controllers: [PublicItinerariesController, ItinerariesController],
-      providers: [ItinerariesService],
-      exports: [ItinerariesService],
+        : [])],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService],
+      exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService],
     };
   }
 }

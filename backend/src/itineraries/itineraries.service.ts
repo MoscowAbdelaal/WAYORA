@@ -19,6 +19,11 @@ import { City } from '../common/reference/city.schema';
 import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
 import { CreateItineraryDayDto, UpdateItineraryDayDto } from './dto/itinerary-day.dto';
 import { deriveItineraryDays, MAX_ITINERARY_DAYS } from './itinerary-days';
+import { ItineraryCityGroupingService } from './itinerary-city-grouping.service';
+import { ReorderItineraryDayDto } from './dto/reorder-itinerary-day.dto';
+import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
+import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
+import { serializeTransportCost } from './schemas/transport-cost.schema';
 
 @Injectable()
 export class ItinerariesService {
@@ -29,6 +34,7 @@ export class ItinerariesService {
     private readonly resourceAccess: ResourceAccessPolicy,
     @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
     @Optional() @InjectModel(City.name) private readonly cities?: Model<City>,
+    @Optional() private readonly cityGrouping: ItineraryCityGroupingService = new ItineraryCityGroupingService(),
   ) {}
 
   private publicPipeline(id?: Types.ObjectId): PipelineStage[] {
@@ -128,24 +134,73 @@ export class ItinerariesService {
     }
     if (input.cityId === undefined && input.notes === undefined) throw new BadRequestException('Provide cityId or notes to update');
     if (input.cityId !== undefined) await this.requireCity(input.cityId);
+    const day = record.days.find((item) => item._id.toString() === dayId)!;
+    const cityChanged = input.cityId !== undefined && input.cityId !== day.cityId;
+    if (cityChanged && day.activities?.some((activity) => activity.attractionId != null)) {
+      throw new BadRequestException('Unlink attraction activities before changing the day city');
+    }
     const changes = { ...(input.cityId !== undefined ? { cityId: input.cityId } : {}), ...(input.notes !== undefined ? { notes: input.notes } : {}) };
     return this.writeDays(id, actor, { $map: {
       input: '$days', as: 'day', in: { $cond: [
         { $eq: ['$$day._id', new Types.ObjectId(dayId)] },
         { $mergeObjects: ['$$day', { $literal: changes }] }, '$$day',
       ] },
-    } }, { 'days._id': new Types.ObjectId(dayId) });
+    } }, cityChanged ? { days: { $elemMatch: { _id: new Types.ObjectId(dayId), cityId: day.cityId,
+      activities: { $not: { $elemMatch: { attractionId: { $exists: true, $ne: null } } } },
+    } } } : { 'days._id': new Types.ObjectId(dayId) });
   }
 
-  private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object) {
+  async reorderDay(id: string, actor: AuthenticatedUser, input: ReorderItineraryDayDto) {
+    const record = await this.ownedRecord(id, actor);
+    if (!Types.ObjectId.isValid(input.dayId)) throw new NotFoundException('Itinerary day not found');
+    const days = record.days ?? [];
+    const dayId = new Types.ObjectId(input.dayId);
+    const index = days.findIndex((day) => day._id.equals(dayId));
+    if (index === -1) throw new NotFoundException('Itinerary day not found');
+    if (!Number.isInteger(input.position) || input.position < 1 || input.position > days.length) {
+      throw new BadRequestException('position must be an integer between 1 and the itinerary day count');
+    }
+    if (index === input.position - 1) return (await this.resolveReferences([record]))[0];
+    const originalIds = days.map((day) => day._id);
+    const reorderedIds = [...originalIds];
+    reorderedIds.splice(index, 1);
+    reorderedIds.splice(input.position - 1, 0, dayId);
+    // Compare the sequence, but select current stored day objects so concurrent notes edits are not overwritten.
+    return this.writeDays(id, actor, { $map: {
+      input: { $literal: reorderedIds }, as: 'dayId', in: { $arrayElemAt: [
+        { $filter: { input: '$days', as: 'day', cond: { $eq: ['$$day._id', '$$dayId'] } } }, 0,
+      ] },
+    } }, { $expr: { $eq: [
+      { $map: { input: { $ifNull: ['$days', []] }, as: 'day', in: '$$day._id' } }, { $literal: originalIds },
+    ] } }, 'Itinerary day order changed; reload and retry');
+  }
+
+  async deleteDay(id: string, dayId: string, actor: AuthenticatedUser, input: DeleteItineraryDayDto) {
+    const record = await this.ownedRecord(id, actor);
+    if (!Types.ObjectId.isValid(dayId) || !(record.days ?? []).some((day) => day._id.toString() === dayId)) {
+      throw new NotFoundException('Itinerary day not found');
+    }
+    if (input?.confirm !== true) throw new BadRequestException('Explicit confirmation is required to delete a day');
+    // Embedded day content is removed atomically; survivor IDs and order are preserved.
+    // ITN-14 must integrate its future budget model here before budget consistency can be claimed.
+    return this.writeDays(id, actor, { $filter: {
+      input: '$days', as: 'day', cond: { $ne: ['$$day._id', new Types.ObjectId(dayId)] },
+    } }, { 'days._id': new Types.ObjectId(dayId) }, 'Itinerary changed; reload before confirming deletion again');
+  }
+
+  private async writeDays(id: string, actor: AuthenticatedUser, days: object, condition: object,
+    conflictMessage = 'Itinerary changed or reached the day limit; reload and retry') {
     // Single-document atomic update: concurrent appends cannot bypass the 60-day bound.
     const result = await this.requireItineraryModel().findOneAndUpdate({
       _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id), ...condition,
     }, [
       { $set: { days } },
-      { $set: { numberOfDays: { $size: '$days' }, cityIds: { $setUnion: [{ $map: { input: '$days', as: 'day', in: '$$day.cityId' } }, []] } } },
+      { $set: { numberOfDays: { $size: '$days' }, cityIds: { $setUnion: [{ $map: { input: '$days', as: 'day', in: '$$day.cityId' } }, []] },
+        transportCosts: { $filter: { input: { $ifNull: ['$transportCosts', []] }, as: 'cost',
+          cond: { $in: ['$$cost.dayId', { $map: { input: '$days', as: 'day', in: '$$day._id' } }] } } },
+      } },
     ], { returnDocument: 'after', updatePipeline: true }).lean().exec();
-    if (!result) throw new ConflictException('Itinerary changed or reached the day limit; reload and retry');
+    if (!result) throw new ConflictException(conflictMessage);
     return (await this.resolveReferences([result]))[0];
   }
 
@@ -168,6 +223,7 @@ export class ItinerariesService {
     }
     return records.map((record) => ({
       ...record,
+      transportCosts: (record.transportCosts ?? []).map(serializeTransportCost),
       cityIds: record.cityIds ?? [],
       countries: record.countries.map((code) => countryMap.get(code)!),
       cities: (record.cityIds ?? []).map((id) => cityMap.get(id)!),
@@ -178,7 +234,10 @@ export class ItinerariesService {
         cityIds: [...new Set(record.days.map((day) => day.cityId))],
         cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
       } : {}),
-      days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day, city: cityMap.get(day.cityId)! })),
+      days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day,
+        activities: (day.activities ?? []).map(serializeItineraryActivity), city: cityMap.get(day.cityId)! })),
+      cityGroups: this.cityGrouping.summarize(record.startDate, record.days ?? [])
+        .map((group) => ({ ...group, city: cityMap.get(group.cityId)! })),
     }));
   }
 

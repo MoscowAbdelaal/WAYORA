@@ -1,4 +1,5 @@
 import type { ClientSession } from 'mongoose';
+import { TripType } from './round-trip';
 import type { PlatformMoney } from '../../common/currency/platform-money';
 
 /**
@@ -46,3 +47,24 @@ export interface FlightBookingNotificationSource {
   /** Bookings whose status is Confirmed; other states must not be returned. */
   listConfirmedBookings(flightId: string): Promise<ConfirmedFlightBooking[]>;
 }
+
+/**
+ * Round-trip booking contract (FLT-12), defined here for FLT-19/21/22/23/26 to implement; nothing in the
+ * Flights module consumes it. A round-trip search result provides every identifier in it. Rules (full text in
+ * docs/api/round-trip-booking-contract.md):
+ * - a round trip is ONE booking with two flight segments, ONE payment and ONE booking reference;
+ * - both segments use the same passengers (one seat each per segment) and are held/confirmed in one transaction;
+ * - the pairing must satisfy isRoundTripCompatible() (round-trip.ts) again at booking time;
+ * - the round trip is cancelled as a whole: one segment cannot be cancelled on its own through user cancellation;
+ * - the refund for cancelling the round trip uses the OUTBOUND segment's cancellation tier (FLT-09).
+ */
+export interface FlightSegmentSelection {
+  flightId: string;
+  cabinId: string;
+}
+
+export type FlightTripSelection =
+  | { tripType: TripType.OneWay; outbound: FlightSegmentSelection; passengers: number }
+  | { tripType: TripType.RoundTrip; outbound: FlightSegmentSelection; return: FlightSegmentSelection; passengers: number };
+
+export type RoundTripSelection = Extract<FlightTripSelection, { tripType: TripType.RoundTrip }>;

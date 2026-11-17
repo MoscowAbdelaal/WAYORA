@@ -170,6 +170,7 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
           id: created.id, flightNumber: 'MS985', airlineId: ms.toString(), departureAirport: 'CAI', arrivalAirport: 'LHR',
           departureTime: '2030-12-01T13:00:00.000Z', arrivalTime: '2030-12-01T19:15:00.000Z',
           departureLocalTime: '2030-12-01T15:00', arrivalLocalTime: '2030-12-01T19:15', status: 'Scheduled',
+          schedule: { departure: { utc: '2030-12-01T13:00:00Z', local: '2030-12-01T15:00:00+02:00', timeZone: 'Africa/Cairo' }, arrival: { utc: '2030-12-01T19:15:00Z', local: '2030-12-01T19:15:00+00:00', timeZone: 'Europe/London' }, durationMinutes: 375 },
         },
         notifications: { sent: 1, failed: 0 },
       });
@@ -223,6 +224,15 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
       const departed = await flight({ status: FlightStatus.Departed });
       const response = await patchFlight(departed.id, { departureTime: '2030-12-01T15:00' }, msModerator).expect(409);
       expect(response.body.message).toBe('Only Scheduled flights can be edited; this flight is Departed');
+    });
+
+    it('returns 409 Departed for a Scheduled flight whose departure time has passed, before the departure job runs (FLT-30)', async () => {
+      const overdue = await flight({
+        departureTime: new Date('2020-01-01T08:00:00Z'), arrivalTime: new Date('2020-01-01T12:00:00Z'), departureLocalDate: '2020-01-01',
+      });
+      const response = await patchFlight(overdue.id, { arrivalTime: '2030-12-01T19:00' }, msModerator).expect(409);
+      expect(response.body.message).toBe('Only Scheduled flights can be edited; this flight is Departed');
+      expect((await flights.findById(overdue.id).lean())!.arrivalTime).toEqual(new Date('2020-01-01T12:00:00Z'));
     });
 
     it('rejects moving onto a local date that already has the same flight number with 409', async () => {

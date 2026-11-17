@@ -141,3 +141,144 @@ Project folder provided: /Users/ritajmohamed/Desktop/Project 1 Files/WAYORA/
 How the output was used:
 Used the request and repository requirements to implement the BLG-01 backend module, tests and API documentation, and to review and improve the available frontend overview page. The usability review records findings and notes which workflows are not present in this checkout.
 ================================================
+
+================================================
+Date: 2026-11-11
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-03, BLG-04, BLG-08
+Prompt:
+hello , moving forward we have 3 tasks to do , [BLG-08] Implement Blog Post Tag Management #66 , [BLG-03] Implement Author's Blog Post Listing #68 , [BLG-04] Implement Blog Post Editing and Deletion #69
+
+How the output was used:
+Used the three issue descriptions and existing WAYORA architecture to implement post tag normalization and published tag lookup, an authenticated paginated author post list, and author-scoped editing and soft deletion. Added tests and Swagger/API contract documentation, then followed the repository feature branch workflow.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-02
+Prompt:
+Workflow for the day
+ Ritaj:
+1.⁠ ⁠https://github.com/MoscowAbdelaal/WAYORA/issues/67
+2.⁠ ⁠https://github.com/MoscowAbdelaal/WAYORA/issues/702.
+
+Notes & Updates:
+
+1.⁠ ⁠Create a new branch for each feature/issue available in your backlog
+2.⁠ ⁠Create a specified pull request matching the pr template for each branch you merge with develop branch
+3.⁠ ⁠Make sure to implement changes into your prompts.txt file
+4.⁠ ⁠DO NOT implement your next feature until I approve and merge the available merge requests and given you the green light to go ahead ( many conflicts may occur from now on )
+
+Goodluck,
+
+How the output was used:
+Used issue #67 to implement the public published-post browsing and detail APIs, tests, and API documentation on a dedicated BLG-02 branch. The linked issue #702 was not found and remains unimplemented pending approval and clarification.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-05
+Prompt:
+“ok TA says start working on 70 once you've synced the branch” and “the second task gets you page not found because its written 702, its meant to be #70, [BLG-05] Implement Blog Post Comments #70”. Implement the approved issue #70 after syncing the approved branch to develop. TA workflow: create a separate feature branch and pull request for each issue, update this prompt log, and do not implement another feature until the current pull request is approved/merged and the TA gives a green light.
+
+How the output was used:
+Used issue #70 to add authenticated comment creation for published blog posts, public chronological comment retrieval, comment validation and author association, comment counter maintenance, tests, Swagger schemas, and API contract documentation on a dedicated BLG-05 branch.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-06
+Prompt:
+“ok TA says now this task (and ofcourse always sync branch first): [https://github.com/MoscowAbdelaal/WAYORA/issues/71]”. The preceding instruction was to wait for Moscow to approve/merge #70 before starting the next task; verify that PR #163 is approved and merged, sync develop, then implement issue #71 [BLG-06] Implement Blog Post Likes and Unlike Actions on its own branch and prepare a separate PR. Continue waiting for review before starting later features.
+
+How the output was used:
+Used issue #71 to implement authenticated, idempotent likes and unlikes for published blog posts, persistence-level per-user uniqueness, atomic counter updates, API response schemas, tests, and endpoint documentation on a dedicated BLG-06 branch.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-06
+Prompt:
+i was working with codex but i have hit my free limit , ill tell you where we stopped and provide you with the same sources so you can continue the work, i will show you where we stopped
+ok i have added the file in a new project , ill give you all the instructions i gave codex :
+Notes & Updates:
+1. Create a new branch for each feature/issue available in your backlog
+2. Create a specified pull request matching the pr template for each branch you merge with develop branch
+3. Make sure to implement changes into your prompts.txt file
+4. DO NOT implement your next feature until I approve and merge the available merge requests and given you the green light to go ahead ( many conflicts may occur from now on )
+" ALL FEATURES SHOULD HAVE SEPARATE BRANCHES AND SEPARATE PULL REQUESTS "
+always sync branch before starting to work on a new feature
+dont start a new feature until i have told you so , and until its been approved
+
+How the output was used:
+Reviewed the in-progress BLG-06 implementation on feature/BLG-06-post-likes, verified backend unit tests, linting, and builds, updated the prompt log, and committed, pushed, and opened the pull request against develop following the repository PR template.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-07
+Prompt:
+ok , it is approved , we can continue to #72 https://github.com/MoscowAbdelaal/WAYORA/issues/72 , same process (dont forget to sync branch before starting )
+
+How the output was used:
+Synced develop after PR #166 merged, created feature/BLG-07-comment-edit-delete, and implemented BLG-07 (#72) comment editing (PATCH /api/comments/:id) and deletion (DELETE /api/comments/:id) with 1–500 character validation, author ownership enforcement, atomic commentCount maintenance on deletion with rollback on failure, Swagger/API contract documentation, and unit tests.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-09
+Prompt:
+ok approved, same thing now for #73 https://github.com/MoscowAbdelaal/WAYORA/issues/73 , sync branch first then start working following the same procedure we've been doing
+
+How the output was used:
+Synced develop after PR #167 merged, created feature/BLG-09-post-search-ranking, and implemented BLG-09 (#73) public blog post search and ranking across title, tags, and author name with summary excerpts, interaction score ranking (likeCount + commentCount descending, newer posts first on ties), draft exclusion, empty-result handling, Swagger/API contract documentation, and automated unit tests.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-10
+Prompt:
+approved, now again , task 88 https://github.com/MoscowAbdelaal/WAYORA/issues/88 , same process , sync branch first and start working with the same procedure we've been following you are doing great work !
+
+How the output was used:
+Synced develop after PR #170 merged, created feature/BLG-10-post-image-management, and implemented BLG-10 (#88) blog post image attachment (POST /api/posts/:id/images) and removal (DELETE /api/posts/:id/images/:imageId) reusing the shared GEN-08 MediaUploadService with author ownership checks, 5-image per-post cap enforcement, rollback cleanup on failure, Swagger/API contract documentation, and unit tests.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-13
+Prompt:
+approved , same process with 112 https://github.com/MoscowAbdelaal/WAYORA/issues/112  , sync branch and start using same procedure we've been doing , good work thank you
+
+How the output was used:
+Synced develop after PR #171 merged, created feature/BLG-13-attach-itineraries, and implemented BLG-13 (#112) blog post itinerary attachment (PATCH /api/posts/:id/itinerary and optional itineraryId on create/update) reusing the existing BlogPost and Itinerary models with post and itinerary ownership checks, public visibility enforcement on retrieval, safe handling of missing or invalid itinerary references, Swagger/API contract documentation, and automated unit tests.
+================================================
+
+================================================
+Date: 2026-11-14
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: GEN-15
+Prompt:
+lastly , https://github.com/MoscowAbdelaal/WAYORA/issues/116 task 116 and then we will have a nice rest because the rest of my tasks are blocked , so sync branch , and lets keep up the same procedure with 116
+
+How the output was used:
+Synced develop after PR #173 merged, created feature/GEN-15-intuitive-ui, reviewed the integrated frontend pages and cross-module workflows for GEN-15 (#116), added step-by-step principal workflow guidance on the Home page, consistent return navigation on FlightDetailsView and FlightDetailsError, cross-module StatusBadge states (Published, Draft, Public, Private, Deactivated), safe default button types and aria-busy attributes on UI primitives, updated docs/usability-review.md, and added frontend unit tests.
+================================================

@@ -29,8 +29,8 @@
 | `FlightCancellationService`, `POST /api/flights/:id/cancel`, `CancelFlightDto`, `FlightCancellationResponseDto` | The endpoint and the sequence above |
 | `Flight.cancelledAt`, `Flight.cancelledBy` | Audit fields; the flight record is kept |
 | `FLIGHT_CANCELLATION_HANDLER` contract (`flight-booking-integration.ts`) | What the booking module must implement |
-| `BOOKABLE_FLIGHT_FILTER` (`flight-status.ts`) | `{ status: 'Scheduled' }`; **FLT-11 search must include it** so cancelled flights are hidden |
-| `FlightInventoryService.reserveSeats()` / `confirmHeldSeats()` (exported) | Atomic seat holds and confirmations that **include `BOOKABLE_FLIGHT_FILTER` in the same update**, so a Cancelled flight can never take new holds or bookings, even when racing a cancellation |
+| `bookableFlightFilter(now)` (`flight-status.ts`) | `{ status: 'Scheduled', departureTime: { $gt: now } }`; replaced the FLT-06 `BOOKABLE_FLIGHT_FILTER` constant in FLT-30 so departed flights are excluded too. **FLT-11 search includes it** so cancelled and departed flights are hidden |
+| `FlightInventoryService.reserveSeats()` / `confirmHeldSeats()` (exported) | Atomic seat holds and confirmations that **include `bookableFlightFilter(now)` in the same update**, so a Cancelled flight can never take new holds or bookings, even when racing a cancellation |
 
 ## Minimal pieces added for hassanazzazy (FLT-19/22/23/26, GEN-11): `modules/flight-bookings/`
 

@@ -38,8 +38,16 @@ export class Flight {
   @Prop({ required: true, match: /^\d{4}-\d{2}-\d{2}$/ })
   departureLocalDate!: string;
 
+  /**
+   * Stored status (FLT-30); enum-validated, so no other value can be saved. It can lag behind time: use
+   * effectiveFlightStatus() from flight-status.ts, which treats an overdue Scheduled flight as Departed.
+   */
   @Prop({ type: String, enum: Object.values(FlightStatus), default: FlightStatus.Scheduled, required: true })
   status!: FlightStatus;
+
+  /** When the departure job recorded the flight as Departed (FLT-30); null until then. */
+  @Prop({ type: Date, default: null })
+  departedAt!: Date | null;
 
   /** When the airline cancelled the flight (FLT-06); null while Scheduled. */
   @Prop({ type: Date, default: null })
@@ -52,8 +60,15 @@ export class Flight {
   /** At most one cabin per category; uniqueness is enforced by the atomic update that adds cabins. */
   @Prop({ type: [CabinSchema], default: [] })
   cabins!: (Cabin & { _id: Types.ObjectId })[];
+
+  /** Maintained by Mongoose timestamps; a FLT-28 seat selection also touches it (see FlightCabinsService.updateCabin). */
+  updatedAt?: Date;
 }
 
 export const FlightSchema = SchemaFactory.createForClass(Flight);
 /** One flight number per airline per local departure date, guaranteed even under concurrent requests. */
 FlightSchema.index({ airlineId: 1, flightNumber: 1, departureLocalDate: 1 }, { unique: true });
+/** Flight search (FLT-11): equality on route and status, then the UTC departure-time range. */
+FlightSchema.index({ departureAirport: 1, arrivalAirport: 1, status: 1, departureTime: 1 });
+/** Departure job (FLT-30): Scheduled flights whose departure time has been reached. */
+FlightSchema.index({ status: 1, departureTime: 1 });

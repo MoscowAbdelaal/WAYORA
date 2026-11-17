@@ -39,6 +39,9 @@ describe('MediaUploadService', () => {
         return { deletedCount: 1 };
       }),
       findById: jest.fn(async (id: string) => stored.find((item) => String(item._id) === id) ?? null),
+      exists: jest.fn(async (filter: Record<string, any>) => stored.some((item) =>
+        item.storageName === filter.storageName && String(item._id) !== String(filter._id.$ne),
+      ) ? { _id: new Types.ObjectId() } : null),
       find: jest.fn(async (filter: Record<string, unknown>) => stored.filter((item) =>
         item.entityType === filter.entityType && item.entityId === filter.entityId,
       )),
@@ -132,7 +135,8 @@ describe('MediaUploadService', () => {
   });
 
   it('removes an image only for its uploader', async () => {
-    const [{ id }] = (await service.upload(MediaEntityType.ItineraryActivity, 'activity-1', 'owner-1', [pngFile()])).images;
+    // Activity ownership now requires real itinerary persistence; this generic uploader test uses a hotel.
+    const [{ id }] = (await service.upload(MediaEntityType.Hotel, 'hotel-1', 'owner-1', [pngFile()])).images;
     await expect(service.remove(id, 'other-user')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.remove(id, 'owner-1')).resolves.toEqual({ message: 'Image removed successfully' });
     expect(stored).toHaveLength(0);

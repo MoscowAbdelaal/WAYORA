@@ -1,0 +1,50 @@
+# ITN-10 activity management
+
+Activities are embedded in the existing Itinerary.days array, with stable activity ObjectIds. This keeps ownership, day association and writes in one document; deleting a day/itinerary removes its activities without orphan records. Reordering retains the day and its activities. No image or booking API is implemented here.
+
+## API contract
+
+- POST /api/itineraries/:id/days/:dayId/activities: owner only, 201 with the created activity.
+- PATCH /api/activities/:id: owner only, 200 with the edited activity. A nonempty subset of allowed fields is required.
+- DELETE /api/activities/:id: owner only, 200 with {"deleted":true}.
+
+Create/edit fields:
+
+| Field | Rules |
+| --- | --- |
+| name | Required on create; trimmed nonempty string, maximum 100 characters. Cannot be cleared. |
+| description | Optional string, maximum 2000 characters; defaults to empty string. Empty string clears it; null is invalid. |
+| time | Optional local day time in strict 24-hour HH:mm format. Null clears it. No timezone conversion or external scheduling. |
+| cost | Optional JSON number from 0 through 999999999.99, at most two decimal places. Null clears it. Strings, booleans, negative/excess-precision/nonfinite/out-of-range amounts rejected. Decimal amounts were explicitly selected by the user. |
+| attractionId | Optional exact seeded Attractions.csv attraction_id. Null unlinks it. Custom activities need no attraction. |
+
+Responses contain _id, name, description and supplied optional fields. Personal itinerary list/detail and day-mutation responses expose each day's activities; legacy days without activities return an empty activity array. Public summary projection remains unchanged. No new activity read endpoint is necessary: owners read activities through itinerary detail.
+
+Unknown fields, including ownership, day/itinerary IDs and client currency, are rejected. Missing/invalid authentication returns 401; forced-password-change sessions return 403; missing/non-owned itinerary/day/activity IDs return 404, including malformed IDs. Invalid fields or attraction-city mismatch return 400. An intervening day city/deletion/activity removal yields 409; reload and retry. Database/reference unavailability yields 503 when required.
+
+## Canonical reference and ownership rules
+
+The access cookie supplies the authenticated user. Each lookup and atomic update filters by that user's ownerId. Administrator has no ownership bypass, and public visibility does not grant write access. For creation, the target day must belong to the specified owned itinerary. Activity edit/delete locates the activity within an owned itinerary; the client cannot move it to a different day.
+
+Attraction links are looked up in the existing attractions collection by attraction_id, then compared against the day's canonical cityId using the attraction city_id. Store only the stable attractionId, not duplicate attraction display/city data. Activity name/description are user-entered itinerary content, not a competing reference catalog. Custom activities work without the attraction model; linked activities fail closed if reference data is unavailable. The existing reference seeder supplies Attractions.csv (#39).
+
+Changing a day's city while any activity remains linked to an attraction returns 400. Unlink those activities or delete them first. A conditional city update also rejects an attraction linked after the initial read (409). Activity writes match the day ID and city used during validation, so a concurrent city edit cannot produce an invalid link. Pipeline expressions mutate the latest stored activity array using literal client values; unrelated concurrent activity appends/content and day IDs/order are preserved. Same-field edits follow last successful write semantics; no optimistic activity version API is introduced.
+
+## Budget integration boundary
+
+Persist costs as MongoDB Decimal128; API JSON responses expose numeric amounts. No floating-point sums are performed. ITN-14 should consume the authoritative embedded costs by stable day/activity ID and use decimal arithmetic. Missing/null cost is unknown/unspecified, not an assertion of zero. The explicit zero value is retained.
+
+Currency assignment, conversion, cost allocation and totals remain ITN-14/ITN-18 work. Do not aggregate these nominal amounts across currencies before those rules exist. ITN-09 still reports budgetSubtotal null and budgetStatus pending-itn14. This implementation does not claim to complete ITN-07/08/09 budget requirements or create a separate budget calculation model.
+
+## Verification
+
+From backend:
+
+```powershell
+npm run build
+$env:MONGOMS_SYSTEM_BINARY = (Resolve-Path './node_modules/.cache/mongodb-memory-server/mongod-x64-win32-8.2.6.exe').Path
+node --test test/itinerary-activities.node-test.cjs test/itinerary-city-grouping.node-test.cjs test/itinerary-reordering.node-test.cjs
+npm run lint
+```
+
+Use another compatible binary or MongoMemoryServer download outside this Windows workspace. Tests use fresh temporary local databases, never existing development/Atlas data. HTTP fixtures run compiled controllers/DTOs/guards/services and real MongoDB; only session identity is stubbed. They do not test actual login issuance. Existing installed Jest 25/ts-jest 25 differ from manifest 30/29; an attempted existing day suite fails before executing tests at TypeScript parsing. Dependencies/configuration were left unchanged. Standalone suites must be invoked explicitly and are not automatically discovered by current Jest CI commands.

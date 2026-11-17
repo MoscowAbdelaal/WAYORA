@@ -21,6 +21,7 @@ import { FlightCabinsResponseDto, UpdatedCabinResponseDto } from './dto/cabin-re
 import { ConfigureCabinsDto } from './dto/configure-cabins.dto';
 import { UpdateCabinDto } from './dto/update-cabin.dto';
 import { FlightCabinsService } from './flight-cabins.service';
+import { FLIGHT_STATUS_CONFLICT_DOC } from './flight-status';
 
 @ApiTags('Flights')
 @Controller('flights/:id/cabins')
@@ -48,7 +49,7 @@ export class FlightCabinsController {
   })
   @ApiNotFoundResponse({ description: 'Flight or cabin not found.' })
   @ApiConflictResponse({
-    description: 'The flight is not Scheduled, or the new seat count is below the seats already booked plus held.',
+    description: `${FLIGHT_STATUS_CONFLICT_DOC} Also: the new seat count is below the seats already booked plus held.`,
   })
   @ApiServiceUnavailableResponse({ description: 'The database or platform currency configuration/reference data is unavailable, or a stored cabin uses a different currency.' })
   updateCabin(
@@ -84,7 +85,7 @@ export class FlightCabinsController {
       "Not an airline moderator, the flight belongs to another airline, the moderator has no airline, or the airline is deactivated.",
   })
   @ApiNotFoundResponse({ description: 'Flight not found.' })
-  @ApiConflictResponse({ description: 'A requested category already exists on the flight, or the flight is not Scheduled.' })
+  @ApiConflictResponse({ description: `${FLIGHT_STATUS_CONFLICT_DOC} Also: a requested category already exists on the flight.` })
   @ApiServiceUnavailableResponse({ description: 'The database or platform currency configuration/reference data is unavailable, or a stored cabin uses a different currency.' })
   addCabins(
     @Param('id') flightId: string,

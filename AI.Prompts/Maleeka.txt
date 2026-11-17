@@ -28,6 +28,7 @@ Student: Maleeka
 Tool: ChatGPT (Codex)
 Related Requirement: ITN-01, ACC-11
 Prompt:
+
 My `POST /api/itineraries` endpoint returns 403 Forbidden.
 
 The login endpoint works, and I successfully logged in as `admin@wayora.com`, whose role is `Administrator`.
@@ -49,6 +50,7 @@ Create a pull request using the pull request template available to develop branc
 also make sure to include changes in the maleeka.txt prompt file that matches the same structure as the ones in moscow.txt and sokkary.txt
 
 How the output was used:
+
 Used to:
 - Inspect the existing ITN-01 controller, DTOs, schema, service, authentication guards, role definitions, and ACC-11 ownership policy.
 - Identify exact-role restrictions that rejected Administrator accounts and update itinerary routes and private-itinerary policy so authenticated accounts can manage only their own itineraries, without an administrator ownership bypass.
@@ -56,13 +58,16 @@ Used to:
 - Add HTTP regression tests for every role, cross-owner denials, absent/invalid authentication, ownership injection, and forced-password-change restrictions, and update authorization integration guidance.
 - Verify 23 relevant unit tests, 15 HTTP tests, backend lint, and backend compilation.
 - Prepare the current ITN-01 implementation, optional DNS_SERVERS configuration and example, tests, documentation, and this prompt log for a Conventional Commit and a pull request targeting develop using its template.
+
 ================================================
+
 ================================================
 Date: 2026-11-09
 Student: Maleeka
 Tool: ChatGPT (Codex)
 Related Requirement: ITN-03, ITN-01, ACC-11, GEN-05
 Prompt:
+
 ## Overview
 Allow users to retrieve their itineraries and open the full details of an itinerary they are authorized to access.
 
@@ -105,6 +110,7 @@ Allow users to retrieve their itineraries and open the full details of an itiner
 - Use the same country references as ITN-01 (#41); do not introduce separate itinerary-only country values. (issue #58, implement the following after reviewing the develop branch, and make sure to follow all necessary steps such as prompt.txt file implementation/addition )
 
 How the output was used:
+
 Used to:
 - Review latest develop, merged ITN-01 (#41), ACC-11 ownership, GEN-05 pagination, and canonical Country/City schemas and CSV seeding.
 - Implement authenticated owner-filtered itinerary listing and detail lookup, updatedAt-descending ordering with an _id tie-break, and pagination with default 10/max 50.
@@ -113,13 +119,16 @@ Used to:
 - Add Swagger response/query DTOs, update API contracts, and add an integration guide documenting security, canonical identifiers, defaults, and deferred public-search/cloning scope.
 - Add service and HTTP regression tests for owner isolation across all roles, pagination/sorting queries, canonical names, empty results, legacy defaults, missing references, validation, and authentication.
 - Prepare a feature branch, Conventional Commit, and template-based pull request against develop for issue #58. Focused verification uses mocked persistence, not a live MongoDB integration test.
+
 ================================================
+
 ================================================
 Date: 2026-11-10
 Student: Maleeka
 Tool: ChatGPT (Codex)
 Related Requirement: ITN-05, NEW-05, ITN-01, ACC-11
 Prompt:
+
 ## Overview
 Implement the backend APIs for adding itinerary days and managing each day's city and notes.
 
@@ -166,6 +175,7 @@ Implement the backend APIs for adding itinerary days and managing each day's cit
 - Return city display names from reference data while storing the stable identifier.
 
 How the output was used:
+
 Used to:
 - Extend the existing Itinerary document with embedded days containing stable day IDs, canonical city IDs and notes.
 - Add owner-only day creation and editing endpoints with strict DTO validation and canonical city/country relationship validation.
@@ -174,54 +184,16 @@ Used to:
 - Update Swagger responses, API documentation and integration guidance, and supply manual Swagger acceptance scenarios.
 - Add unit, HTTP and isolated MongoDB tests covering canonical references, invalid payloads, owner isolation, date boundaries, persistence, start-date reconciliation and concurrent final-slot appends.
 - Preserve the user's workflow: leave changes uncommitted for Swagger acceptance testing; do not push, open a PR, or merge without explicit authorization. Future PRs should target develop and request MoscowAbdelaal as reviewer when authorized.
+
 ================================================
+
 ================================================
 Date: 2026-11-10
 Student: Maleeka
 Tool: ChatGPT (Codex)
-Date: 2026-11-10
-Student: Maleeka
-Tool: ChatGPT (Codex)
-Related Requirement: ITN-20, GEN-05
-Prompt:
-I'm testing ITN-20 (GitHub issue #76).
-
-The endpoint `GET /api/itineraries/public/search` works correctly when called directly in the browser.
-
-However, Swagger UI incorrectly displays the query parameters `page` and `limit` as `object` instead of `integer`.
-
-Current Swagger behavior:
-
-- `page`: object, default value 1
-- `limit`: object, default value 10
-
-When I click Execute, Swagger remains stuck on LOADING.
-
-The browser console reports:\
-`Error: Could not parse parameter value string as JSON Object or JSON Array`
-
-Please:
-
-1. Inspect the public itinerary search controller and pagination DTO.
-2. Identify why Swagger generates `object` schemas for these query parameters.
-3. Fix the OpenAPI documentation so both parameters appear as integers.
-4. Preserve the existing pagination behavior and validation.
-5. Run relevant tests, lint, and build.
-6. Update `AI.Prompts/Maleeka.txt` to document this AI interaction using the existing format and the exact prompt text.
-7. Do not modify unrelated functionality.
-8. Do not commit, push, switch branches, or create a Pull Request.
-
-Explain the root cause and show me the files changed and verification results.
-
-How the output was used:
-Used to:
-- Inspect the public search controller and shared pagination DTO, and reproduce generated Swagger Object references for both query parameters in a failing OpenAPI regression test.
-- Verify that the compiled DTO's page and limit properties emitted design:type Object with inferred initializers and no explicit numeric type annotations.
-- Add explicit number annotations and OpenAPI integer types, retaining all defaults, class-transformer conversion and class-validator constraints.
-- Add tests for generated integer schemas, defaults/bounds, numeric query conversion and rejection of invalid pagination.
-- Run relevant unit and HTTP regression tests, lint and build without committing, pushing, switching branches or creating a PR.
 Related Requirement: ITN-05, NEW-05, ACC-11
 Prompt:
+
 I am testing the WAYORA backend APIs for GitHub issue ITN-05.
 
 I have already manually tested these endpoints using Swagger:
@@ -264,6 +236,7 @@ Tasks:
 Do not create a commit or push anything without my permission.
 
 How the output was used:
+
 Used to:
 - Read issue #59 via GitHub and audit its acceptance criteria against the existing Jest, HTTP and isolated MongoDB tests.
 - Add nine persistence test cases covering all 60 sequential service appends, rejection of day 61 without stored changes, edits at capacity, all-role cross-owner denial, invalid city/country relationships on creation and editing, and reconciliation of all 60 dates through list/detail after a start-date change.
@@ -272,4 +245,442 @@ Used to:
 - Record the coverage audit, expected/actual results, reproducible commands, isolation details and user-reported manual Swagger evidence in docs/testing/itn05-testing-report.md.
 - Verify production-source hashes remained unchanged; use only a fresh temporary local MongoDB database, leaving existing user/development data untouched.
 - Leave all changes uncommitted and unpushed, preserving the user's approval workflow.
+
+================================================
+
+================================================
+Date: 2026-11-10
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-20, GEN-05
+Prompt:
+
+I'm testing ITN-20 (GitHub issue #76).
+
+The endpoint `GET /api/itineraries/public/search` works correctly when called directly in the browser.
+
+However, Swagger UI incorrectly displays the query parameters `page` and `limit` as `object` instead of `integer`.
+
+Current Swagger behavior:
+
+- `page`: object, default value 1
+- `limit`: object, default value 10
+
+When I click Execute, Swagger remains stuck on LOADING.
+
+The browser console reports:\
+`Error: Could not parse parameter value string as JSON Object or JSON Array`
+
+Please:
+
+1. Inspect the public itinerary search controller and pagination DTO.
+2. Identify why Swagger generates `object` schemas for these query parameters.
+3. Fix the OpenAPI documentation so both parameters appear as integers.
+4. Preserve the existing pagination behavior and validation.
+5. Run relevant tests, lint, and build.
+6. Update `AI.Prompts/Maleeka.txt` to document this AI interaction using the existing format and the exact prompt text.
+7. Do not modify unrelated functionality.
+8. Do not commit, push, switch branches, or create a Pull Request.
+
+Explain the root cause and show me the files changed and verification results.
+
+How the output was used:
+
+Used to:
+- Inspect the public search controller and shared pagination DTO, and reproduce generated Swagger Object references for both query parameters in a failing OpenAPI regression test.
+- Verify that the compiled DTO's page and limit properties emitted design:type Object with inferred initializers and no explicit numeric type annotations.
+- Add explicit number annotations and OpenAPI integer types, retaining all defaults, class-transformer conversion and class-validator constraints.
+- Add tests for generated integer schemas, defaults/bounds, numeric query conversion and rejection of invalid pagination.
+- Run relevant unit and HTTP regression tests, lint and build without committing, pushing, switching branches or creating a PR.
+
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-07, ITN-14, ACC-11
+Prompt:
+
+## Overview
+Allow itinerary owners to delete a day while keeping the remaining itinerary structure consistent.
+
+## Functional Requirements
+- Allow the itinerary owner to delete a day after confirmation.
+- Renumber the remaining days sequentially.
+- Recalculate the dates of the remaining days from the itinerary start date.
+- Recalculate affected budget totals.
+- Prevent unauthorized users from deleting days from private itineraries.
+
+## Acceptance Criteria
+- The owner can delete a selected day.
+- The remaining days are numbered sequentially without gaps.
+- Dates remain consistent with the itinerary start date.
+- Budget totals are recalculated after deletion.
+- Unauthorized requests are rejected.
+- The backend supports the confirmation workflow without relying solely on frontend checks.
+
+## Dependencies
+- Requirement ID: ITN-07
+- GitHub issue dependency: #59
+
+## Implementation Notes
+- Coordinate budget recalculation with ITN-14.
+- Ensure deleting a day does not leave invalid day references in related records.
+- Keep deletion behavior consistent with the existing itinerary schema.
+
+## Definition of Done
+- Day deletion and recalculation are implemented.
+- Automated tests cover deletion, renumbering, date recalculation, and budget consistency.
+- API documentation is updated.
+
+Follow-up authorization:
+Yes, I authorize you to fetch the latest origin/develop and create feature/ITN-07-itinerary-day-deletion from it.
+
+Please ensure that:
+
+1. All the latest committed team changes from origin/develop are included.
+2. The existing uncommitted changes in backend/test/flight-editing.e2e-spec.ts are preserved exactly.
+3. No existing team work is discarded, overwritten, or accidentally committed.
+4. Do not modify develop or push anything to GitHub.
+5. Switch me to the new ITN-07 branch and verify the branch and working-tree status before implementation.
+
+After that, proceed with ITN-07 implementation and testing. Document the ITN-14 budget dependency rather than inventing a budget implementation.
+
+How the output was used:
+
+Used to:
+- Back up and stash the original flight-editing test, fetch latest origin/develop, and create the authorized ITN-07 branch at 6108882 without moving local develop. The original bytes remain in a verified external backup and retained migration stash.
+- Inspect the auto-applied flight test and identify duplicate imports/providers caused by overlapping upstream fixes. Leave that merged file untouched while reconciliation approval is pending; do not claim its active bytes match the original file.
+- Add owner-only DELETE /api/itineraries/:id/days/:dayId with explicit boolean confirmation, atomic embedded-day removal, and atomic day-count/city-summary refresh.
+- Reuse ITN-05 derived numbering and UTC dates, preserving survivor IDs, order, notes, and other itinerary fields.
+- Add isolated MongoDB and HTTP tests for deletion positions, empty itinerary, repeated/wrong identifiers, confirmation, all-role owner isolation, concurrent deletion, and date boundaries.
+- Verify 67 relevant unit/integration tests and 54 HTTP tests passed. Scoped ITN-07 lint passed; full lint is blocked by the preserved flight-test duplicate import.
+- Document that budget recalculation and future budget/activity/transport reference cleanup remain pending ITN-14; no budget schema or passing budget test was fabricated.
+- Update API documentation and provide a testing report and manual Swagger checklist. No commit, push or PR was created.
+
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-07, ITN-14
+Prompt:
+
+I checked the official ITN-07 requirements. I noticed that budget recalculation is explicitly listed in the Functional Requirements, Acceptance Criteria, and Definition of Done.
+
+Please verify whether there is any existing budget-related implementation we can safely integrate with.
+
+If ITN-14 is genuinely required, do not invent a separate budget model or calculation service. Document exactly what remains incomplete and identify the dependency.
+
+Also, please map every ITN-07 acceptance criterion to its implementation and automated test. I want to know which requirements are fully satisfied and which are still pending.
+
+Do not commit or push anything.
+
+How the output was used:
+
+Used to:
+- Re-read official ITN-07 #60 and ITN-14 #65, inspect local production source and the complete remote develop tree at 6108882, and inspect available remote branch names and PR titles for related implementation work.
+- Confirm no implemented itinerary budget model/calculation service was available in the inspected sources; distinguish canonical currency references and PAY-04 booking currency validation from itinerary budgeting.
+- Add a six-criterion implementation/test traceability matrix and Definition of Done assessment to docs/testing/itn07-testing-report.md.
+- Document missing budget cleanup, totals, currency handling, consistency and integration tests under ITN-14, including its activity/transport dependencies, without inventing a budget implementation.
+- Mark ITN-07 partially implemented rather than complete. Preserve the previously executed test results and unrelated lint/build limitations; no production code changed and no commit or push was performed.
+
+================================================
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-08, ITN-05, ITN-14, ACC-11
+Prompt:
+
+## Overview
+Allow itinerary owners to change the order of itinerary days while preserving correct numbering, dates, and city groupings.
+
+## Functional Requirements
+- Allow the owner to move an itinerary day to a new position.
+- Renumber all affected days sequentially.
+- Recalculate day dates.
+- Recalculate city groupings and related budget totals where affected.
+- Reject invalid positions and days that do not belong to the specified itinerary.
+- Restrict reordering to the itinerary owner.
+
+## Acceptance Criteria
+- A day can be moved to a valid position.
+- The resulting day order matches the requested order.
+- Day numbers remain sequential.
+- Dates are recalculated consistently.
+- Related city groupings and budget calculations remain consistent.
+- Unauthorized requests are rejected.
+
+## Dependencies
+- Requirement ID: ITN-08
+- GitHub issue dependency: #59
+
+## Implementation Notes
+- Perform reordering as one consistent operation to avoid partially updated day sequences.
+- Reuse shared itinerary recalculation logic.
+- Do not implement frontend drag-and-drop in this issue.
+
+## Definition of Done
+- Day-reordering API is implemented.
+- Automated tests cover moving the first, middle, and last day.
+- API documentation is updated.
+
+How the output was used:
+
+Used to:
+- Inspect the existing clean ITN-08 branch and ITN-05 schema, shared day-write pipeline, authentication, ownership and date derivation.
+- Add PATCH /api/itineraries/:id/days/reorder with strict canonical day ID and one-based integer position validation, registering it before the dynamic day-edit route.
+- Atomically compare the current day sequence and reconstruct it from stable IDs using current stored contents, preserving concurrent notes edits and rejecting stale sequence writes with 409.
+- Reuse day-count/city-summary refresh and date/ordinal derivation; add derived consecutive city groups with canonical display data without persisting duplicate group records.
+- Add standalone Node built-in HTTP/MongoDB integration tests because installed Jest 25/ts-jest 25 mismatch the manifest's Jest 30/ts-jest 29. Do not install or modify dependencies; document that this suite is run separately from existing Jest CI discovery.
+- Document budget recalculation and future group subtotals as pending ITN-14 rather than inventing totals or a competing budget model.
+- Verify 25 standalone Node tests passed against the real compiled API and isolated MongoDB, backend build passed, and lint exited successfully with existing unrelated flight-test warnings.
+- Update API contracts, integration guidance, acceptance mapping and manual Swagger scenarios. Leave changes uncommitted/unpushed for review.
+
+================================================
+================================================
+Date: 2026-11-13
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-09, ITN-05, ITN-14, ACC-11
+Prompt:
+
+\## Overview\
+Implement the backend logic for grouping consecutive itinerary days in the same city and calculating group-level summaries.\
+\
+\## Functional Requirements\
+\- Require every itinerary day to have a city.\
+\- Group consecutive days that share the same city.\
+\- Return each group's day count.\
+\- Return each group's budget subtotal.\
+\- Recalculate groups when days are added, deleted, reordered, or assigned to a different city.\
+\- Restrict access to private itinerary data according to its ownership rules.\
+\
+\## Acceptance Criteria\
+\- Every valid itinerary day has a city.\
+\- Consecutive days in the same city are represented as one group.\
+\- Non-consecutive days in the same city remain separate groups.\
+\- Each group reports the correct number of days.\
+\- Group budget subtotals reflect the relevant day budgets.\
+\- Changes to itinerary days produce consistent group results.\
+\
+\## Dependencies\
+\- Requirement ID: ITN-09\
+\- GitHub issue dependency: #59\
+\
+\## Implementation Notes\
+\- Reuse budget calculations from ITN-14 when available.\
+\- Keep grouping logic in a reusable service.\
+\- Do not persist duplicate group data if it can be derived reliably from itinerary days.\
+\
+\## Definition of Done\
+\- City grouping and subtotal calculations are implemented.\
+\- Automated tests cover consecutive and non-consecutive city visits.\
+\- API responses and calculation behavior are documented.\
+\
+\## Official Reference Data Integration\
+\- City grouping must use canonical \`city_id\` values from the seeded \`Cities.csv\` dataset (#39/#59), not city-name strings.\
+\- Resolve city names for display from shared reference records and preserve stable IDs through grouping and subtotal calculations.
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-09-city-grouping branch, existing ITN-08 derived grouping, canonical city/day validation, ownership controls and available backend budget code.
+- Add an exported reusable ItineraryCityGroupingService around the existing grouping algorithm and use it for owner reads and day-mutation responses, preserving canonical IDs and reference display names without persisting groups.
+- Expose budgetSubtotal null and budgetStatus pending-itn14 in responses and Swagger rather than inventing amounts, currencies or a separate budget implementation. Mark actual subtotal calculation and full completion pending ITN-14.
+- Add 15 unit/HTTP/OpenAPI tests covering grouping, equal names with distinct IDs, membership/counts/dates, all day mutations, invalid cities, empty results, no duplicate persistence and private access across all roles.
+- Verify those 15 tests and 26 existing reorder tests passed against compiled production code and isolated local MongoDB; build and lint passed with existing unrelated flight-test warnings.
+- Attempt the existing Jest day suite; it failed at TypeScript parsing before any tests executed. Preserve dependencies and document separate standalone-runner/CI limitations.
+- Update API contracts, add integration guidance, an acceptance/result matrix and manual Swagger scenarios. Leave changes uncommitted and unpushed for manual testing and review.
+
+================================================
+================================================
+Date: 2026-11-14
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-10, ITN-05, ITN-14, ITN-18, ACC-11
+Prompt:
+
+\## Overview\
+Allow itinerary owners to manage activities associated with individual itinerary days.\
+\
+\## Functional Requirements\
+\- Allow the owner to add activities to an itinerary day.\
+\- Allow the owner to edit and delete activities.\
+\- Support activity name and description.\
+\- Support optional activity time and optional cost.\
+\- Validate that the target day belongs to the specified itinerary.\
+\- Prevent unauthorized users from modifying activities in private itineraries.\
+\
+\## Acceptance Criteria\
+\- The owner can create, edit, and delete activities.\
+\- Required fields are validated.\
+\- Optional time and cost may be omitted.\
+\- Invalid activity costs are rejected according to the defined data rules.\
+\- Activities cannot be attached to nonexistent days or unrelated itineraries.\
+\- Unauthorized modification attempts are rejected.\
+\
+\## Dependencies\
+\- Requirement ID: ITN-10\
+\- GitHub issue dependency: #59\
+\
+\## Reference Data\
+\- Where an activity represents one of the provided attractions, support linking it to the canonical attraction record from \`Attractions.csv\` using \`attraction_id\` and \`city_id\`.\
+\- Keep user-created/custom activities supported; the attraction dataset is reference data, not a restriction that every activity must be a listed attraction.\
+\- Validate that a selected attraction belongs to the itinerary day's city when a city-specific attraction is selected.\
+\
+\## Implementation Notes\
+\- Keep activity costs accessible to the itinerary budget calculation.\
+\- Image attachment is covered separately by ITN-12.\
+\- Do not implement external activity booking in this issue.\
+\
+\## Definition of Done\
+\- Activity CRUD APIs are implemented.\
+\- Automated tests cover validation, ownership, and day associations.\
+\- API documentation is updated.\
+\
+\## Official Reference Data Integration\
+\- When an itinerary activity represents a supplied attraction, allow it to reference the canonical \`attraction_id\` from seeded \`Attractions.csv\` (#39); validate that the attraction's \`city_id\` matches the itinerary day city.\
+\- Keep custom user-created activities supported; an activity does not have to be a seeded attraction.\
+\- Do not copy attraction names/city values into a separate competing reference list. Preserve the attraction reference when one is selected.
+
+Follow-up prompts:
+Which is better?
+
+Use decimal amounts instead
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-10-activity-management branch, issue #63, existing stable itinerary/day model, authorization, reference seeding and planned activity/budget contracts.
+- Implement owner-only create, edit and delete routes using embedded stable activity IDs, strict field validation, optional time/description/decimal cost, and canonical attraction links validated against the day city.
+- Follow the user's decimal-amount selection: accept non-negative numeric amounts with at most two decimal places, persist Decimal128 and expose numeric API amounts; leave currency/conversion and budget aggregation to ITN-14/ITN-18.
+- Preserve current stored contents through owner/day/city-scoped atomic pipeline updates. Reject city changes while attractions remain linked and guard concurrent city/link edits against invalid associations.
+- Expose activities through owner itinerary reads/day responses; preserve them through reorder and remove them with their containing day, without separate orphan records or copied attraction display data.
+- Add 37 standalone unit/HTTP/OpenAPI tests. Correct omitted description handling found by the first run; verify the final 78-test combined activity/grouping/reorder run passed against compiled code and fresh temporary local MongoDB databases.
+- Verify backend build and lint passed with existing unrelated flight-test warnings. Attempt the existing Jest day suite, which failed at TypeScript parsing before executing tests; preserve dependencies/configuration and document standalone CI limitations.
+- Update API contracts, integration guidance, acceptance/test mapping and pending manual Swagger scenarios. Leave changes unstaged, uncommitted and unpushed for review.
+
+================================================
+================================================
+Date: 2026-11-14
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-12, ITN-10, GEN-08, ACC-11
+Prompt:
+
+\## Overview\
+Implement image attachment and removal for itinerary activities using the shared media-upload service.\
+\
+\## Functional Requirements\
+\- Allow the owner of an itinerary to attach images to an activity.\
+\- Allow the owner to remove an image from an activity.\
+\- Reuse the shared media-upload service implemented under GEN-08.\
+\- Accept only JPG and PNG images.\
+\- Enforce the 5 MB maximum file size and the maximum of 5 images per activity.\
+\- Store uploaded files on the server and expose them through URLs.\
+\- Prevent users from modifying activities or images belonging to other users.\
+\
+\## Acceptance Criteria\
+\- An itinerary owner can attach a valid image to an activity.\
+\- An itinerary owner can remove an existing image.\
+\- Invalid formats and files exceeding 5 MB are rejected.\
+\- An activity cannot have more than 5 images.\
+\- Upload and removal operations persist correctly.\
+\- Unauthorised users cannot add or remove activity images.\
+\- Appropriate validation errors are returned for invalid requests.\
+\
+\## Dependencies\
+\- #37 — Shared Media Upload Service\
+\- #63 — Itinerary Activity Management APIs\
+\
+\## Implementation Notes\
+\- Reuse existing upload and storage logic rather than creating a separate upload implementation.\
+\- Validate ownership on the backend.\
+\- Store image URLs or references with the relevant activity.\
+\- Avoid deleting a shared file if it is still referenced elsewhere.\
+\
+\## Definition of Done\
+\- Image attachment and removal endpoints are implemented.\
+\- Validation and authorisation are enforced.\
+\- Relevant tests pass.\
+\- API documentation is updated.
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-12-activity-image-management branch, ITN-10 activity IDs/ownership and the GEN-08 interceptor, storage, metadata, limits, file serving and feature integration.
+- Add owner-only multipart upload, persisted-image listing and image removal routes under /api/activities/:id/images, delegating to the shared MediaUploadService rather than adding a separate upload implementation.
+- Reuse the media_assets entityType/entityId association as the authoritative activity image reference; validate the real containing itinerary owner for both feature and generic activity media mutations, with no administrator bypass.
+- Normalize activity ObjectId casing to preserve the shared five-image cap and recheck activity ownership after writes to roll back uploads when the activity disappeared during storage.
+- Retain stored bytes if another media metadata record references them, and preserve existing hotel uploader authorization and airline-logo limit/replacement behavior.
+- Add 26 standalone ownership/HTTP/filesystem/OpenAPI tests; verify the combined image/activity/grouping/reorder run passed all 104 tests against fresh temporary MongoDB databases and a dedicated temporary upload directory, including concurrent limits, 5 MiB boundary, rollback and shared-reference retention.
+- Verify backend build and lint passed with existing unrelated flight-test warnings. Attempt the existing media Jest suite, which failed at TypeScript parsing before executing tests; update its fixture for shared-reference checks without changing dependencies or configuration.
+- Update API contracts, shared-media guidance, feature integration, acceptance/results mapping and pending manual Swagger scenarios. Document existing public-by-URL file serving and the separate general orphan-cleanup boundary. Leave work unstaged, uncommitted and unpushed for review.
+
+================================================
+================================================
+Date: 2026-11-14
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-16, ITN-05, ITN-14, ITN-18, ACC-11
+Prompt:
+
+\## Overview\
+Allow itinerary owners to manage transport cost entries associated with travel between cities.\
+\
+\## Functional Requirements\
+\- Allow the owner to add a transport cost entry.\
+\- Support transport mode, origin city, destination city, amount, currency, and itinerary day.\
+\- Allow the owner to edit and delete transport entries.\
+\- Validate that the selected cities and itinerary day exist.\
+\- Reject negative amounts.\
+\- Restrict modifications to the itinerary owner.\
+\
+\## Acceptance Criteria\
+\- The owner can create, edit, and delete transport entries.\
+\- Required fields are validated.\
+\- Negative amounts are rejected.\
+\- City and day references must be valid.\
+\- Transport entries remain associated with the correct itinerary.\
+\- Unauthorized users cannot modify another user's private itinerary transport entries.\
+\
+\## Dependencies\
+\- Requirement ID: ITN-16\
+\- GitHub issue dependency: #59\
+\
+\## Reference Data\
+\- Resolve origin and destination cities using canonical \`city_id\` values from \`Cities.csv\`.\
+\- Reject city references that do not exist in the seeded reference data.\
+\- Do not duplicate city names or create a separate city catalog in the transport-cost feature.\
+\
+\## Implementation Notes\
+\- Keep the entry's original currency and amount available for budget calculations.\
+\- Coordinate with ITN-14 for category totals.\
+\- Currency conversion is handled separately by ITN-18.\
+\
+\## Definition of Done\
+\- Transport-entry APIs are implemented.\
+\- Automated tests cover CRUD operations, validation, and ownership.\
+\- API documentation is updated.\
+\
+\## Official Reference Data Contract\
+\- Origin and destination city values must reference canonical \`city_id\` records from seeded \`Cities.csv\` (#39/#59), not free-text city names.\
+\- Validate city references and their country relationships. Keep transport cost amount/currency independent of city identifiers.
+
+How the output was used:
+
+Used to:
+- Inspect the clean feature/ITN-16-transport-cost-management branch, official issue #64, stable itinerary/day IDs, canonical City/Country records and existing decimal/currency validation conventions.
+- Implement owner-only transport creation, listing, partial editing and deletion with embedded stable entry IDs and mode/fromCityId/toCityId/Decimal128 amount/original currency/dayId fields.
+- Validate canonical cities and their country references, independently validate the seeded currency, and limit day references/reassignment to the same owned itinerary. Preserve original money without conversion or copied city names.
+- Use owner/day-scoped atomic writes and a compare condition for stale entry edits; preserve concurrent appends, reject intervening day deletion, retain day associations through reorder and remove affected costs during atomic day deletion.
+- Expose numeric transport amounts in personal itinerary list/detail/day responses and add Swagger field/route documentation. Leave ITN-14 category totals and ITN-18 conversion unimplemented rather than inventing budget logic.
+- Add 42 standalone transport unit/service/HTTP/OpenAPI cases and verify the combined 146-test transport/activity/media/grouping/reorder run passed using fresh temporary local MongoDB databases and isolated media storage.
+- Verify backend build and lint passed, with no lint warnings reported in this run. Attempt the existing Jest day suite, which failed at TypeScript parsing before executing tests; preserve dependencies/configuration and document standalone runner limitations.
+- Update API contracts, integration guidance, acceptance/result evidence and pending manual Swagger scenarios. Leave work unstaged, uncommitted and unpushed for review.
+
 ================================================

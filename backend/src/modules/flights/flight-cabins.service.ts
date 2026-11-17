@@ -21,7 +21,11 @@ import { ConfigureCabinsDto } from './dto/configure-cabins.dto';
 import { UpdateCabinDto } from './dto/update-cabin.dto';
 import { FLIGHT_SEAT_HOLD_RELEASER } from './flight-booking-integration';
 import type { FlightSeatHoldReleaser } from './flight-booking-integration';
-import { FlightStatus, assertFlightEditable } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { assertFlightAllows, bookableFlightFilter } from './flight-status';
+import { FlightSeatsService } from './flight-seats.service';
+import { seatsRemovedByResize } from './seat-layout';
 import { FlightsService, validationFailed } from './flights.service';
 import { Flight } from './schemas/flight.schema';
 
@@ -38,6 +42,8 @@ export class FlightCabinsService {
     private readonly platformCurrency: PlatformCurrencyService,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @Inject(FLIGHT_SEAT_HOLD_RELEASER) private readonly holdReleaser?: FlightSeatHoldReleaser,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
+    @Optional() private readonly seats?: FlightSeatsService,
   ) {}
 
   /**
@@ -61,7 +67,8 @@ export class FlightCabinsService {
     if (!flight.airlineId.equals(airline._id)) {
       throw new ForbiddenException("You can only edit your own airline's flights");
     }
-    assertFlightEditable(flight.status);
+    const now = this.clock.now();
+    assertFlightAllows(flight, 'edit', now);
     if (!Types.ObjectId.isValid(cabinId) || !flight.cabins.some((cabin) => cabin._id.equals(cabinId))) {
       throw new NotFoundException('Cabin not found');
     }
@@ -71,6 +78,15 @@ export class FlightCabinsService {
     if (input.totalSeats !== undefined && this.holdReleaser) {
       // Expired holds must not count toward the limit; the booking module releases them first.
       await this.holdReleaser.releaseExpiredHolds(flightId);
+    }
+    // FLT-28: the seat layout is generated from totalSeats, so a lower count must not remove a selected seat.
+    // A seat selection touches the flight's updatedAt in its transaction, so when seats would be removed the write
+    // below also requires the updatedAt read before this check: a seat selected in between fails it (409).
+    let unchangedSince: Date | undefined;
+    if (input.totalSeats !== undefined && this.seats) {
+      const cabin = flight.cabins.find((entry) => entry._id.equals(cabinObjectId))!;
+      if (seatsRemovedByResize(cabin.type, cabin.totalSeats, input.totalSeats).length > 0) unchangedSince = flight.updatedAt;
+      await this.seats.assertResizeKeepsHeldSeats(flight._id, cabin, input.totalSeats, now);
     }
 
     const set: Record<string, number | string> = {};
@@ -83,9 +99,10 @@ export class FlightCabinsService {
       {
         _id: flight._id,
         airlineId: airline._id,
-        status: FlightStatus.Scheduled,
+        ...bookableFlightFilter(now),
         'cabins._id': cabinObjectId,
         ...(input.totalSeats !== undefined ? { $expr: seatsCoverReservations(cabinObjectId, input.totalSeats) } : {}),
+        ...(unchangedSince ? { updatedAt: unchangedSince } : {}),
       },
       { $set: set },
       { returnDocument: 'after', runValidators: true, arrayFilters: [{ 'cabin._id': cabinObjectId }] },
@@ -93,7 +110,7 @@ export class FlightCabinsService {
 
     if (!updated) {
       const current = await this.findFlight(flightId);
-      assertFlightEditable(current.status);
+      assertFlightAllows(current, 'edit', this.clock.now());
       const cabin = current.cabins.find((entry) => entry._id.equals(cabinObjectId));
       if (!cabin) throw new NotFoundException('Cabin not found');
       if (input.totalSeats !== undefined) {
@@ -122,7 +139,8 @@ export class FlightCabinsService {
     if (!flight.airlineId.equals(airline._id)) {
       throw new ForbiddenException("You can only configure cabins for your own airline's flights");
     }
-    assertScheduled(flight.status);
+    const now = this.clock.now();
+    assertFlightAllows(flight, 'configure cabins', now);
 
     const types = input.cabins.map((cabin) => cabin.type);
     assertCategoriesAvailable(flight.cabins, types);
@@ -144,7 +162,7 @@ export class FlightCabinsService {
       {
         _id: flight._id,
         airlineId: airline._id,
-        status: FlightStatus.Scheduled,
+        ...bookableFlightFilter(now),
         'cabins.type': { $nin: types },
       },
       { $push: { cabins: { $each: cabins } } },
@@ -152,7 +170,7 @@ export class FlightCabinsService {
     );
     if (!updated) {
       const current = await this.findFlight(flightId);
-      assertScheduled(current.status);
+      assertFlightAllows(current, 'configure cabins', this.clock.now());
       assertCategoriesAvailable(current.cabins, types);
       throw new ConflictException('The flight changed while cabins were being configured; please retry');
     }
@@ -172,7 +190,7 @@ export class FlightCabinsService {
   private async findFlight(flightId: string) {
     const flights = this.requireFlights();
     if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
-    const flight = await flights.findById(flightId).select('airlineId status cabins');
+    const flight = await flights.findById(flightId).select('airlineId status departureTime cabins updatedAt');
     if (!flight) throw new NotFoundException('Flight not found');
     return flight;
   }
@@ -182,12 +200,6 @@ export class FlightCabinsService {
       throw new ServiceUnavailableException('Cabin configuration is unavailable because the database is not configured');
     }
     return this.flights;
-  }
-}
-
-function assertScheduled(status: FlightStatus): void {
-  if (status !== FlightStatus.Scheduled) {
-    throw new ConflictException(`Cabins can only be configured for Scheduled flights; this flight is ${status}`);
   }
 }
 
@@ -242,7 +254,7 @@ function toCabinResponse(cabin: StoredCabin, currency: string): CabinResponseDto
   };
 }
 
-function assertStoredCabinCurrency(cabin: StoredCabin, configured: string): void {
+export function assertStoredCabinCurrency(cabin: Pick<StoredCabin, 'currency'>, configured: string): void {
   if (cabin.currency !== configured) {
     throw new ServiceUnavailableException(
       `Stored cabin currency ${cabin.currency ?? '(missing)'} does not match configured platform currency ${configured}; migrate stored prices before serving them`,

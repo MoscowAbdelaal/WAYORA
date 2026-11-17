@@ -103,6 +103,7 @@ describe('FlightsService.create (FLT-03)', () => {
       arrivalTime: '2030-12-01T18:45:00.000Z', // London GMT in December
       departureLocalTime: '2030-12-01T14:30',
       arrivalLocalTime: '2030-12-01T18:45',
+      schedule: { departure: { utc: '2030-12-01T12:30:00Z', local: '2030-12-01T14:30:00+02:00', timeZone: 'Africa/Cairo' }, arrival: { utc: '2030-12-01T18:45:00Z', local: '2030-12-01T18:45:00+00:00', timeZone: 'Europe/London' }, durationMinutes: 375 },
       status: FlightStatus.Scheduled,
     });
     const stored = await flights.findById(created.id).lean();

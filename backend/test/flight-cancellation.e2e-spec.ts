@@ -27,6 +27,7 @@ import { AirportReferenceService } from '../src/modules/flights/airport-referenc
 import { CabinType } from '../src/modules/flights/cabin-type';
 import { FLIGHT_CANCELLATION_HANDLER } from '../src/modules/flights/flight-booking-integration';
 import { FlightCancellationService } from '../src/modules/flights/flight-cancellation.service';
+import { FlightInventoryService } from '../src/modules/flights/flight-inventory.service';
 import { FlightEditingService } from '../src/modules/flights/flight-editing.service';
 import { FlightStatus } from '../src/modules/flights/flight-status';
 import { FlightsController } from '../src/modules/flights/flights.controller';
@@ -91,6 +92,7 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
         AirportReferenceService,
         NotificationService,
         RefundService,
+        FlightInventoryService,
         FlightBookingCancellationService,
         AccessTokenGuard,
         RoleGuard,
@@ -154,7 +156,13 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
       cabins: [{ type: CabinType.Economy, totalSeats: 100, price: 45050, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 1, heldSeats: 1 }],
       ...overrides,
     });
-    const base = { flightId: flight._id, cabinId: flight.cabins[0]._id, seats: 1, totalAmount: { value: 45050, currency: 'EGP' } };
+    const base = {
+      flightId: flight._id,
+      cabinId: flight.cabins[0]._id,
+      seats: 1,
+      passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
+      totalAmount: { value: 45050, currency: 'EGP' },
+    };
     await bookings.create([
       { ...base, userId: new Types.ObjectId(), status: FlightBookingStatus.Confirmed },
       { ...base, userId: new Types.ObjectId(), status: FlightBookingStatus.PendingPayment, holdExpiresAt: new Date(Date.now() + 600_000) },
@@ -225,6 +233,15 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
     const response = await cancel(flight.id, { confirmCancellation: true }, await login(UserRole.AirlineModerator, ek)).expect(403);
     expect(response.body.message).toBe("You can only cancel your own airline's flights");
     await expectUnchanged(flight.id);
+  });
+
+  it('returns 409 Departed for a Scheduled flight whose departure time has passed, before the departure job runs (FLT-30)', async () => {
+    const overdue = await flightWithBookings({
+      departureTime: new Date('2020-01-01T08:00:00Z'), arrivalTime: new Date('2020-01-01T12:00:00Z'), departureLocalDate: '2020-01-01',
+    });
+    const response = await cancel(overdue.id, { confirmCancellation: true }, msModerator).expect(409);
+    expect(response.body.message).toBe('Only Scheduled flights can be cancelled; this flight is Departed');
+    await expectUnchanged(overdue.id);
   });
 
   it('returns 404 for a missing flight and 409 for an already cancelled or departed flight', async () => {

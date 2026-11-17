@@ -22,3 +22,116 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-12
+Student: Azzazy
+Tool: ChatGPT
+Related Requirement: FLT-19, FLT-21
+Prompt:
+do FLT -19
+
+Follow-up: Use repo contract (Recommended).
+
+How the output was used:
+Implemented authenticated flight booking creation with passenger details and extra baggage selections. The booking snapshots its total in the configured platform currency and atomically reserves one seat per passenger with the Pending Payment record. Updated the API contract and Swagger documentation. FLT-22 payment confirmation and expiry processing remain separate work.
+================================================
+
+
+================================================
+Date: 2026-11-14
+Student: Azzazy
+Tool: Codex
+Related Requirement: FLT-22
+Prompt:
+## Overview
+Implement atomic flight inventory reservation when a user proceeds to payment. The system must prevent overbooking, create a temporary seat hold and release inventory when payment is not completed within 10 minutes.
+
+## Functional Requirements
+- Verify that sufficient seats remain for the requested booking.
+- Reserve the requested inventory atomically.
+- Create a booking with Pending Payment status.
+- Set the seat hold expiration to 10 minutes after creation.
+- Release held inventory if payment does not succeed before expiration.
+- Transition expired bookings to Expired.
+- Prevent concurrent booking requests from reserving more seats than are available.
+- Prevent unavailable or cancelled flights from being booked.
+- Ensure failed reservation attempts do not leave partial inventory holds.
+
+## Acceptance Criteria
+- [ ] A booking can reserve seats only when sufficient inventory is available.
+- [ ] Successful reservations create a Pending Payment booking.
+- [ ] The hold expires after 10 minutes if payment has not succeeded.
+- [ ] Expired bookings release their held seats.
+- [ ] Insufficient inventory causes the reservation to fail.
+- [ ] Concurrent requests cannot overbook a flight or cabin.
+- [ ] Failed reservation attempts do not leave partial holds.
+- [ ] Repeated requests cannot reserve the same inventory more than once through the same booking operation.
+- [ ] Booking and inventory states remain consistent after errors.
+- [ ] Expiration logic works even when no user is actively viewing the booking.
+
+## Dependencies
+- FLT-11 — GitHub Issue #22: Implement Flight Search API.
+- FLT-19 — GitHub Issue #26: Passenger Information and Extra Baggage (booking data and server-calculated total).
+- FLT-21 — GitHub Issue #27: Flight Booking Summary (the user reviews the complete booking before proceeding to payment).
+- FLT-12 — GitHub Issue #23: Round-trip search contract for two-segment holds. One-way hold implementation can proceed independently.
+
+## Implementation Notes
+- Use MongoDB transactions where supported by the deployed database configuration, or another proven atomic inventory strategy.
+- Do not rely on frontend availability checks to prevent overbooking.
+- Model held seats separately from confirmed bookings, or use an equivalent consistent inventory model.
+- Implement reliable expiration processing.
+- Make reservation creation safe against retries and concurrent requests.
+- Keep payment processing separate from inventory reservation while ensuring their states remain consistent.
+
+## Definition of Done
+- [ ] Atomic inventory reservation is implemented.
+- [ ] Pending Payment and Expired states are handled correctly.
+- [ ] A reliable 10-minute expiration mechanism is implemented.
+- [ ] Automated tests cover concurrent requests and inventory exhaustion.
+- [ ] Tests confirm that expired holds release inventory.
+- [ ] Failure and retry scenarios are tested.
+- [ ] Code is reviewed and committed to the appropriate branch.
+
+## FLT-06 Shared Integration Contract
+The FLT-06 implementation introduces the initial shared flight-booking model and inventory boundary. Extend these rather than creating parallel models or counters.
+
+### Booking model and lifecycle
+- The initial `FlightBooking` model uses `userId`, `flightId`, `cabinId`, `seats`, `status`, `totalAmount`, `holdExpiresAt`, `cancelledAt`, `expiredAt`, and `closeReason`.
+- Supported statuses are `Pending Payment`, `Confirmed`, `Completed`, `Expired`, and `Cancelled`.
+- Treat this as a minimal foundation: add the passenger/baggage, booking-reference, e-ticket, and payment-linkage fields required by your scope without breaking the existing contract.
+- A pending booking on a flight cancelled by its airline transitions to `Expired` with `closeReason: 'flight_cancelled'`; this is distinct from a timed-out hold.
+
+### Inventory service contract
+- Use `FlightInventoryService.reserveSeats()` for hold creation and `confirmHeldSeats()` for payment confirmation.
+- Each inventory operation and its corresponding booking write must occur in the same MongoDB transaction/session. For a round trip, reserve both segment inventories atomically as one booking operation: if either segment cannot be held, neither segment may retain a hold.
+- Both operations enforce the shared Scheduled-only bookable-flight condition in the same atomic inventory update. Do not rely on a prior search result or frontend validation.
+- The FLT-06 cancellation transaction resets the affected cabin's `bookedSeats` and `heldSeats` to zero and closes the associated bookings. Do not add a second inventory-reset path or overwrite those counters from stale values.
+
+### Payment and lifecycle coordination
+- A payment webhook arriving after a booking is no longer `Pending Payment` must not confirm it or consume inventory. In particular, a late successful payment for an expired/cancelled booking must be routed to the refund workflow instead.
+- Keep hold expiry and flight cancellation distinct: expiry releases the hold; airline cancellation expires pending bookings with the flight-cancelled close reason.
+- Implement the remaining FLT-05 contracts `FLIGHT_SEAT_HOLD_RELEASER` and `FLIGHT_BOOKING_NOTIFICATION_SOURCE` as part of the relevant booking integration.
+
+### Notifications
+- The FLT-06 flow notifies booking owners after its transaction commits. Booking owners are the account recipients; passenger records are not account recipients.
+- Notification delivery failure must not roll back a committed cancellation. Provide a retryable/recoverable notification path and avoid assuming a repeated cancellation request can resend notifications (a repeated cancellation returns conflict).
+
+### Coordination boundary
+FLT-06 currently supplies only the minimal booking schema, cancellation lifecycle handler, and inventory methods needed for airline cancellation. This issue remains responsible for the complete seat-hold workflow, 10-minute expiry processing, booking creation, and retry-safe inventory/booking consistency. For a round trip, one booking record/reference must own both segment holds and one payment attempt; do not create two independently payable bookings.
+
+How the output was used:
+Implemented atomic one-way and round-trip seat holds with Pending Payment bookings, retry-safe idempotency, and 10-minute expiry processing that releases held inventory and transitions bookings to Expired. Updated booking and inventory contracts, authorization, tests, and API/architecture documentation.
+================================================
+
+
+================================================
+Date: 2026-11-14
+Student: Azzazy
+Tool: Codex
+Related Requirement: FLT-21
+Prompt:
+Implement FLT-21 booking summary using the official issue #27 description. Provide a backend preview API and frontend review interface that display flight segments, passengers, cabin categories, extra baggage, applicable fees, and the backend-calculated final total. Support round-trip drafts as one logical booking, preserve the shared draft when returning to passenger details, block invalid drafts from payment handoff, and keep summary preview separate from booking/seat-hold creation and payment. Add loading/error handling, automated tests, API documentation, and record assumptions where the existing project does not define a payment handoff.
+
+How the output was used:
+Added a read-only summary endpoint and review page that use server-calculated one-way or combined round-trip fares and baggage fees. Preserved the FLT-19 draft for back navigation, document the payment handoff boundary because no payment route exists yet, and added backend/frontend coverage and API documentation.
+================================================

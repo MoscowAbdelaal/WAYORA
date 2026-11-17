@@ -6,7 +6,9 @@ import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { NotificationModule } from '../notifications/notification.module';
+import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
 import { AirportReferenceService } from './airport-reference.service';
+import { AirportTimeZoneCheck } from './airport-time-zone.check';
 import { AirportsController } from './airports.controller';
 import { FlightBaggageController } from './flight-baggage.controller';
 import { FlightBaggageService } from './flight-baggage.service';
@@ -14,11 +16,22 @@ import { FlightCabinsController } from './flight-cabins.controller';
 import { FlightCancellationPolicyService } from './flight-cancellation-policy.service';
 import { FlightCabinsService } from './flight-cabins.service';
 import { FlightCancellationService } from './flight-cancellation.service';
+import { FlightDetailsController } from './flight-details.controller';
+import { FlightDetailsService } from './flight-details.service';
 import { FlightEditingService } from './flight-editing.service';
+import { FlightManifestController } from './flight-manifest.controller';
+import { FlightManifestService } from './flight-manifest.service';
+import { FlightSeatsController } from './flight-seats.controller';
+import { FlightSeatsService } from './flight-seats.service';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import { FlightDepartureJob } from './flight-departure.job';
 import { FlightInventoryService } from './flight-inventory.service';
+import { FlightSearchController } from './flight-search.controller';
+import { FlightSearchService } from './flight-search.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
 import { Flight, FlightSchema } from './schemas/flight.schema';
+import { FlightSeatAssignment, FlightSeatAssignmentSchema } from './schemas/flight-seat-assignment.schema';
 
 @Module({})
 export class FlightsModule {
@@ -39,6 +52,8 @@ export class FlightsModule {
                 { name: City.name, schema: CitySchema },
                 { name: Country.name, schema: CountrySchema },
                 { name: Flight.name, schema: FlightSchema },
+                { name: FlightSeatAssignment.name, schema: FlightSeatAssignmentSchema },
+                { name: FlightBooking.name, schema: FlightBookingSchema },
                 { name: Airline.name, schema: AirlineSchema },
                 { name: User.name, schema: UserSchema },
               ]),
@@ -46,15 +61,24 @@ export class FlightsModule {
           : []),
         ...(options.imports ?? []),
       ],
-      controllers: [AirportsController, FlightsController, FlightCabinsController, FlightBaggageController],
+      // FlightSearchController precedes FlightsController so `search` is matched before any `:id` route.
+      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController, FlightSeatsController, FlightManifestController],
       providers: [
         AirportReferenceService,
+        AirportTimeZoneCheck,
         FlightsService,
         FlightCabinsService,
         FlightEditingService,
         FlightCancellationPolicyService,
         FlightCancellationService,
         FlightInventoryService,
+        FlightBaggageService,
+        FlightSearchService,
+        FlightDetailsService,
+        FlightSeatsService,
+        FlightManifestService,
+        FlightDepartureJob,
+        { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
         ...(options.providers ?? []),
       ],
       exports: [
@@ -63,6 +87,11 @@ export class FlightsModule {
         FlightCabinsService,
         FlightCancellationPolicyService,
         FlightInventoryService,
+        FlightBaggageService,
+        FlightSearchService,
+        FlightDetailsService,
+        FlightSeatsService,
+        FLIGHT_CLOCK,
       ],
     };
   }

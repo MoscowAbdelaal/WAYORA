@@ -4,6 +4,7 @@ import { Airport } from '../../common/reference/airport.schema';
 import { City } from '../../common/reference/city.schema';
 import { Country } from '../../common/reference/country.schema';
 import { Attraction } from '../../common/reference/attraction.schema';
+import { isValidIanaZone } from '../../modules/flights/airport-time';
 import { readReferenceCsv } from './reference-csv';
 
 /** Directory holding the official reference CSVs exported unchanged from the project mock-data workbook. */
@@ -147,13 +148,10 @@ function uniqueKeys<T>(records: T[], key: keyof T & string, file: string, errors
   return seen;
 }
 
-/** Accepts region-based IANA identifiers (e.g. Africa/Cairo) and rejects fixed offsets such as +02:00. */
+/**
+ * Accepts region-based IANA identifiers (e.g. Africa/Cairo) and rejects fixed offsets such as +02:00. Delegates to
+ * the shared GEN-06 validator so seeding, startup checks and flight-time conversion agree on what is valid.
+ */
 export function isIanaTimeZone(value: string): boolean {
-  if (!/^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+$/.test(value)) return false;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
+  return isValidIanaZone(value);
 }

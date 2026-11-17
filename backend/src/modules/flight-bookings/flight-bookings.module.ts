@@ -1,12 +1,27 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PaymentsModule } from '../payments/payments.module';
+import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
+import { Airport, AirportSchema } from '../../common/reference/airport.schema';
+import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
+import { FlightInventoryService } from '../flights/flight-inventory.service';
+import { FLIGHT_CLOCK, systemFlightClock } from '../flights/flight-clock';
+import { FlightSeatAssignment, FlightSeatAssignmentSchema } from '../flights/schemas/flight-seat-assignment.schema';
+import { FlightBookingSeatsController } from './flight-booking-seats.controller';
+import { FlightBookingSeatsService } from './flight-booking-seats.service';
+import { FlightBookingsController } from './flight-bookings.controller';
+import { FlightBookingService } from './flight-booking.service';
+import { FlightBookingSummaryService } from './flight-booking-summary.service';
 import { FlightBookingCancellationService } from './flight-booking-cancellation.service';
-import { FlightBooking, FlightBookingSchema } from './schemas/flight-booking.schema';
+import { FlightSeatHoldService } from './flight-seat-hold.service';
+import {
+  FlightBooking,
+  FlightBookingSchema,
+} from './schemas/flight-booking.schema';
 
 /**
- * Flight bookings (FLT-19 to FLT-26, GEN-11). Currently holds only the minimal booking model and the
- * airline-cancellation handler needed by FLT-06; the booking owner builds the rest on top of it.
+ * Flight booking creation and cancellation integration (FLT-19, FLT-21, FLT-06), and seat selection
+ * (FLT-28, optional) on the Flights module's seat layouts and seat assignments.
  */
 @Module({})
 export class FlightBookingsModule {
@@ -16,11 +31,32 @@ export class FlightBookingsModule {
       imports: [
         PaymentsModule.forRoot(),
         ...(process.env.MONGODB_URI
-          ? [MongooseModule.forFeature([{ name: FlightBooking.name, schema: FlightBookingSchema }])]
+          ? [MongooseModule.forFeature([
+              { name: FlightBooking.name, schema: FlightBookingSchema },
+              { name: Flight.name, schema: FlightSchema },
+              { name: Airline.name, schema: AirlineSchema },
+              { name: Airport.name, schema: AirportSchema },
+              { name: FlightSeatAssignment.name, schema: FlightSeatAssignmentSchema },
+            ])]
           : []),
       ],
-      providers: [FlightBookingCancellationService],
-      exports: [FlightBookingCancellationService],
+      controllers: [FlightBookingsController, FlightBookingSeatsController],
+      providers: [
+        FlightBookingCancellationService,
+        FlightBookingService,
+        FlightBookingSummaryService,
+        FlightBookingSeatsService,
+        FlightSeatHoldService,
+        FlightInventoryService,
+        { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
+      ],
+      exports: [
+        FlightBookingCancellationService,
+        FlightBookingService,
+        FlightBookingSummaryService,
+        FlightBookingSeatsService,
+        FlightSeatHoldService,
+      ],
     };
   }
 }

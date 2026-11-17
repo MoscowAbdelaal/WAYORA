@@ -1,5 +1,6 @@
 import {
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
   Optional,
@@ -13,7 +14,9 @@ import { ExtraBaggageRuleSource, ExtraBaggageRulesResponseDto } from '../airline
 import { Airline } from '../airlines/schemas/airline.schema';
 import { ExtraBaggagePolicy } from '../airlines/schemas/extra-baggage-policy.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
-import { assertFlightEditable } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { assertFlightAllows, bookableFlightFilter } from './flight-status';
 import { FlightsService } from './flights.service';
 import { Flight, FlightDocument } from './schemas/flight.schema';
 
@@ -29,6 +32,7 @@ export class FlightBaggageService {
     @Optional() private readonly platformCurrency?: PlatformCurrencyService,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @InjectModel(Airline.name) private readonly airlines?: Model<Airline>,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
   /** Sets (replaces) a cabin's override of the airline default. */
@@ -86,18 +90,24 @@ export class FlightBaggageService {
     if (!flight.airlineId.equals(airline._id)) {
       throw new ForbiddenException("You can only configure baggage rules for your own airline's flights");
     }
-    assertFlightEditable(flight.status);
+    assertFlightAllows(flight, 'edit', this.clock.now());
     const cabin = findCabin(flight, cabinId);
     return { flight, cabinObjectId: cabin._id };
   }
 
+  /** Conditional on the flight still being editable, so a concurrent cancellation or departure cannot slip in. */
   private async writeOverride(flightId: Types.ObjectId, cabinId: Types.ObjectId, override: ExtraBaggagePolicy | null) {
+    const now = this.clock.now();
     const result = await this.requireFlights().updateOne(
-      { _id: flightId, 'cabins._id': cabinId },
+      { _id: flightId, 'cabins._id': cabinId, ...bookableFlightFilter(now) },
       { $set: { 'cabins.$[cabin].extraBaggage': override } },
       { arrayFilters: [{ 'cabin._id': cabinId }], runValidators: true },
     );
-    if (result.matchedCount === 0) throw new NotFoundException('Cabin not found');
+    if (result.matchedCount === 0) {
+      const current = await this.findFlight(flightId.toString());
+      assertFlightAllows(current, 'edit', now);
+      throw new NotFoundException('Cabin not found');
+    }
   }
 
   private async policyFields(policy: ExtraBaggagePolicy) {
@@ -111,7 +121,7 @@ export class FlightBaggageService {
 
   private async findFlight(flightId: string): Promise<FlightDocument> {
     if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
-    const flight = await this.requireFlights().findById(flightId).select('airlineId status cabins');
+    const flight = await this.requireFlights().findById(flightId).select('airlineId status departureTime cabins');
     if (!flight) throw new NotFoundException('Flight not found');
     return flight;
   }

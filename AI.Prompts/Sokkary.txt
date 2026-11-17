@@ -1121,3 +1121,1346 @@ Used to:
 - Add tests on a MongoDB replica set (transactions): full cancellation, rollback on failure followed by a clean retry, a 4-way concurrent race, existing refunds not duplicated, records kept, fail-closed and currency cases, search, hold, and confirmation rejection, and an HTTP e2e suite. Fix the FLT-05 e2e fixture broken by the PAY-04 merge (missing PlatformCurrencyService and cabin currency) and the e2e model-map typing. Smoke-test the real app on a replica set.
 ================================================
 
+Date: 2026-11-11
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-11 (issue #22)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight search according to FLT-11 of the official WAYORA requirements workbook. Guests and registered users search for flights by departure airport, arrival airport, departure date, and passenger count. Results include only bookable Scheduled flights from active airlines with enough available seats.
+
+The project description maps this endpoint to FLT-11:
+
+* GET /api/flights/search (FLT-11, FLT-12, FLT-15)
+
+Out of scope for this issue:
+
+* the filtering and sorting options of FLT-12
+* the round-trip search, passenger types, and cabin-class criteria of FLT-15
+* seat holds and inventory reservation (FLT-22)
+* booking confirmation (FLT-23)
+* flight cancellation (FLT-06)
+
+Design the endpoint and service so that FLT-12 and FLT-15 can extend them later without breaking changes.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-11 requirement and this issue's description.
+3. Locate the existing implementations of the dependencies and confirm they are in place:
+   * FLT-02 (GitHub issue #15) and GEN-12 (GitHub issue #39): the seeded airport reference data and the airport validator
+   * FLT-03: the flight model, its statuses, and the UTC departure time
+   * FLT-04: cabin configuration, cabin categories, seat counts, and prices
+   * FLT-22: the seat hold and inventory logic, including how booked seats and active (non-expired) held seats are counted per cabin
+   * FLT-06: the exported BOOKABLE_FLIGHT_FILTER constant ({ status: 'Scheduled' }) in the Flights module
+   * ACC-15 and FLT-01: how an airline is marked active or deactivated
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Find out whether the Flights inventory contract already provides a method or aggregation for booked and held seat counts. Reuse it as the authoritative source instead of writing a competing calculation.
+5. Find out whether the project has shared pagination conventions, and how public (unauthenticated) endpoints are marked, for example with a @Public() decorator.
+6. Clarify what "sufficient available seats" means. Since seats are configured per cabin, report whether a flight qualifies when at least one cabin has enough seats for all the requested passengers, and whether results should list only the cabins with enough seats. If the specification is unclear, present the options and wait for my decision.
+7. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Search input requirements:
+
+* Accept the following query parameters:
+  * departure airport (iata_code)
+  * arrival airport (iata_code)
+  * departure date
+  * number of passengers
+* Accept the departure date as a calendar date without a time, for example 2026-12-01, and interpret it as the local calendar date at the departure airport.
+
+Search validation requirements:
+
+* Accept only airports from the seeded airport reference list, validated by their canonical iata_code values from Airports.csv. Reuse the FLT-02 validator.
+* Reject identical departure and arrival airports.
+* Validate the departure date format. If the specification says whether past dates are rejected or simply return no results, follow it. Otherwise, identify this as unclear.
+* Validate the passenger count as a whole number greater than zero. If the specification defines a maximum, enforce it. If it does not, identify this as unclear instead of inventing a limit.
+* Reject invalid search criteria with field-level errors following the project's conventions.
+
+Search result requirements:
+
+* Return only flights that:
+  * match BOOKABLE_FLIGHT_FILTER, reused from the Flights module (do not write a separate status rule)
+  * belong to active airlines (exclude deactivated airlines)
+  * match the requested departure and arrival iata_code values
+  * depart on the requested local date at the departure airport
+  * have not already departed (exclude flights whose UTC departure time is in the past, including earlier flights on today's date)
+  * have enough available seats for the requested number of passengers
+* Interpret the departure date using the departure airport's seeded IANA time_zone. Convert the start and end of that local day to UTC and query by the UTC range. Do not infer the time zone from the city or country, and do not compare local-time strings.
+* Calculate available seats per cabin as:
+  Available seats = Total seats - Booked seats - Held seats
+* Count only active (non-expired) holds, using the authoritative FLT-22 calculation.
+* Calculate availability efficiently for all candidate flights, for example with one aggregation or batched queries rather than one query per flight.
+
+Result content requirements:
+
+* For each flight, return the information needed to choose a flight and cabin, for example:
+  * flight ID and flight number
+  * airline name, code, and logo
+  * departure and arrival airport codes
+  * departure and arrival times, in UTC and in the local time of each airport
+  * the cabins with their category, price, available seat count, and baggage allowance
+* Show prices in the single platform currency defined by PAY-04.
+* Do not expose private passenger or booking information. Return only aggregate availability, never booking records, passenger names, or user IDs.
+
+Cabin selection requirements:
+
+* Let the user select a flight and one of its available cabin categories.
+* Return the flight ID and cabin ID or category in a form that the next booking step can consume, for example the input expected by the FLT-22 hold endpoint.
+* Do not create holds or reserve inventory in this issue.
+* Document clearly in Swagger that search results are not a reservation guarantee. Availability is revalidated by reserveSeats() and confirmHeldSeats(), which atomically check the flight status and inventory.
+
+Empty result requirements:
+
+* If no flight matches the criteria, return 200 with an empty result list, following the project's response conventions. Do not return 404.
+* Make sure the response shape is the same for empty and non-empty results, so that the frontend can display the required "no flights found" state.
+
+Access requirements:
+
+* Guests can search without logging in. Mark the endpoint as public using the project's existing mechanism.
+* Registered users can search with no extra restrictions beyond the normal validation rules.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing flight, cabin, airline, and airport models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Add database indexes that support the search query, for example on departure airport, arrival airport, departure time, and status, if they do not already exist.
+* Apply pagination if the project has a shared pagination convention.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid criteria and 200 for both empty and non-empty results).
+* Document the endpoint, its query parameters, and its response with Swagger, including the local-date interpretation, the availability formula, the stale-results note, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a guest searching successfully without authentication
+  * a registered user searching successfully
+  * unknown airports, identical airports, an invalid date, and an invalid passenger count being rejected
+  * only Scheduled flights being returned, with Cancelled flights excluded
+  * flights of deactivated airlines being excluded
+  * the local departure date being interpreted in the departure airport's time zone, including a flight whose UTC date differs from its local date
+  * flights near local midnight being included or excluded correctly
+  * flights that have already departed today being excluded
+  * available seats subtracting both booked seats and active holds
+  * expired holds not reducing availability
+  * flights with too few available seats being excluded
+  * a flight with exactly enough seats being included
+  * a search with no matches returning an empty result in the same response shape
+  * no passenger or booking data appearing in the response
+* Run the tests and confirm they pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-11-flight-search.
+* Use Conventional Commit messages that reference FLT-11, for example: feat(flights): implement flight search (FLT-11).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-11 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-11), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Guests can search flights.
+* Registered users can search flights.
+* Search supports departure airport, arrival airport, local departure date, and passenger count.
+* Only valid predefined airports are accepted.
+* Only Scheduled flights are returned.
+* Flights belonging to inactive airlines are excluded.
+* The departure date is interpreted in the departure airport's local time zone.
+* Available seats account for booked seats and active holds.
+* Flights with insufficient seats are excluded.
+* Users can select a flight and cabin category.
+* No-match searches return an appropriate empty result.
+* Search does not expose private booking information.
+* Automated tests cover filtering, time zones, seat availability, and empty results.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: a flight qualifies when at least one cabin can seat all passengers, and only those cabins are listed; availability uses the cabin counters minus expired, not-yet-released Pending Payment holds; dates before today at the departure airport are rejected with 400; no maximum passenger count.
+
+How the output was used:
+Used to:
+- Report that FLT-02/GEN-12, FLT-03, FLT-04, FLT-06 (BOOKABLE_FLIGHT_FILTER, reserveSeats/confirmHeldSeats) and ACC-15 airline status are in place, that FLT-22 (#28) is not implemented (no hold expiry processing yet), that public routes are simply those without @Authorize (no @Public decorator), and that GEN-05 pagination is page/limit with { items, total, page, limit, totalPages }.
+- Add the public GET /api/flights/search (FlightSearchController, registered before FlightsController), SearchFlightsQueryDto, FlightSearchResponseDto and FlightSearchService. One aggregation filters by BOOKABLE_FLIGHT_FILTER, route and the UTC range of the departure airport's local day (excluding already-departed flights), drops deactivated airlines, and computes per-cabin availability from the authoritative cabin counters, discounting expired, not-yet-released holds through a batched flight_bookings lookup.
+- Add localDateToUtcRange/localToday helpers, a { departureAirport, arrivalAirport, status, departureTime } index, export the shared cabin-currency check, and document the endpoint in Swagger (local-date rule, availability formula, stale-results note, errors).
+- Fix develop failing to boot: a merge had dropped the FLT-08 FlightBaggageService provider/export from FlightsModule.
+- Add service tests (in-memory MongoDB with the seeded airports) and an HTTP e2e suite covering guest and registered access, validation, status and airline filtering, time zones, local midnight, departed flights, booked/active/expired holds, exact seat counts, cabin listing, pagination, empty results and data privacy. Smoke-test the real app on an in-memory MongoDB.
+- Write docs/architecture/flight-search-integration.md as the hand-off for FLT-12, FLT-15, FLT-22 and ITN-26, and update api-contracts.md and provider-status-integration.md.
+================================================
+
+Date: 2026-11-11
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-30 (issue #43)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement the backend rules that govern flight statuses and the actions allowed in each status. Every flight must have a valid status, and a flight must be treated as Departed once its departure time has passed.
+
+The issue does not state its requirement ID. It is most likely FLT-07 of the official WAYORA requirements workbook. Confirm the ID from the workbook or the related GitHub issue, and use it in the branch name, commits, PR, and Swagger documentation.
+
+Out of scope for this issue:
+
+* new search, editing, booking, or cancellation features
+* changes to booking statuses or refunds after departure, unless the official specification requires them (if it does, report this instead of implementing it)
+
+This issue centralizes status logic and makes existing features use it.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official requirement for flight statuses and this issue's description.
+3. Locate every place where flight status is defined, set, or checked, and list them, including:
+   * the flight model and status values from FLT-03 (GitHub issue #16)
+   * flight creation (FLT-03) and the initial status it sets
+   * flight editing (FLT-05)
+   * flight cancellation (FLT-06) and the exported BOOKABLE_FLIGHT_FILTER constant ({ status: 'Scheduled' })
+   * flight search (FLT-11)
+   * cabin configuration (FLT-04) and baggage or policy endpoints that modify flights
+   * the seat inventory operations reserveSeats() and confirmHeldSeats() (FLT-22), and booking confirmation (FLT-23)
+   * flight details (GET /api/flights/:id)
+4. Check whether @nestjs/schedule or another job scheduler is already used in the project.
+5. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+6. Explain your design for the centralized status logic, the time-based transition, and how each existing feature will use it. List the files you intend to create or modify, then wait for my approval before implementing.
+
+Status value requirements:
+
+* Support exactly three flight statuses: Scheduled, Cancelled, and Departed.
+* Define them once as a shared enum, and use it in the schema with enum validation so that invalid values cannot be saved.
+* Reject invalid status values anywhere they could be submitted.
+* Make sure newly created flights get the correct initial status according to the FLT-03 workflow (Scheduled, unless the official specification says otherwise).
+
+Transition requirements:
+
+* Allow only these transitions:
+  * Scheduled to Cancelled, through the FLT-06 cancellation workflow
+  * Scheduled to Departed, when the departure time has passed
+* Treat Cancelled and Departed as final. Reject any transition out of them.
+* Reject cancellation of a flight whose departure time has already passed, even if its stored status is still Scheduled.
+* Do not let clients set the flight status directly through the editing API.
+* Report any additional transition defined by the official specification.
+
+Time-based departure requirements:
+
+* A flight whose UTC departure time has passed must be treated as Departed everywhere, even if its stored status still says Scheduled.
+* Do not rely only on a background job. Every relevant operation must evaluate the departure time itself, so that an overdue Scheduled flight is never treated as searchable, editable, or bookable just because a scheduled update has not run yet.
+* Also add a periodic job, for example with @nestjs/schedule, that updates overdue Scheduled flights to Departed in the database, so that stored data catches up. Make the update conditional and idempotent, so it only changes flights that are still Scheduled with a past departure time.
+* Compare UTC instants only. Never compare local-time strings.
+
+Centralization requirements:
+
+* Put all status logic in one place, for example a flight status service or shared helpers in the Flights module, providing:
+  * a function that returns the effective status of a flight for a given current time
+  * a function that checks whether a flight is bookable, editable, or cancellable at a given time
+  * a function that builds a database filter for bookable flights at a given time, for example { status: 'Scheduled', departureTime: { $gt: now } }
+* Since the bookable condition now depends on the current time, BOOKABLE_FLIGHT_FILTER can no longer be a fixed constant. Replace it with a function that takes the current time, or extend it in a way that keeps the time condition. Update every existing user of BOOKABLE_FLIGHT_FILTER, and tell me which modules owned by teammates are affected.
+* Make the current time injectable, for example through a clock provider, so that the logic can be tested reliably.
+* Remove duplicate status checks from individual endpoints and replace them with the shared logic.
+
+Enforcement requirements:
+
+* Search: return only flights that are effectively Scheduled, excluding Cancelled flights, Departed flights, and Scheduled flights whose departure time has passed.
+* Editing: allow edits only to effectively Scheduled flights. Reject edits to Cancelled, Departed, and overdue Scheduled flights through the flight-management API, including cabin and seat-count changes.
+* Booking: allow holds and confirmations only for effectively Scheduled flights. Make reserveSeats() and confirmHeldSeats() check both the status and the departure time inside their own atomic database updates, so that a flight that departs or is cancelled at the same moment cannot accept a new hold or confirmation.
+* Cancellation: allow cancellation only for effectively Scheduled flights, keeping the atomic condition from FLT-06.
+* Flight details and listings: return the effective status, so that an overdue flight is reported as Departed even before the job updates it.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing flight model.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Return appropriate HTTP status codes and error responses, following the project's conventions (for example, 409 when an action is not allowed for the flight's current status, with a message that names the status).
+* Document the status values, the allowed transitions, the time-based Departed behavior, and the related error responses in Swagger on the affected endpoints.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * the schema rejecting an invalid status value
+  * new flights being created with the correct initial status
+  * the effective status being Departed once the departure time has passed, and Scheduled one moment before
+  * the scheduled job updating only overdue Scheduled flights, and leaving Cancelled flights and future flights unchanged
+  * the job being safe to run repeatedly
+  * search excluding Cancelled flights, Departed flights, and overdue Scheduled flights that the job has not updated yet
+  * editing being rejected for Cancelled, Departed, and overdue Scheduled flights
+  * holds and confirmations being rejected for Cancelled, Departed, and overdue Scheduled flights
+  * cancellation being rejected for Departed and overdue flights
+  * transitions out of Cancelled and Departed being rejected
+  * flight details returning the effective status
+* Use the injectable clock in tests instead of real waiting.
+* Run the full test suite and tsc --noEmit, and confirm that both pass, including the existing tests for FLT-03, FLT-05, FLT-06, FLT-11, and FLT-22 after the BOOKABLE_FLIGHT_FILTER change.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/<requirement-id>-flight-status-rules, for example feature/FLT-07-flight-status-rules once the ID is confirmed.
+* Use Conventional Commit messages that reference the requirement ID, for example: feat(flights): centralize flight status rules (FLT-07).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the requirement ID and the related GitHub issue in the PR description, and list the existing modules affected by the BOOKABLE_FLIGHT_FILTER change.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (the confirmed ID), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Flights have one of the three permitted statuses.
+* A flight whose departure time has passed is treated as Departed.
+* Cancelled flights are excluded from searchable results.
+* Departed flights are excluded from searchable results.
+* Cancelled and Departed flights cannot be edited through the flight-management API.
+* Cancelled and Departed flights cannot be booked.
+* Invalid status values are rejected.
+* Automated tests cover each status and the time-based transition.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: the departure job runs every minute; a flight is Departed from its exact departure instant (departureTime <= now); the job records departedAt.
+
+How the output was used:
+Used to:
+- Confirm the requirement is FLT-30 (issue #43), not FLT-07, and report every place flight status was defined, set or checked: duplicate assertScheduled/assertCancellable helpers, no time check in editing, cabins, baggage, cancellation or inventory, an unconditional baggage-override write, no GET /api/flights/:id yet (FLT-17), and no scheduler in the project.
+- Centralize the rules in flight-status.ts: effectiveFlightStatus, isFlightActionAllowed/assertFlightAllows (409 naming the effective status), bookableFlightFilter(now) replacing the BOOKABLE_FLIGHT_FILTER constant, and a transition table (canFlightTransition, flightStatusesThatCanBecome). Add an injectable FLIGHT_CLOCK.
+- Make search, schedule edits, cabin edits and additions, baggage overrides (now a conditional write), cancellation, reserveSeats and confirmHeldSeats use the shared checks and filter inside their atomic updates, and return the effective status from toFlightResponse.
+- Add FlightDepartureJob (@nestjs/schedule 12.0.2, pinned; every minute): one conditional, idempotent updateMany writing Departed and departedAt, with a { status, departureTime } index. Document the status rules and 409 responses in Swagger.
+- Add unit tests for the rules, integration tests with a fixed clock for every status (including overdue Scheduled) across search, editing, cabins, baggage, holds, confirmations, cancellation, responses, the job, schema validation and creation, plus HTTP cases for overdue edits and cancellations. Smoke-test the real app and cron job on an in-memory MongoDB.
+- Write docs/architecture/flight-status-lifecycle.md as the hand-off (booking owner: payments after departure, Completed bookings and leftover holds are not decided by FLT-30), and update api-contracts.md and the related architecture docs.
+================================================
+
+Date: 2026-11-12
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-12 (issue #23)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement round-trip flight search according to FLT-12 of the official WAYORA requirements workbook. A round-trip search returns outbound options for the origin-to-destination route and return options for the reverse route. This issue owns the round-trip search behavior and its API response contract. It also defines, without implementing, the contract that the booking workflow will use to book a round trip as one booking.
+
+The project description maps this endpoint to FLT-12:
+
+* GET /api/flights/search (FLT-11, FLT-12, FLT-15)
+
+Out of scope for this issue:
+
+* seat holds and inventory reservation (FLT-22)
+* passenger records and passenger-type or date-of-birth validation (FLT-19)
+* booking creation (FLT-21)
+* booking confirmation and e-tickets (FLT-23)
+* payment processing (PAY-01)
+* user booking cancellation (FLT-26)
+* price-range filtering and sorting (FLT-15, GitHub issue #24)
+
+This issue must not be blocked by unfinished booking or payment work. The search endpoint must work and be fully testable without passenger records or a payment workflow.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-12 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): the flight search service, its query DTO, its response shape, and its tests
+   * the shared bookable-flight filter (BOOKABLE_FLIGHT_FILTER from FLT-06, or the time-aware version from the flight status rules issue, if it has been merged)
+   * the authoritative booked and held seat calculation (FLT-22)
+   * the seeded airport reference data and validator (FLT-02, GitHub issue #15)
+   * the minimal booking model from FLT-06, and the cancellation policy evaluation from FLT-09
+   If FLT-11 or the shared filter and inventory logic is missing, report it before implementing anything.
+4. Decide how to extend the existing search endpoint without breaking one-way search, for example with an optional returnDate parameter or a tripType parameter (one-way or round-trip). Existing one-way requests and responses must keep working unchanged.
+5. Clarify the compatibility rule between outbound and return options. Report whether the official specification requires a return flight to depart after the outbound flight arrives, and whether a same-day return is allowed. If it is unclear, present the options and wait for my decision.
+6. Clarify the empty-result behavior. Report whether the response should be empty when either segment has no options, or whether it should still return the options found for the other segment. If it is unclear, present the options and wait for my decision.
+7. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+8. Explain which files you intend to create or modify, and the proposed response shape and booking contract, then wait for my approval before implementing.
+
+Round-trip search input requirements:
+
+* Accept the normal FLT-11 search criteria:
+  * departure airport (iata_code)
+  * arrival airport (iata_code)
+  * outbound departure date
+  * number of passengers
+* Also accept a return date.
+* Interpret the outbound date as the local calendar date at the origin airport, and the return date as the local calendar date at the destination airport (the departure airport of the return segment). Use each airport's seeded IANA time_zone.
+* Apply the same passenger count to both segments.
+
+Validation requirements:
+
+* Reuse the FLT-11 validation for airports, dates, and passenger count. Do not duplicate it.
+* Validate the format of the return date.
+* Reject a return date that is earlier than the outbound departure date.
+* Reject requests that mix one-way and round-trip parameters inconsistently, for example a round-trip type without a return date.
+* Return field-level validation errors following the project's conventions.
+
+Segment search requirements:
+
+* Return outbound options for the origin-to-destination route on the outbound date.
+* Return return options for the destination-to-origin route on the return date.
+* Apply the FLT-11 rules to each segment independently by calling the existing search service. Do not create a separate search implementation. The rules are:
+  * canonical airport validation
+  * local-date interpretation in the departure airport's time zone
+  * the shared bookable-flight filter (Scheduled only, and not yet departed if the time-aware filter is available)
+  * active airlines only
+  * enough available seats, using the authoritative calculation (total seats minus booked seats minus active held seats)
+* Apply the compatibility rule decided in step 5.
+
+Response requirements:
+
+* Return a response that clearly associates the two segments, for example:
+  * the trip type
+  * the search criteria that were applied
+  * the outbound options
+  * the return options
+  * the compatibility rule, or a way for the frontend to tell which outbound and return options can be combined
+* Reuse the FLT-11 flight result shape for each option, including the flight ID, cabins, available seats, and prices in the PAY-04 platform currency.
+* Make sure each option exposes the identifiers the booking workflow needs: the flight ID and the cabin ID or category for each segment.
+* Do not present the two segments as unrelated independent purchases.
+* Keep the response shape the same for empty and non-empty results, following the decision in step 6.
+* Do not expose private passenger or booking information.
+* State in Swagger that search results are not a reservation guarantee. Inventory is revalidated atomically by FLT-22 when the user proceeds.
+
+Round-trip booking contract requirements:
+
+* Define, without implementing, the payload that the booking workflow will receive for a round trip. For example, define a shared TypeScript type or DTO containing:
+  * the trip type
+  * the outbound segment (flight ID and cabin)
+  * the return segment (flight ID and cabin)
+  * the passenger count
+* Document the following rules with the contract, for FLT-19, FLT-21, FLT-22, FLT-23, and FLT-26 to implement:
+  * a round trip becomes one booking with two flight segments, one payment, and one booking reference
+  * a round trip is cancelled as a whole, and one segment cannot be cancelled separately through the normal user-cancellation flow
+  * the refund for cancelling a round trip uses the cancellation tier of the outbound segment (FLT-09)
+* Put this documentation where the team can find it, for example in the Swagger schema descriptions and in the docs/api folder, following the repository's conventions.
+* Do not add passenger fields, payment logic, booking creation, or schema changes to the booking model. If the minimal FLT-06 booking model would need changes to support two segments, describe the changes needed so that the booking owners can make them, and do not make them yourself.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing Flights search service and models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Run the two segment searches efficiently, for example in parallel, without repeating the availability calculation per flight.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid criteria or an invalid return date, and 200 for both empty and non-empty results).
+* Document the round-trip parameters, the response shape, the compatibility rule, and the booking contract with Swagger.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a valid round-trip search returning outbound options on the outbound route and return options on the reverse route
+  * the outbound and return options being clearly associated in the response
+  * a return date earlier than the outbound date being rejected
+  * a return date on the same day as the outbound date being handled according to the step 5 decision
+  * inconsistent one-way and round-trip parameters being rejected
+  * the return date being interpreted in the destination airport's time zone, including a case where the UTC date differs from the local date
+  * Cancelled flights, departed flights, flights of deactivated airlines, and flights with too few seats being excluded from both segments
+  * the compatibility rule being applied correctly
+  * empty results for one or both segments following the step 6 decision, with the same response shape
+  * every option exposing the flight and cabin identifiers needed by the booking contract
+  * the search working without passenger records or a payment workflow
+  * existing one-way search tests still passing unchanged
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-12-round-trip-search.
+* Use Conventional Commit messages that reference FLT-12, for example: feat(flights): add round-trip search (FLT-12).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-12 and the related GitHub issue in the PR description, and summarize the round-trip booking contract for the FLT-19, FLT-21, FLT-22, FLT-23, and FLT-26 owners.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-12), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* A user can submit a round-trip search with outbound and return dates.
+* Matching outbound and return options are returned in a clearly associated response.
+* Both segments independently satisfy the FLT-11 airport, date and time-zone, active-airline, Scheduled-status, and availability rules.
+* Invalid return dates are rejected.
+* The response preserves both selected segment identifiers for the downstream booking workflow.
+* The downstream booking contract represents the trip as one booking with two segments, one payment, and one reference.
+* Round-trip cancellation is treated as a whole-booking operation and uses the outbound segment's cancellation tier.
+* Search does not require passenger records or a completed payment workflow to return flight options.
+* Automated tests cover outbound and return matching, date validation, local airport dates, unavailable and cancelled flights, and empty results.
+* Swagger documentation is updated.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: a return option is compatible only if it departs (UTC) after the outbound flight arrives (same-day returns allowed when this holds); if either segment has no compatible options, both are returned empty; requests use tripType (one-way default | round-trip) plus returnDate.
+
+How the output was used:
+Used to:
+- Confirm FLT-11, the time-aware bookableFlightFilter (FLT-30), the seat counters, airport validation, the FLT-06 booking model and FLT-09 evaluateForFlight are on develop; report that FLT-22 is still open, that open PR #159 (FLT-19) adds single-segment booking creation, and that my FLT-11 docs had FLT-12 and FLT-15 swapped (#23 is round-trip, #24 is price filters/sorting).
+- Extend GET /api/flights/search with optional tripType, returnDate, returnPage and returnLimit; one-way requests and responses are unchanged. Refactor FlightSearchService into one segment search (runSegment, resolveRoute, resolveDay) used by one-way and round-trip, with errors reported under the right field and the return date resolved in the destination airport's time zone.
+- Run the two segments in parallel; apply the return-departs-after-outbound-arrives rule using bounds from the same aggregations and re-run a segment only when an option must be dropped, so totals and pages only count combinable options and both lists are empty when no round trip exists.
+- Add RoundTripSearchResponseDto (tripType, criteria, compatibility, outbound, return), isRoundTripCompatible in round-trip.ts, and the FlightTripSelection/RoundTripSelection booking contract types; document both response shapes in Swagger.
+- Write docs/api/round-trip-booking-contract.md (one booking, two segments, one payment and reference; whole-trip cancellation with the outbound tier; additive booking-model changes for the owners) and update api-contracts.md and flight-search-integration.md, correcting the FLT-12/FLT-15 swap.
+- Add a round-trip service spec and HTTP e2e cases (segments, pairing, same-day returns, pagination, empty results, time zones, exclusions, identifiers, validation, Swagger); keep the existing one-way tests unchanged; mutation-check the pairing and return-time-zone logic.
+================================================
+
+Date: 2026-11-13
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-15 (issue #24)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight search result filtering and sorting according to FLT-15 of the official WAYORA requirements workbook. Guests and registered users can narrow flight search results with an inclusive minimum and maximum price, and sort the results by price or flight duration, while keeping their original search criteria.
+
+The project description maps this endpoint to FLT-15:
+
+* GET /api/flights/search (FLT-11, FLT-12, FLT-15)
+
+Out of scope for this issue:
+
+* changes to the FLT-11 eligibility rules or the FLT-12 round-trip rules
+* sorting by departure time or any other field (not in the official FLT-15 requirement; it needs separate approval as a bonus)
+* seat holds, booking, and payment
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-15 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): the flight search service, its query DTO, its response shape, any pagination, and its tests
+   * FLT-12 (GitHub issue #23): the round-trip parameters and the outbound and return result sets
+   * FLT-04 and PAY-04: how cabin prices are stored (number type, minor units) in the single platform currency
+   If FLT-11 is missing, report it before implementing anything. If FLT-12 is not merged yet, design the parameters so they will apply to both segments, and report this.
+4. Clarify which price is compared and sorted, since a flight has several cabins with different prices. Report whether the official specification uses:
+   * the lowest available cabin fare of the flight
+   * the fare of a selected cabin category
+   * the price per passenger or the total for all passengers
+   If it is unclear, present the options and wait for my decision.
+5. Clarify how the price filter affects the cabins inside a flight. Report whether a matching flight should list all its available cabins, or only the cabins within the price range. If it is unclear, present the options and wait for my decision.
+6. Clarify sort direction. Report whether the specification requires only ascending order, or also descending order. If it is unclear, support ascending as the default and identify this.
+7. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Price filter requirements:
+
+* Add optional minimum price and maximum price query parameters. Either one, both, or neither may be supplied.
+* Make both boundaries inclusive. Flights priced exactly at the minimum or maximum must be included.
+* Validate that each value is a valid non-negative number in the platform currency, represented in the same way as stored prices. If amounts are stored in minor units, document how clients must send them.
+* Reject a request where the minimum price is greater than the maximum price.
+* Allow a minimum equal to the maximum.
+* Compare prices against the backend's authoritative cabin fares, in the single platform currency defined by PAY-04. Do not accept a client-supplied currency or perform currency conversion.
+* Only consider cabins with enough available seats for the requested passenger count when determining a flight's price.
+
+Sorting requirements:
+
+* Add an optional sort parameter that supports exactly these values: price and duration.
+* Reject any other sort value with a field-level validation error.
+* Sort by price using the price definition decided in step 4.
+* Calculate flight duration as the arrival time minus the departure time in UTC. Never use local-time strings.
+* Apply deterministic ordering when results have the same primary sort value, for example by departure time and then by flight ID, and document the tie-breaker.
+* If no sort is supplied, keep the existing FLT-11 default order.
+
+Search criteria preservation requirements:
+
+* Apply filters and sorting on top of the existing FLT-11 search, by extending the existing search service and query DTO. Do not create a separate search implementation.
+* Make sure filters and sorting never change the original search criteria (airports, dates, passenger count, and return date), and never relax the FLT-11 eligibility rules.
+* Echo the applied search criteria, price filter, and sort option in the response, so that the frontend can show them and keep them across changes.
+* If the search is paginated, apply the filters and sorting before pagination, so that each page is a correct slice of the full filtered and sorted result.
+* Perform filtering and sorting on the backend, preferably in the database query or aggregation, so that all API consumers get the same results.
+
+Round-trip requirements:
+
+* For round-trip searches (FLT-12), apply the price filter and sort option to the outbound and return result sets independently, unless the official specification says otherwise.
+* Keep the round-trip search criteria and the association between the outbound and return results intact.
+* If the specification requires filtering or sorting by the combined round-trip price instead, identify this and wait for my decision.
+
+Empty result and validation requirements:
+
+* If no flights satisfy the search and filter criteria, return 200 with an empty result in the same response shape as non-empty results. Do not return 404.
+* Return field-level validation errors for invalid price values, a minimum greater than the maximum, and unsupported sort options, following the project's conventions.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture and reuse the existing Flights search service and models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Keep existing one-way and round-trip requests without the new parameters working exactly as before.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid filter or sort values, and 200 for both empty and non-empty results).
+* Document the new query parameters with Swagger, including the inclusive boundaries, the price definition, the currency and units, the supported sort values, the duration definition, the tie-breaker, and the error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * a minimum price filter including a flight priced exactly at the minimum
+  * a maximum price filter including a flight priced exactly at the maximum
+  * a filter with both a minimum and a maximum, including both boundaries
+  * a minimum equal to the maximum
+  * flights outside the range being excluded
+  * a minimum greater than the maximum being rejected
+  * negative or non-numeric price values being rejected
+  * an unsupported sort value being rejected
+  * sorting by price ordering results correctly
+  * sorting by duration ordering results correctly, including flights across different time zones
+  * equal sort values being ordered deterministically by the documented tie-breaker
+  * filters and sorting together keeping the original search criteria and FLT-11 eligibility rules
+  * cabins without enough seats being ignored when determining a flight's price
+  * round-trip searches applying filters and sorting to the outbound and return results correctly
+  * pagination returning correct slices of the filtered and sorted results, if pagination exists
+  * a filter with no matches returning an empty result in the same response shape
+  * existing search tests passing unchanged when no filter or sort is supplied
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-15-search-filters-sorting.
+* Use Conventional Commit messages that reference FLT-15, for example: feat(flights): add price filter and sorting to search (FLT-15).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-15 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-15), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Users can apply an inclusive minimum price filter.
+* Users can apply an inclusive maximum price filter.
+* Flights priced exactly at either boundary are included.
+* Original search criteria remain unchanged when filters are applied.
+* The system rejects a minimum price greater than the maximum.
+* Sorting by price orders results correctly.
+* Sorting by flight duration orders results correctly.
+* Sorting preserves the selected search criteria and price filters.
+* Empty results are handled correctly.
+* Invalid filter values and unsupported sort options produce validation errors.
+* Automated tests cover inclusive boundaries, invalid ranges, sorting, and empty results.
+* Swagger documentation is updated where applicable.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: the price filter keeps only cabins whose fare is within the range (a flight matches if any cabin remains; sort=price uses the cheapest listed cabin); prices are per passenger; order=asc|desc per the GEN-05 convention (default asc); the one-way response echoes criteria and filters.
+- After being told that the echo changes 7 exact-equality assertions in existing search tests (not 1): "Echo + update 7 asserts" (only the new keys are added to those expected objects).
+
+How the output was used:
+Used to:
+- Confirm FLT-11 and FLT-12 (#160) are merged, that cabin prices are whole minor units of the platform currency, and that api-conventions.md already defines sort/order (asc|desc, default asc) and the "minPrice cannot exceed maxPrice" message; report that issue #24 does not define the price basis, per-passenger vs total, sort direction or the response echo.
+- Extend SearchFlightsQueryDto with minPrice/maxPrice (whole numbers >= 0, minor units), sort (price | duration) and order (asc | desc), with cross-field checks (minPrice <= maxPrice, order requires sort) reported with the existing field errors.
+- Extend the existing search aggregation: the price range is part of the cabin filter (only in-range cabins with enough seats are listed), sortValue is the lowest listed fare or the UTC duration, and the $facet sorts by sortValue, then departureTime and _id, before pagination; the same refinements apply to both round-trip segments before pairing.
+- Echo criteria and filters in the one-way response (OneWaySearchResponseDto) and filters in the round-trip response; document parameters, units, price basis, duration, tie-breaker and errors in Swagger and the docs.
+- Report that the echo also affected 2 more existing assertions (a privacy key check now targets passenger records, and a Swagger schema name), and update only the new keys in the existing expectations.
+- Add a FLT-15 service spec (inclusive bounds, cabins in range, seat-limited cabins, price/duration sorting incl. a New York DST case, tie-breakers, criteria and eligibility, pagination, round trips, validation) and HTTP e2e cases; mutation-check the inclusive bound, tie-breaker and price basis.
+================================================
+
+Date: 2026-11-13
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-17 (issue #25)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Frontend: Next.js (App Router), React, and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight details according to FLT-17 of the official WAYORA requirements workbook. Guests and registered users can inspect a flight's information before booking:
+
+* airline and flight number
+* airports
+* local times and duration
+* cabin options with prices, remaining seats, and baggage allowances
+* the airline's cancellation policy
+
+This issue covers the backend endpoint and, if the frontend exists, the details page.
+
+The project description maps this endpoint to FLT-17:
+
+* GET /api/flights/:id (FLT-17)
+
+Out of scope for this issue:
+
+* seat holds, passenger details, booking, and payment
+* moderator or admin views of non-public flights
+* changes to search, editing, or policy configuration
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture, both backend and frontend.
+2. Review the official FLT-17 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): the flight search service, its result shape, and the shared bookable-flight filter (time-aware, if the flight status rules issue has been merged)
+   * any existing flight detail service or GET /api/flights/:id endpoint
+   * FLT-04: cabin configuration, prices, seat counts, and the free baggage allowance
+   * FLT-22: the authoritative booked and active held seat calculation
+   * FLT-09: the cancellation policy and the service method that returns it for a flight
+   * FLT-08: the extra baggage rules, if they exist
+   * FLT-02 and GEN-12: the seeded airport, city, and country reference data, including each airport's IANA time_zone
+   * ACC-15 and FLT-01: how an airline is marked active or deactivated
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Check whether the Next.js frontend exists yet, and whether a flight search results page exists to link from. If the frontend does not exist, implement only the backend part and report this. Do not create the frontend project from scratch.
+5. Clarify which cabins are shown. Report whether cabins with no remaining seats should be hidden or shown as sold out. If it is unclear, present the options and wait for my decision.
+6. Clarify whether the extra baggage rules (FLT-08) should also be shown alongside the free allowance. If the specification only requires the free allowance, show only that and identify it.
+7. Identify the existing authentication mechanism for public endpoints, validation patterns, error-handling and API response conventions, frontend data-fetching patterns, shared UI components, and coding conventions.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+==================================================
+Backend: GET /api/flights/:id
+==================================================
+
+Access requirements:
+
+* Make the endpoint public. Guests and registered users can access it without restriction, using the project's existing mechanism for public endpoints.
+* Return details only for flights that would be visible in public search: flights that match the shared bookable-flight filter and belong to an active airline.
+* For Cancelled flights, departed flights, overdue Scheduled flights, flights of deactivated airlines, and IDs that do not exist, return 404 with the same response. Do not reveal that a hidden flight exists.
+* Validate the ID format, and return 400 or 404 for malformed IDs following the project's conventions.
+
+Response requirements:
+
+* Return:
+  * the flight ID and flight number
+  * the airline name, code, and logo
+  * the departure and arrival airports, with their iata_code, name, city name, and country name, resolved from the canonical seeded airport, city, and country records
+  * the departure and arrival times, both in UTC and in the local time of each airport, converted using each airport's seeded IANA time_zone, and including the time-zone identifier or offset
+  * the total flight duration, calculated as the arrival time minus the departure time in UTC
+  * each cabin category to be shown (following step 5), with its price, remaining seats, free baggage allowance (bag count), and maximum weight per bag (kg)
+  * the airline's cancellation policy tiers, obtained through the FLT-09 service method
+* Calculate remaining seats per cabin as total seats minus booked seats minus active held seats, using the authoritative FLT-22 calculation.
+* Show prices in the single platform currency defined by PAY-04.
+* Do not hardcode or duplicate prices, remaining seats, policies, or airport, city, and country names. Always read them from the backend data.
+* Do not expose private passenger or booking information. Return only aggregate seat counts.
+
+Implementation requirements:
+
+* Reuse the existing flight search and flight detail services, and the FLT-11 result shape where it fits. Do not duplicate the availability or time-zone logic.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Document the endpoint and its response with Swagger, including the local-time fields, the duration definition, the remaining-seats formula, the visibility rules, and the 404 behavior.
+
+==================================================
+Frontend: flight details page (only if the frontend exists)
+==================================================
+
+* Add a flight details page, for example at /flights/[id], following the project's existing route structure.
+* Let users open it from each flight in the search results.
+* Use dynamic server-side rendering, since prices and remaining seats change. Use Client Components only where interactivity is needed. Explain the rendering choice in the PR, since it must be justified during evaluation.
+* Display:
+  * the airline name, logo, and flight number
+  * the departure and arrival airports, with city and country names
+  * the departure and arrival times in each airport's local time zone, clearly labeled
+  * the total duration
+  * each cabin with its price, remaining seats, and free baggage allowance
+  * the cancellation policy tiers, in a readable form (for example, "30 or more days before departure: 100% refund")
+* Use the formatted values from the API. Do not recalculate prices, seats, time zones, or policies on the frontend.
+* Handle the loading state, the error state (for example, a network or server error), and the not-found state for 404 responses, with meaningful messages.
+* Make the page responsive.
+* Do not add booking actions beyond a link or button to the next step, if that step already exists.
+
+==================================================
+Testing and completion
+==================================================
+
+* Add backend tests covering:
+  * a valid public flight returning all the required fields
+  * airport, city, and country names coming from the reference data
+  * local times being correct for airports in different time zones, including one with daylight saving time
+  * the duration being calculated correctly across time zones
+  * remaining seats subtracting booked seats and active holds, with expired holds ignored
+  * cabin visibility following the step 5 decision
+  * the cancellation policy being returned
+  * Cancelled, departed, overdue, and deactivated-airline flights returning 404
+  * a non-existent ID returning 404, and a malformed ID returning the documented error
+  * guests being able to access the endpoint without authentication
+  * no passenger or booking data appearing in the response
+* If the frontend part is implemented, add tests for the page's main states (data, loading, error, and not found), following the project's frontend testing setup, if one exists.
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified, grouped into backend and frontend.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-17-flight-details.
+* Use Conventional Commit messages that reference FLT-17, for example: feat(flights): add flight details endpoint (FLT-17). Keep backend and frontend changes in separate commits.
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-17 and the related GitHub issue in the PR description, and include the rendering-strategy justification if the page was added.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-17), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Users can open a flight's details from search results.
+* Airline and flight information is displayed correctly.
+* Departure and arrival times use the appropriate local time zones.
+* Duration is calculated correctly.
+* Each available cabin category displays its price.
+* Remaining seats are displayed accurately.
+* Baggage allowances are displayed correctly.
+* The cancellation policy is visible.
+* Unavailable or invalid flight IDs are handled appropriately.
+* The page does not expose flights that should be excluded from public search.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: sold-out cabins are shown with soldOut: true (not hidden); frontend scope "Page + add Vitest/RTL" (add the /flights/[id] page and introduce a frontend test runner with tests for the data, loading, error and not-found states).
+
+How the output was used:
+Used to:
+- Confirm FLT-11/12/15/30, FLT-04, the FLT-22 seat counters, FLT-09 getPolicyForFlight, FLT-08 rules, the seeded reference data and airline status are in place; report that GET /api/flights/:id did not exist, that issue #25 only asks for the free baggage allowance, and that the frontend is a scaffold with no search results page and no test setup.
+- Backend: add the public GET /api/flights/:id (FlightDetailsController/FlightDetailsService) that matches _id with bookableFlightFilter(now) and runs the same airline/availability stages as search, extracted into flight-availability.pipeline.ts; return airports with city and country names (new AirportReferenceService.describeAirports), UTC and local times with IANA zone and UTC offset, durationMinutes, every cabin with availableSeats and soldOut, free baggage, and the FLT-09 policy; one identical 404 for hidden, unknown and malformed IDs; Swagger and docs.
+- Backend tests (in-memory MongoDB with seeded reference data, fixed clock): required fields, reference-data names, New York/London DST offsets, duration across time zones, booked/active/expired holds, sold-out cabins, policies, every 404 case, legacy airlines, no booking data, currency mismatch; HTTP e2e for guest/registered access, identical 404s, /search routing and Swagger.
+- Frontend: add /flights/[id] as an async Server Component rendered per request (connection() and a no-store fetch), with loading, error (retry) and not-found states, a responsive presentational view, formatting helpers that only format API values, and flightDetailsPath() for future search-result links.
+- Introduce Vitest + React Testing Library (pinned versions at least two weeks old) with tests for the page states, the API wrapper and the formatters, a launcher that works from a lower-case Windows drive path, and a frontend test step in CI; smoke-test the built frontend against the real backend.
+================================================
+
+Date: 2026-11-13
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-28 (issue #108, optional bonus)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement flight seat selection according to FLT-28 of the official WAYORA requirements workbook. A registered user can select a seat for a passenger as part of the flight booking process. FLT-28 is an optional bonus requirement, so it must not change or break any mandatory flight search or booking behavior.
+
+The project description maps this endpoint to FLT-28:
+
+* PATCH /api/flight-bookings/:id/seat (FLT-28, optional)
+
+A read endpoint for seat-selection information is also needed, for example GET /api/flights/:id/seats or GET /api/flight-bookings/:id/seats. It is not listed in the project description, so propose it as a justified additional endpoint.
+
+Out of scope for this issue:
+
+* flight booking changes (FLT-27, optional)
+* booking creation, holds, confirmation, and payment
+* changes to the mandatory search, booking, or cancellation behavior beyond what is needed to release seats
+* the frontend seat map
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-28 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-11 (GitHub issue #22): flight search and the shared bookable-flight filter (time-aware, if the flight status rules issue has been merged)
+   * FLT-04: cabin configuration (cabin categories and seat counts)
+   * FLT-19: passenger records on bookings
+   * FLT-21, FLT-22, and FLT-23: the booking model, booking statuses, seat holds, and booking confirmation
+   * FLT-06 and FLT-26: flight cancellation and user booking cancellation
+   * the Moderator Assignment and the airline model (FLT-01), if moderators configure seat layouts
+   If the booking or passenger models are missing, report it before implementing anything. Do not build placeholder booking or passenger logic.
+4. The current cabin configuration stores only a seat count, with no individual seats. Propose a seat-selection data contract and wait for my approval. Cover at least:
+   * how seats are identified (for example, a row number plus a seat letter, such as 12A)
+   * how each cabin's seat layout is defined (for example, generated from the cabin's seat count with a fixed number of seats per row, or configured by the airline moderator), and who owns that definition
+   * how selected seats are stored (for example, a separate seat-assignment collection with flight ID, seat ID, booking ID, and passenger ID, rather than embedding them in the flight)
+   * how the layout stays consistent with the cabin's seat count when a moderator changes the seat count (FLT-05)
+5. Clarify the selection rules with the official specification, and report anything it does not define:
+   * which booking states allow seat selection (for example, held, confirmed, or both)
+   * whether seat selection is free or has a price
+   * whether a passenger can change a selected seat
+   * whether seats are selected per passenger, and whether infants without their own seat are excluded (if passenger types exist)
+   * whether a selected seat must be in the passenger's booked cabin
+   * what happens to selected seats when a booking or flight is cancelled, or when a hold expires
+   If the specification is unclear, present the options and wait for my decision.
+6. Identify the existing authentication guards, role decorators, ownership checks, validation patterns, error-handling and API response conventions, and coding conventions.
+7. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Seat information requirements:
+
+* Provide a read endpoint that returns the seat-selection information for a flight, grouped by cabin, showing which seats are available and which are taken.
+* Never expose who took a seat. Return only whether each seat is available.
+* Return seat information only for flights that are effectively Scheduled and belong to an active airline. Return 404 for hidden or non-existent flights.
+* Decide, following the official specification, whether this endpoint is public or limited to the owner of a booking, and document the decision.
+
+Seat selection requirements:
+
+* Allow an authenticated registered user to select a seat for a passenger on their own booking, through PATCH /api/flight-bookings/:id/seat.
+* Determine ownership on the backend from the authenticated user. Reject attempts to select seats on another user's booking.
+* Accept the passenger and the seat ID in the request.
+* Validate that:
+  * the booking exists, belongs to the user, and is in a state that allows seat selection
+  * the passenger belongs to the booking
+  * the flight is effectively Scheduled
+  * the seat ID exists in the flight's seat layout
+  * the seat is in the passenger's booked cabin, if the decision in step 5 requires it
+  * the seat is currently available
+* Reject invalid selections with clear, field-level errors.
+* Associate a successful selection with the booking and the passenger, and return the selected seat.
+
+Concurrency requirements:
+
+* Never assume that a seat is still available between the time it was shown and the time it is submitted.
+* Guarantee that two passengers can never hold the same seat on the same flight, for example with a unique index on flight ID and seat ID in the seat-assignment collection. Treat a duplicate-key error as "seat no longer available".
+* When a passenger changes seats, release the old seat and assign the new one atomically, so that a failure never leaves the passenger with two seats or none.
+* Return a clear result (for example, 409 Conflict) when the requested seat cannot be selected because it was taken.
+
+Seat release requirements:
+
+* Release selected seats according to the decisions in step 5, for example when a booking is cancelled (FLT-26), when a flight is cancelled (FLT-06), or when an unconfirmed hold expires (FLT-22).
+* Keep these changes minimal and coordinated with the owners of those modules. Report every place outside the seat-selection code that you need to change.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture, and reuse the existing flight, cabin, booking, and passenger models where appropriate.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Return appropriate HTTP status codes and error responses (for example, 400 for invalid input, 401 for unauthenticated requests, 403 for another user's booking, 404 for a missing booking, passenger, flight, or seat, and 409 for an unavailable seat or a booking state that does not allow selection).
+* Document both endpoints and their DTOs with Swagger, including the seat ID format, the selection rules, the fact that availability is checked at submission time, auth requirements, and error responses. Mark FLT-28 as optional in the documentation.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering:
+  * the seat information endpoint returning available and taken seats per cabin, without revealing who took them
+  * hidden or non-existent flights returning 404 from the seat information endpoint
+  * a user selecting an available seat for a passenger on their own booking
+  * the selection being associated with the correct booking and passenger
+  * a non-existent seat ID, a seat in the wrong cabin, and a passenger not on the booking being rejected
+  * a booking in a state that does not allow selection being rejected
+  * a selection on a Cancelled, departed, or overdue flight being rejected
+  * another user's booking and unauthenticated requests being rejected
+  * a seat already taken being rejected
+  * two concurrent requests for the same seat resulting in exactly one success
+  * changing a seat releasing the old seat atomically, if changes are allowed
+  * seats being released when a booking or flight is cancelled, or a hold expires, according to the step 5 decisions
+  * existing flight search and booking tests still passing unchanged
+* Run lint, the full test suite, tsc --noEmit, and the build, and confirm that all of them pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-28-seat-selection.
+* Use Conventional Commit messages that reference FLT-28, for example: feat(flights): add seat selection (FLT-28).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-28 and the related GitHub issue in the PR description, state that it is an optional bonus requirement, and summarize the approved seat data contract and selection rules.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-28), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Seat-selection functionality is available for the applicable flight-booking flow.
+* The backend validates submitted seat selections.
+* Invalid selections are rejected.
+* An unavailable seat cannot be accepted.
+* Successful selections are associated with the appropriate booking or passenger information.
+* Automated tests cover valid selections, invalid selections, and unavailable seats.
+* Existing flight search and booking behavior continues to work.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: split delivery (part 1 now: seat layout, seat-assignment model, GET /api/flights/:id/seats, FLT-05 guard; part 2, PATCH /api/flight-bookings/:id/seat, after FLT-19 #159 merges with passenger IDs); selection allowed for Pending Payment and Confirmed bookings; status-based, self-healing seat release; layouts generated from the cabin seat count.
+- "is the bonus requirement made?" (answered: only part 1; the seat-selection PATCH, the core of FLT-28, waits for FLT-19 passenger records).
+
+How the output was used:
+Used to:
+- Report that FLT-19 passenger records are not on develop (only in Azzazy's unmerged PR #159, whose passengers have no IDs), that FLT-21/22/23/26 are not implemented, that the specification defines none of the seat rules, and that #159's CI fails on a Flights test fixture.
+- Implement part 1: seat-layout.ts (row + letter IDs per cabin, generated from totalSeats), the flight_seat_assignments model with unique (flightId, cabinId, seatId) and (bookingId, passengerId) indexes, status-based release (activeSeatAssignmentStages), and the public GET /api/flights/:id/seats with flight-details visibility and only an available flag per seat.
+- Add the FLT-05 guard (no seat-count reduction that removes a held seat) and seat release inside the FLT-06 cancellation transaction; reuse a shared publicFlightByIdStages for details and seats.
+- Add layout, service, cancellation and e2e tests (including concurrent inserts on the same seat), and update Flights booking fixtures with a passenger so #159's required passengers field passes; verify all Flights tests on a trial merge with #159.
+- Document the approved contract, rules and the part 2 plan (including the passenger _id request for #159) in docs/architecture/flight-seat-selection.md and api-contracts.md.
+================================================
+
+Date: 2026-11-14
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-28 (issue #108, optional bonus), part 2
+Prompt:
+start with part azzazys pr is merged now
+
+(Continues the FLT-28 task recorded on 2026-11-13: part 2 is PATCH /api/flight-bookings/:id/seat, planned in docs/architecture/flight-seat-selection.md.)
+
+Follow-up prompts:
+- Selected options: "check if passenger id is mentioned to be made in any future issue if not , add _id urself"; the PATCH route lives in the bookings module; another user's booking returns 403 as in the original prompt.
+
+How the output was used:
+Used to:
+- Verify that FLT-19 (#159) and part 1 (#165) are merged, that passengers were still declared _id: false, and that no backlog issue plans passenger IDs; give booking passengers an _id.
+- Implement PATCH /api/flight-bookings/:id/seat in the bookings module (controller, service, DTOs): ownership (403), booking state, passenger, flight status, active airline and cabin-layout checks with field-level errors, and one transaction (conditional flight touch, status-based release of a stale assignment, old seat removal, insert) with duplicate keys mapped to 409.
+- Close the FLT-05 resize race with an updatedAt condition on seat-removing resizes, and share activeSeatBookingFilter and seatOrdinal from the Flights module.
+- Fix duplicate passengers keys left in two Flights spec fixtures by the #159 merge.
+- Add e2e tests on a replica set (selection, change, no-op, invalid seat/cabin/passenger, booking states, flight states, access, taken seat, concurrent requests, status-based release) plus layout and resize-race unit tests; update api-contracts.md and flight-seat-selection.md.
+================================================
+
+Date: 2026-11-16
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-06 (issue #91)
+Related Requirement: FLT-29 (issue #87)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Make sure flight times are represented and returned consistently using each airport's local time zone. Departure times are returned in the departure airport's local time, arrival times in the arrival airport's local time, and durations always follow the underlying instants in time.
+
+The issue does not state its requirement ID. Confirm the ID from the official WAYORA requirements workbook or the related GitHub issue, and use it in the branch name, commits, PR, and Swagger documentation.
+
+This issue mainly centralizes and verifies time-zone handling in existing features. It does not add new endpoints.
+
+Out of scope for this issue:
+
+* new search, booking, editing, or cancellation features
+* changes to the airport reference dataset itself
+* frontend formatting (the frontend consumes the documented API convention)
+Task: Implement the airline booking list and passenger export according to FLT-29 of the official WAYORA requirements workbook. An airline moderator can view the bookings for each flight managed by their airline, see the seats remaining per cabin, and export the passenger list as a CSV file.
+
+The project description maps these endpoints to FLT-29:
+
+* GET /api/flights/:id/bookings (FLT-29)
+* GET /api/flights/:id/passengers/export (FLT-29)
+
+Out of scope for this issue:
+
+* creating, editing, or cancelling bookings
+* payments and refunds
+* the administrator booking view (ACC-17)
+* the user's own booking list (FLT-25)
+* the frontend moderator dashboard
+
+Both endpoints are read-only.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official requirement for airport time zones and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-02 (GitHub issue #15) and GEN-12 (GitHub issue #39): the seeded airport records and their IANA time_zone values
+   * FLT-03 (GitHub issue #16): flight creation and its local-to-UTC conversion
+   * FLT-17 (GitHub issue #25): flight details and its local-time fields
+   If a dependency is missing or incomplete, report it before implementing anything.
+4. Audit every place where flight date-times are accepted, converted, compared, or returned, and list them with the convention each one currently uses. Include:
+   * flight creation (FLT-03) and flight editing (FLT-05)
+   * flight search, including the local-date interpretation (FLT-11, FLT-12) and duration sorting (FLT-15)
+   * flight details (FLT-17)
+   * the flight status rules and the time-based Departed transition
+   * cancellation-policy evaluation (FLT-09)
+   * booking responses, e-tickets, the airline booking list and CSV export (FLT-23, FLT-25, FLT-29), if they exist
+   * schedule-change and cancellation notifications (FLT-05, FLT-06)
+   Report every inconsistency, duplicated conversion, fixed UTC offset, hardcoded time zone, or comparison of local-time strings that you find.
+5. Check which date-time library the project already uses (for example, Luxon, date-fns-tz, or Day.js), and use it. Do not add a second one.
+6. Check whether the team has already agreed on a date-time storage and response convention. If it has, follow it. If not, propose one (see the convention requirements below) and wait for my approval, because the frontend team depends on it.
+7. Clarify how missing or invalid airport time-zone data should be handled at each point (seeding, flight creation, and reading existing flights). If the official specification does not say, present the options and wait for my decision.
+8. Identify the existing validation patterns, error-handling and API response conventions, and coding conventions.
+9. Explain which files you intend to create or modify, and which modules owned by teammates are affected, then wait for my approval before implementing.
+
+Time-zone source requirements:
+
+* Use the exact IANA time_zone identifier from the seeded Airports.csv record of each departure and arrival airport.
+* Do not hardcode airport time zones, infer them from the country or city, or use fixed UTC offsets.
+* Do not copy the time zone into flight records. Resolve it from the canonical airport record, unless an approved booking-time snapshot requires otherwise.
+
+Storage and comparison requirements:
+
+* Store all flight date-times as UTC instants.
+* Perform every comparison, ordering, and calculation on UTC instants. Never compare or subtract local-time strings.
+* Calculate the flight duration as the arrival instant minus the departure instant, and make every feature that reports or sorts by duration use the same shared function.
+
+Response convention requirements:
+
+* Define one documented date-time convention for all flight responses, and apply it everywhere. Unless the team has already agreed on a different one, propose:
+  * the UTC instant in ISO 8601 format (for example, 2026-12-01T12:30:00Z)
+  * the local date-time at the relevant airport in ISO 8601 format with its UTC offset (for example, 2026-12-01T14:30:00+02:00)
+  * the airport's IANA time-zone identifier (for example, Africa/Cairo)
+  * the duration in minutes
+* Return the departure time in the departure airport's local time zone, and the arrival time in the arrival airport's local time zone.
+* Use the same field names and formats in every endpoint that returns flight times.
+* Convert at the API boundary, for example in shared response mappers or DTO builders, and keep the services working with UTC instants.
+* Keep existing response fields working where other modules or tests depend on them. If a field must change, report it as a breaking change and list the affected consumers before changing it.
+
+Cross-time-zone and date-change requirements:
+
+* Handle flights whose departure and arrival airports are in different time zones.
+* Handle date changes caused by time-zone differences correctly, including:
+  * a flight that arrives on the next local calendar day
+  * a flight that arrives on the same or an earlier local calendar date than it departed, for example an eastbound-to-westbound flight across many time zones
+  * a flight whose local date differs from its UTC date
+* Never reject or reorder a flight because its local arrival clock time looks earlier than its local departure clock time. Only the UTC instants decide the order.
+
+Daylight-saving requirements:
+
+* Convert each instant using the offset that applies in that time zone on that date, so that flights before, during, and after a daylight-saving transition show the correct local times.
+* Keep durations correct for flights that span a daylight-saving transition.
+* For local-time input (flight creation and editing), handle local times that do not exist (the spring-forward gap) and local times that occur twice (the fall-back overlap) in one defined, documented way. If FLT-03 already defines this behavior, keep it and make FLT-05 consistent with it. If not, propose a rule and wait for my decision.
+
+Missing or invalid time-zone data requirements:
+
+* Validate that every seeded airport has a non-empty, valid IANA time_zone. Treat a missing or invalid value as a configuration problem: report it clearly during seeding or startup, following the decision in step 7.
+* When creating or editing a flight, reject the request with a clear error if an airport's time zone is missing or invalid. Never fall back to UTC, the server's time zone, or a guessed zone.
+* When reading an existing flight whose airport has a missing or invalid time zone, fail safely according to the step 7 decision. Never return a wrong local time, and never crash the whole request or search for other valid flights.
+* Log these cases so that they can be investigated.
+
+Centralization requirements:
+
+* Put all time-zone logic in one shared place in the backend, for example a time-zone or flight-time utility service, providing:
+  * local date-time plus IANA zone to UTC instant
+  * UTC instant plus IANA zone to local date-time with offset
+  * the UTC range of a local calendar day in a zone (used by search)
+  * the duration between two instants
+  * validation of an IANA identifier
+* Replace duplicated conversion code in the existing features with this shared logic.
+* Keep the changes to teammates' modules minimal, and put them in separate commits per module so that they are easy to review.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture.
+* Do not change business rules while refactoring. Existing flight-search and flight-details behavior must continue to work.
+* Document the date-time convention in Swagger on every affected endpoint and DTO, with examples, and add a short description of the convention to the API documentation folder if the repository has one.
+2. Review the official FLT-29 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-23 (GitHub issue #29): booking confirmation, the booking model, booking references, and booking statuses
+   * FLT-19: passenger records on bookings
+   * FLT-22: the authoritative booked and active held seat calculation
+   * FLT-04: cabin configuration (categories and seat counts)
+   * FLT-12: the two-segment round-trip booking representation, if it has been implemented
+   * FLT-28: seat selection, if it has been implemented
+   * FLT-01: the Moderator Assignment that links an airline moderator to exactly one airline
+   If the booking or passenger models are missing or incomplete, report it before implementing anything. Do not build placeholder booking or passenger logic.
+4. Clarify what "seats" means in the booking information. Report whether the official specification means the number of seats booked, the selected seat numbers (which exist only if the optional FLT-28 is implemented), or both. If it is unclear, present the options and wait for my decision.
+5. Clarify which passenger fields are permitted in the CSV export. Report the fields that the official specification lists. If it does not list them, propose a minimal set (for example, booking reference, passenger name, passenger type, cabin, seat, and booking status) and wait for my decision. Do not include sensitive fields such as passport numbers, dates of birth, or contact details unless the specification requires them.
+6. Clarify which bookings appear. The issue names the Confirmed and Cancelled statuses. Report whether bookings in other states, such as pending or expired, must be excluded, and whether the CSV export includes Cancelled bookings or only Confirmed ones. If it is unclear, present the options and wait for my decision.
+7. Check whether the project has shared pagination and filtering conventions, and whether a CSV library is already used. Prefer an existing library over adding a new dependency.
+8. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+9. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can access these endpoints, and only for flights that belong to their own airline.
+* Determine ownership on the backend by comparing the flight's airline with the airline in the moderator's Moderator Assignment. Never trust a client-supplied airline ID.
+* Scope every database query to the moderator's airline, so that a mistake in one check cannot leak another airline's data.
+* Reject requests from guests, registered users, hotel moderators, and moderators of other airlines with the appropriate status code. Reject administrators too, unless the official specification grants them access through these endpoints.
+* For a flight that belongs to another airline, return the same response as the project uses elsewhere for another provider's resource (403 or 404), and apply it consistently to both endpoints.
+* Return 404 if the flight does not exist.
+* Allow moderators to view bookings for their flights in any flight status, including Cancelled and Departed flights. The public bookable-flight filter must not be applied here.
+
+Booking list requirements:
+
+* GET /api/flights/:id/bookings returns the bookings for the flight. Each booking includes:
+  * the booking reference
+  * the passenger names
+  * the cabin
+  * the seats, following the step 4 decision
+  * the booking status
+* Distinguish Confirmed and Cancelled bookings clearly, and support filtering by status if this fits the project's conventions.
+* Follow the step 6 decision for bookings in other states.
+* For round-trip bookings, show only the segment and passengers that relate to the requested flight, and indicate that the booking is part of a round trip if the booking model supports this.
+* Apply pagination if the project has a shared pagination convention, with a deterministic order.
+
+Seats remaining requirements:
+
+* Report the seats remaining for each cabin category of the flight.
+* Calculate them from the authoritative inventory data (total seats minus booked seats minus active held seats), reusing the FLT-22 calculation. Do not write a competing calculation.
+* Make sure Cancelled bookings and expired holds do not reduce the seats remaining.
+* Include every cabin configured on the flight, including cabins with no bookings.
+
+CSV export requirements:
+
+* GET /api/flights/:id/passengers/export returns the passenger list for the flight as a CSV file.
+* Include only the permitted fields decided in step 5, with a header row, and one row per passenger.
+* Export only data that belongs to the requested flight. Follow the step 6 decision on which booking statuses are included.
+* Set the response headers correctly: Content-Type text/csv with UTF-8 encoding, and Content-Disposition as an attachment with a meaningful file name, for example passengers-<flight number>-<departure date>.csv.
+* Escape values correctly according to RFC 4180: wrap values that contain commas, double quotes, or line breaks in double quotes, and double any double quotes inside them.
+* Prevent CSV formula injection: neutralize values that start with =, +, -, @, a tab, or a carriage return, for example by prefixing them with a single quote, so that spreadsheet applications do not execute them.
+* Handle non-Latin characters correctly, such as Arabic names.
+* Return a valid CSV with only the header row when the flight has no passengers.
+* Do not export the full passenger list without the same authorization checks as the booking list.
+
+Data protection requirements:
+
+* Never expose payment credentials, card details, Stripe identifiers, or payment tokens.
+* Do not expose user account details such as email addresses, password data, or internal user IDs, unless the official specification requires them.
+* Return only the passenger information needed for a passenger list.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture, and reuse the existing flight, cabin, booking, and passenger models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Query efficiently, without one query per booking or passenger.
+* Return appropriate HTTP status codes and error responses (for example, 401 for unauthenticated requests, 403 for unauthorized roles, and 404 for a missing flight).
+* Document both endpoints with Swagger, including the response shape, the status filter, the seats-remaining formula, the CSV columns, the text/csv response type, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated unit tests for the shared time-zone logic covering:
+  * conversion in both directions for several zones, including Africa/Cairo and zones with daylight saving time such as Europe/Berlin and America/New_York
+  * zones with non-whole-hour offsets, such as Asia/Kolkata
+  * dates before, during, and after daylight-saving transitions
+  * the non-existent and ambiguous local times, following the defined rule
+  * the UTC range of a local day, including days with 23 and 25 hours
+  * an invalid or empty IANA identifier being rejected
+* Add automated tests for flight responses covering:
+  * the correct local departure and arrival times for a flight within one time zone
+  * the correct local times at both airports for a flight that crosses time zones
+  * a flight that arrives on the next local day
+  * a flight whose local arrival clock time is earlier than its local departure clock time, with a correct positive duration
+  * a flight that spans a daylight-saving transition, with the correct duration
+  * the same flight returning identical time fields from search and from flight details
+  * the documented response format being used by every affected endpoint
+* Add automated tests for missing or invalid time-zone data covering:
+  * seeding or startup validation reporting the problem
+  * flight creation and editing being rejected
+  * reading an affected flight failing safely, without breaking results for valid flights
+* Run the full test suite and tsc --noEmit, and confirm that both pass, including the existing tests for flight creation, editing, search, details, status rules, and cancellation policy.
+* Explain how to run the tests.
+* List the files created or modified, grouped by module.
+* Add automated tests covering authorization:
+  * a moderator listing bookings and exporting passengers for their own airline's flight
+  * a moderator being unable to list or export for another airline's flight
+  * registered users, hotel moderators, and unauthenticated requests being rejected on both endpoints
+  * a missing flight returning 404
+* Add automated tests covering the booking list:
+  * each booking including the reference, passenger names, cabin, seats, and status
+  * Confirmed and Cancelled bookings being distinguished, and the status filter working if implemented
+  * bookings in other states being handled according to the step 6 decision
+  * bookings from other flights never appearing
+  * bookings for a Cancelled or Departed flight still being viewable
+  * no payment or account data appearing in the response
+* Add automated tests covering seats remaining:
+  * the count per cabin subtracting Confirmed bookings and active holds
+  * Cancelled bookings and expired holds not reducing the count
+  * a cabin with no bookings showing its full seat count
+* Add automated tests covering the CSV export:
+  * the header row and the permitted columns only
+  * one row per passenger, for the selected flight only
+  * values containing commas, double quotes, and line breaks being escaped correctly
+  * values starting with =, +, -, or @ being neutralized
+  * Arabic names being exported correctly
+  * a flight with no passengers returning only the header row
+  * the Content-Type and Content-Disposition headers being correct
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/<requirement-id>-airport-local-times once the ID is confirmed.
+* Use Conventional Commit messages that reference the requirement ID, for example: feat(flights): centralize airport-local time handling (<requirement-id>).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the requirement ID and the related GitHub issue in the PR description, describe the date-time convention for the frontend team, and list every existing module that was changed.
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-29-airline-bookings-export.
+* Use Conventional Commit messages that reference FLT-29, for example: feat(flights): add airline booking list and passenger export (FLT-29).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-29 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (the confirmed ID), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Flight responses provide the correct local departure time.
+* Flight responses provide the correct local arrival time.
+* Flights crossing time zones display the correct local times at both airports.
+* Date changes caused by time-zone differences are handled correctly.
+* Duration calculations do not rely on subtracting local clock strings.
+* Missing or invalid airport time-zone data is handled safely.
+* Existing flight-search and flight-details functionality continues to work.
+* API responses use a documented date-time convention.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-29), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An airline moderator can list bookings for an authorised flight.
+* Each booking includes the required booking and passenger information.
+* Seats remaining are reported for each cabin category.
+* The booking list distinguishes Confirmed and Cancelled bookings.
+* The CSV export contains the permitted passenger-list fields.
+* Exported data corresponds to the selected flight.
+* A moderator cannot view or export bookings for another airline's flights.
+* Unauthorised roles cannot access the endpoints.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: add one shared `schedule` object ({ departure, arrival: { utc, local, timeZone }, durationMinutes }) to every flight response and keep the existing fields; for broken airport zones, 503 for single-flight responses and null local fields in lists that mix flights; log invalid zones at startup without refusing to start.
+
+How the output was used:
+Used to:
+- Confirm the requirement ID GEN-06 (issue #91) and that FLT-02/GEN-12, FLT-03 and FLT-17 are in place; audit every flight date-time path and report the inconsistent response shapes, the duplicated duration and zone validation logic, and "Invalid DateTime" output for broken zones in details, search and notifications.
+- Extend airport-time.ts (Luxon) as the single shared place: isValidIanaZone, toUtcIso, toLocalIso, flightDurationMinutes and its database expression, toFlightSchedule/requireFlightSchedule, and safe notification time text; switch the seeder and FLT-09 refunds to the shared validator.
+- Add the `schedule` object to flight creation/editing, search, details and the FLT-21 booking summary; validate both airport zones in search and editing; add a startup check that logs invalid airport zones.
+- Add unit tests for conversion, DST, 23/25-hour days, half-hour offsets and invalid zones, plus service tests for cross-zone, next-day, earlier-date, DST-spanning flights, identical search/details output and broken-zone handling; update existing expectations for the new field.
+- Document the convention for the frontend team in docs/api/api-conventions.md and in Swagger.
+- Selected options: add bookingReference myself (FLT-23 is closed but never added one); seats = seat count plus each passenger's FLT-28 seat; list Confirmed, Cancelled and Completed with a status filter, CSV only Confirmed and Completed; minimal CSV columns (booking reference, last name, first name, cabin, seat, booking status, segment).
+
+How the output was used:
+Used to:
+- Report that FLT-23 (#29) is closed without an implementation: no booking reference, and nothing calls confirmHeldSeats, so no booking becomes Confirmed in the running app; confirm FLT-19/21/22, FLT-12 round-trip fields and FLT-28 seats are in place, and that no CSV library exists.
+- Add a unique bookingReference (8 characters without look-alikes) generated at booking creation, with a retry on collision and a partial unique index.
+- Implement GET /api/flights/:id/bookings (airline-scoped flight query, 404 for other airlines, status filter, pagination, round-trip segment, FLT-28 seats, no contact or payment data) and the per-cabin seats remaining by extracting the shared FLT-22 calculation from the public availability pipeline.
+- Implement GET /api/flights/:id/passengers/export with an RFC 4180 CSV writer, formula-injection neutralisation, a UTF-8 BOM and attachment headers.
+- Add unit tests (CSV writer, booking references, reference collision retry) and e2e tests for authorization, the booking list, seats remaining and the CSV export; fix a Flights spec typing error already on develop; document both endpoints in api-contracts.md.
+================================================
+

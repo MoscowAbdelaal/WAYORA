@@ -9,7 +9,12 @@ export type EntityStatus =
   | 'Scheduled'
   | 'Departed'
   | 'Active'
-  | 'Suspended';
+  | 'Suspended'
+  | 'Deactivated'
+  | 'Published'
+  | 'Draft'
+  | 'Public'
+  | 'Private';
 
 export interface StatusBadgeProps {
   status: EntityStatus | string;
@@ -22,13 +27,18 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
       case 'Confirmed':
       case 'Completed':
       case 'Active':
+      case 'Published':
+      case 'Public':
         return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-400';
       case 'Pending Payment':
       case 'Scheduled':
+      case 'Draft':
         return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-400';
       case 'Cancelled':
       case 'Suspended':
+      case 'Deactivated':
         return 'bg-red-50 text-red-700 ring-red-600/10 dark:bg-red-950 dark:text-red-400';
+      case 'Private':
       case 'Expired':
       case 'Departed':
       default:

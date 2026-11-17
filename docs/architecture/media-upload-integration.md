@@ -43,3 +43,9 @@ Set `MEDIA_STORAGE_DIR` to the server-side directory for image bytes and `MEDIA_
 ## Feature module integration
 
 Feature modules should store the returned media URL or asset ID on their own entity using their existing schema and authorization rules. Use the `entityType` values listed above. The media metadata collection tracks image limits and association without introducing duplicate airline, hotel, post, or itinerary schemas. A module must not accept a client-supplied uploader ID; the upload service gets that value from the authenticated request.
+
+## ITN-12 activity integration
+
+For itinerary activities, the authoritative association is media_assets.entityType = itinerary-activity plus the canonical stable activity ObjectId in entityId. No duplicate embedded image array is maintained. Feature routes POST/GET /api/activities/:id/images and DELETE /api/activities/:id/images/:imageId delegate to this service. Both feature and generic media uploads/removals verify the real owning itinerary; an authenticated uploader alone cannot target another user's activity. Activity IDs are canonicalized to lowercase ObjectId strings so casing cannot split the five-image limit. removeForEntity requires the authenticated ownerId as a fourth argument for itinerary-activity; existing feature signatures remain compatible for other types.
+
+The service checks ownership again after upload and rolls back its reservations/files if the activity disappeared during the write. Removal retains bytes if another media record references the same storageName; normal uploads generate independent UUID filenames with a unique storageName index. Read URLs retain GEN-08's public-by-URL behavior; owner authorization applies to listing and mutation, not file retrieval. See itinerary-activity-images-integration.md for boundaries, tests and manual verification.

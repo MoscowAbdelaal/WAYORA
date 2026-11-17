@@ -7,6 +7,7 @@ Airline status is stored on the existing `airlines` record. Hotel status is the 
 ## Required consumers
 
 Hotel search, flight search, flight booking, and hotel reservation are separate requirements. When those modules are added, they must:
+Flight search (FLT-11) already excludes flights of `Deactivated` airlines (see `docs/architecture/flight-search-integration.md`). The current `develop` branch has no Hotels module, flight booking, or hotel reservation module, so the status endpoints cannot yet hide hotel listings or reject new provider bookings. When those modules are added, they must:
 
 - Exclude providers whose `status` is `Deactivated` from search and public listing results.
 - Check provider status again when a new booking is created or confirmed, and reject new bookings for deactivated providers.
