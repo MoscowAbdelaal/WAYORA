@@ -19,6 +19,7 @@ import { FlightBookingsModule } from './modules/flight-bookings/flight-bookings.
 import { FlightBookingCancellationService } from './modules/flight-bookings/flight-booking-cancellation.service';
 import { FlightSeatHoldService } from './modules/flight-bookings/flight-seat-hold.service';
 import { AirlinesModule } from './modules/airlines/airlines.module';
+import { HotelsModule } from './modules/hotels/hotels.module';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { BlogModule } from './modules/blog/blog.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
@@ -57,6 +58,7 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
       ],
     }),
     AirlinesModule.forRoot(),
+    HotelsModule.forRoot(),
     NotificationModule.forRoot(),
     BlogModule.forRoot(),
     ItinerariesModule.forRoot(),

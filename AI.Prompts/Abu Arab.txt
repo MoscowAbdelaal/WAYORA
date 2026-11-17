@@ -22,3 +22,61 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-16
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-01
+Prompt:
+yes implement
+
+The implementation request followed this issue, supplied in the previous message:
+
+Implement hotel profile creation by administrators and profile editing by the hotel moderator responsible for that hotel.
+
+Functional Requirements
+Allow an administrator to create a hotel profile.
+Allow a hotel moderator to edit their assigned hotel's profile.
+Store the following hotel information:
+Name.
+Address.
+City and country.
+Description.
+Photos.
+Star classification.
+Amenities.
+Validate required fields and accepted values.
+Enforce role-based permissions.
+Prevent a hotel moderator from modifying another hotel's profile.
+Integrate with the project's existing image upload functionality.
+
+Acceptance Criteria
+Administrators can create hotel profiles.
+Hotel moderators can edit their assigned hotel profile.
+All required hotel information is stored correctly.
+Invalid or incomplete hotel information is rejected.
+Hotel photos are handled through the approved upload mechanism.
+Unauthorized users cannot create or modify hotel profiles.
+Hotel moderators cannot edit hotels outside their assigned scope.
+Profile changes persist and are reflected when the profile is retrieved.
+The API returns understandable validation and authorization errors.
+
+Dependencies
+None among the currently issued GitHub issues.
+
+Implementation Notes
+Reuse the existing authentication and authorization infrastructure.
+Store hotel data using the project's established MongoDB conventions.
+Use seeded city and country reference data where applicable.
+Follow the project's image upload limits and storage conventions.
+Do not implement hotel room management in this issue.
+
+Reference Data
+Resolve hotel city and country using the canonical city_id and country_code values from the official Cities.csv and Countries.csv datasets.
+Validate references against the seeded datasets; do not store an unrelated free-form city/country catalog.
+Keep the hotel address as hotel-specific information; city and country references should remain canonical.
+
+How the output was used:
+The generated NestJS hotels module, authorization check, tests, and HTL-01 integration note were reviewed and added on feature/HTL-01-hotel-profile. Room management was not added. Star values 1-5 and free-form unique amenities were kept only where the repository had no stricter official list, and those assumptions are written in docs/architecture/hotel-profile-integration.md.
+================================================
+

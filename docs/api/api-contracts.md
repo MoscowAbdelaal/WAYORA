@@ -323,7 +323,7 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/hotels` | HTL-01 | Admin | Creates hotel profile |
 | `GET` | `/api/hotels/search` | HTL-11, HTL-12 | Public | Searches active hotels with full-stay room availability |
-| `GET` | `/api/hotels/:id` | HTL-02 | Public | Hotel profile, amenities, check-in/out times, reviews |
+| `GET` | `/api/hotels/:id` | HTL-02 | Public | Hotel profile. HTL-01 returns the stored profile; check-in/out times and reviews are later requirements |
 | `PATCH` | `/api/hotels/:id` | HTL-01 | Hotel Mod | Edits hotel details |
 | `POST` | `/api/hotels/:id/rooms` | HTL-03 | Hotel Mod | Adds room unit (name/number, type, beds, occupancy, price) |
 | `PATCH` | `/api/hotels/:id/rooms/:roomId` | HTL-05 | Hotel Mod | Edits room occupancy, beds, price |
@@ -334,6 +334,14 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 | `GET` | `/api/hotels/:id/availability` | HTL-08 | Hotel Mod | Room availability calendar (Available, Booked, Blocked) |
 | `PUT` | `/api/hotels/:id/policies` | HTL-08, HTL-10 | Hotel Mod | Sets check-in/out times and cancellation refund tiers |
 | `GET` | `/api/hotels/:id/reservations` | HTL-22 | Hotel Mod | Views reservations for assigned hotel |
+
+---
+
+**Hotel profile (HTL-01).** `POST /api/hotels` is administrator-only. `PATCH /api/hotels/:id` is limited to the hotel moderator assigned to that hotel. Both use multipart form data. Text fields are `name`, `address`, `cityId`, `countryCode`, `description`, `starClassification`, and `amenities`. Photos go in the GEN-08 `files` field (1 to 5 JPG/PNG images, 5 MB each). Create requires every text field and at least one photo. Edit requires at least one text field or a replacement photo set.
+
+`cityId` must be an exact seeded `Cities.csv` identifier, and `countryCode` must be that city's seeded `Countries.csv` code. Responses resolve display names from those collections: `{ id, name, address, city: { city_id, name }, country: { code, name }, description, photos: [{ assetId, url }], starClassification, amenities }`. `starClassification` is an integer from 1 to 5. Amenities are a non-empty list of unique labels; the repository does not define a closed amenity catalog. Provider `status` stays on the document for ACC-15 and is not accepted in the HTL-01 body. Room management is not part of HTL-01.
+
+`GET /api/hotels/:id` reads that profile back, including after an edit. It does not yet include check-in/out times or reviews.
 
 ---
 

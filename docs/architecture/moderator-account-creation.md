@@ -6,7 +6,7 @@
 
 The user record has one `assignedProviderId` field. The submitted role selects the provider type: `Airline Moderator` IDs are checked against the existing `airlines` model, while `Hotel Moderator` IDs are checked in the `hotels` collection. The request has no separate hotel and airline fields, so it cannot assign both. The endpoint checks provider existence before creating the account.
 
-The current `develop` branch includes FLT-01 but has no Hotels module or hotel schema yet; HTL-01 (issue #30) is open. The hotel check therefore reads only `_id` from the conventional `hotels` collection and does not define or depend on hotel profile fields. When HTL-01 introduces the hotel model, its owner should confirm the collection name and replace this narrow lookup with the module's exported provider lookup if the collection contract differs.
+HTL-01 stores hotel profiles in the `hotels` collection. The hotel check reads only `_id` from that collection, which matches the HTL-01 document id, so moderator creation does not depend on profile fields.
 
 ## Password and response handling
 
