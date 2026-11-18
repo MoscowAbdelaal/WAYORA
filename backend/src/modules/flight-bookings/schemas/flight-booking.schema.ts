@@ -124,13 +124,13 @@ export class FlightBooking {
 }
 
 export const FlightBookingSchema = SchemaFactory.createForClass(FlightBooking);
-FlightBookingSchema.index({ flightId: 1, status: 1 });
-FlightBookingSchema.index({ returnFlightId: 1, status: 1 });
-FlightBookingSchema.index({ status: 1, holdExpiresAt: 1 });
 FlightBookingSchema.index(
   { bookingReference: 1 },
   { unique: true, partialFilterExpression: { bookingReference: { $type: 'string' } } },
 );
+FlightBookingSchema.index({ flightId: 1, status: 1 });
+FlightBookingSchema.index({ returnFlightId: 1, status: 1 });
+FlightBookingSchema.index({ status: 1, holdExpiresAt: 1 });
 FlightBookingSchema.index(
   { userId: 1, idempotencyKey: 1 },
   {

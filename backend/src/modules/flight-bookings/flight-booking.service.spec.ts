@@ -111,7 +111,10 @@ describe('FlightBookingService (FLT-22)', () => {
     const replay = await service.create(owner, request, 'checkout-attempt-1');
     expect(concurrentRetry.id).toBe(first.id);
     expect(replay.id).toBe(first.id);
+    expect(concurrentRetry.bookingReference).toBe(first.bookingReference);
+    expect(replay.bookingReference).toBe(first.bookingReference);
     expect(first.status).toBe(FlightBookingStatus.PendingPayment);
+    expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect(first.holdExpiresAt).toBe(
       new Date(now.getTime() + 10 * 60_000).toISOString(),
     );
@@ -151,10 +154,22 @@ describe('FlightBookingService (FLT-22)', () => {
 
   it('rejects incomplete round-trip segment data without writing a hold', async () => {
     const flight = await makeFlight('WA108', 2);
-    await expect(service.create(new Types.ObjectId().toString(), {
-      ...input(flight), tripType: TripType.RoundTrip, returnFlightId: new Types.ObjectId().toString(),
-    }, 'incomplete-round-trip')).rejects.toThrow('Round-trip bookings require both returnFlightId and returnCabinId');
-    expect((await flights.findById(flight._id).lean())!.cabins[0].heldSeats).toBe(0);
+    await expect(
+      service.create(
+        new Types.ObjectId().toString(),
+        {
+          ...input(flight),
+          tripType: TripType.RoundTrip,
+          returnFlightId: new Types.ObjectId().toString(),
+        },
+        'incomplete-round-trip',
+      ),
+    ).rejects.toThrow(
+      'Round-trip bookings require both returnFlightId and returnCabinId',
+    );
+    expect(
+      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+    ).toBe(0);
     expect(await bookings.countDocuments()).toBe(0);
   });
 
@@ -163,10 +178,18 @@ describe('FlightBookingService (FLT-22)', () => {
     const owner = new Types.ObjectId().toString();
     await service.create(owner, input(flight), 'first-expiring-hold');
     now = new Date(now.getTime() + 10 * 60_000);
-    const second = await service.create(new Types.ObjectId().toString(), input(flight), 'replacement-hold');
+    const second = await service.create(
+      new Types.ObjectId().toString(),
+      input(flight),
+      'replacement-hold',
+    );
     expect(second.status).toBe(FlightBookingStatus.PendingPayment);
-    expect((await flights.findById(flight._id).lean())!.cabins[0].heldSeats).toBe(1);
-    expect(await bookings.countDocuments({ status: FlightBookingStatus.Expired })).toBe(1);
+    expect(
+      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+    ).toBe(1);
+    expect(
+      await bookings.countDocuments({ status: FlightBookingStatus.Expired }),
+    ).toBe(1);
   });
 
   it('rejects reusing an idempotency key for different booking data', async () => {
@@ -191,13 +214,15 @@ describe('FlightBookingService (FLT-22)', () => {
   it('requires a printable bounded idempotency key', async () => {
     const flight = await makeFlight('WA110', 2);
     const owner = new Types.ObjectId().toString();
-    await expect(service.create(owner, input(flight), 'bad\nkey')).rejects.toThrow(
-      'A valid Idempotency-Key header is required',
-    );
+    await expect(
+      service.create(owner, input(flight), 'bad\nkey'),
+    ).rejects.toThrow('A valid Idempotency-Key header is required');
     await expect(
       service.create(owner, input(flight), 'x'.repeat(129)),
     ).rejects.toThrow('A valid Idempotency-Key header is required');
-    expect((await flights.findById(flight._id).lean())!.cabins[0].heldSeats).toBe(0);
+    expect(
+      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+    ).toBe(0);
   });
 
   it('prevents concurrent requests from overbooking a cabin', async () => {

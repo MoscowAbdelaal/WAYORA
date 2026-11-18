@@ -2,7 +2,9 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Headers,
+  Param,
   Post,
   Req,
 } from '@nestjs/common';
@@ -10,11 +12,16 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiCookieAuth,
+  ApiForbiddenResponse,
   ApiHeader,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
+  ApiNotFoundResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Authorize } from '../authorization/authorize.decorator';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
@@ -23,6 +30,11 @@ import { CreateFlightBookingDto } from './dto/create-flight-booking.dto';
 import { FlightBookingService } from './flight-booking.service';
 import { FlightBookingSummaryService } from './flight-booking-summary.service';
 import { CreateFlightBookingSummaryDto } from './dto/create-flight-booking-summary.dto';
+import {
+  FlightBookingGroupsResponseDto,
+  FlightBookingReadResponseDto,
+} from './dto/flight-booking-read-response.dto';
+import { FlightBookingReadService } from './flight-booking-read.service';
 
 @ApiTags('Flight Bookings')
 @Controller('flight-bookings')
@@ -30,7 +42,66 @@ export class FlightBookingsController {
   constructor(
     private readonly bookings: FlightBookingService,
     private readonly summaries: FlightBookingSummaryService,
+    private readonly bookingReads: FlightBookingReadService,
   ) {}
+
+  @Get()
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'List the authenticated user’s flight bookings (FLT-25)',
+  })
+  @ApiOkResponse({
+    type: FlightBookingGroupsResponseDto,
+    description:
+      'Bookings grouped as Upcoming, Past, and Cancelled. Empty groups are returned as empty arrays.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only registered users may list their flight bookings.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'Booking, flight, or airline data is unavailable.',
+  })
+  listOwn(
+    @Req() request: AuthenticatedRequest,
+  ): Promise<FlightBookingGroupsResponseDto> {
+    return this.bookingReads.listOwnBookings(request.authUser);
+  }
+
+  @Get(':id')
+  @Authorize(UserRole.RegisteredUser, UserRole.Administrator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'Read a flight booking’s full details (FLT-25, ACC-11)',
+  })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiOkResponse({
+    type: FlightBookingReadResponseDto,
+    description:
+      'Persisted booking, passenger, segment, cabin, and status details.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Authentication is missing or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description:
+      'Only registered users and administrators may read booking details.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Booking not found or it belongs to another registered user.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'Booking, flight, or airline data is unavailable.',
+  })
+  readOne(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') bookingId: string,
+  ): Promise<FlightBookingReadResponseDto> {
+    return this.bookingReads.getBooking(request.authUser, bookingId);
+  }
 
   @Post('summary')
   @Authorize(UserRole.RegisteredUser)

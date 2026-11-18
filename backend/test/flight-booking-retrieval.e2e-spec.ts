@@ -1,0 +1,265 @@
+import {
+  INestApplication,
+  UnauthorizedException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { getModelToken } from '@nestjs/mongoose';
+import { Test } from '@nestjs/testing';
+import mongoose, { Connection, Model, Types } from 'mongoose';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { ProviderStatus } from '../src/common/provider-status';
+import {
+  Airline,
+  AirlineSchema,
+} from '../src/modules/airlines/schemas/airline.schema';
+import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
+import {
+  AuthSessionService,
+  AuthenticatedUser,
+} from '../src/modules/auth/auth-session.service';
+import { UserRole } from '../src/modules/auth/schemas/user.schema';
+import { RoleGuard } from '../src/modules/authorization/role.guard';
+import { FlightBookingSummaryService } from '../src/modules/flight-bookings/flight-booking-summary.service';
+import { FlightBookingService } from '../src/modules/flight-bookings/flight-booking.service';
+import { FlightBookingStatus } from '../src/modules/flight-bookings/flight-booking-status';
+import { FlightBookingReadService } from '../src/modules/flight-bookings/flight-booking-read.service';
+import { FlightBookingsController } from '../src/modules/flight-bookings/flight-bookings.controller';
+import {
+  FlightBooking,
+  FlightBookingSchema,
+} from '../src/modules/flight-bookings/schemas/flight-booking.schema';
+import { CabinType } from '../src/modules/flights/cabin-type';
+import { FLIGHT_CLOCK } from '../src/modules/flights/flight-clock';
+import {
+  Flight,
+  FlightSchema,
+} from '../src/modules/flights/schemas/flight.schema';
+import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
+
+jest.setTimeout(180_000);
+
+describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
+  let replSet: MongoMemoryReplSet;
+  let connection: Connection;
+  let flights: Model<Flight>;
+  let airlines: Model<Airline>;
+  let bookings: Model<FlightBooking>;
+  let app: INestApplication<App>;
+  const sessions = new Map<string, AuthenticatedUser>();
+  const now = new Date('2040-01-01T00:00:00.000Z');
+
+  beforeAll(async () => {
+    replSet = await MongoMemoryReplSet.create({
+      replSet: { count: 1, storageEngine: 'wiredTiger' },
+    });
+    connection = await mongoose
+      .createConnection(replSet.getUri(), {
+        dbName: 'wayora-flight-booking-read-e2e',
+      })
+      .asPromise();
+    flights = connection.model(
+      Flight.name,
+      FlightSchema,
+    ) as unknown as Model<Flight>;
+    airlines = connection.model(
+      Airline.name,
+      AirlineSchema,
+    ) as unknown as Model<Airline>;
+    bookings = connection.model(
+      FlightBooking.name,
+      FlightBookingSchema,
+    ) as unknown as Model<FlightBooking>;
+    await Promise.all(
+      [flights, airlines, bookings].map((model) => model.createCollection()),
+    );
+    await Promise.all([
+      flights.createIndexes(),
+      airlines.createIndexes(),
+      bookings.createIndexes(),
+    ]);
+
+    const fixture = await Test.createTestingModule({
+      controllers: [FlightBookingsController],
+      providers: [
+        FlightBookingReadService,
+        AccessTokenGuard,
+        RoleGuard,
+        Reflector,
+        { provide: FlightBookingService, useValue: { create: jest.fn() } },
+        {
+          provide: FlightBookingSummaryService,
+          useValue: { createSummary: jest.fn() },
+        },
+        { provide: FLIGHT_CLOCK, useValue: { now: () => now } },
+        ...[
+          [FlightBooking.name, bookings],
+          [Flight.name, flights],
+          [Airline.name, airlines],
+        ].map(([name, model]) => ({
+          provide: getModelToken(name as string),
+          useValue: model,
+        })),
+        {
+          provide: AuthSessionService,
+          useValue: {
+            authenticateAccessToken: async (token: string) => {
+              const user = sessions.get(token);
+              if (!user)
+                throw new UnauthorizedException('Invalid or expired session');
+              return user;
+            },
+          },
+        },
+      ],
+    }).compile();
+
+    app = fixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        forbidNonWhitelisted: true,
+        transformOptions: { enableImplicitConversion: true },
+        exceptionFactory: validationExceptionFactory,
+      }),
+    );
+    app.useGlobalFilters(new HttpExceptionFilter());
+    await app.init();
+  });
+
+  beforeEach(async () => {
+    sessions.clear();
+    await Promise.all([
+      flights.deleteMany({}),
+      airlines.deleteMany({}),
+      bookings.deleteMany({}),
+    ]);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await connection?.close();
+    await replSet?.stop();
+  });
+
+  function login(role = UserRole.RegisteredUser) {
+    const id = new Types.ObjectId().toString();
+    sessions.set(`token-${id}`, {
+      id,
+      name: role,
+      email: `${id}@example.test`,
+      role,
+      mustChangePassword: false,
+    });
+    return { id, cookie: `access_token=token-${id}` };
+  }
+
+  async function createBooking(ownerId: string) {
+    const airline = await airlines.create({
+      name: 'Wayora Air',
+      code: `W${await airlines.countDocuments()}`,
+      logo: { assetId: 'logo', url: 'https://example.test/logo.png' },
+      status: ProviderStatus.Active,
+    });
+    const flight = await flights.create({
+      flightNumber: 'WA777',
+      airlineId: airline._id,
+      departureAirport: 'CAI',
+      arrivalAirport: 'LHR',
+      departureTime: new Date('2040-02-01T10:00:00.000Z'),
+      arrivalTime: new Date('2040-02-01T14:00:00.000Z'),
+      departureLocalDate: '2040-02-01',
+      status: 'Scheduled',
+      cabins: [
+        {
+          type: CabinType.Economy,
+          totalSeats: 5,
+          price: 50000,
+          currency: 'EGP',
+          freeBaggageAllowance: 1,
+          maxBaggageWeightKg: 23,
+          bookedSeats: 0,
+          heldSeats: 0,
+        },
+      ],
+    });
+    return bookings.create({
+      userId: new Types.ObjectId(ownerId),
+      flightId: flight._id,
+      cabinId: flight.cabins[0]._id,
+      seats: 1,
+      passengers: [
+        {
+          firstName: 'Amira',
+          lastName: 'Hassan',
+          email: 'amira@example.test',
+          extraBags: 1,
+        },
+      ],
+      status: FlightBookingStatus.Confirmed,
+      totalAmount: { value: 50000, currency: 'EGP' },
+      holdExpiresAt: null,
+    });
+  }
+
+  function list(cookie?: string) {
+    const call = request(app.getHttpServer()).get('/api/flight-bookings');
+    return cookie ? call.set('Cookie', cookie) : call;
+  }
+
+  function detail(id: string, cookie?: string) {
+    const call = request(app.getHttpServer()).get(`/api/flight-bookings/${id}`);
+    return cookie ? call.set('Cookie', cookie) : call;
+  }
+
+  it('requires an authenticated registered user and returns all empty groups', async () => {
+    await list().expect(401);
+    await list(login(UserRole.AirlineModerator).cookie).expect(403);
+    const user = login();
+    await list(user.cookie)
+      .expect(200)
+      .expect({ upcoming: [], past: [], cancelled: [] });
+  });
+
+  it('returns only the signed-in owner’s booking with persisted status and reference', async () => {
+    const owner = login();
+    const other = login();
+    const ownBooking = await createBooking(owner.id);
+    await createBooking(other.id);
+
+    const response = await list(owner.cookie)
+      .query({ userId: other.id })
+      .expect(200);
+    expect(response.body.upcoming).toHaveLength(1);
+    expect(response.body.upcoming[0]).toMatchObject({
+      id: ownBooking._id.toString(),
+      bookingReference: ownBooking.bookingReference,
+      status: FlightBookingStatus.Confirmed,
+      passengers: [{ firstName: 'Amira' }],
+      segments: [
+        {
+          flight: { flightNumber: 'WA777' },
+          cabin: { type: CabinType.Economy },
+        },
+      ],
+    });
+    expect(JSON.stringify(response.body)).not.toContain(other.id);
+  });
+
+  it('returns details to the owner and administrator, but hides another user’s booking', async () => {
+    const owner = login();
+    const stranger = login();
+    const admin = login(UserRole.Administrator);
+    const booking = await createBooking(owner.id);
+
+    await detail(booking._id.toString(), owner.cookie).expect(200);
+    await detail(booking._id.toString(), stranger.cookie).expect(404);
+    await detail(booking._id.toString(), admin.cookie).expect(200);
+    await detail('not-an-id', owner.cookie).expect(404);
+  });
+});

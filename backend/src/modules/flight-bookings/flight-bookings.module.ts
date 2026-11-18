@@ -6,11 +6,15 @@ import { Airport, AirportSchema } from '../../common/reference/airport.schema';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { FLIGHT_CLOCK, systemFlightClock } from '../flights/flight-clock';
-import { FlightSeatAssignment, FlightSeatAssignmentSchema } from '../flights/schemas/flight-seat-assignment.schema';
+import {
+  FlightSeatAssignment,
+  FlightSeatAssignmentSchema,
+} from '../flights/schemas/flight-seat-assignment.schema';
 import { FlightBookingSeatsController } from './flight-booking-seats.controller';
 import { FlightBookingSeatsService } from './flight-booking-seats.service';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightBookingService } from './flight-booking.service';
+import { FlightBookingReadService } from './flight-booking-read.service';
 import { FlightBookingSummaryService } from './flight-booking-summary.service';
 import { FlightBookingCancellationService } from './flight-booking-cancellation.service';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
@@ -44,6 +48,7 @@ export class FlightBookingsModule {
       providers: [
         FlightBookingCancellationService,
         FlightBookingService,
+        FlightBookingReadService,
         FlightBookingSummaryService,
         FlightBookingSeatsService,
         FlightSeatHoldService,
