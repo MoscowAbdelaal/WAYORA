@@ -17,6 +17,11 @@ import { TransportCostsService } from './transport-costs.service';
 import { BudgetEntriesController } from './budget-entries.controller';
 import { BudgetEntriesService } from './budget-entries.service';
 import { BudgetCalculatorService } from './budget-calculator.service';
+import { ExchangeRateSnapshot, ExchangeRateSnapshotSchema } from './schemas/exchange-rate-snapshot.schema';
+import { User, UserSchema } from '../modules/auth/schemas/user.schema';
+import { ExchangeRatesService } from './exchange-rates.service';
+import { BudgetConversionService } from './budget-conversion.service';
+import { BudgetConversionController } from './budget-conversion.controller';
 
 @Module({})
 export class ItinerariesModule {
@@ -30,12 +35,14 @@ export class ItinerariesModule {
               { name: Country.name, schema: CountrySchema },
               { name: City.name, schema: CitySchema },
               { name: Attraction.name, schema: AttractionSchema },
+              { name: ExchangeRateSnapshot.name, schema: ExchangeRateSnapshotSchema },
+              { name: User.name, schema: UserSchema },
             ]),
           ]
         : [])],
-      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController],
-      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService],
-      exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService],
+      exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService],
     };
   }
 }

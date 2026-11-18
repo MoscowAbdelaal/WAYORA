@@ -16,6 +16,8 @@ export default () => ({
   },
   fxrates: {
     apiKey: process.env.FXRATES_API_KEY || '',
+    apiUrl: process.env.FXRATES_API_URL || 'https://api.fxratesapi.com/latest',
+    baseCurrency: process.env.FXRATES_BASE_CURRENCY || 'USD',
   },
   platformCurrency: process.env.PLATFORM_CURRENCY || '',
   media: {
