@@ -17,6 +17,8 @@ import { MediaUploadService } from '../media/media-upload.service';
 import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelsService } from './hotels.service';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
+import { HotelReview, HotelReviewSchema } from './schemas/hotel-review.schema';
+import { HotelRoomAvailability } from './hotel-room-availability';
 
 jest.setTimeout(120_000);
 
@@ -27,6 +29,7 @@ describe('HotelsService (HTL-01)', () => {
   let users: Model<User>;
   let cities: Model<City>;
   let countries: Model<Country>;
+  let reviews: Model<HotelReview>;
   let media: { upload: jest.Mock; replaceEntityImages: jest.Mock; removeForEntity: jest.Mock };
   let service: HotelsService;
   let admin: AuthenticatedUser;
@@ -39,6 +42,7 @@ describe('HotelsService (HTL-01)', () => {
     users = connection.model(User.name, UserSchema) as Model<User>;
     cities = connection.model(City.name, CitySchema) as Model<City>;
     countries = connection.model(Country.name, CountrySchema) as Model<Country>;
+    reviews = connection.model(HotelReview.name, HotelReviewSchema) as Model<HotelReview>;
   });
 
   beforeEach(async () => {
@@ -76,6 +80,7 @@ describe('HotelsService (HTL-01)', () => {
       users,
       cities,
       countries,
+      reviews,
     );
     admin = await account(UserRole.Administrator);
   });
@@ -202,6 +207,108 @@ describe('HotelsService (HTL-01)', () => {
       await expect(service.update(moderator, created.id, {}, undefined)).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.update(assignedToMissing, missingId.toString(), { name: 'Missing' }, undefined))
         .rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('details', () => {
+    it('returns the stored profile with empty policy, reviews and no stay dates', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const details = await service.getDetails(created.id);
+
+      expect(details).toMatchObject({
+        id: created.id,
+        name: 'Nile View Hotel',
+        address: '12 Corniche El Nil',
+        city: { city_id: 'cairo', name: 'Cairo' },
+        country: { code: 'EG', name: 'Egypt' },
+        description: 'A riverside hotel near downtown Cairo.',
+        starClassification: 4,
+        amenities: ['Wi-Fi', 'Pool'],
+        checkInTime: null,
+        checkOutTime: null,
+        cancellationPolicy: { configured: false, tiers: [] },
+        averageRating: null,
+        reviewCount: 0,
+        reviews: [],
+        roomAvailability: { status: 'dates-required' },
+      });
+      expect(details.photos).toHaveLength(1);
+    });
+
+    it('returns saved check-in times, cancellation tiers and reviews', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      await hotels.updateOne(
+        { _id: created.id },
+        {
+          $set: {
+            checkInTime: '15:00',
+            checkOutTime: '11:00',
+            cancellationPolicy: {
+              version: 1,
+              tiers: [
+                { daysBeforeCheckIn: 1, refundPercentage: 0 },
+                { daysBeforeCheckIn: 7, refundPercentage: 50 },
+              ],
+            },
+          },
+        },
+      );
+      await reviews.create({ hotelId: created.id, rating: 4, text: 'Comfortable rooms' });
+      await reviews.create({ hotelId: created.id, rating: 5, text: 'Excellent location' });
+
+      const details = await service.getDetails(created.id);
+      expect(details.checkInTime).toBe('15:00');
+      expect(details.checkOutTime).toBe('11:00');
+      expect(details.cancellationPolicy).toEqual({
+        configured: true,
+        tiers: [
+          { daysBeforeCheckIn: 7, refundPercentage: 50 },
+          { daysBeforeCheckIn: 1, refundPercentage: 0 },
+        ],
+      });
+      expect(details.averageRating).toBe(4.5);
+      expect(details.reviewCount).toBe(2);
+      expect(details.reviews.map((review) => review.text)).toEqual(['Excellent location', 'Comfortable rooms']);
+    });
+
+    it('asks room management for rooms that cover the whole stay and does not invent any', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const availability: HotelRoomAvailability = {
+        roomsForStay: jest.fn().mockResolvedValue([{ id: 'room-1', name: 'Nile Suite', type: 'Suite' }]),
+      };
+      const connected = new HotelsService(
+        media as unknown as MediaUploadService,
+        new ResourceAccessPolicy(),
+        hotels,
+        users,
+        cities,
+        countries,
+        reviews,
+        availability,
+      );
+
+      await expect(connected.getDetails(created.id, { checkIn: '2026-12-01', checkOut: '2026-12-04' })).resolves.toMatchObject({
+        roomAvailability: {
+          status: 'ready',
+          checkIn: '2026-12-01',
+          checkOut: '2026-12-04',
+          rooms: [{ id: 'room-1', name: 'Nile Suite', type: 'Suite' }],
+        },
+      });
+      expect(availability.roomsForStay).toHaveBeenCalledWith(created.id, '2026-12-01', '2026-12-04');
+
+      await expect(service.getDetails(created.id, { checkIn: '2026-12-01', checkOut: '2026-12-04' })).resolves.toMatchObject({
+        roomAvailability: { status: 'unavailable', checkIn: '2026-12-01', checkOut: '2026-12-04' },
+      });
+    });
+
+    it('rejects an unknown hotel and invalid stay dates', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      await expect(service.getDetails(new Types.ObjectId().toString())).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.getDetails('not-an-id')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.getDetails(created.id, { checkIn: '2026-12-01' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.getDetails(created.id, { checkIn: '2026-02-31', checkOut: '2026-03-02' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.getDetails(created.id, { checkIn: '2026-12-05', checkOut: '2026-12-01' })).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 });

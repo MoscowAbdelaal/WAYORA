@@ -17,6 +17,7 @@ import { validationExceptionFactory } from '../src/common/validation/validation-
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
 import { Hotel, HotelSchema } from '../src/modules/hotels/schemas/hotel.schema';
+import { HotelReview, HotelReviewSchema } from '../src/modules/hotels/schemas/hotel-review.schema';
 import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
 import { AuthSessionService, AuthenticatedUser } from '../src/modules/auth/auth-session.service';
 import { User, UserRole, UserSchema } from '../src/modules/auth/schemas/user.schema';
@@ -33,6 +34,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
   let mongo: MongoMemoryServer;
   let connection: Connection;
   let hotels: Model<Hotel>;
+  let reviews: Model<HotelReview>;
   let users: Model<User>;
   let cities: Model<City>;
   let countries: Model<Country>;
@@ -45,6 +47,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     mongo = await MongoMemoryServer.create();
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotels-e2e' }).asPromise();
     hotels = connection.model(Hotel.name, HotelSchema) as unknown as Model<Hotel>;
+    reviews = connection.model(HotelReview.name, HotelReviewSchema) as unknown as Model<HotelReview>;
     users = connection.model(User.name, UserSchema) as unknown as Model<User>;
     cities = connection.model(City.name, CitySchema) as unknown as Model<City>;
     countries = connection.model(Country.name, CountrySchema) as unknown as Model<Country>;
@@ -78,6 +81,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         Reflector,
         { provide: ConfigService, useValue: config },
         { provide: getModelToken(Hotel.name), useValue: hotels },
+        { provide: getModelToken(HotelReview.name), useValue: reviews },
         { provide: getModelToken(User.name), useValue: users },
         { provide: getModelToken(City.name), useValue: cities },
         { provide: getModelToken(Country.name), useValue: countries },
@@ -184,7 +188,16 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       expect(asset).toMatchObject({ entityType: 'hotel', entityId: response.body.id, status: 'ready' });
 
       const retrieved = await request(app.getHttpServer()).get(`/api/hotels/${response.body.id}`).expect(200);
-      expect(retrieved.body).toEqual(response.body);
+      expect(retrieved.body).toMatchObject(response.body);
+      expect(retrieved.body).toMatchObject({
+        checkInTime: null,
+        checkOutTime: null,
+        cancellationPolicy: { configured: false, tiers: [] },
+        averageRating: null,
+        reviewCount: 0,
+        reviews: [],
+        roomAvailability: { status: 'dates-required' },
+      });
     });
 
     it('rejects unauthenticated requests with 401', async () => {
@@ -249,7 +262,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       expect(response.body.photos).toHaveLength(1);
       expect(response.body.photos[0].assetId).not.toBe(created.photos[0].assetId);
       const retrieved = await request(app.getHttpServer()).get(`/api/hotels/${created.id}`).expect(200);
-      expect(retrieved.body).toEqual(response.body);
+      expect(retrieved.body).toMatchObject(response.body);
     });
 
     it('rejects a moderator editing a different hotel and other roles', async () => {
@@ -299,6 +312,53 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       const created = await createHotel();
       const owner = await login(UserRole.HotelModerator, created.id);
       await request(app.getHttpServer()).patch(`/api/hotels/${created.id}`).set('Cookie', owner).expect(400);
+    });
+  });
+
+  describe('GET /api/hotels/:id', () => {
+    it('returns saved policy and reviews, and does not invent rooms for a stay', async () => {
+      const created = await createHotel();
+      await hotels.updateOne(
+        { _id: created.id },
+        {
+          $set: {
+            checkInTime: '15:00',
+            checkOutTime: '11:00',
+            cancellationPolicy: { version: 1, tiers: [{ daysBeforeCheckIn: 3, refundPercentage: 80 }] },
+          },
+        },
+      );
+      await reviews.create({ hotelId: created.id, rating: 5, text: 'Quiet and clean' });
+
+      const response = await request(app.getHttpServer()).get(`/api/hotels/${created.id}`).expect(200);
+      expect(response.body.checkInTime).toBe('15:00');
+      expect(response.body.checkOutTime).toBe('11:00');
+      expect(response.body.cancellationPolicy.configured).toBe(true);
+      expect(response.body.reviews).toEqual([
+        expect.objectContaining({ rating: 5, text: 'Quiet and clean' }),
+      ]);
+      expect(response.body.averageRating).toBe(5);
+
+      const stay = await request(app.getHttpServer())
+        .get(`/api/hotels/${created.id}`)
+        .query({ checkIn: '2026-12-01', checkOut: '2026-12-04' })
+        .expect(200);
+      expect(stay.body.roomAvailability).toEqual({
+        status: 'unavailable',
+        checkIn: '2026-12-01',
+        checkOut: '2026-12-04',
+      });
+    });
+
+    it('returns 404 for an unknown id and 400 for invalid stay dates', async () => {
+      const created = await createHotel();
+      await request(app.getHttpServer()).get(`/api/hotels/${new Types.ObjectId().toString()}`).expect(404);
+      await request(app.getHttpServer()).get('/api/hotels/not-an-id').expect(404);
+      const response = await request(app.getHttpServer())
+        .get(`/api/hotels/${created.id}`)
+        .query({ checkIn: '2026-12-04', checkOut: '2026-12-01' })
+        .expect(400);
+      expect(JSON.stringify(response.body)).toContain('checkOut');
     });
   });
 });

@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UploadedFiles,
   UseInterceptors,
@@ -21,6 +22,7 @@ import {
   ApiOperation,
   ApiParam,
   ApiPayloadTooLargeResponse,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -31,6 +33,8 @@ import { Authorize } from '../authorization/authorize.decorator';
 import { MediaFilesInterceptor } from '../media/media-files.interceptor';
 import type { UploadedMediaFile } from '../media/media.constants';
 import { CreateHotelDto } from './dto/create-hotel.dto';
+import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
+import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { HotelsService } from './hotels.service';
@@ -100,17 +104,22 @@ export class HotelsController {
 
   @Get(':id')
   @ApiOperation({
-    summary: 'Retrieve a hotel profile (HTL-01 fields)',
+    summary: 'View a hotel: profile, policy, reviews and stay availability (HTL-02, public)',
     description:
-      'Returns the stored HTL-01 profile with city and country names resolved from the seeded reference data. ' +
-      'Check-in and check-out times and reviews belong to later hotel requirements and are not included.',
+      'Returns the stored hotel profile, check-in and check-out times, cancellation tiers, average rating and reviews. ' +
+      'Times, policy and reviews are empty when they have not been saved. Pass checkIn and checkOut (YYYY-MM-DD) to ask ' +
+      'which rooms are free for the whole stay. Room results come from room management when that module is connected; ' +
+      'otherwise the response says availability is unavailable instead of inventing rooms.',
   })
   @ApiParam({ name: 'id', description: 'Hotel ID.' })
-  @ApiOkResponse({ type: HotelResponseDto })
+  @ApiQuery({ name: 'checkIn', required: false, example: '2026-12-01' })
+  @ApiQuery({ name: 'checkOut', required: false, example: '2026-12-05' })
+  @ApiOkResponse({ type: HotelDetailsResponseDto })
+  @ApiBadRequestResponse({ description: 'Stay dates are incomplete, not real calendar dates, or check-out is not after check-in.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
   @ApiServiceUnavailableResponse({ description: 'The database or reference data is unavailable.' })
-  findOne(@Param('id') id: string): Promise<HotelResponseDto> {
-    return this.hotels.findById(id);
+  findOne(@Param('id') id: string, @Query() query: HotelDetailsQueryDto): Promise<HotelDetailsResponseDto> {
+    return this.hotels.getDetails(id, query);
   }
 
   @Patch(':id')
