@@ -803,6 +803,38 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       expect(stillConfirmed?.status).toBe('Confirmed');
     });
   });
+
+  describe('GET /api/hotels/:id/reviews', () => {
+    it('returns the maintained rating and a newest-first page to guests and registered users', async () => {
+      const hotel = await createHotel('Nile View');
+      const empty = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/reviews`).expect(200);
+      expect(empty.body).toEqual({
+        averageRating: null, reviewCount: 0, items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+      });
+      const signedIn = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/reviews`).set('Cookie', await login(UserRole.RegisteredUser)).expect(200);
+      expect(signedIn.body.reviewCount).toBe(0);
+
+      await hotels.updateOne({ _id: hotel.id }, { $set: { averageRating: 4.5, reviewCount: 2 } });
+      const older = await reviews.create({
+        hotelId: hotel.id, userId: new Types.ObjectId(), reservationId: new Types.ObjectId(), rating: 5, text: 'Older',
+      });
+      const newer = await reviews.create({
+        hotelId: hotel.id, userId: new Types.ObjectId(), reservationId: new Types.ObjectId(), rating: 4, text: 'Newer',
+      });
+      await reviews.collection.updateOne({ _id: older._id }, { $set: { createdAt: new Date('2026-11-01T00:00:00.000Z') } });
+      await reviews.collection.updateOne({ _id: newer._id }, { $set: { createdAt: new Date('2026-11-02T00:00:00.000Z') } });
+
+      const listed = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/reviews`).query({ page: 1, limit: 1 }).expect(200);
+      expect(listed.body).toMatchObject({ averageRating: 4.5, reviewCount: 2, total: 2, page: 1, limit: 1, totalPages: 2 });
+      expect(listed.body.items).toEqual([expect.objectContaining({ rating: 4, text: 'Newer' })]);
+      expect(listed.body.items[0].userId).toBeUndefined();
+      expect(listed.body.items[0].reservationId).toBeUndefined();
+      const rejected = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/reviews`).query({ userId: new Types.ObjectId().toString() }).expect(400);
+      expect(JSON.stringify(rejected.body)).toContain('userId');
+      await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/reviews`).query({ limit: 51 }).expect(400);
+      await request(app.getHttpServer()).get('/api/hotels/not-an-id/reviews').expect(404);
+    });
+  });
 });
 
 function reviewReservation(bookingReference: string, userId: string, hotelId: string, status: string, checkIn: string, checkOut: string) {

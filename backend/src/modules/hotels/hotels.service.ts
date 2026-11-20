@@ -19,6 +19,8 @@ import { MediaUploadService } from '../media/media-upload.service';
 import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
 import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
+import { HotelPublicReviewsResponseDto } from './dto/hotel-public-reviews-response.dto';
+import { ListHotelReviewsQueryDto } from './dto/list-hotel-reviews-query.dto';
 import { HOTEL_CLOCK_TIME, hotelClockTimeMessage } from './dto/hotel-fields';
 import { HotelResponseDto } from './dto/hotel-response.dto';
 import { HotelStandardTimesDto, SetHotelStandardTimesDto } from './dto/hotel-standard-times.dto';
@@ -87,6 +89,40 @@ export class HotelsService {
   async findById(hotelId: string): Promise<HotelResponseDto> {
     const hotel = await this.findHotel(hotelId);
     return toHotelResponse(hotel, await this.resolveStoredLocation(hotel));
+  }
+
+  /**
+   * Public paginated reviews (HTL-24). The average and rating count are the values maintained
+   * when a review is created, edited, or deleted. This read does not aggregate the rating history.
+   */
+  async listReviews(hotelId: string, query: ListHotelReviewsQueryDto): Promise<HotelPublicReviewsResponseDto> {
+    const hotel = await this.findHotel(hotelId);
+    const reviews = this.requireReviews();
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const reviewCount = hotel.reviewCount ?? 0;
+    const totalPages = reviewCount === 0 ? 0 : Math.ceil(reviewCount / limit);
+    const items = reviewCount === 0
+      ? []
+      : await reviews
+        .find({ hotelId: hotel._id })
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit);
+    return {
+      averageRating: reviewCount === 0 ? null : hotel.averageRating ?? null,
+      reviewCount,
+      items: items.map((review) => ({
+        id: review._id.toString(),
+        rating: review.rating,
+        text: review.text ?? '',
+        createdAt: (review.get('createdAt') as Date).toISOString(),
+      })),
+      total: reviewCount,
+      page,
+      limit,
+      totalPages,
+    };
   }
 
   /** Public hotel details (HTL-02). Profile data is required; policy, reviews and rooms are included only when stored. */
@@ -322,6 +358,13 @@ export class HotelsService {
     if (!this.roomAvailability) return { status: 'unavailable', checkIn: stay.checkIn, checkOut: stay.checkOut };
     const rooms = await this.roomAvailability.roomsForStay(hotelId, stay.checkIn, stay.checkOut);
     return { status: 'ready', checkIn: stay.checkIn, checkOut: stay.checkOut, rooms };
+  }
+
+  private requireReviews(): Model<HotelReview> {
+    if (!this.reviews) {
+      throw new ServiceUnavailableException('Hotel reviews are unavailable because the database is not configured');
+    }
+    return this.reviews;
   }
 
   private requireHotels(): Model<Hotel> {

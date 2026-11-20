@@ -313,3 +313,23 @@ How the output was used:
 Reservation completion and reviews were added on feature/HTL-23-hotel-reviews, branched from develop after HTL-22 was merged. A confirmed reservation becomes Completed when its UTC check-out date is today or earlier. The owner can submit, edit, and delete one review for that reservation. The hotel average is rewritten from the reviews in the same transaction. The rules are written in docs/architecture/hotel-reservation-completion-reviews.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-24
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request Allow guests and registered users to view a hotel's average rating and paginated reviews.
+
+Functional Requirements
+Return the hotel's average rating.
+Return the number of ratings.
+Return reviews ordered from newest to oldest.
+Paginate the review list.
+Allow both guests and registered users to access the public rating and review information.
+Handle hotels that have no ratings or reviews.
+
+How the output was used:
+The public review list was added on feature/HTL-24-hotel-ratings-reviews, branched from develop after HTL-23 was merged. GET /api/hotels/:id/reviews returns the maintained average and rating count with a newest-first page. An unrated hotel returns a null average and an empty page. Reservation and account details are not included. The rules are written in docs/architecture/hotel-public-reviews.md.
+================================================
+

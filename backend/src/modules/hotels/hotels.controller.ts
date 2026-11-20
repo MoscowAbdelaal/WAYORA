@@ -40,6 +40,8 @@ import type { UploadedMediaFile } from '../media/media.constants';
 import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
 import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
+import { HotelPublicReviewsResponseDto } from './dto/hotel-public-reviews-response.dto';
+import { ListHotelReviewsQueryDto } from './dto/list-hotel-reviews-query.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
 import {
   HotelCancellationRefundDto,
@@ -158,6 +160,26 @@ export class HotelsController {
     @Query() _query: ListHotelModeratorReservationsQueryDto,
   ): Promise<HotelModeratorReservationListDto> {
     return this.moderatorReservations.list(request.authUser, hotelId);
+  }
+
+  @Get(':id/reviews')
+  @ApiOperation({
+    summary: 'List a hotel’s public ratings and reviews (HTL-24)',
+    description:
+      'Guests and registered users receive the hotel’s maintained average rating, the number of ratings, and one page of reviews. ' +
+      'Reviews are newest first. page defaults to 1 and limit defaults to 10, with a maximum of 50. A hotel with no ratings ' +
+      'returns a null average, a zero count, and an empty page. The response does not include reservation or account details.',
+  })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiOkResponse({ type: HotelPublicReviewsResponseDto })
+  @ApiBadRequestResponse({ description: 'page or limit is not a whole number inside the allowed range, or an unknown query field was sent.' })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reviews are unavailable because the database is not configured.' })
+  listReviews(
+    @Param('id') hotelId: string,
+    @Query() query: ListHotelReviewsQueryDto,
+  ): Promise<HotelPublicReviewsResponseDto> {
+    return this.hotels.listReviews(hotelId, query);
   }
 
   @Get(':id')
