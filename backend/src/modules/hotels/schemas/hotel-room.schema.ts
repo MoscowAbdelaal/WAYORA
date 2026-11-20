@@ -15,6 +15,24 @@ export class HotelRoomAvailabilityPeriod {
 
 export const HotelRoomAvailabilityPeriodSchema = SchemaFactory.createForClass(HotelRoomAvailabilityPeriod);
 
+@Schema({ _id: false })
+export class HotelRoomHold {
+  @Prop({ type: Types.ObjectId, required: true })
+  reservationId!: Types.ObjectId;
+
+  @Prop({ required: true, match: /^\d{4}-\d{2}-\d{2}$/ })
+  startDate!: string;
+
+  @Prop({ required: true, match: /^\d{4}-\d{2}-\d{2}$/ })
+  endDate!: string;
+
+  /** Null keeps the stay after payment. A timestamp is the unpaid hold deadline. */
+  @Prop({ type: Date, default: null })
+  holdExpiresAt!: Date | null;
+}
+
+export const HotelRoomHoldSchema = SchemaFactory.createForClass(HotelRoomHold);
+
 /** A separately queried room unit owned by one hotel (HTL-03). */
 @Schema({ collection: 'hotel_rooms', timestamps: true, versionKey: false })
 export class HotelRoom {
@@ -48,6 +66,13 @@ export class HotelRoom {
   /** Moderator blocks use the same half-open date representation as bookable periods. */
   @Prop({ type: [HotelRoomAvailabilityPeriodSchema], default: [] })
   blockedPeriods!: HotelRoomAvailabilityPeriod[];
+
+  /**
+   * Stays claimed by a reservation. A null `holdExpiresAt` is a confirmed stay.
+   * A future `holdExpiresAt` is an unpaid hold. Expired holds do not claim the room.
+   */
+  @Prop({ type: [HotelRoomHoldSchema], default: [] })
+  heldStays!: HotelRoomHold[];
 
   @Prop({ type: String, enum: Object.values(ProviderStatus), default: ProviderStatus.Active, index: true })
   status!: ProviderStatus;

@@ -20,5 +20,5 @@ The hotel's `cityId` and `countryCode` are the HTL-01 references. Display names 
 
 ## Assumptions
 
-- The booking module registers `HOTEL_ROOM_RESERVATION_GUARD` and reports unexpired Pending Payment holds. Until then, no reservation documents exist, so none are excluded.
-- A result is not a hold. Reservation creation must check the same availability again.
+- `HotelReservationGuard` reports unexpired Pending Payment holds, so a held room is omitted from this list.
+- A result is not a hold. Reservation creation checks the same availability again.

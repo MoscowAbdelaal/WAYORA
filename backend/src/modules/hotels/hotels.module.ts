@@ -9,6 +9,10 @@ import { HotelCancellationPolicyService } from './hotel-cancellation-policy.serv
 import { HotelSearchController } from './hotel-search.controller';
 import { HOTEL_SEARCH_CLOCK, HotelSearchService } from './hotel-search.service';
 import { HotelAvailableRoomsService } from './hotel-available-rooms.service';
+import { HotelReservationController } from '../hotel-bookings/hotel-reservation.controller';
+import { HotelReservationGuard, hotelReservationGuardProvider } from '../hotel-bookings/hotel-reservation.guard';
+import { HotelReservationService } from '../hotel-bookings/hotel-reservation.service';
+import { HotelReservation, HotelReservationSchema } from '../hotel-bookings/schemas/hotel-reservation.schema';
 import { HotelsService } from './hotels.service';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
@@ -32,21 +36,25 @@ export class HotelsModule {
                 { name: User.name, schema: UserSchema },
                 { name: City.name, schema: CitySchema },
                 { name: Country.name, schema: CountrySchema },
+                { name: HotelReservation.name, schema: HotelReservationSchema },
               ]),
             ]
           : []),
       ],
-      controllers: [HotelSearchController, HotelsController],
+      controllers: [HotelSearchController, HotelsController, HotelReservationController],
       providers: [
         HotelsService,
+        HotelReservationGuard,
+        hotelReservationGuardProvider,
         HotelRoomsService,
         HotelCancellationPolicyService,
         HotelSearchService,
         HotelAvailableRoomsService,
+        HotelReservationService,
         { provide: HOTEL_ROOM_AVAILABILITY, useExisting: HotelRoomsService },
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date() },
       ],
-      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService],
+      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService, HotelReservationService, HotelReservationGuard],
     };
   }
 }

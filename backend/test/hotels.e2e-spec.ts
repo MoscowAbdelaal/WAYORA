@@ -19,6 +19,10 @@ import { HotelCancellationPolicyService } from '../src/modules/hotels/hotel-canc
 import { HotelSearchController } from '../src/modules/hotels/hotel-search.controller';
 import { HOTEL_SEARCH_CLOCK, HotelSearchService } from '../src/modules/hotels/hotel-search.service';
 import { HotelAvailableRoomsService } from '../src/modules/hotels/hotel-available-rooms.service';
+import { HotelReservationController } from '../src/modules/hotel-bookings/hotel-reservation.controller';
+import { HotelReservationGuard, hotelReservationGuardProvider } from '../src/modules/hotel-bookings/hotel-reservation.guard';
+import { HotelReservationService } from '../src/modules/hotel-bookings/hotel-reservation.service';
+import { HotelReservation, HotelReservationSchema } from '../src/modules/hotel-bookings/schemas/hotel-reservation.schema';
 import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
@@ -43,6 +47,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
   let connection: Connection;
   let hotels: Model<Hotel>;
   let rooms: Model<HotelRoom>;
+  let reservations: Model<HotelReservation>;
   let reviews: Model<HotelReview>;
   let users: Model<User>;
   let cities: Model<City>;
@@ -57,6 +62,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotels-e2e' }).asPromise();
     hotels = connection.model(Hotel.name, HotelSchema) as unknown as Model<Hotel>;
     rooms = connection.model(HotelRoom.name, HotelRoomSchema) as unknown as Model<HotelRoom>;
+    reservations = connection.model(HotelReservation.name, HotelReservationSchema) as unknown as Model<HotelReservation>;
     reviews = connection.model(HotelReview.name, HotelReviewSchema) as unknown as Model<HotelReview>;
     users = connection.model(User.name, UserSchema) as unknown as Model<User>;
     cities = connection.model(City.name, CitySchema) as unknown as Model<City>;
@@ -82,13 +88,16 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     };
 
     const fixture = await Test.createTestingModule({
-      controllers: [HotelSearchController, HotelsController],
+      controllers: [HotelSearchController, HotelsController, HotelReservationController],
       providers: [
         HotelsService,
+        HotelReservationGuard,
+        hotelReservationGuardProvider,
         HotelRoomsService,
         HotelCancellationPolicyService,
         HotelSearchService,
         HotelAvailableRoomsService,
+        HotelReservationService,
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date('2026-11-20T12:00:00.000Z') },
         PlatformCurrencyService,
         ResourceAccessPolicy,
@@ -98,6 +107,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         { provide: ConfigService, useValue: config },
         { provide: getModelToken(Hotel.name), useValue: hotels },
         { provide: getModelToken(HotelRoom.name), useValue: rooms },
+        { provide: getModelToken(HotelReservation.name), useValue: reservations },
         { provide: getModelToken(HotelReview.name), useValue: reviews },
         { provide: getModelToken(User.name), useValue: users },
         { provide: getModelToken(City.name), useValue: cities },
@@ -619,6 +629,35 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         .expect(400);
       expect(JSON.stringify(response.body)).toContain('checkOut');
       expect(JSON.stringify(response.body)).not.toContain('totalStayPrice');
+    });
+  });
+
+  describe('POST /api/hotel-bookings', () => {
+    it('requires the authenticated registered user and rejects a client user id or total', async () => {
+      const hotel = await createHotel();
+      const body = {
+        hotelId: hotel.id,
+        checkIn: '2026-12-01',
+        checkOut: '2026-12-04',
+        rooms: [{ roomId: new Types.ObjectId().toString(), adults: 1, children: [] }],
+        userId: new Types.ObjectId().toString(),
+        total: 1,
+      };
+      await request(app.getHttpServer()).post('/api/hotel-bookings').send(body).expect(401);
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+      await request(app.getHttpServer()).post('/api/hotel-bookings').set('Cookie', moderator).send(body).expect(403);
+      const guest = await login(UserRole.RegisteredUser);
+      const rejected = await request(app.getHttpServer()).post('/api/hotel-bookings').set('Cookie', guest).send(body).expect(400);
+      expect(JSON.stringify(rejected.body)).toContain('userId');
+      expect(JSON.stringify(rejected.body)).toContain('total');
+      const noAdult = await request(app.getHttpServer()).post('/api/hotel-bookings').set('Cookie', guest).send({
+        hotelId: hotel.id,
+        checkIn: '2026-12-01',
+        checkOut: '2026-12-04',
+        rooms: [{ roomId: new Types.ObjectId().toString(), adults: 0, children: [4] }],
+      }).expect(400);
+      expect(JSON.stringify(noAdult.body)).toContain('adult');
+      expect(await reservations.countDocuments()).toBe(0);
     });
   });
 });
