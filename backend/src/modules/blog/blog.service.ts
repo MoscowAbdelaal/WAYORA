@@ -274,7 +274,12 @@ export class BlogService {
     const posts = this.requirePosts();
     const id = new Types.ObjectId(postId);
     const post = await posts
-      .findOne({ _id: id, status: BlogPostStatus.Published, deletedAt: null })
+      .findOne({
+        _id: id,
+        status: BlogPostStatus.Published,
+        deletedAt: null,
+        isHidden: { $ne: true },
+      })
       .exec();
     if (!post) throw new NotFoundException('Published post not found');
 
@@ -310,6 +315,7 @@ export class BlogService {
         _id: new Types.ObjectId(postId),
         status: BlogPostStatus.Published,
         deletedAt: null,
+        isHidden: { $ne: true },
       })
       .exec();
     if (!post) throw new NotFoundException('Published post not found');
@@ -864,7 +870,11 @@ export class BlogService {
       this.itineraries,
       itineraryId,
     );
-    if (!itinerary || itinerary.visibility !== 'Public') {
+    if (
+      !itinerary ||
+      itinerary.visibility !== 'Public' ||
+      itinerary.isHidden === true
+    ) {
       return null;
     }
     return this.toItinerarySummary(itinerary);
