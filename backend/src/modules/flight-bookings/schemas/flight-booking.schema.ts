@@ -134,6 +134,7 @@ FlightBookingSchema.index(
 FlightBookingSchema.index({ flightId: 1, status: 1 });
 FlightBookingSchema.index({ returnFlightId: 1, status: 1 });
 FlightBookingSchema.index({ status: 1, holdExpiresAt: 1 });
+FlightBookingSchema.index({ createdAt: 1 });
 FlightBookingSchema.index(
   { userId: 1, idempotencyKey: 1 },
   {
