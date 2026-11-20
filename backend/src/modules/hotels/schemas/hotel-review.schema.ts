@@ -28,4 +28,10 @@ export class HotelReview {
 }
 
 export const HotelReviewSchema = SchemaFactory.createForClass(HotelReview);
-HotelReviewSchema.index({ reservationId: 1 }, { unique: true });
+HotelReviewSchema.index(
+  { reservationId: 1 },
+  { unique: true, partialFilterExpression: { reservationId: { $type: 'objectId' } } },
+);
+
+/** Details page preview. The full paginated list remains GET /api/hotels/:id/reviews (HTL-24). */
+export const HOTEL_REVIEW_PREVIEW_LIMIT = 20;
