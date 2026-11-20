@@ -25,17 +25,22 @@ import { BudgetConversionController } from './budget-conversion.controller';
 import { HotelsModule } from '../modules/hotels/hotels.module';
 import { ItineraryHotelSearchController } from './itinerary-hotel-search.controller';
 import { ItineraryHotelSearchService } from './itinerary-hotel-search.service';
+import { FlightsModule } from '../modules/flights/flights.module';
+import { Airport, AirportSchema } from '../common/reference/airport.schema';
+import { ItineraryFlightSearchController } from './itinerary-flight-search.controller';
+import { ItineraryFlightSearchService } from './itinerary-flight-search.service';
 
 @Module({})
 export class ItinerariesModule {
-  static forRoot(hotelsModule: DynamicModule = HotelsModule.forRoot()): DynamicModule {
+  static forRoot(hotelsModule: DynamicModule = HotelsModule.forRoot(), flightsModule: DynamicModule = FlightsModule.forRoot()): DynamicModule {
     return {
       module: ItinerariesModule,
-      imports: [MediaModule.forRoot(), hotelsModule, ...(process.env.MONGODB_URI
+      imports: [MediaModule.forRoot(), hotelsModule, flightsModule, ...(process.env.MONGODB_URI
         ? [
             MongooseModule.forFeature([
               { name: Itinerary.name, schema: ItinerarySchema },
               { name: Country.name, schema: CountrySchema },
+              { name: Airport.name, schema: AirportSchema },
               { name: City.name, schema: CitySchema },
               { name: Attraction.name, schema: AttractionSchema },
               { name: ExchangeRateSnapshot.name, schema: ExchangeRateSnapshotSchema },
@@ -43,8 +48,8 @@ export class ItinerariesModule {
             ]),
           ]
         : [])],
-      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController, ItineraryHotelSearchController],
-      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService, ItineraryHotelSearchService],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController, ItineraryHotelSearchController, ItineraryFlightSearchController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService, ItineraryHotelSearchService, ItineraryFlightSearchService],
       exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService],
     };
   }
