@@ -3,6 +3,9 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { UserRole } from '../auth/schemas/user.schema';
+import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
+import { MediaUploadService } from '../media/media-upload.service';
+import { HotelsService } from '../hotels/hotels.service';
 import { Hotel, HotelSchema } from '../hotels/schemas/hotel.schema';
 import { HotelReview, HotelReviewSchema } from '../hotels/schemas/hotel-review.schema';
 import { HotelReservationCompletionService } from './hotel-reservation-completion.service';
@@ -58,16 +61,25 @@ describe('HotelReviewService (HTL-23)', () => {
 
     const other = await service.create(guest, second.id, { rating: 4 });
     expect((await hotels.findById(hotel.id))?.toObject()).toMatchObject({ averageRating: 4.5, reviewCount: 2 });
+    const listing = new HotelsService({} as MediaUploadService, new ResourceAccessPolicy(), hotels, undefined, undefined, undefined, reviews);
+    const newestPage = await listing.listReviews(hotel.id, { page: 1, limit: 1 });
+    expect(newestPage).toMatchObject({ averageRating: 4.5, reviewCount: 2, total: 2, page: 1, limit: 1, totalPages: 2 });
+    expect(newestPage.items).toEqual([expect.objectContaining({ id: other.id, rating: 4, text: '' })]);
+    expect(JSON.stringify(newestPage)).not.toMatch(/userId|reservationId/);
 
     const edited = await service.update(guest, other.id, { rating: 2, text: '' });
     expect(edited.text).toBe('');
     expect((await hotels.findById(hotel.id))?.toObject()).toMatchObject({ averageRating: 3.5, reviewCount: 2 });
+    expect(await listing.listReviews(hotel.id, { page: 1, limit: 10 })).toMatchObject({ averageRating: 3.5, reviewCount: 2 });
 
     await expect(service.remove(guest, created.id)).resolves.toEqual({ deleted: true });
     expect((await hotels.findById(hotel.id))?.toObject()).toMatchObject({ averageRating: 2, reviewCount: 1 });
     await expect(service.remove({ ...guest, role: UserRole.Administrator }, other.id)).resolves.toEqual({ deleted: true });
     expect((await hotels.findById(hotel.id))?.toObject()).toMatchObject({ averageRating: null, reviewCount: 0 });
     expect(await reviews.countDocuments({ hotelId: hotel._id })).toBe(0);
+    await expect(listing.listReviews(hotel.id, { page: 1, limit: 10 })).resolves.toEqual({
+      averageRating: null, reviewCount: 0, items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+    });
   });
 
   it('rejects another user, a stay that is not complete, and an invalid rating or review', async () => {

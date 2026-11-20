@@ -341,5 +341,39 @@ describe('HotelsService (HTL-01)', () => {
       await expect(service.setStandardTimes(outsider, created.id, { checkInTime: '15:00', checkOutTime: '11:00' })).rejects.toBeInstanceOf(ForbiddenException);
       await expect(service.standardTimes(created.id)).resolves.toEqual({ checkInTime: null, checkOutTime: null });
     });
+
+    it('pages public reviews newest first from the maintained rating', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      await hotels.updateOne({ _id: created.id }, { $set: { averageRating: 4.2, reviewCount: 3 } });
+      const saved = await reviews.create([
+        publicReview(created.id, 1, 'Old'),
+        publicReview(created.id, 1, 'Mid'),
+        publicReview(created.id, 1, 'New'),
+      ]);
+      await reviews.collection.updateOne({ _id: saved[0]._id }, { $set: { createdAt: new Date('2026-11-01T00:00:00.000Z') } });
+      await reviews.collection.updateOne({ _id: saved[1]._id }, { $set: { createdAt: new Date('2026-11-02T00:00:00.000Z') } });
+      await reviews.collection.updateOne({ _id: saved[2]._id }, { $set: { createdAt: new Date('2026-11-03T00:00:00.000Z') } });
+
+      const first = await service.listReviews(created.id, { page: 1, limit: 2 });
+      expect(first).toMatchObject({ averageRating: 4.2, reviewCount: 3, total: 3, page: 1, limit: 2, totalPages: 2 });
+      expect(first.items.map((item) => item.text)).toEqual(['New', 'Mid']);
+      expect(JSON.stringify(first)).not.toMatch(/userId|reservationId/);
+      const second = await service.listReviews(created.id, { page: 2, limit: 2 });
+      expect(second.items.map((item) => item.text)).toEqual(['Old']);
+    });
+
+    it('returns an unrated empty page when a hotel has no reviews', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      await expect(service.listReviews(created.id, { page: 1, limit: 10 })).resolves.toEqual({
+        averageRating: null, reviewCount: 0, items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+      });
+      await expect(service.listReviews('not-an-id', { page: 1, limit: 10 })).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 });
+
+function publicReview(hotelId: string, rating: number, text: string) {
+  return {
+    hotelId, userId: new Types.ObjectId(), reservationId: new Types.ObjectId(), rating, text,
+  };
+}
