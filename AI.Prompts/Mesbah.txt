@@ -341,3 +341,70 @@ Used to:
 - Reuse the PAY-01 Stripe refund worker and FLT-06 request path. Keep ambiguous outcomes Pending, store verified failure reasons, and deliver one notification for the request and one for its final status.
 - Document the UTC date-based hotel cancellation cutoff and the flight round-trip rule. Add integration coverage for success, terminal failure, concurrent retries, loss of a Stripe response, and amounts that round to zero.
 ================================================
+
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: BON-01
+Prompt:
+# **[BON-01] Implement the Administrative Booking and Revenue Analytics Dashboard**
+
+[**#113**](https://github.com/MoscowAbdelaal/WAYORA/issues/113)
+
+
+
+## Overview
+
+Implement the backend functionality required for an administrative analytics dashboard showing bookings and revenue per provider over a selected period.
+
+This is a Bonus requirement intended to provide administrators with an overview of platform activity.
+
+## Functional Requirements
+
+1. Restrict analytics access to authorized administrators.
+2. Allow the administrator to select a reporting period.
+3. Retrieve booking information relevant to the selected period.
+4. Calculate booking totals per provider.
+5. Calculate revenue per provider for the selected period.
+6. Return results in a structured format suitable for a dashboard.
+7. Handle periods with no matching bookings.
+8. Apply consistent rules for booking status, reporting dates and monetary amounts.
+9. Prevent unauthorized users from accessing administrative analytics.
+
+## Acceptance Criteria
+
+- An authorized administrator can request analytics for a selected period.
+- Results include booking information grouped by provider.
+- Results include revenue per provider for the selected period.
+- Requests with invalid reporting periods are rejected or handled according to the documented API contract.
+- Periods without matching bookings return a valid empty result.
+- Unauthorized users cannot access the analytics endpoints.
+- Revenue calculations are consistent with the platform's recorded booking and payment data.
+- Automated tests cover date filtering, aggregation and authorization.
+
+## Dependencies
+
+- [\[ACC-17\] Implement Admin Read-Only Booking List #12](https://github.com/MoscowAbdelaal/WAYORA/issues/12) — Implement Admin Read-Only Booking List
+
+## Implementation Notes
+
+- Reuse existing booking and payment data.
+- Avoid duplicating financial records.
+- Document the definition of revenue and the date field used for period filtering.
+- Keep aggregation logic on the backend.
+- Ensure all monetary values follow the platform's currency rules.
+
+## Definition of Done
+
+- Analytics endpoints are implemented.
+- Booking and revenue aggregation is verified.
+- Authorization is enforced.
+- Relevant tests are passing.
+- API documentation is updated.
+- Changes pass linting, tests and build checks.
+- The implementation is submitted through the agreed Git workflow.
+
+How the output was used:
+Used to add and document an administrator-only report over existing flight bookings, hotel reservations, payments, and refunds. Added MongoDB aggregation and HTTP integration tests for UTC dates, grouping, revenue and currency handling, and authorization.
+================================================

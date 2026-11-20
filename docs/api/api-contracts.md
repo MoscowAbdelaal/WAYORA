@@ -64,11 +64,38 @@ Provider status endpoints accept `type` (`airline` or `hotel`) and a provider ID
 | `PATCH` | `/api/admin/providers/:type/:id/deactivate` | ACC-15 | Admin | Deactivates an airline or hotel provider |
 | `PATCH` | `/api/admin/providers/:type/:id/reactivate` | ACC-15 | Admin | Reactivates an airline or hotel provider |
 | `GET` | `/api/admin/bookings` | ACC-17 | Admin | Read-only list of all flight & hotel bookings |
+| `GET` | `/api/admin/bookings/analytics` | BON-01 | Admin | Booking counts and net revenue per provider |
 | `GET` | `/api/admin/reports` | GEN-09, GEN-10 | Admin | Paginated list of open content reports |
 | `PATCH` | `/api/admin/reports/:id` | GEN-10 | Admin | Resolves report (dismiss, hide, or delete) |
 | `DELETE`| `/api/admin/content/:type/:id` | GEN-10 | Admin | Direct administrative content deletion |
 | `GET` | `/api/admin/audit-logs` | GEN-07 | Admin | Read-only audit trail of administrative actions |
 | `POST` | `/api/admin/users/:id/reset-password` | ACC-07a | Admin | Resets user/moderator password to temporary password |
+
+### Administrative booking and revenue analytics (BON-01)
+
+`GET /api/admin/bookings/analytics?dateFrom=2026-11-01&dateTo=2026-11-30` requires an administrator access cookie. Both query parameters are required calendar dates in `YYYY-MM-DD` format. The report includes bookings created from midnight UTC on `dateFrom` up to midnight UTC after `dateTo`. Both dates may be the same. Missing, malformed, impossible, or reversed dates return `400`. Missing or invalid authentication returns `401`, and other authenticated roles receive `403`.
+
+- **Booking count** includes every stored flight booking and hotel reservation created in the period, regardless of its current status. A round trip counts once under the outbound flight's airline. Hotel reservations count under the booked hotel.
+- **Net revenue** sums verified `Succeeded` payment amounts for those bookings and deducts matching `Refunded` amounts. Pending and failed payments, late captures marked `Refund Required`, and booking price estimates contribute zero.
+- The period filters on booking `createdAt`. The report uses payment and refund statuses at request time, so later settlements can update a previous period's revenue.
+- Revenue is returned in integer minor units of the configured `PLATFORM_CURRENCY`. An unavailable currency configuration, mismatched currency for a counted payment or refund, missing booking-to-provider association, or total outside the supported safe integer range returns `503`.
+
+The response provides one row per booking type and provider, sorted by type, provider name, and provider ID. A missing provider profile leaves `providerName` as `null`. A period without bookings returns `200` with the requested `period` and an empty `providers` array.
+
+```json
+{
+  "period": { "dateFrom": "2026-11-01", "dateTo": "2026-11-30" },
+  "providers": [
+    {
+      "bookingType": "hotel",
+      "providerId": "64b64c318107fc5aca842a27",
+      "providerName": "Example Hotel",
+      "bookingCount": 3,
+      "revenue": { "value": 12500, "currency": "EGP" }
+    }
+  ]
+}
+```
 
 ---
 

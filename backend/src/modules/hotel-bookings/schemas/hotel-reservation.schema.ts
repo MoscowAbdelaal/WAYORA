@@ -135,3 +135,4 @@ HotelReservationSchema.index({ status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ status: 1, checkOut: 1 });
 HotelReservationSchema.index({ 'rooms.roomId': 1, status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ userId: 1, createdAt: -1 });
+HotelReservationSchema.index({ createdAt: 1 });
