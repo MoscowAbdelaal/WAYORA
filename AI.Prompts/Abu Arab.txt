@@ -167,3 +167,23 @@ How the output was used:
 Hotel search was added on feature/HTL-11-hotel-search, created from develop after the HTL-09 and HTL-10 branches were merged. GET /api/hotels/search filters active hotels by seeded city or country, stay dates, guests, and room count. Room eligibility uses HotelRoomsService.freeRoomsForHotels, including the reservation guard for confirmed stays and pending holds. Assumptions are written in docs/architecture/hotel-search-integration.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-15
+Prompt:
+create a branch that Provide the room details needed for a user to choose one or more rooms for a selected hotel and date range.
+
+Functional Requirements
+Return rooms available for the searched check-in and check-out dates.
+Show room type, number of beds, maximum occupancy, and price per night.
+Calculate and return the total stay price for each room.
+Allow the caller to select one or more qualifying rooms for a reservation.
+Exclude deactivated rooms and rooms unavailable for any night of the requested stay.
+Validate the date range before calculating prices.
+
+How the output was used:
+Available-room details were added on feature/HTL-15-available-room-details, created from develop after HTL-11 was merged. GET /api/hotels/:id/rooms/available lists rooms that are free for every night, with type, beds, occupancy, nightly price, and total stay price. Check-out is exclusive. Optional room ids price a selection and do not create a reservation. Assumptions are written in docs/architecture/hotel-available-rooms-integration.md.
+================================================
+

@@ -1,4 +1,4 @@
-import { selectRoomsForRequest, stayCoveredByPeriods, utcCalendarDate } from './hotel-stay-availability';
+import { selectRoomsForRequest, stayCoveredByPeriods, stayDateProblems, stayNights, utcCalendarDate } from './hotel-stay-availability';
 
 describe('hotel stay availability (HTL-11)', () => {
   it('requires every night of the stay, including nights joined by adjacent periods', () => {
@@ -35,5 +35,20 @@ describe('hotel stay availability (HTL-11)', () => {
   it('reads today from the UTC calendar date', () => {
     expect(utcCalendarDate(new Date('2026-11-20T23:30:00.000Z'))).toBe('2026-11-20');
     expect(utcCalendarDate(new Date('2026-11-21T00:30:00.000Z'))).toBe('2026-11-21');
+  });
+
+  it('counts nights with an exclusive check-out and rejects an invalid range before that count', () => {
+    expect(stayNights('2026-12-01', '2026-12-02')).toBe(1);
+    expect(stayNights('2026-12-01', '2026-12-04')).toBe(3);
+    expect(stayNights('2026-11-30', '2026-12-02')).toBe(2);
+    expect(stayDateProblems('2026-12-01', '2026-12-01', '2026-11-20')).toEqual([
+      { field: 'checkOut', message: 'checkOut must be after checkIn' },
+    ]);
+    expect(stayDateProblems('2026-02-31', '2026-03-02', '2026-11-20')).toEqual([
+      { field: 'checkIn', message: 'checkIn must be a real calendar date' },
+    ]);
+    expect(stayDateProblems('2026-11-19', '2026-11-21', '2026-11-20')).toEqual([
+      { field: 'checkIn', message: 'checkIn cannot be before today' },
+    ]);
   });
 });

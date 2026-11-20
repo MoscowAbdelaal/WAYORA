@@ -8,7 +8,7 @@ import { ProviderStatus } from '../../common/provider-status';
 import { HotelSearchResponseDto, HotelSearchResultDto } from './dto/hotel-search-response.dto';
 import { SearchHotelsQueryDto } from './dto/search-hotels-query.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
-import { selectRoomsForRequest, utcCalendarDate } from './hotel-stay-availability';
+import { selectRoomsForRequest, stayDateProblems, utcCalendarDate } from './hotel-stay-availability';
 import { Hotel, HotelPhoto } from './schemas/hotel.schema';
 
 /** Supplies the instant used to reject a check-in before today. */
@@ -31,14 +31,8 @@ export class HotelSearchService {
 
   async search(query: SearchHotelsQueryDto): Promise<HotelSearchResponseDto> {
     const errors: FieldValidationError[] = [];
-    const checkIn = calendarDate(query.checkIn, 'checkIn', errors);
-    const checkOut = calendarDate(query.checkOut, 'checkOut', errors);
-    if (checkIn && checkOut && checkOut <= checkIn) {
-      errors.push({ field: 'checkOut', messages: ['checkOut must be after checkIn'] });
-    }
-    if (checkIn && checkIn < utcCalendarDate((this.clock ?? (() => new Date()))())) {
-      errors.push({ field: 'checkIn', messages: ['checkIn cannot be before today'] });
-    }
+    const dateProblems = stayDateProblems(query.checkIn, query.checkOut, utcCalendarDate((this.clock ?? (() => new Date()))()));
+    for (const problem of dateProblems) errors.push({ field: problem.field, messages: [problem.message] });
     const guests = wholeCount(query.guests, 'guests', errors);
     const roomCount = wholeCount(query.rooms ?? 1, 'rooms', errors);
     const page = query.page ?? 1;
@@ -48,7 +42,7 @@ export class HotelSearchService {
       errors.push({ field: 'limit', messages: ['limit must be a whole number from 1 to 50'] });
     }
     const location = await this.resolveLocation(query, errors);
-    if (errors.length > 0 || !checkIn || !checkOut || guests === undefined || roomCount === undefined || !location) {
+    if (errors.length > 0 || dateProblems.length > 0 || guests === undefined || roomCount === undefined || !location) {
       throw new BadRequestException({
         message: errors.flatMap((error) => error.messages),
         errors,
@@ -60,6 +54,8 @@ export class HotelSearchService {
     if (location.city) filter.cityId = location.city.city_id;
     if (location.country) filter.countryCode = location.country.code;
     const matches = await hotels.find(filter).sort({ name: 1, _id: 1 }).lean().exec();
+    const checkIn = query.checkIn;
+    const checkOut = query.checkOut;
     const freeRooms = await this.rooms.freeRoomsForHotels(
       matches.map((hotel) => hotel._id.toString()),
       checkIn,
@@ -152,25 +148,10 @@ export class HotelSearchService {
   }
 }
 
-function calendarDate(value: string, field: 'checkIn' | 'checkOut', errors: FieldValidationError[]): string | undefined {
-  if (!isCalendarDate(value)) {
-    errors.push({ field, messages: [`${field} must be a real calendar date`] });
-    return undefined;
-  }
-  return value;
-}
-
 function wholeCount(value: number, field: 'guests' | 'rooms', errors: FieldValidationError[]): number | undefined {
   if (!Number.isInteger(value) || value < 1) {
     errors.push({ field, messages: [`${field} must be a whole number of at least 1`] });
     return undefined;
   }
   return value;
-}
-
-function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
