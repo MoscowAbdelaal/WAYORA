@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
@@ -10,6 +10,8 @@ import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
 import { HotelRoom, HotelRoomDocument } from './schemas/hotel-room.schema';
 import { Hotel } from './schemas/hotel.schema';
 import { HotelRoomResponseDto } from './dto/hotel-room-response.dto';
+import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
+import { HotelRoomAvailabilityResponseDto } from './dto/hotel-room-availability-response.dto';
 
 @Injectable()
 export class HotelRoomsService {
@@ -64,6 +66,55 @@ export class HotelRoomsService {
     return (await rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).exec()).map(toResponse);
   }
 
+  async addAvailability(
+    actor: AuthenticatedUser,
+    hotelId: string,
+    roomId: string,
+    input: CreateHotelRoomAvailabilityDto,
+  ): Promise<HotelRoomAvailabilityResponseDto> {
+    const rooms = this.requireRooms();
+    if (!Types.ObjectId.isValid(hotelId) || !Types.ObjectId.isValid(roomId)) throw hotelNotFound();
+    this.resourceAccess.assertHotelModeratorProfileAccess(
+      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
+      hotelId,
+    );
+    await this.requireHotel(hotelId);
+    const startDate = normalizeDate(input.startDate, 'startDate');
+    const endDate = normalizeDate(input.endDate, 'endDate');
+    if (startDate >= endDate) throw new BadRequestException('endDate must be after startDate');
+
+    const result = await rooms.updateOne(
+      {
+        _id: new Types.ObjectId(roomId),
+        hotelId: new Types.ObjectId(hotelId),
+        $or: [
+          { availabilityPeriods: { $exists: false } },
+          { availabilityPeriods: { $not: { $elemMatch: { startDate: { $lt: endDate }, endDate: { $gt: startDate } } } } },
+        ],
+      },
+      { $push: { availabilityPeriods: { startDate, endDate } } },
+    ).exec();
+    if (result.matchedCount === 0) {
+      const room = await rooms.findById(roomId).select('_id hotelId availabilityPeriods').lean().exec();
+      if (!room) throw new NotFoundException('Room not found');
+      throw new ConflictException('Availability period overlaps an existing period');
+    }
+    return this.availability(actor, hotelId, roomId);
+  }
+
+  async availability(actor: AuthenticatedUser, hotelId: string, roomId: string): Promise<HotelRoomAvailabilityResponseDto> {
+    const rooms = this.requireRooms();
+    if (!Types.ObjectId.isValid(hotelId) || !Types.ObjectId.isValid(roomId)) throw new NotFoundException('Room not found');
+    this.resourceAccess.assertHotelModeratorProfileAccess(
+      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
+      hotelId,
+    );
+    const room = await rooms.findById(roomId).select('hotelId availabilityPeriods').lean().exec();
+    if (!room) throw new NotFoundException('Room not found');
+    if (room.hotelId.toString() !== hotelId) throw new NotFoundException('Room not found');
+    return { roomId, periods: [...(room.availabilityPeriods ?? [])].sort((a, b) => a.startDate.localeCompare(b.startDate)) };
+  }
+
   private async requireHotel(hotelId: string): Promise<Hotel & { _id: Types.ObjectId }> {
     if (!this.hotels) throw new ServiceUnavailableException('Hotel rooms are unavailable because the database is not configured');
     const hotel = await this.hotels.findById(hotelId).exec();
@@ -81,6 +132,16 @@ export class HotelRoomsService {
     if (!this.rooms) throw new ServiceUnavailableException('Hotel rooms are unavailable because the database is not configured');
     return this.rooms;
   }
+}
+
+function normalizeDate(value: string, field: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new BadRequestException(`${field} must use YYYY-MM-DD`);
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    throw new BadRequestException(`${field} must be a valid calendar date`);
+  }
+  return value;
 }
 
 function toResponse(room: HotelRoomDocument): HotelRoomResponseDto {
