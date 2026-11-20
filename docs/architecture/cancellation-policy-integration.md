@@ -19,11 +19,11 @@ Tiers are stored **sorted ascending by threshold**. A `PUT` replaces the whole p
 
 A booking is evaluated against **the policy the user accepted**, not the airline's current one:
 
-1. **When the user accepts the policies before payment (PAY-02)**, call `FlightCancellationPolicyService.snapshotForFlight(flightId)` and store the returned `CancellationPolicySnapshot` on the booking: `{ airlineId, version, tiers, capturedAt }`. Store the acceptance with it.
-2. **When the user cancels (FLT-26)**, call `FlightCancellationPolicyService.evaluateForFlight(flightId, booking.cancellationPolicySnapshot, now)`.
+1. **When the user accepts the policies before payment (PAY-02)**, `BookingPolicyService` stores the exact reviewed cancellation tiers and their version for each segment in `booking_policy_acceptances`, along with the booking ID, owner, policy revision, and `acceptedAt`. PAY-01 links the payment to the validated `acceptanceId`.
+2. **When the user cancels (FLT-26)**, load the acceptance linked to the payment. Use the segment's accepted `{ airlineId, version, tiers }` and the receipt's `acceptedAt` as `capturedAt`, then call `FlightCancellationPolicyService.evaluateForFlight(flightId, snapshot, now)`.
 3. **PAY-03** refunds `round(paidAmount × refundPercentage / 100)` in minor units. The rounding rule belongs to PAY-03, because decimal percentages can produce fractional minor units. A result of 0% creates no positive-value refund (PAY-03).
 
-Changing the policy later never changes existing bookings or their refunds.
+While the payment hold is open, a change requires fresh acceptance before payment. Changing the policy after payment leaves the paid booking's accepted terms and refund calculation unchanged.
 
 ## Refund-tier selection
 
@@ -41,17 +41,17 @@ Changing the policy later never changes existing bookings or their refunds.
 
 ## Service for other modules
 
-`FlightCancellationPolicyService`, exported by `FlightsModule`, is the only way downstream modules should reach policies:
+`FlightCancellationPolicyService`, exported by `FlightsModule`, provides policy lookup and refund evaluation:
 
 | Method | Used by |
 | --- | --- |
 | `getPolicyForFlight(flightId)` | FLT-17 flight details: the airline's current tiers plus `departureTimeZone` |
-| `snapshotForFlight(flightId, capturedAt?)` | PAY-02 / booking creation: the snapshot to store |
+| `snapshotForFlight(flightId, capturedAt?)` | Captures the current cancellation tiers for a flight |
 | `evaluateForFlight(flightId, snapshot, cancelledAt?)` | FLT-26: the percentage to pass to PAY-03. It rejects a snapshot from another airline |
 
 Nothing outside the airline-policy service writes `Airline.cancellationPolicy`, and evaluation never modifies any data.
 
 ## For other owners
-- **PAY-02 / booking (khaledmesbah2060-jpg, hassanazzazy):** add a `cancellationPolicySnapshot` field to the booking and fill it from `snapshotForFlight()` when the policy is accepted.
+- **PAY-01:** persist the validated acceptance ID with the payment so FLT-26 can locate the reviewed tiers for the paid booking.
 - **FLT-26 (hassanazzazy):** show the evaluated percentage and amount before the user confirms, reject the cancellation when `beforeDeparture` is false, then pass the percentage to PAY-03.
 - **PAY-03 (khaledmesbah2060-jpg):** apply the percentage to the booking's stored paid amount and define the rounding for decimal percentages.

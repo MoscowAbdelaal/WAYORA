@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "../../../components/ui/button";
 import { Spinner } from "../../../components/ui/spinner";
 import { BookingSummaryView } from "../../../features/bookings/booking-summary-view";
-import { getFlightBookingSummary } from "../../../lib/api/bookings";
+import { ProviderPolicyReview } from "../../../features/bookings/provider-policy-review";
+import {
+  getFlightBookingSummary,
+  holdFlightBooking,
+} from "../../../lib/api/bookings";
+import type { FlightBookingHold } from "../../../lib/api/bookings";
 import {
   loadFlightBookingDraft,
   savePaymentHandoff,
@@ -15,6 +20,8 @@ import type {
   FlightBookingDraft,
   FlightBookingSummary,
 } from "../../../types/booking-summary";
+import type { ApiError } from "../../../types/api";
+import type { PolicyAcceptanceReceipt } from "../../../types/booking-policies";
 
 type SummaryState =
   | { status: "loading" }
@@ -30,6 +37,11 @@ export default function FlightBookingSummaryPage() {
   const router = useRouter();
   const [state, setState] = useState<SummaryState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [hold, setHold] = useState<FlightBookingHold>();
+  const [showPolicies, setShowPolicies] = useState(false);
+  const [creatingHold, setCreatingHold] = useState(false);
+  const [holdError, setHoldError] = useState("");
+  const holdKey = useRef<string>(null);
 
   useEffect(() => {
     let active = true;
@@ -65,9 +77,40 @@ export default function FlightBookingSummaryPage() {
     else router.push("/");
   };
 
-  const proceedToPayment = () => {
-    if (state.status !== "ready") return;
-    const handoff = { draft: state.draft, summary: state.summary };
+  const reviewPolicies = async () => {
+    if (state.status !== "ready" || creatingHold) return;
+    if (hold?.holdExpiresAt && Date.parse(hold.holdExpiresAt) > Date.now()) {
+      setShowPolicies(true);
+      return;
+    }
+    if (hold) {
+      holdKey.current = null;
+      setHold(undefined);
+    }
+    setCreatingHold(true);
+    setHoldError("");
+    try {
+      holdKey.current ??= window.crypto.randomUUID();
+      setHold(await holdFlightBooking(state.draft, holdKey.current));
+      setShowPolicies(true);
+    } catch (error) {
+      const { message } = error as Partial<ApiError>;
+      setHoldError(
+        (Array.isArray(message) ? message.join(" ") : message) ||
+          "We could not reserve your seats. Please try again.",
+      );
+    } finally {
+      setCreatingHold(false);
+    }
+  };
+
+  const proceedToPayment = (receipt: PolicyAcceptanceReceipt) => {
+    if (state.status !== "ready" || !hold) return;
+    const handoff = {
+      bookingId: receipt.bookingId,
+      draft: state.draft,
+      summary: state.summary,
+    };
     savePaymentHandoff(handoff);
     window.dispatchEvent(
       new CustomEvent(FLIGHT_PAYMENT_HANDOFF_EVENT, { detail: handoff }),
@@ -76,11 +119,24 @@ export default function FlightBookingSummaryPage() {
   };
 
   if (state.status === "ready") {
+    if (hold && showPolicies) {
+      return (
+        <ProviderPolicyReview
+          bookingType="flight"
+          bookingId={hold.id}
+          total={hold.totalAmount}
+          onBack={() => setShowPolicies(false)}
+          onAccepted={proceedToPayment}
+        />
+      );
+    }
     return (
       <BookingSummaryView
         summary={state.summary}
         onBack={goBack}
-        onProceedToPayment={proceedToPayment}
+        onReviewPolicies={reviewPolicies}
+        creatingHold={creatingHold}
+        holdError={holdError}
       />
     );
   }
@@ -126,10 +182,6 @@ export default function FlightBookingSummaryPage() {
           className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
         >
           <p>Your reviewed booking is ready for the payment step.</p>
-          <p className="text-sm">
-            The payment integration receives this summary through the
-            flight-payment handoff event.
-          </p>
           <Button type="button" variant="outline" onClick={goBack}>
             Back to passenger details
           </Button>

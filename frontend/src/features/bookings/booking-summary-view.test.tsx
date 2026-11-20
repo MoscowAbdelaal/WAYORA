@@ -54,7 +54,7 @@ describe("BookingSummaryView (FLT-21)", () => {
       <BookingSummaryView
         summary={summary}
         onBack={onBack}
-        onProceedToPayment={onProceed}
+        onReviewPolicies={onProceed}
       />,
     );
 
@@ -70,7 +70,9 @@ describe("BookingSummaryView (FLT-21)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Back to passenger details" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Proceed to payment" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review provider policies" }),
+    );
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onProceed).toHaveBeenCalledTimes(1);
   });

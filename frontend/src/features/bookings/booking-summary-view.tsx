@@ -8,13 +8,17 @@ import type { FlightBookingSummary } from "../../types/booking-summary";
 interface BookingSummaryViewProps {
   summary: FlightBookingSummary;
   onBack: () => void;
-  onProceedToPayment: () => void;
+  onReviewPolicies: () => void;
+  creatingHold?: boolean;
+  holdError?: string;
 }
 
 export function BookingSummaryView({
   summary,
   onBack,
-  onProceedToPayment,
+  onReviewPolicies,
+  creatingHold,
+  holdError,
 }: BookingSummaryViewProps) {
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
@@ -166,12 +170,26 @@ export function BookingSummaryView({
         </p>
       </Card>
 
+      {holdError && (
+        <p role="alert" className="text-red-700 dark:text-red-300">
+          {holdError}
+        </p>
+      )}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <Button type="button" variant="secondary" onClick={onBack}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onBack}
+          disabled={creatingHold}
+        >
           Back to passenger details
         </Button>
-        <Button type="button" onClick={onProceedToPayment}>
-          Proceed to payment
+        <Button
+          type="button"
+          onClick={onReviewPolicies}
+          isLoading={creatingHold}
+        >
+          Review provider policies
         </Button>
       </div>
     </main>

@@ -57,6 +57,7 @@ export interface FlightBookingSummary {
 }
 
 export interface FlightPaymentHandoff {
+  bookingId: string;
   draft: FlightBookingDraft;
   summary: FlightBookingSummary;
 }

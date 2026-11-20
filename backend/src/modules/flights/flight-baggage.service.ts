@@ -19,6 +19,7 @@ import type { FlightClock } from './flight-clock';
 import { assertFlightAllows, bookableFlightFilter } from './flight-status';
 import { FlightsService } from './flights.service';
 import { Flight, FlightDocument } from './schemas/flight.schema';
+import type { Cabin } from './schemas/cabin.schema';
 
 /**
  * Per-cabin extra-baggage overrides and the resolved rules for booking (FLT-08).
@@ -67,20 +68,16 @@ export class FlightBaggageService {
   async getExtraBaggageRules(flightId: string, cabinId: string): Promise<ExtraBaggageRulesResponseDto> {
     const flight = await this.findFlight(flightId);
     const cabin = findCabin(flight, cabinId);
-    const base = {
+    const airline = cabin.extraBaggage
+      ? null
+      : await this.requireAirlines().findById(flight.airlineId).select('baggagePolicy');
+    const rules = resolveExtraBaggageRules(cabin, airline?.baggagePolicy);
+    if (rules.currency !== null) await this.requireCurrency().assertConfigured(rules.currency);
+    return {
       flightId: flight._id.toString(),
       cabinId: cabin._id.toString(),
-      maxWeightPerBagKg: cabin.maxBaggageWeightKg,
+      ...rules,
     };
-
-    if (cabin.extraBaggage) {
-      return { ...base, source: ExtraBaggageRuleSource.Cabin, ...(await this.policyFields(cabin.extraBaggage)) };
-    }
-    const airline = await this.requireAirlines().findById(flight.airlineId).select('baggagePolicy');
-    if (airline?.baggagePolicy) {
-      return { ...base, source: ExtraBaggageRuleSource.Airline, ...(await this.policyFields(airline.baggagePolicy)) };
-    }
-    return { ...base, source: ExtraBaggageRuleSource.None, extraBagPrice: null, currency: null, maxExtraBagsPerPassenger: 0 };
   }
 
   /** Same ownership rules as the other flight edits: own airline, active, Scheduled flight, existing cabin. */
@@ -110,15 +107,6 @@ export class FlightBaggageService {
     }
   }
 
-  private async policyFields(policy: ExtraBaggagePolicy) {
-    await this.requireCurrency().assertConfigured(policy.currency);
-    return {
-      extraBagPrice: policy.extraBagPrice,
-      currency: policy.currency,
-      maxExtraBagsPerPassenger: policy.maxExtraBagsPerPassenger,
-    };
-  }
-
   private async findFlight(flightId: string): Promise<FlightDocument> {
     if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
     const flight = await this.requireFlights().findById(flightId).select('airlineId status departureTime cabins');
@@ -146,6 +134,21 @@ export class FlightBaggageService {
     }
     return this.airlines;
   }
+}
+
+export function resolveExtraBaggageRules(
+  cabin: Pick<Cabin, 'extraBaggage' | 'maxBaggageWeightKg'>,
+  airlinePolicy: ExtraBaggagePolicy | null | undefined,
+) {
+  const policy = cabin.extraBaggage ?? airlinePolicy;
+  return {
+    source: cabin.extraBaggage ? ExtraBaggageRuleSource.Cabin
+      : airlinePolicy ? ExtraBaggageRuleSource.Airline : ExtraBaggageRuleSource.None,
+    extraBagPrice: policy?.extraBagPrice ?? null,
+    currency: policy?.currency ?? null,
+    maxExtraBagsPerPassenger: policy?.maxExtraBagsPerPassenger ?? 0,
+    maxWeightPerBagKg: cabin.maxBaggageWeightKg,
+  };
 }
 
 function findCabin(flight: FlightDocument, cabinId: string) {

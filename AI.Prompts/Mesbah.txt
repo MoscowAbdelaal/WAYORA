@@ -90,3 +90,88 @@ Used to:
 - Update the PAY-04 pull request description to use all seven sections of the repository PR template and target `develop`.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-02 (issue #56)
+Prompt:
+# **[PAY-02] Implement Provider Policy Acceptance Before Payment #56**
+
+
+
+[**\[PAY-02\] Implement Provider Policy Acceptance Before Payment**](https://github.com/MoscowAbdelaal/WAYORA/issues/56#top)#56
+
+Assignees
+
+[khaledmesbah2060-jpg](https://github.com/khaledmesbah2060-jpg) ([image](https://avatars.githubusercontent.com/u/234764547?s=64\&v=4))
+
+Milestone
+
+[**Backend Completion**](https://github.com/MoscowAbdelaal/WAYORA/milestone/1)
+
+## Description
+
+[@MoscowAbdelaal](https://github.com/MoscowAbdelaal) ([image](https://avatars.githubusercontent.com/u/205235705?v=4\&size=48))
+
+opened [1mo ago](https://github.com/MoscowAbdelaal/WAYORA/issues/56#issue-6015128336)
+
+## Overview
+
+Require users to review and accept the relevant provider policies before starting payment.
+
+## Functional Requirements
+
+- For flight bookings, present the airline's cancellation and baggage policies.
+- For hotel reservations, present the hotel's cancellation policy and standard check-in/check-out times.
+- Require an explicit acceptance checkbox before payment can proceed.
+- Block payment initiation until acceptance is recorded.
+- Store the acceptance and its timestamp with the relevant booking or payment workflow.
+- Ensure the backend enforces acceptance rather than trusting the frontend checkbox alone.
+
+## Acceptance Criteria
+
+- Flight payment cannot proceed without acceptance of the required airline policies.
+- Hotel payment cannot proceed without acceptance of the required hotel policies.
+- The backend rejects missing or invalid acceptance.
+- Acceptance is stored with a timestamp and linked to the relevant booking or reservation.
+- The policy information returned by the backend reflects the provider's configured policy.
+
+## Dependencies
+
+- Requirements: FLT-04, FLT-08, FLT-09, HTL-09, HTL-10
+- GitHub issue dependencies: [\[FLT-08\] Implement Extra Baggage Pricing and Limits #20](https://github.com/MoscowAbdelaal/WAYORA/issues/20), [\[FLT-09\] Implement Flight Cancellation Policy Configuration #21](https://github.com/MoscowAbdelaal/WAYORA/issues/21), [\[HTL-09\] Implement Hotel Check-In and Check-Out Time Configuration #48](https://github.com/MoscowAbdelaal/WAYORA/issues/48), [\[HTL-10\] Implement Hotel Cancellation Policy Tiers #49](https://github.com/MoscowAbdelaal/WAYORA/issues/49)
+- Coordinate with PAY-01 for payment initiation.
+
+## Implementation Notes
+
+- Store acceptance in a way that can be audited later.
+- Do not treat simply opening or viewing a policy as acceptance.
+- Do not implement the payment processing itself in this issue.
+
+## Definition of Done
+
+- Policy retrieval and acceptance enforcement are implemented.
+- Automated tests cover missing acceptance and successful acceptance.
+- API documentation is updated.
+
+Follow-up prompts:
+make sure that develop branch is synced locally and that the branch you working on is synced completely without any conflicts
+
+Notes & Updates:\
+\
+1\. Create a new branch for each feature/issue available in your backlog\
+2\. Create a specified pull request matching the pr template for each branch you merge with develop branch\
+3\. Make sure to implement changes into your prompts.txt file me (mesbah.txt)
+
+
+make this plzzzz
+
+How the output was used:
+Used to:
+- Add owner-only API routes to show the provider terms for an active flight or hotel hold and record explicit consent for the reviewed revision.
+- Store a timestamped acceptance linked to the booking, with the exact terms retained for audit. Add a backend check for PAY-01 payment creation and retry.
+- Update flight checkout to wait for the server receipt before handing off to payment and add a policy review page for hotel reservations.
+- Document the API, the audit record, and the remaining PAY-01 and hotel reservation integration points.
+- Verify the backend and frontend builds, lint checks, 929 backend tests, 6 targeted backend integration tests, and 50 frontend tests before syncing with the latest develop changes.
+================================================
