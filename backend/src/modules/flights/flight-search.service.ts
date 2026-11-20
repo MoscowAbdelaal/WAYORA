@@ -68,6 +68,14 @@ interface SegmentResult {
 const EMPTY_SEGMENT: SegmentResult = { items: [], total: 0 };
 const ROUND_TRIP_ONLY_FIELDS = ['returnDate', 'returnPage', 'returnLimit'] as const;
 
+/** Shared by direct search and adapters that may return before querying inventory. */
+export function oneWayReturnParameterErrors(query: Partial<SearchFlightsQueryDto>): FieldError[] {
+  return ROUND_TRIP_ONLY_FIELDS.filter((field) => query[field] !== undefined).map((field) => ({
+    field,
+    messages: [`${field} is only allowed when tripType is round-trip`],
+  }));
+}
+
 /**
  * Public flight search: one-way (FLT-11) and round-trip (FLT-12). Read-only: results are not a reservation, and seats are only
  * taken by FlightInventoryService.reserveSeats() (FLT-22), which revalidates status and inventory atomically.
@@ -89,10 +97,7 @@ export class FlightSearchService {
   /** One-way search (FLT-11). Round-trip-only parameters are rejected. */
   async search(query: SearchFlightsQueryDto, now = this.clock.now()): Promise<OneWaySearchResponseDto> {
     const flights = this.requireFlights();
-    const errors: FieldError[] = ROUND_TRIP_ONLY_FIELDS.filter((field) => query[field] !== undefined).map((field) => ({
-      field,
-      messages: [`${field} is only allowed when tripType is round-trip`],
-    }));
+    const errors = oneWayReturnParameterErrors(query);
     errors.push(...refinementErrors(query));
     const route = await this.resolveRoute(query, errors);
     const day = route && this.resolveDay(query.departureDate, 'departureDate', route.departureAirport, now, errors);

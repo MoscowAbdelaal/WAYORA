@@ -33,6 +33,23 @@ const configModule = ConfigModule.forRoot({
 });
 // Reuse one dynamic module instance so itinerary searches share the booking guard.
 const hotelsModule = HotelsModule.forRoot();
+const flightsModule = FlightsModule.forRoot({
+  imports: [FlightBookingsModule.forRoot()],
+  providers: [
+    {
+      provide: FLIGHT_CANCELLATION_HANDLER,
+      useExisting: FlightBookingCancellationService,
+    },
+    {
+      provide: FLIGHT_SEAT_HOLD_RELEASER,
+      useExisting: FlightSeatHoldService,
+    },
+    {
+      provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE,
+      useExisting: FlightSeatHoldService,
+    },
+  ],
+});
 
 @Module({
   imports: [
@@ -45,28 +62,12 @@ const hotelsModule = HotelsModule.forRoot();
     AuthorizationModule,
     AdminModule.forRoot(),
     MediaModule.forRoot(),
-    FlightsModule.forRoot({
-      imports: [FlightBookingsModule.forRoot()],
-      providers: [
-        {
-          provide: FLIGHT_CANCELLATION_HANDLER,
-          useExisting: FlightBookingCancellationService,
-        },
-        {
-          provide: FLIGHT_SEAT_HOLD_RELEASER,
-          useExisting: FlightSeatHoldService,
-        },
-        {
-          provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE,
-          useExisting: FlightSeatHoldService,
-        },
-      ],
-    }),
+    flightsModule,
     AirlinesModule.forRoot(),
     hotelsModule,
     NotificationModule.forRoot(),
     BlogModule.forRoot(),
-    ItinerariesModule.forRoot(hotelsModule),
+    ItinerariesModule.forRoot(hotelsModule, flightsModule),
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -975,3 +975,60 @@ Used to:
 - Verify all 41 focused tests and 1,034 tests across 82 Jest suites passed; backend build and lint passed with one existing unrelated unused-import warning.
 - Update API contracts, integration guidance, the testing report and pending manual Swagger scenarios. Leave work unstaged, uncommitted and unpushed for manual acceptance.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-26, ITN-05, FLT-02, FLT-11, FLT-12, FLT-15, ACC-11
+Prompt:
+## Overview
+Allow users to search for flights associated with the beginning of an itinerary.
+
+## Functional Requirements
+- Allow the user to choose an origin airport.
+- Use the itinerary first-day city's canonical `city_id` from `Cities.csv` to identify destination airports whose official `Airports.csv` records reference the same `city_id`.
+- Support one-way and round-trip searches.
+- Default the outbound date to the itinerary start date.
+- For round-trip searches, default the return date to the last itinerary day's date.
+- Reuse the existing flight search and round-trip search functionality.
+- Validate the itinerary and origin airport before searching.
+
+## Acceptance Criteria
+- A user can initiate a flight search from an itinerary.
+- The destination airport set is resolved by matching the itinerary city's canonical `city_id` against `Airports.csv` `city_id` values.
+- The outbound date defaults correctly.
+- The return date defaults correctly for round-trip searches.
+- The user can perform one-way or round-trip searches.
+- Existing flight-search rules and availability checks are reused.
+- Invalid origin airports or itineraries are handled with appropriate errors.
+
+## Dependencies
+- #15 — Airport Reference Data
+- #22 — Flight Search API
+- #23 — Round-Trip Search and Passenger Rules
+- #59 — Itinerary Days and City Management APIs
+
+## Implementation Notes
+- Reuse the existing flight-search service.
+- Use the shared seeded `Cities.csv` and `Airports.csv` records and their canonical `city_id`/`iata_code` identifiers; do not match on display names.
+- Avoid duplicating flight search logic inside the itinerary module.
+
+## Definition of Done
+- Itinerary-based flight search is implemented.
+- Destination mapping and default dates are tested.
+- API documentation is updated.
+
+## Reference Data Integration
+- Resolve itinerary city to airports through the canonical `Cities.csv` `city_id` and `Airports.csv` `city_id` relationship (#39/#15/#59).
+- Match airport records by `city_id`, not by fuzzy city-name text. If a city has no matching airport, return a clear empty/unsupported destination result rather than guessing.
+
+How the output was used:
+Used to:
+- Inspect issue #79, canonical Cities.csv/Airports.csv relationships and existing one-way/round-trip search, availability, date, passenger and refinement rules.
+- Add an authenticated itinerary-flight search adapter that resolves every destination airport by the first day's exact city_id and defaults outbound/return dates from the itinerary start/final day.
+- Delegate each airport pair to FlightSearchService.find, preserving raw route-specific pagination, filters and round-trip compatibility. Return explicit unsupported destinations rather than guessing by display names.
+- Share the existing configured FlightsModule between root and itinerary imports without losing booking integration providers or creating duplicate flight jobs/services.
+- Add 14 unit/module-composition and 35 isolated HTTP/database/OpenAPI cases for mapping, defaults/overrides, no-airport handling, ownership, shared availability and unchanged prices/originals.
+- Restore the missing installed Stripe 23.2.0 package using the lockfile archive and verified integrity, without changing dependency files or payment code; verify 1,097 tests across 89 Jest suites, build and lint passed with one existing unrelated warning.
+- Update API contracts, integration guidance, the testing report and pending Swagger scenarios. Preserve previous prompt history and leave work unstaged, uncommitted and unpushed for manual acceptance.
+================================================
