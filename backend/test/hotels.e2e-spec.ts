@@ -18,6 +18,7 @@ import { validationExceptionFactory } from '../src/common/validation/validation-
 import { HotelCancellationPolicyService } from '../src/modules/hotels/hotel-cancellation-policy.service';
 import { HotelSearchController } from '../src/modules/hotels/hotel-search.controller';
 import { HOTEL_SEARCH_CLOCK, HotelSearchService } from '../src/modules/hotels/hotel-search.service';
+import { HotelAvailableRoomsService } from '../src/modules/hotels/hotel-available-rooms.service';
 import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
@@ -87,6 +88,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         HotelRoomsService,
         HotelCancellationPolicyService,
         HotelSearchService,
+        HotelAvailableRoomsService,
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date('2026-11-20T12:00:00.000Z') },
         PlatformCurrencyService,
         ResourceAccessPolicy,
@@ -577,6 +579,46 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         .expect(200);
 
       expect(result.body).toMatchObject({ items: [], total: 0, totalPages: 0, criteria: { country: { code: 'EG', name: 'Egypt' }, rooms: 1 } });
+    });
+  });
+
+  describe('GET /api/hotels/:id/rooms/available', () => {
+    it('prices every night of the stay and omits a room that misses one night', async () => {
+      const hotel = await createHotel('Nile View');
+      const stay = [{ startDate: '2026-12-01', endDate: '2026-12-04' }];
+      await rooms.create({
+        hotelId: new Types.ObjectId(hotel.id), name: '201', type: 'Double', beds: 1, maxOccupancy: 2,
+        pricePerNight: 10000, currency: 'EGP', availabilityPeriods: stay, blockedPeriods: [], status: ProviderStatus.Active,
+      });
+      await rooms.create({
+        hotelId: new Types.ObjectId(hotel.id), name: '202', type: 'Single', beds: 1, maxOccupancy: 1,
+        pricePerNight: 8000, currency: 'EGP', availabilityPeriods: [{ startDate: '2026-12-01', endDate: '2026-12-02' }],
+        blockedPeriods: [], status: ProviderStatus.Active,
+      });
+
+      const result = await request(app.getHttpServer())
+        .get(`/api/hotels/${hotel.id}/rooms/available`)
+        .query({ checkIn: '2026-12-01', checkOut: '2026-12-04' })
+        .expect(200);
+
+      expect(result.body.nights).toBe(3);
+      expect(result.body.city).toEqual({ city_id: 'cairo', name: 'Cairo' });
+      expect(result.body.country).toEqual({ code: 'EG', name: 'Egypt' });
+      expect(result.body.rooms).toEqual([
+        { id: expect.any(String), name: '201', type: 'Double', beds: 1, maxOccupancy: 2, pricePerNight: 10000, currency: 'EGP', totalStayPrice: 30000 },
+      ]);
+      expect(result.body.rooms[0].city).toBeUndefined();
+      expect(JSON.stringify(result.body.rooms)).not.toMatch(/userId|reservation/);
+    });
+
+    it('rejects an invalid date range before returning a price', async () => {
+      const hotel = await createHotel('Nile View');
+      const response = await request(app.getHttpServer())
+        .get(`/api/hotels/${hotel.id}/rooms/available`)
+        .query({ checkIn: '2026-12-04', checkOut: '2026-12-01' })
+        .expect(400);
+      expect(JSON.stringify(response.body)).toContain('checkOut');
+      expect(JSON.stringify(response.body)).not.toContain('totalStayPrice');
     });
   });
 });

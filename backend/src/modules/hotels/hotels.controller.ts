@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -55,7 +56,10 @@ import { UpdateHotelRoomAvailabilityDto } from './dto/update-hotel-room-availabi
 import { HotelRoomStatusQueryDto } from './dto/hotel-room-status-query.dto';
 import { HotelRoomStatusListResponseDto } from './dto/hotel-room-status-response.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
+import { AvailableHotelRoomsQueryDto } from './dto/available-hotel-rooms-query.dto';
+import { AvailableHotelRoomsResponseDto } from './dto/available-hotel-rooms-response.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
+import { HotelAvailableRoomsService } from './hotel-available-rooms.service';
 import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
 import { HotelsService } from './hotels.service';
 
@@ -87,6 +91,7 @@ export class HotelsController {
     private readonly hotels: HotelsService,
     private readonly rooms: HotelRoomsService,
     private readonly cancellation: HotelCancellationPolicyService,
+    private readonly availableRooms: HotelAvailableRoomsService,
   ) {}
 
   @Post()
@@ -286,6 +291,32 @@ export class HotelsController {
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
   listRooms(@Param('id') id: string, @Req() request: AuthenticatedRequest): Promise<HotelRoomResponseDto[]> {
     return this.rooms.list(request.authUser, id);
+  }
+
+  @Get(':id/rooms/available')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'List rooms a guest can choose for a stay (HTL-15, public)',
+    description:
+      'No authentication required. Uses the same full-stay availability rules as hotel search: the room must be ' +
+      'active, bookable on every night, and not blocked or held by a Confirmed reservation or an unexpired ' +
+      'Pending Payment hold. checkOut is exclusive, so the total stay price is pricePerNight multiplied by the ' +
+      'number of nights. Dates are validated before any price is calculated. Omit roomIds to list every choosable ' +
+      'room. Send one or more roomIds to price that selection; every selected room must qualify, and guests, when ' +
+      'sent with roomIds, must fit their combined maximum occupancy. This response does not create a reservation ' +
+      'or a payment hold. City and country names are resolved once from the hotel profile and the seeded reference ' +
+      'data; they are not copied onto each room.',
+  })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiOkResponse({ type: AvailableHotelRoomsResponseDto, description: 'Qualifying rooms, or an empty rooms array.' })
+  @ApiBadRequestResponse({ description: 'Invalid stay dates, or a room selection that is unavailable or cannot fit the guests.' })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database or reference data is unavailable.' })
+  roomsForStay(
+    @Param('id') id: string,
+    @Query() query: AvailableHotelRoomsQueryDto,
+  ): Promise<AvailableHotelRoomsResponseDto> {
+    return this.availableRooms.forStay(id, query);
   }
 
   @Patch(':id/rooms/:roomId')
