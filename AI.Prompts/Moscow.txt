@@ -1182,5 +1182,20 @@ Used to:
 - Add service and HTTP tests for administrator access, unauthorized access, invalid filters, pagination, and safe fields.
 - Document fail-closed audit persistence, retention, and the current absence of an administrator deletion module.
 ================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-03 (GitHub Issue #32)
+Prompt:
+Implement hotel room creation for an assigned hotel moderator. Add a dedicated room schema, validated create/list DTOs, owner-scoped endpoints, per-hotel room-name uniqueness, platform-currency assignment, deactivated-hotel protection, Swagger/API documentation, and automated tests for valid creation, duplicate names, invalid values, missing hotels, and authorization failures. Keep room availability and reservations out of scope.
+
+How the output was used:
+Used to:
+- Add the `hotel_rooms` schema and hotel-room service with backend ownership and status checks.
+- Add `POST /api/hotels/:id/rooms` and moderator-scoped room listing support.
+- Enforce per-hotel uniqueness both preflight and through the MongoDB unique index.
+- Add focused service tests and document the HTL-03 API contract.
+================================================
 ================================================
 ================================================

@@ -1,0 +1,94 @@
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose, { Connection, Model, Types } from 'mongoose';
+import { ProviderStatus } from '../../common/provider-status';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
+import type { AuthenticatedUser } from '../auth/auth-session.service';
+import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
+import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
+import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
+import { HotelRoomsService } from './hotel-rooms.service';
+import { Hotel, HotelSchema } from './schemas/hotel.schema';
+import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
+
+jest.setTimeout(120_000);
+
+describe('HotelRoomsService (HTL-03)', () => {
+  let mongo: MongoMemoryServer;
+  let connection: Connection;
+  let hotels: Model<Hotel>;
+  let rooms: Model<HotelRoom>;
+  let users: Model<User>;
+  let service: HotelRoomsService;
+  let hotelId: Types.ObjectId;
+  let moderator: AuthenticatedUser;
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create();
+    connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotel-rooms-test' }).asPromise();
+    hotels = connection.model(Hotel.name, HotelSchema) as Model<Hotel>;
+    rooms = connection.model(HotelRoom.name, HotelRoomSchema) as Model<HotelRoom>;
+    users = connection.model(User.name, UserSchema) as Model<User>;
+  });
+
+  beforeEach(async () => {
+    await connection.dropDatabase();
+    hotelId = new Types.ObjectId();
+    await hotels.create({
+      _id: hotelId, name: 'Nile View', address: 'Corniche', cityId: 'cairo', countryCode: 'EG',
+      description: 'Hotel', photos: [], starClassification: 4, amenities: [], status: ProviderStatus.Active,
+    });
+    const user = await users.create({
+      name: 'Moderator', email: `${new Types.ObjectId()}@example.com`, passwordHash: 'test',
+      role: UserRole.HotelModerator, assignedProviderId: hotelId, termsAndPrivacyConsent: true,
+    });
+    moderator = { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: false };
+    service = new HotelRoomsService(
+      new ResourceAccessPolicy(),
+      { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService,
+      rooms,
+      hotels,
+      users,
+    );
+  });
+
+  afterAll(async () => {
+    await connection?.close();
+    await mongo?.stop();
+  });
+
+  const input = (overrides: Partial<CreateHotelRoomDto> = {}): CreateHotelRoomDto => ({
+    name: '301', type: 'Deluxe King', beds: 2, maxOccupancy: 3, pricePerNight: 125000, ...overrides,
+  });
+
+  it('creates and lists a room with the configured platform currency', async () => {
+    const created = await service.create(moderator, hotelId.toString(), input());
+    expect(created).toMatchObject({ hotelId: hotelId.toString(), name: '301', type: 'Deluxe King', beds: 2, maxOccupancy: 3, pricePerNight: 125000, currency: 'EGP' });
+    await expect(service.list(moderator, hotelId.toString())).resolves.toEqual([created]);
+  });
+
+  it('enforces uniqueness within a hotel while allowing another hotel to reuse the name', async () => {
+    await service.create(moderator, hotelId.toString(), input());
+    await expect(service.create(moderator, hotelId.toString(), input())).rejects.toBeInstanceOf(ConflictException);
+    const otherHotel = await hotels.create({
+      name: 'Other', address: 'Elsewhere', cityId: 'cairo', countryCode: 'EG', description: 'Hotel', photos: [],
+      starClassification: 3, amenities: [], status: ProviderStatus.Active,
+    });
+    const otherModerator = await users.create({
+      name: 'Other Moderator', email: `${new Types.ObjectId()}@example.com`, passwordHash: 'test',
+      role: UserRole.HotelModerator, assignedProviderId: otherHotel._id, termsAndPrivacyConsent: true,
+    });
+    await expect(service.create({ ...moderator, id: otherModerator.id }, otherHotel.id, input())).resolves.toMatchObject({ name: '301' });
+  });
+
+  it('rejects another hotel, non-moderator and deactivated hotel', async () => {
+    const other = await hotels.create({
+      name: 'Other', address: 'Elsewhere', cityId: 'cairo', countryCode: 'EG', description: 'Hotel', photos: [],
+      starClassification: 3, amenities: [], status: ProviderStatus.Active,
+    });
+    await expect(service.create(moderator, other.id, input())).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.create({ ...moderator, role: UserRole.RegisteredUser }, hotelId.toString(), input())).rejects.toBeInstanceOf(ForbiddenException);
+    await hotels.updateOne({ _id: hotelId }, { $set: { status: ProviderStatus.Deactivated } });
+    await expect(service.create(moderator, hotelId.toString(), input())).rejects.toBeInstanceOf(ConflictException);
+  });
+});
