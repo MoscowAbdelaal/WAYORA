@@ -15,6 +15,7 @@ import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter
 import { City, CitySchema } from '../src/common/reference/city.schema';
 import { Country, CountrySchema } from '../src/common/reference/country.schema';
 import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
+import { HotelCancellationPolicyService } from '../src/modules/hotels/hotel-cancellation-policy.service';
 import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
@@ -81,6 +82,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       providers: [
         HotelsService,
         HotelRoomsService,
+        HotelCancellationPolicyService,
         PlatformCurrencyService,
         ResourceAccessPolicy,
         AccessTokenGuard,
@@ -379,14 +381,14 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         .set('Cookie', cookie)
         .send({ checkInTime: '15:00', checkOutTime: '11:00' })
         .expect(200);
-      expect(saved.body).toEqual({ checkInTime: '15:00', checkOutTime: '11:00' });
+      expect(saved.body).toMatchObject({ checkInTime: '15:00', checkOutTime: '11:00' });
 
       const replaced = await request(app.getHttpServer())
         .put(`/api/hotels/${hotel.id}/policies`)
         .set('Cookie', cookie)
         .send({ checkInTime: '16:00', checkOutTime: '10:30' })
         .expect(200);
-      expect(replaced.body).toEqual({ checkInTime: '16:00', checkOutTime: '10:30' });
+      expect(replaced.body).toMatchObject({ checkInTime: '16:00', checkOutTime: '10:30' });
 
       const details = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}`).expect(200);
       expect(details.body.checkInTime).toBe('16:00');
@@ -415,13 +417,84 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         { checkInTime: '24:00', checkOutTime: '11:00' },
         { checkInTime: '15:00', checkOutTime: '11:60' },
         { checkInTime: '15:00' },
-        { checkInTime: '15:00', checkOutTime: '11:00', tiers: [] },
+        { checkInTime: '15:00', checkOutTime: '11:00', currency: 'EGP' },
       ]) {
         await request(app.getHttpServer()).put(`/api/hotels/${hotel.id}/policies`).set('Cookie', cookie).send(body).expect(400);
       }
       const details = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}`).expect(200);
       expect(details.body.checkInTime).toBeNull();
       expect(details.body.checkOutTime).toBeNull();
+    });
+  });
+
+  describe('hotel cancellation tiers', () => {
+    const tiers = [
+      { daysBeforeCheckIn: 14, refundPercentage: 50 },
+      { daysBeforeCheckIn: 7, refundPercentage: 25 },
+      { daysBeforeCheckIn: 3, refundPercentage: 0 },
+    ];
+
+    it('saves tiers for the assigned hotel and selects the refund from days remaining', async () => {
+      const hotel = await createHotel();
+      const cookie = await login(UserRole.HotelModerator, hotel.id);
+      const saved = await request(app.getHttpServer())
+        .put(`/api/hotels/${hotel.id}/policies`)
+        .set('Cookie', cookie)
+        .send({ tiers })
+        .expect(200);
+      expect(saved.body.cancellationPolicy).toEqual({
+        configured: true,
+        version: 1,
+        tiers: [
+          { daysBeforeCheckIn: 3, refundPercentage: 0 },
+          { daysBeforeCheckIn: 7, refundPercentage: 25 },
+          { daysBeforeCheckIn: 14, refundPercentage: 50 },
+        ],
+      });
+      expect(saved.body.checkInTime).toBeNull();
+
+      const details = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}`).expect(200);
+      expect(details.body.cancellationPolicy.configured).toBe(true);
+      expect(details.body.cancellationPolicy.tiers.map((tier: { daysBeforeCheckIn: number }) => tier.daysBeforeCheckIn)).toEqual([14, 7, 3]);
+
+      const exact = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/policies/refund`).query({ daysRemaining: 7 }).expect(200);
+      expect(exact.body).toEqual({
+        refundPercentage: 25,
+        daysRemaining: 7,
+        appliedTier: { daysBeforeCheckIn: 7, refundPercentage: 25 },
+      });
+      const none = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/policies/refund`).query({ daysRemaining: 2 }).expect(200);
+      expect(none.body).toEqual({ refundPercentage: 0, daysRemaining: 2, appliedTier: null });
+
+      const replaced = await request(app.getHttpServer())
+        .put(`/api/hotels/${hotel.id}/policies`)
+        .set('Cookie', cookie)
+        .send({ tiers: [{ daysBeforeCheckIn: 0, refundPercentage: 100 }] })
+        .expect(200);
+      expect(replaced.body.cancellationPolicy.version).toBe(2);
+      const sameDay = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/policies/refund`).query({ daysRemaining: 0 }).expect(200);
+      expect(sameDay.body.refundPercentage).toBe(100);
+    });
+
+    it('rejects invalid tiers and a moderator of another hotel', async () => {
+      const hotel = await createHotel();
+      const other = await createHotel('Desert Inn');
+      const cookie = await login(UserRole.HotelModerator, hotel.id);
+      const outsider = await login(UserRole.HotelModerator, other.id);
+
+      for (const tiersBody of [
+        [{ daysBeforeCheckIn: 7, refundPercentage: 25 }, { daysBeforeCheckIn: 7, refundPercentage: 10 }],
+        [{ daysBeforeCheckIn: -1, refundPercentage: 10 }],
+        [{ daysBeforeCheckIn: 1.5, refundPercentage: 10 }],
+        [{ daysBeforeCheckIn: 1, refundPercentage: 101 }],
+        [{ daysBeforeCheckIn: 1, refundPercentage: -1 }],
+      ]) {
+        await request(app.getHttpServer()).put(`/api/hotels/${hotel.id}/policies`).set('Cookie', cookie).send({ tiers: tiersBody }).expect(400);
+      }
+      await request(app.getHttpServer()).put(`/api/hotels/${hotel.id}/policies`).set('Cookie', outsider).send({ tiers }).expect(403);
+      await request(app.getHttpServer()).put(`/api/hotels/${hotel.id}/policies`).send({ tiers }).expect(401);
+      const preview = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/policies/refund`).query({ daysRemaining: 30 }).expect(200);
+      expect(preview.body).toEqual({ refundPercentage: 0, daysRemaining: 30, appliedTier: null });
     });
   });
 });

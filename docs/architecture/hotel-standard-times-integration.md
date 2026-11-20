@@ -10,6 +10,6 @@ A moderator of another hotel receives `403`. An unknown id for the assigned hote
 
 ## Assumptions
 
-- The policies route currently accepts only the two times. HTL-10 can add tiers to the same body later.
-- A save always replaces both times. The issue does not describe clearing them back to null.
+- The policies route accepts standard times, cancellation tiers, or both. Omitting tiers leaves the saved cancellation policy unchanged.
+- A save of times always replaces both times. The issue does not describe clearing them back to null.
 - Times are the hotel's local clock labels. No time zone is stored, because the issue does not name one.
