@@ -230,3 +230,24 @@ How the output was used:
 Room-hold expiration was added on feature/HTL-18-hotel-room-holds, branched from develop after HTL-16 was merged. A minute job moves a due Pending Payment reservation to Expired and removes every room claim in one transaction. Repeating the job does not release a confirmed stay. Payment confirmation was left for PAY-01. The expiration strategy is written in docs/architecture/hotel-room-holds.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-17
+Prompt:
+create and implement this branch then I want to commit these change and push and do a pull request       Complete the hotel reservation confirmation workflow after successful payment verification.
+
+Functional Requirements
+Change a paid Pending Payment reservation to Confirmed.
+Generate a unique booking reference.
+Keep all rooms in the reservation under the same reservation reference.
+Return the reservation confirmation details required by the application.
+Trigger an in-app notification containing reservation details.
+Prevent duplicate payment callbacks from creating duplicate confirmations or references.
+Do not confirm reservations when payment has failed or remains unverified.
+
+How the output was used:
+Confirmation was added on feature/HTL-17-hotel-reservation-confirmation, branched from develop after HTL-18 was merged. PAY-01 calls confirmVerifiedPayment after it verifies a payment. A succeeded outcome confirms the pending reservation, keeps its booking reference, retains every room, and sends one booking notification. Failed, unverified, expired, and duplicate callbacks do not create another confirmation. Stripe and PDF documents were not added. The contract is written in docs/architecture/hotel-reservation-confirmation.md.
+================================================
+
