@@ -334,13 +334,30 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       });
     });
 
+    it('sorts by departure time in both directions over HTTP', async () => {
+      const noon = await scheduledFlight();
+      const morning = await flights.create({
+        ...noon.toObject(),
+        _id: undefined,
+        flightNumber: 'MS778',
+        departureTime: new Date('2030-12-05T06:00:00.000Z'),
+        arrivalTime: new Date('2030-12-05T11:00:00.000Z'),
+      });
+      const order = async (direction: string) =>
+        (await search({ ...criteria, sort: 'departureTime', order: direction }).expect(200)).body.items
+          .map((item: { flightId: string }) => item.flightId);
+
+      expect(await order('asc')).toEqual([morning.id, noon.id]);
+      expect(await order('desc')).toEqual([noon.id, morning.id]);
+    });
+
     it.each([
       ['a negative minPrice', { minPrice: '-1' }, 'minPrice'],
       ['a non-numeric minPrice', { minPrice: 'cheap' }, 'minPrice'],
       ['a fractional maxPrice (prices are whole minor units)', { maxPrice: '450.5' }, 'maxPrice'],
       ['a negative maxPrice', { maxPrice: '-5' }, 'maxPrice'],
       ['minPrice greater than maxPrice', { minPrice: '500', maxPrice: '499' }, 'minPrice'],
-      ['an unsupported sort', { sort: 'departureTime' }, 'sort'],
+      ['an unsupported sort', { sort: 'rating' }, 'sort'],
       ['an unsupported order', { sort: 'price', order: 'up' }, 'order'],
       ['order without sort', { order: 'desc' }, 'order'],
       ['a client-supplied currency', { currency: 'USD' }, 'currency'],
@@ -367,10 +384,11 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       const param = (name: string) => parameters.find((entry) => entry.name === name)!;
       expect(param('minPrice')).toMatchObject({ required: false, schema: expect.objectContaining({ type: 'integer', minimum: 0 }) });
       expect(param('maxPrice')).toMatchObject({ required: false, schema: expect.objectContaining({ type: 'integer', minimum: 0 }) });
-      expect(param('sort')).toMatchObject({ required: false, schema: expect.objectContaining({ enum: ['price', 'duration'] }) });
+      expect(param('sort')).toMatchObject({ required: false, schema: expect.objectContaining({ enum: ['price', 'duration', 'departureTime'] }) });
       expect(param('order')).toMatchObject({ required: false, schema: expect.objectContaining({ enum: ['asc', 'desc'], default: 'asc' }) });
       expect(operation.description).toContain('inclusive fares per passenger');
       expect(operation.description).toContain('arrivalTime - departureTime in UTC');
+      expect(operation.description).toContain('sort=departureTime orders by the UTC departure');
       expect(operation.description).toContain('Ties are always broken by earlier departureTime, then flight ID');
     });
   });

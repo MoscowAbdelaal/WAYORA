@@ -359,10 +359,11 @@ function searchPipeline(input: {
   ];
 }
 
-/** FLT-15 sort keys: the lowest listed cabin fare, or the UTC duration in milliseconds. */
+/** FLT-15 sort keys: the lowest listed cabin fare, the UTC duration in milliseconds, or the UTC departure instant. */
 const SORT_VALUES: Record<FlightSortField, unknown> = {
   [FlightSortField.Price]: { $min: '$cabins.price' },
   [FlightSortField.Duration]: FLIGHT_DURATION_MS,
+  [FlightSortField.DepartureTime]: '$departureTime',
 };
 
 /** Primary sort (if any), then the documented, always-ascending tie-breaker: departureTime, then _id. */
@@ -391,7 +392,7 @@ function refinementErrors(query: SearchFlightsQueryDto): FieldError[] {
     errors.push({ field: 'minPrice', messages: ['minPrice cannot exceed maxPrice'] });
   }
   if (query.order !== undefined && query.sort === undefined) {
-    errors.push({ field: 'order', messages: ['order requires sort (price or duration)'] });
+    errors.push({ field: 'order', messages: ['order requires sort (price, duration or departureTime)'] });
   }
   return errors;
 }

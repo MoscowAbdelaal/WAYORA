@@ -10,6 +10,7 @@ export const LOCAL_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export enum FlightSortField {
   Price = 'price',
   Duration = 'duration',
+  DepartureTime = 'departureTime',
 }
 
 /** GEN-05 sort direction. */
@@ -115,11 +116,12 @@ export class SearchFlightsQueryDto {
     enum: FlightSortField,
     description:
       'FLT-15: price = the lowest fare among the listed cabins (those with enough seats and inside the price range); ' +
-      'duration = arrivalTime - departureTime in UTC. Ties: earlier departureTime, then flight ID. Without sort, ' +
-      'results keep the default order (departureTime, then flight ID).',
+      'duration = arrivalTime - departureTime in UTC; departureTime = the UTC departure instant (for one route this is ' +
+      'also local departure-time order at the departure airport). Ties: earlier departureTime, then flight ID. ' +
+      'Without sort, results keep the default order (departureTime ascending, then flight ID).',
   })
   @IsOptional()
-  @IsEnum(FlightSortField, { message: 'sort must be price or duration' })
+  @IsEnum(FlightSortField, { message: 'sort must be price, duration or departureTime' })
   sort?: FlightSortField;
 
   @ApiPropertyOptional({ enum: SortOrder, default: SortOrder.Asc, description: 'Direction for sort (requires sort). The tie-breaker is always ascending.' })
