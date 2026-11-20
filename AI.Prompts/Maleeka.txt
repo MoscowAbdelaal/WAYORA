@@ -751,3 +751,98 @@ Used to:
 - Update Swagger, API contracts, current activity/transport/group integration guidance, an acceptance/results report and pending manual Swagger scenarios. Preserve historical prompts and leave work unstaged, uncommitted and unpushed for review.
 
 ================================================
+================================================
+
+Date: 2026-11-18
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-18, ITN-14, ITN-10, ITN-16, ACC-09, ACC-11, PAY-04
+Prompt:
+## Overview
+Implement currency conversion for itinerary budgets using the user's preferred currency and cached daily exchange rates.
+
+## Functional Requirements
+- Read the user's preferred currency from their profile.
+- Convert itinerary budget amounts into that preferred currency.
+- Use exchange rates retrieved from the configured public exchange-rate API.
+- Fetch rates at most once per day and cache them in the database.
+- Record and expose the date associated with the exchange rates used.
+- Use the most recently cached rates when the external API is unavailable.
+- Support currencies from the platform's supported currency list.
+- Do not convert flight booking or hotel reservation prices under this requirement.
+
+## Acceptance Criteria
+- Budget amounts can be converted into the user's preferred currency.
+- Conversion uses the applicable cached exchange rate.
+- The response identifies the rate date.
+- Repeated requests on the same day reuse cached rates.
+- An external API failure does not prevent conversion when cached rates exist.
+- Unsupported currencies are rejected or handled through a clear validation error.
+- Booking prices remain unaffected.
+
+## Dependencies
+- #6 ? User Profile Management
+- #65 ? Itinerary Budget Entries and Total Calculations
+- NEW-04 ? Supported currency configuration and rules
+- NEW-04 must be verified against the official requirements workbook; it is a requirement ID, not a GitHub issue number.
+
+## Reference Data
+- Use only currency codes listed in the official `Countries.csv` dataset as supported currencies.
+- Preserve canonical currency codes consistently when retrieving, caching, and applying exchange rates.
+- The `Countries.csv` currency values define the supported-currency list; they do not change the single configured platform currency used for flight/hotel transactions.
+
+## Implementation Notes
+- Keep exchange-rate retrieval and conversion logic in a dedicated service.
+- Store the date and currency pair information needed to reproduce a conversion.
+- Handle API errors and missing exchange rates safely.
+- Do not silently substitute an invented exchange rate.
+
+## Definition of Done
+- Currency conversion is implemented and tested.
+- Daily caching and fallback behaviour are verified.
+- The rate date is returned to the caller.
+- API documentation is updated.
+
+## Currency and Reference Data Contract
+- Validate source, target, and user-preferred currencies against the currency codes in seeded `Countries.csv` (#39); store and exchange using canonical currency codes.
+- Keep itinerary budget conversion separate from PAY-04's single platform transaction currency. Do not convert flight/hotel booking prices under this issue.
+
+Follow-up prompts:
+- Follow-up 1:
+I currently have the official Software Project I project description PDF, but I do not have the Excel requirements workbook.
+
+Continue working on ITN-18 (#75) using:
+1. The official project description PDF.
+2. The ITN-18 GitHub issue requirements.
+3. The existing documentation and implementation from develop.
+4. The supported currencies in Countries.csv.
+
+Keep NEW-04 workbook verification marked as pending.
+
+Before implementing anything, read all documentation related to ITN-18 in develop, especially the ITN-14 budget architecture, user profile, supported currencies, and API contracts.
+
+Explain what data and services ITN-18 needs to reuse, identify any missing dependencies, and propose an implementation plan.
+
+Do not modify files yet.
+
+- Follow-up 2:
+its all written in the mardown ,read the documentss related to the branch/feature that the develop making to understand needed data
+
+- Follow-up 3:
+you don't need the new-04
+
+- Follow-up 4:
+Create a pull request using the pull request template available to develop branch, after commiting the current branch,also make sure to include changes in the maleeka.txt prompt file that matches the same structure as the ones in moscow\.txt and sokkary.txt
+
+from now on, you won't commit nor merge until asked to do that, testing is required before commiting therefore you need to perform unit tests and then give me scenarios to test using swigger to confirm full working system. after that I will ask you to start commiting and merging into the develop branch using MoscowAbdelaal as a reviewer for the pull request
+
+How the output was used:
+Used to:
+- Inspect issue #75 and the existing ITN-14 budget architecture, user profile, seeded currency records and API contracts on develop; follow the user's direction that NEW-04 workbook verification is not a blocker.
+- Implement owner-only budget conversion using the current user's preferred currency and canonical seeded currency codes; reuse source-currency budget summaries without changing original amounts or booking prices.
+- Add a dedicated FXRatesAPI service and database snapshots with one daily fetch attempt, concurrent-request coordination and fallback to the newest complete cached rates when the provider is unavailable.
+- Return rate dates, snapshot and currency-pair details; reject unsupported currencies and unavailable rates without inventing quotes, and preserve unresolved legacy activity costs.
+- Use exact decimal arithmetic and consistent rounding for category, day and itinerary totals; keep flight/hotel transaction currency separate.
+- Add 2 arithmetic unit tests and 31 HTTP/cache/persistence/OpenAPI tests with mocked provider responses. Verify all 33 ITN-18 tests and all 899 tests across 70 Jest suites passed; backend build and lint passed.
+- Update Swagger, API contracts, integration guidance, the testing report and pending manual Swagger scenarios. Leave work uncommitted and unpushed for manual testing; no live provider verification or PR submission is claimed.
+================================================

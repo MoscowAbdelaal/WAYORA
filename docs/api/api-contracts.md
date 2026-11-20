@@ -404,6 +404,7 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 | `PATCH` | `/api/transport-costs/:id` | ITN-16 | Owner (all roles) | Implemented: nonempty partial edit; day reassignment is limited to the same itinerary; stale concurrent edits return 409 |
 | `DELETE`| `/api/transport-costs/:id` | ITN-16 | Owner (all roles) | Implemented: removes only this owned entry and returns {deleted:true} |
 | `GET` | `/api/itineraries/:id/budget-summary` | ITN-14 | Owner (all roles) | Implemented: exact decimal-string category/day/itinerary totals by source currency, including activities and intercity transport once; unresolved legacy costs explicit. Preferred-currency conversion belongs to ITN-18 |
+| `GET` | `/api/itineraries/:id/budget-summary/converted` | ITN-18 | Owner (all roles) | Implemented: unchanged source summary plus conversion into profile preferredCurrency, dated daily cached FXRatesAPI quotes, exact pair ratios, stale/fallback metadata and consistent converted day/category/itinerary totals; no booking-price conversion |
 | `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: paginated Public-only browsing; keyword/duration/country/city filters remain for ITN-21 |
 | `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Read-only public view with author attribution |
 | `POST` | `/api/itineraries/:id/clone` | ITN-21 | Registered User | Clones public itinerary into independent private copy with credit |

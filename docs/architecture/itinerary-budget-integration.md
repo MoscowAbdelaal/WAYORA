@@ -32,6 +32,8 @@ The itinerary total for a currency is its four categories plus intercityTranspor
 
 Different currencies are never added together. Empty inputs return empty byCurrency arrays and valid day records; an explicit zero entry produces a 0.00 bucket. Optional unpriced activities contribute no amount. Repeated reads do not accumulate totals. ITN-18 must consume the original source currencies/amounts to provide preferred-currency conversion later.
 
+ITN-18 integration (2026-11-18): GET /api/itineraries/:id/budget-summary/converted adds a conversion object using the owner's current profile preference and dated database-cached FXRatesAPI quotes. This source-currency endpoint and stored originals remain unchanged. See itinerary-budget-conversion-integration.md for cache/fallback, exact rounding, reproducibility and unresolved legacy-cost behavior.
+
 ## Activity currencies and legacy data
 
 The user explicitly approved adding costCurrency. New/edited priced activities, including zero-cost activities, require a seeded costCurrency. Unpriced activities may omit both. A currency without a cost is rejected; clearing cost sets costCurrency to null as well. Updates compare the old cost/currency pair atomically, preventing a concurrent clear from leaving a currency-only activity.
