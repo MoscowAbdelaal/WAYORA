@@ -401,8 +401,8 @@ Reservation checks are defined by `HOTEL_ROOM_RESERVATION_GUARD`. `HotelsModule`
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/bookings/:type/:id/policies` | PAY-02 | Owner | Fetches the applicable terms and revision for an active payment hold |
 | `POST` | `/api/bookings/:type/:id/accept-policies` | PAY-02 | Owner | Records explicit acceptance and returns the timestamped receipt |
-| `POST` | `/api/payments` | PAY-01 | Registered User | Creates Stripe PaymentIntent for Pending booking |
-| `POST` | `/api/payments/:id/retry` | PAY-01 | Registered User | Retries payment before 10-minute hold expires |
+| `POST` | `/api/payments` | PAY-01 | Owner | Creates or retrieves the test-mode PaymentIntent for an eligible hold |
+| `POST` | `/api/payments/:id/retry` | PAY-01 | Owner | Reuses the intent while the hold is active |
 | `GET` | `/api/payments/:id` | PAY-01 | Owner / Admin | Inspects payment record and status |
 | `POST` | `/api/payments/webhook` | PAY-01 | Stripe Service | Verifies signature, updates booking to Confirmed |
 | `GET` | `/api/refunds/:id` | PAY-03 | Owner / Admin | Inspects Stripe refund status (Pending, Refunded, Failed) |
@@ -417,7 +417,15 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 
 **PAY-01 integration.** Call `BookingPolicyService.assertAcceptedForPayment(actor, bookingType, bookingId)` from `PaymentsModule` before creating or retrying an intent, using the authenticated actor and persisted booking reference. The service returns a receipt only when the current terms match a stored acceptance for that owner's active hold. Use its `acceptanceId` to link the payment to the accepted terms for refunds and audit. Missing or stale receipts return `409`. PAY-01 owns the payment endpoints and booking-state concurrency checks at initiation.
 
-**Booking integration.** The flight summary creates its seat hold, presents the policy review, and emits the payment handoff with the persisted `bookingId` after a successful acceptance. HTL-16/18 can link to `/bookings/hotel/:id/policies` after creating the reservation. The hotel read projection uses `hotel_reservations` with ObjectId `_id`, `userId`, and `hotelId`, a `status` of `Pending Payment`, and a `holdExpiresAt` date.
+**Booking integration.** The flight summary creates its seat hold and opens checkout after the server records acceptance. A reservation created through `POST /api/hotel-bookings` can proceed through `/bookings/hotel/:id/policies`. Policy review uses the authoritative `hotel_reservations` records created by HTL-16/18.
+
+### Test-mode checkout and refunds (PAY-01)
+
+- `POST /api/payments` accepts `{ "bookingType": "flight" | "hotel", "bookingId": "<ObjectId>" }`. The backend uses the held booking's persisted amount and currency. It requires the registered owner, an active `Pending Payment` hold, and current PAY-02 consent. A client amount or card field returns `400`. A different owner gets `404`. Missing consent, a closed hold, or a settled payment returns `409`.
+- Successful start and retry return `200` with `id`, `bookingType`, `bookingId`, `status`, `amount`, `currency`, `holdExpiresAt`, `refundStatus`, and `clientSecret`. The last field is used only by Stripe Elements and is `null` while Stripe is processing or verification is pending. `POST /api/payments/:id/retry` uses the same intent. `GET /api/payments/:id` omits the client secret and returns the server's payment status for the owner or an administrator.
+- `POST /api/payments/webhook` verifies `Stripe-Signature` against the original request bytes. Only a matching test-mode `payment_intent.succeeded` for the complete amount can confirm the booking and finalize inventory. Duplicate deliveries leave the payment and inventory unchanged. A failed attempt leaves the booking pending. A successful charge received after the hold can no longer be confirmed creates a full refund request in the processing transaction.
+- An expiry worker cancels outstanding Stripe intents for ended holds. The refund worker executes stored requests after commit with their stable Stripe idempotency keys. It reconciles pending refunds and retries recoverable failures. Stripe's terminal refund failures remain visible as `Failed`.
+- `GET /api/refunds/:id` returns status to the owner or an administrator. `GET /api/flight-bookings/:id` and `GET /api/hotel-bookings/:id` include the refund ID, amount, and status when a refund exists. See the test-mode setup and scenario checklist in [Stripe payment integration](../architecture/stripe-payment-integration.md).
 
 ---
 

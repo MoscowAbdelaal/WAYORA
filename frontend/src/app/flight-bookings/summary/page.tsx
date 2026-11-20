@@ -116,6 +116,7 @@ export default function FlightBookingSummaryPage() {
       new CustomEvent(FLIGHT_PAYMENT_HANDOFF_EVENT, { detail: handoff }),
     );
     setState({ status: "handed-off" });
+    router.push(`/bookings/flight/${receipt.bookingId}/payment`);
   };
 
   if (state.status === "ready") {

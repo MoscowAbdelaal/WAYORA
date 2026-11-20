@@ -1,8 +1,16 @@
-import { Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import type { PlatformMoney } from '../../common/currency/platform-money';
+import { UserRole } from '../auth/schemas/user.schema';
+import type { AccessActor } from '../authorization/resource-access.policy';
 import { RefundBookingType, RefundReason, RefundStatus } from './refund-status';
 import { Refund, RefundDocument } from './schemas/refund.schema';
 
@@ -17,18 +25,22 @@ export interface RefundRequest {
 }
 
 /**
- * PAY-03 refund requests. MINIMAL VERSION created for FLT-06: records an idempotent Pending refund
- * per booking. The PAY-03 owner adds Stripe execution, status updates, retries, and notifications.
+ * Records refund requests for the worker. This service can participate in booking transactions.
  */
 @Injectable()
 export class RefundService {
   constructor(
     @Optional() private readonly currency?: PlatformCurrencyService,
-    @Optional() @InjectModel(Refund.name) private readonly refunds?: Model<Refund>,
+    @Optional()
+    @InjectModel(Refund.name)
+    private readonly refunds?: Model<Refund>,
   ) {}
 
   /** Stable key used both for the record and as the Stripe Idempotency-Key. */
-  static idempotencyKey(bookingType: RefundBookingType, bookingId: Types.ObjectId): string {
+  static idempotencyKey(
+    bookingType: RefundBookingType,
+    bookingId: Types.ObjectId,
+  ): string {
     return `refund:${bookingType}:${bookingId.toString()}`;
   }
 
@@ -37,14 +49,37 @@ export class RefundService {
    * booking return the existing record (unique bookingId + upsert) and never create a second refund.
    * Runs inside the caller's transaction when a session is given.
    */
-  async requestRefund(input: RefundRequest, session?: ClientSession): Promise<{ refund: RefundDocument; created: boolean }> {
+  async requestRefund(
+    input: RefundRequest,
+    session?: ClientSession,
+  ): Promise<{ refund: RefundDocument; created: boolean }> {
     const refunds = this.requireRefunds();
     if (!this.currency) {
-      throw new ServiceUnavailableException('Refunds are unavailable because the platform currency is not configured');
+      throw new ServiceUnavailableException(
+        'Refunds are unavailable because the platform currency is not configured',
+      );
     }
     await this.currency.assertConfigured(input.paidAmount.currency);
     const value = Math.round((input.paidAmount.value * input.percentage) / 100);
-    const idempotencyKey = RefundService.idempotencyKey(input.bookingType, input.bookingId);
+    if (
+      !Number.isSafeInteger(input.paidAmount.value) ||
+      !Number.isFinite(input.percentage) ||
+      input.percentage <= 0 ||
+      input.percentage > 100 ||
+      !Number.isSafeInteger(value) ||
+      value < 1 ||
+      value > input.paidAmount.value ||
+      (input.reason !== RefundReason.UserCancellation &&
+        input.percentage !== 100)
+    ) {
+      throw new BadRequestException(
+        'Refund amount must be positive and no greater than the paid amount',
+      );
+    }
+    const idempotencyKey = RefundService.idempotencyKey(
+      input.bookingType,
+      input.bookingId,
+    );
 
     const result = await refunds.findOneAndUpdate(
       { bookingId: input.bookingId },
@@ -63,14 +98,61 @@ export class RefundService {
           attempts: 0,
         },
       },
-      { upsert: true, returnDocument: 'after', includeResultMetadata: true, session },
+      {
+        upsert: true,
+        returnDocument: 'after',
+        includeResultMetadata: true,
+        session,
+      },
     );
-    return { refund: result.value!, created: !result.lastErrorObject?.updatedExisting };
+    return {
+      refund: result.value!,
+      created: !result.lastErrorObject?.updatedExisting,
+    };
+  }
+
+  async findForBooking(
+    bookingId: Types.ObjectId,
+    bookingType: RefundBookingType,
+  ) {
+    const refund = await this.refunds
+      ?.findOne({ bookingId, bookingType })
+      .select('amount status')
+      .lean()
+      .exec();
+    return refund
+      ? { id: String(refund._id), amount: refund.amount, status: refund.status }
+      : null;
+  }
+
+  async get(actor: AccessActor, id: string) {
+    if (!Types.ObjectId.isValid(id))
+      throw new NotFoundException('Refund not found');
+    const refund = await this.requireRefunds()
+      .findOne({
+        _id: new Types.ObjectId(id),
+        ...(actor.role === UserRole.Administrator
+          ? {}
+          : { userId: new Types.ObjectId(actor.id) }),
+      })
+      .lean()
+      .exec();
+    if (!refund) throw new NotFoundException('Refund not found');
+    return {
+      id: String(refund._id),
+      bookingId: String(refund.bookingId),
+      bookingType: refund.bookingType,
+      amount: refund.amount,
+      status: refund.status,
+      reason: refund.reason,
+    };
   }
 
   private requireRefunds(): Model<Refund> {
     if (!this.refunds) {
-      throw new ServiceUnavailableException('Refunds are unavailable because the database is not configured');
+      throw new ServiceUnavailableException(
+        'Refunds are unavailable because the database is not configured',
+      );
     }
     return this.refunds;
   }

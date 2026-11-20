@@ -6,6 +6,8 @@ import { User, UserSchema } from '../auth/schemas/user.schema';
 import { MediaModule } from '../media/media.module';
 import { NotificationModule } from '../notifications/notification.module';
 import { PolicyAcceptance, PolicyAcceptanceSchema } from '../payments/schemas/policy-acceptance.schema';
+import { Refund, RefundSchema } from '../payments/schemas/refund.schema';
+import { RefundService } from '../payments/refund.service';
 import { HotelsController } from './hotels.controller';
 import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
 import { HotelSearchController } from './hotel-search.controller';
@@ -15,8 +17,8 @@ import { HotelReservationController } from '../hotel-bookings/hotel-reservation.
 import { HotelReservationGuard, hotelReservationGuardProvider } from '../hotel-bookings/hotel-reservation.guard';
 import { HotelReservationConfirmationService } from '../hotel-bookings/hotel-reservation-confirmation.service';
 import { HotelModeratorReservationService } from '../hotel-bookings/hotel-moderator-reservation.service';
-import { HotelReservationReadService } from '../hotel-bookings/hotel-reservation-read.service';
 import { HotelReservationCompletionService } from '../hotel-bookings/hotel-reservation-completion.service';
+import { HotelReservationReadService } from '../hotel-bookings/hotel-reservation-read.service';
 import { HotelReservationHoldService } from '../hotel-bookings/hotel-reservation-hold.service';
 import { HotelReviewController } from '../hotel-bookings/hotel-review.controller';
 import { HotelReviewService } from '../hotel-bookings/hotel-review.service';
@@ -48,6 +50,7 @@ export class HotelsModule {
                 { name: Country.name, schema: CountrySchema },
                 { name: HotelReservation.name, schema: HotelReservationSchema },
                 { name: PolicyAcceptance.name, schema: PolicyAcceptanceSchema },
+                { name: Refund.name, schema: RefundSchema },
               ]),
             ]
           : []),
@@ -66,6 +69,7 @@ export class HotelsModule {
         HotelReservationCompletionService,
         HotelReservationConfirmationService,
         HotelReservationReadService,
+        RefundService,
         HotelModeratorReservationService,
         HotelReviewService,
         { provide: HOTEL_ROOM_AVAILABILITY, useExisting: HotelRoomsService },

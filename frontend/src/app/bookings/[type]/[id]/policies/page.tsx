@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ProviderPolicyReview } from "../../../../../features/bookings/provider-policy-review";
+import { BookingPaymentPolicyReview } from "../../../../../features/bookings/provider-policy-review";
 
 export default async function BookingPoliciesPage({
   params,
@@ -9,7 +9,7 @@ export default async function BookingPoliciesPage({
   const { type, id } = await params;
   if (type !== "flight" && type !== "hotel") notFound();
   return (
-    <ProviderPolicyReview
+    <BookingPaymentPolicyReview
       key={`${type}/${id}`}
       bookingType={type}
       bookingId={id}

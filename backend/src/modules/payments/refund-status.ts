@@ -8,8 +8,11 @@ export enum RefundStatus {
 export enum RefundReason {
   /** Provider-initiated cancellation, which always refunds 100% (FLT-06). */
   FlightCancelledByAirline = 'flight_cancelled_by_airline',
+  PaidAfterHold = 'paid_after_hold',
+  UserCancellation = 'user_cancellation',
 }
 
 export enum RefundBookingType {
   Flight = 'flight',
+  Hotel = 'hotel',
 }
