@@ -58,3 +58,4 @@
 - **Maximum passengers per search:** none is enforced. Availability limits the results naturally.
 - **Past dates:** rejected with `400` (team decision). The specification only says "validate the departure date".
 - **Seat sufficiency:** at least one cabin must seat the whole party, and only those cabins are listed (team decision). A booking uses one cabin.
+- **Passenger types (FLT-12(b)):** `passengers` counts seat-taking passengers (adults and children); infants occupy no seat and are not counted (team decision, no API change). The type, fare and ratio rules are in `passenger-type.ts`; see `flight-passenger-types.md`.
