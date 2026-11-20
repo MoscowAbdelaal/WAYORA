@@ -10,6 +10,13 @@ export const HOTEL_DESCRIPTION_MAX = 2000;
 export const HOTEL_AMENITY_MAX = 80;
 export const HOTEL_AMENITY_LIMIT = 30;
 
+/** Local clock time used for hotel check-in and check-out. No seconds and no UTC offset. */
+export const HOTEL_CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function hotelClockTimeMessage(field: 'checkInTime' | 'checkOutTime'): string {
+  return `${field} must be a local time in HH:mm form, from 00:00 through 23:59`;
+}
+
 export const trimString = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export const normalizeCountryCode = ({ value }: { value: unknown }) =>

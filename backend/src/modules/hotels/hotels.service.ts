@@ -19,7 +19,9 @@ import { MediaUploadService } from '../media/media-upload.service';
 import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
 import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
+import { HOTEL_CLOCK_TIME, hotelClockTimeMessage } from './dto/hotel-fields';
 import { HotelResponseDto } from './dto/hotel-response.dto';
+import { HotelStandardTimesDto, SetHotelStandardTimesDto } from './dto/hotel-standard-times.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { HOTEL_ROOM_AVAILABILITY, type HotelRoomAvailability } from './hotel-room-availability';
 import { HOTEL_REVIEW_PREVIEW_LIMIT, HotelReview } from './schemas/hotel-review.schema';
@@ -116,6 +118,42 @@ export class HotelsService {
       reviews: reviewSummary.reviews,
       roomAvailability,
     };
+  }
+
+  /**
+   * Standard check-in and check-out for booking summaries and payment policy displays (HTL-09).
+   * Returns nulls until a moderator saves times. Does not invent a default clock time.
+   */
+  async standardTimes(hotelId: string): Promise<HotelStandardTimesDto> {
+    const hotel = await this.findHotel(hotelId);
+    return toStandardTimes(hotel);
+  }
+
+  /**
+   * Hotel-moderator-only (enforced by the controller). Replaces both standard times.
+   * Check-out may be earlier than check-in because it belongs to the following day.
+   */
+  async setStandardTimes(
+    actor: AuthenticatedUser,
+    hotelId: string,
+    input: SetHotelStandardTimesDto,
+  ): Promise<HotelStandardTimesDto> {
+    const hotels = this.requireHotels();
+    if (!Types.ObjectId.isValid(hotelId)) throw hotelNotFound();
+    this.resourceAccess.assertHotelModeratorProfileAccess(
+      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
+      hotelId,
+    );
+    assertClockTime('checkInTime', input.checkInTime);
+    assertClockTime('checkOutTime', input.checkOutTime);
+    await this.findHotel(hotelId);
+    const updated = await hotels.findByIdAndUpdate(
+      hotelId,
+      { $set: { checkInTime: input.checkInTime, checkOutTime: input.checkOutTime } },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!updated) throw hotelNotFound();
+    return toStandardTimes(updated);
   }
 
   /**
@@ -328,6 +366,17 @@ function invalid(field: string, message: string): never {
 
 function hotelNotFound(): NotFoundException {
   return new NotFoundException('Hotel not found');
+}
+
+function toStandardTimes(hotel: Pick<Hotel, 'checkInTime' | 'checkOutTime'>): HotelStandardTimesDto {
+  return {
+    checkInTime: hotel.checkInTime ?? null,
+    checkOutTime: hotel.checkOutTime ?? null,
+  };
+}
+
+function assertClockTime(field: 'checkInTime' | 'checkOutTime', value: string): void {
+  if (typeof value !== 'string' || !HOTEL_CLOCK_TIME.test(value)) invalid(field, hotelClockTimeMessage(field));
 }
 
 function isCalendarDate(value: string): boolean {

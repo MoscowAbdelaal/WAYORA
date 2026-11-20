@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UploadedFiles,
@@ -37,6 +38,7 @@ import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
 import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
+import { HotelStandardTimesDto, SetHotelStandardTimesDto } from './dto/hotel-standard-times.dto';
 import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
 import { HotelRoomResponseDto } from './dto/hotel-room-response.dto';
 import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
@@ -164,6 +166,32 @@ export class HotelsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<HotelResponseDto> {
     return this.hotels.update(request.authUser, id, input, files);
+  }
+
+  @Put(':id/policies')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: "Set your hotel's standard check-in and check-out times (HTL-09)",
+    description:
+      'Replaces both times. Each value is a local clock time HH:mm from 00:00 through 23:59, with no seconds or offset. ' +
+      'Check-out may be earlier than check-in. Cancellation tiers are not accepted here. ' +
+      'Booking summaries and payment policy displays read the saved times from the hotel record.',
+  })
+  @ApiParam({ name: 'id', description: "The moderator's assigned hotel ID." })
+  @ApiBody({ type: SetHotelStandardTimesDto })
+  @ApiOkResponse({ type: HotelStandardTimesDto, description: 'The saved standard times.' })
+  @ApiBadRequestResponse({ description: 'A time is missing or is not HH:mm.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: "Not a hotel moderator, or the hotel is not the moderator's assigned hotel." })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database is unavailable.' })
+  setStandardTimes(
+    @Param('id') id: string,
+    @Body() input: SetHotelStandardTimesDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelStandardTimesDto> {
+    return this.hotels.setStandardTimes(request.authUser, id, input);
   }
 
   @Post(':id/rooms')

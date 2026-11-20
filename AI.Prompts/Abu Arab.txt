@@ -105,3 +105,22 @@ How the output was used:
 The hotel details endpoint and Next.js page were added on feature/HTL-02-hotel-details. Profile fields come from the HTL-01 hotel record. Check-in, check-out, cancellation tiers and reviews are read when stored and shown as empty otherwise. Room lists are requested from a room-availability provider that is not connected yet, so dates do not produce invented rooms. Assumptions are written in docs/architecture/hotel-details-integration.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-09
+Prompt:
+stop implementing this branch and create this this branch and implement it Allow a hotel moderator to configure the hotel's standard check-in and check-out times.
+
+Functional Requirements
+Allow the authorized hotel moderator to set standard check-in and check-out times.
+Validate the supplied time values.
+Restrict changes to the moderator's own hotel.
+Expose the configured times through the hotel details API.
+Ensure the values can be reused by booking summaries and payment policy displays.
+
+How the output was used:
+Check-in and check-out configuration was added on feature/HTL-09-hotel-check-in-times. PUT /api/hotels/:id/policies stores both HH:mm times on the hotel. GET /api/hotels/:id and HotelsService.standardTimes read them back for later booking and payment use. Cancellation tiers were not added. Assumptions are written in docs/architecture/hotel-standard-times-integration.md.
+================================================
+
