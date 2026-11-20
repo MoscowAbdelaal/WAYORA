@@ -290,3 +290,26 @@ How the output was used:
 The moderator list was added on feature/HTL-22-hotel-moderator-reservations, branched from the HTL-20 reservation retrieval work. GET /api/hotels/:id/reservations returns reservations only when the path hotel matches the moderator's stored assignment. Each item includes the stored status, dates, and the adult count and child ages already saved on each room. Guest accounts are not included. The rules are written in docs/architecture/hotel-moderator-reservations.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-23
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request Implement reservation completion after checkout and allow users to submit and manage hotel reviews.
+
+Functional Requirements
+Change a Confirmed reservation to Completed once its checkout date has passed.
+Allow the user to submit a rating for a Completed reservation.
+Accept ratings from 1 to 5.
+Allow an optional review of up to 1,000 characters.
+Permit only one rating and review per reservation, regardless of the number of rooms.
+Allow the user to edit or delete their own rating and review.
+Recalculate the hotel's average rating when a review is created, edited or deleted.
+Prevent reviews for reservations that are not Completed.
+Prevent users from reviewing reservations belonging to other users.
+
+How the output was used:
+Reservation completion and reviews were added on feature/HTL-23-hotel-reviews, branched from develop after HTL-22 was merged. A confirmed reservation becomes Completed when its UTC check-out date is today or earlier. The owner can submit, edit, and delete one review for that reservation. The hotel average is rewritten from the reviews in the same transaction. The rules are written in docs/architecture/hotel-reservation-completion-reviews.md.
+================================================
+

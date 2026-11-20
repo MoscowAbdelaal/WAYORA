@@ -87,6 +87,16 @@ export class Hotel {
   /** ACC-15 provider status. Not accepted from HTL-01 create or edit requests. */
   @Prop({ type: String, enum: Object.values(ProviderStatus), default: ProviderStatus.Active, index: true })
   status!: ProviderStatus;
+
+  /**
+   * Rewritten from the reviews collection when a review is created, edited, or deleted (HTL-23).
+   * Null when the hotel has no reviews. Public hotel details still aggregate the same reviews.
+   */
+  @Prop({ type: Number, default: null })
+  averageRating!: number | null;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  reviewCount!: number;
 }
 
 export const HotelSchema = SchemaFactory.createForClass(Hotel);

@@ -253,8 +253,8 @@ describe('HotelsService (HTL-01)', () => {
           },
         },
       );
-      await reviews.create({ hotelId: created.id, rating: 4, text: 'Comfortable rooms' });
-      await reviews.create({ hotelId: created.id, rating: 5, text: 'Excellent location' });
+      await reviews.create({ hotelId: created.id, userId: new Types.ObjectId(), reservationId: new Types.ObjectId(), rating: 4, text: 'Comfortable rooms' });
+      await reviews.create({ hotelId: created.id, userId: new Types.ObjectId(), reservationId: new Types.ObjectId(), rating: 5, text: 'Excellent location' });
 
       const details = await service.getDetails(created.id);
       expect(details.checkInTime).toBe('15:00');

@@ -17,8 +17,11 @@ import { HotelReservationController } from '../hotel-bookings/hotel-reservation.
 import { HotelReservationGuard, hotelReservationGuardProvider } from '../hotel-bookings/hotel-reservation.guard';
 import { HotelReservationConfirmationService } from '../hotel-bookings/hotel-reservation-confirmation.service';
 import { HotelModeratorReservationService } from '../hotel-bookings/hotel-moderator-reservation.service';
+import { HotelReservationCompletionService } from '../hotel-bookings/hotel-reservation-completion.service';
 import { HotelReservationReadService } from '../hotel-bookings/hotel-reservation-read.service';
 import { HotelReservationHoldService } from '../hotel-bookings/hotel-reservation-hold.service';
+import { HotelReviewController } from '../hotel-bookings/hotel-review.controller';
+import { HotelReviewService } from '../hotel-bookings/hotel-review.service';
 import { HotelReservationService } from '../hotel-bookings/hotel-reservation.service';
 import { HotelReservation, HotelReservationSchema } from '../hotel-bookings/schemas/hotel-reservation.schema';
 import { HotelsService } from './hotels.service';
@@ -52,7 +55,7 @@ export class HotelsModule {
             ]
           : []),
       ],
-      controllers: [HotelSearchController, HotelsController, HotelReservationController],
+      controllers: [HotelSearchController, HotelsController, HotelReservationController, HotelReviewController],
       providers: [
         HotelsService,
         HotelReservationGuard,
@@ -63,14 +66,16 @@ export class HotelsModule {
         HotelAvailableRoomsService,
         HotelReservationService,
         HotelReservationHoldService,
+        HotelReservationCompletionService,
         HotelReservationConfirmationService,
         HotelReservationReadService,
         RefundService,
         HotelModeratorReservationService,
+        HotelReviewService,
         { provide: HOTEL_ROOM_AVAILABILITY, useExisting: HotelRoomsService },
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date() },
       ],
-      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService, HotelReservationService, HotelReservationGuard, HotelReservationHoldService, HotelReservationConfirmationService, HotelReservationReadService, HotelModeratorReservationService],
+      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService, HotelReservationService, HotelReservationGuard, HotelReservationHoldService, HotelReservationCompletionService, HotelReservationConfirmationService, HotelReservationReadService, HotelModeratorReservationService, HotelReviewService],
     };
   }
 }
