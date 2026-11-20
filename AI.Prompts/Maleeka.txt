@@ -846,3 +846,75 @@ Used to:
 - Add 2 arithmetic unit tests and 31 HTTP/cache/persistence/OpenAPI tests with mocked provider responses. Verify all 33 ITN-18 tests and all 899 tests across 70 Jest suites passed; backend build and lint passed.
 - Update Swagger, API contracts, integration guidance, the testing report and pending manual Swagger scenarios. Leave work uncommitted and unpushed for manual testing; no live provider verification or PR submission is claimed.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-21, ITN-20, ITN-05, ITN-10, ITN-14, ITN-16, ACC-11
+Prompt:
+## Overview
+Implement public itinerary discovery, read-only viewing, filtering and independent itinerary cloning.
+
+## Functional Requirements
+- Allow guests and registered users to search Public itineraries.
+- Support keyword matching against itinerary titles, countries and cities.
+- Support minimum and maximum duration filters.
+- Support country and city filters.
+- Return the author, itinerary days, activities and budget when viewing a Public itinerary.
+- Keep other users' Public itineraries read-only.
+- Allow registered users to clone a Public itinerary.
+- Include the original itinerary's days, activities and budget entries in the clone.
+- Set cloned itineraries to Private by default.
+- Credit the original author in the clone.
+- Ensure the clone is independent of the original itinerary.
+- Exclude Private and deleted itineraries from public search and viewing.
+
+## Acceptance Criteria
+- Guests can search and view Public itineraries.
+- Search supports keyword, duration, country and city filters.
+- Search results exclude Private itineraries.
+- Public itinerary details include the author, days, activities and budget.
+- Guests cannot clone itineraries.
+- Registered users can clone a Public itinerary.
+- The clone includes the supported itinerary content and is Private.
+- Editing or deleting the clone does not change the original.
+- Changes to the original do not unexpectedly modify an existing clone.
+- The clone records attribution to the original author.
+
+## Dependencies
+- #59 — Itinerary Days and City Management APIs
+- #63 — Itinerary Activity Management APIs
+- #65 — Itinerary Budget Entries and Total Calculations
+- #76 — Itinerary Visibility Management
+
+## Reference Data
+- Match country and city filters against canonical country codes and `city_id` values from the seeded `Countries.csv` and `Cities.csv` datasets.
+- Resolve city/country names for search and display from those reference records rather than duplicating values in itinerary documents.
+- When cloning, preserve valid reference identifiers for countries and itinerary-day cities.
+
+## Implementation Notes
+- Clone itinerary-owned data into new records with new identifiers.
+- Preserve the relationship to the original author for attribution.
+- Enforce visibility and cloning permissions on the backend.
+- Confirm how transport entries and activity images are represented before deciding whether they are copied.
+
+## Definition of Done
+- Public search, details and cloning endpoints are implemented.
+- Visibility and ownership checks are tested.
+- Cloning produces independent data.
+- API documentation is updated.
+
+## Official Reference Data Integration
+- Resolve itinerary country and city filters against canonical `Countries.csv` country codes and `Cities.csv` `city_id` values (#39).
+- Search/filter using stable references, with display names sourced from the reference records; avoid duplicate or fuzzy free-text reference entities.
+- Public itinerary activity data may include a linked attraction from `Attractions.csv`, but custom activities remain valid.
+
+How the output was used:
+Used to:
+- Inspect issue #77 and the existing Public visibility, canonical references, day/activity/budget/transport schemas and GEN-08 media associations.
+- Add guest-accessible keyword, duration, country and city filters while reusing canonical seeded records, pagination and Public/author-availability checks.
+- Return Public days, custom or linked-attraction activities, transport and exact source-currency budget summaries without exposing private account data or granting edit rights.
+- Add authenticated cloning with server-assigned ownership, Private defaults, new embedded IDs, remapped transport days and durable source-author attribution. Leave separate owner-bound image associations uncopied.
+- Add isolated HTTP/MongoDB regression tests for discovery, validation, privacy, clone independence, source-reference checks, media exclusion and OpenAPI. Verify 950 tests across 73 Jest suites and 71 existing itinerary/visibility HTTP tests passed; backend build and lint passed.
+- Update API contracts, integration guidance, a testing report and pending Swagger scenarios. Preserve existing data and leave all changes uncommitted and unpushed for the user's manual acceptance.
+================================================

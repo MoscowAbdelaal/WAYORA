@@ -409,9 +409,9 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 | `DELETE`| `/api/transport-costs/:id` | ITN-16 | Owner (all roles) | Implemented: removes only this owned entry and returns {deleted:true} |
 | `GET` | `/api/itineraries/:id/budget-summary` | ITN-14 | Owner (all roles) | Implemented: exact decimal-string category/day/itinerary totals by source currency, including activities and intercity transport once; unresolved legacy costs explicit. Preferred-currency conversion belongs to ITN-18 |
 | `GET` | `/api/itineraries/:id/budget-summary/converted` | ITN-18 | Owner (all roles) | Implemented: unchanged source summary plus conversion into profile preferredCurrency, dated daily cached FXRatesAPI quotes, exact pair ratios, stale/fallback metadata and consistent converted day/category/itinerary totals; no booking-price conversion |
-| `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: paginated Public-only browsing; keyword/duration/country/city filters remain for ITN-21 |
-| `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Read-only public view with author attribution |
-| `POST` | `/api/itineraries/:id/clone` | ITN-21 | Registered User | Clones public itinerary into independent private copy with credit |
+| `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: page/limit, literal keyword over title/canonical country/city names, inclusive minDuration/maxDuration, canonical country/cityId filters; excludes Private/deleted/unavailable authors |
+| `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Implemented: read-only author ID/name, days, activities, budget entries, transport and exact source-currency budget summary; no profile FX conversion |
+| `POST` | `/api/itineraries/:id/clone` | ITN-21 | Authenticated account (all itinerary roles) | Implemented: 201 Private independent snapshot with new day/activity/budget/transport IDs, remapped transport days and source-author attribution; GEN-08 image associations are not copied |
 | `GET` | `/api/itineraries/:id/hotels` | ITN-09, ITN-25 | Registered User | Reuses hotel search for itinerary city group dates |
 | `GET` | `/api/itineraries/:id/flights` | ITN-26 | Registered User | Reuses flight search for trip start/end dates |
 | `POST` | `/api/itineraries/:id/bookings` | ITN-27 (Bonus) | Owner | Links booked flights/hotels to itinerary days |

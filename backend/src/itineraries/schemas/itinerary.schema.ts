@@ -58,6 +58,13 @@ export class Itinerary {
   @Prop({ type: [String], default: [] })
   cityIds!: string[];
 
+  @Prop({ type: {
+    sourceItineraryId: { type: Types.ObjectId, required: true },
+    authorId: { type: Types.ObjectId, required: true },
+    authorName: { type: String, required: true },
+  }, _id: false })
+  attribution?: { sourceItineraryId: Types.ObjectId; authorId: Types.ObjectId; authorName: string };
+
   createdAt!: Date;
   updatedAt!: Date;
 }
