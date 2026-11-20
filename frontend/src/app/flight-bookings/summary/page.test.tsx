@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import FlightBookingSummaryPage from "./page";
-import { getFlightBookingSummary } from "../../../lib/api/bookings";
+import {
+  acceptBookingPolicies,
+  getBookingPolicies,
+  getFlightBookingSummary,
+  holdFlightBooking,
+} from "../../../lib/api/bookings";
 import {
   saveFlightBookingDraft,
   FLIGHT_PAYMENT_HANDOFF_EVENT,
@@ -11,11 +16,15 @@ import type {
   FlightBookingDraft,
   FlightBookingSummary,
 } from "../../../types/booking-summary";
+import type { BookingPolicyReview } from "../../../types/booking-policies";
 
 const { push, back } = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back }) }));
 vi.mock("../../../lib/api/bookings", () => ({
   getFlightBookingSummary: vi.fn(),
+  holdFlightBooking: vi.fn(),
+  getBookingPolicies: vi.fn(),
+  acceptBookingPolicies: vi.fn(),
 }));
 
 const draft: FlightBookingDraft = {
@@ -70,17 +79,59 @@ const summary = {
   },
 } as unknown as FlightBookingSummary;
 
+const policyReview: BookingPolicyReview = {
+  bookingType: "flight",
+  bookingId: "booking-1",
+  revision: "revision-1",
+  segments: [
+    {
+      direction: "outbound",
+      flightNumber: "MS777",
+      airlineName: "Wayora Air",
+      cancellationPolicy: {
+        configured: true,
+        version: 1,
+        tiers: [{ daysBeforeDeparture: 7, refundPercentage: 50 }],
+      },
+      baggagePolicy: {
+        freeBaggageAllowance: 1,
+        maxWeightPerBagKg: 23,
+        maxExtraBagsPerPassenger: 2,
+        extraBagPrice: 5_000,
+        currency: "EGP",
+      },
+    },
+  ],
+};
+
 describe("flight booking summary route (FLT-21)", () => {
   beforeEach(() => {
     sessionStorage.clear();
     vi.clearAllMocks();
   });
 
-  it("loads the backend summary and stores the reviewed handoff on payment action", async () => {
+  it("hands off a held booking only after the server saves explicit policy acceptance", async () => {
     saveFlightBookingDraft(draft);
     vi.mocked(getFlightBookingSummary).mockResolvedValue(summary);
+    vi.mocked(holdFlightBooking).mockResolvedValue({
+      id: "booking-1",
+      totalAmount: summary.priceBreakdown.total,
+      holdExpiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    vi.mocked(getBookingPolicies).mockResolvedValue(policyReview);
+    vi.mocked(acceptBookingPolicies)
+      .mockRejectedValueOnce({
+        statusCode: 503,
+        message: "Acceptance is unavailable.",
+      })
+      .mockResolvedValueOnce({
+        ...policyReview,
+        acceptedAt: "2026-11-20T12:00:00.000Z",
+      });
     const paymentRequested = vi.fn();
-    window.addEventListener(FLIGHT_PAYMENT_HANDOFF_EVENT, paymentRequested);
+    window.addEventListener(FLIGHT_PAYMENT_HANDOFF_EVENT, paymentRequested, {
+      once: true,
+    });
     render(<FlightBookingSummaryPage />);
 
     expect(
@@ -88,15 +139,42 @@ describe("flight booking summary route (FLT-21)", () => {
         name: "Review your flight booking",
       }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Proceed to payment" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review provider policies" }),
+    );
+    const proceed = await screen.findByRole("button", {
+      name: "Proceed to payment",
+    });
+    expect(holdFlightBooking).toHaveBeenCalledWith(draft, expect.any(String));
+    expect(
+      screen.getByText("50% refund from 7 days before departure"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/23 kg per bag/)).toBeInTheDocument();
+    expect(proceed).toBeDisabled();
+    expect(acceptBookingPolicies).not.toHaveBeenCalled();
+    expect(paymentRequested).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(proceed);
+    expect(acceptBookingPolicies).toHaveBeenCalledWith(
+      "flight",
+      "booking-1",
+      "revision-1",
+      expect.any(AbortSignal),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Acceptance is unavailable.",
+    );
+    expect(paymentRequested).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(FLIGHT_PAYMENT_HANDOFF_KEY)).toBeNull();
+    fireEvent.click(proceed);
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
         "ready for the payment step",
       ),
     );
     expect(
-      JSON.parse(sessionStorage.getItem(FLIGHT_PAYMENT_HANDOFF_KEY)!).summary,
-    ).toEqual(summary);
+      JSON.parse(sessionStorage.getItem(FLIGHT_PAYMENT_HANDOFF_KEY)!),
+    ).toEqual({ bookingId: "booking-1", draft, summary });
     expect(paymentRequested).toHaveBeenCalledTimes(1);
     window.removeEventListener(FLIGHT_PAYMENT_HANDOFF_EVENT, paymentRequested);
   });

@@ -45,7 +45,7 @@ describe("flight booking draft storage (FLT-21)", () => {
         total: { value: 0, currency: "EGP" },
       },
     } as unknown as FlightBookingSummary;
-    savePaymentHandoff({ draft, summary });
+    savePaymentHandoff({ bookingId: "booking-1", draft, summary });
     expect(
       JSON.parse(sessionStorage.getItem(FLIGHT_PAYMENT_HANDOFF_KEY)!).draft,
     ).toEqual(draft);

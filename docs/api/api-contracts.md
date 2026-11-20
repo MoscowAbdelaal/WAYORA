@@ -121,7 +121,7 @@ There is no airline deletion endpoint.
   - `404`: missing airline.
   - `409`: a concurrent save.
 - **Refund selection:** the tier with the highest `daysBeforeDeparture` that doesn't exceed the days remaining applies; if none applies, the refund is **0%**. Days remaining are **calendar days** between the cancellation date and the departure date, both read in the **departure airport's IANA time zone**. At or after departure, the result is 0% with `beforeDeparture: false`, and FLT-26 rejects such cancellations.
-- **Policy used for existing bookings:** the **snapshot taken at booking**. A policy change never affects existing bookings.
+- **Policy used for paid bookings:** the snapshot associated with the payment's PAY-02 acceptance. Later policy changes leave the booking's refund terms unchanged.
 
 **`POST /api/flights` (FLT-03)** is restricted to airline moderators. Every other role gets `403`, and a request without a session gets `401`. The JSON body is:
 
@@ -387,13 +387,25 @@ Reservation checks are defined by `HOTEL_ROOM_RESERVATION_GUARD`. The hotel book
 
 | Method | Endpoint | Requirement | Role | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/bookings/:type/:id/policies` | PAY-02 | Registered User | Fetches policies required before payment |
-| `POST` | `/api/bookings/:type/:id/accept-policies` | PAY-02 | Registered User | Records timestamped acceptance of provider policies |
+| `GET` | `/api/bookings/:type/:id/policies` | PAY-02 | Owner | Fetches the applicable terms and revision for an active payment hold |
+| `POST` | `/api/bookings/:type/:id/accept-policies` | PAY-02 | Owner | Records explicit acceptance and returns the timestamped receipt |
 | `POST` | `/api/payments` | PAY-01 | Registered User | Creates Stripe PaymentIntent for Pending booking |
 | `POST` | `/api/payments/:id/retry` | PAY-01 | Registered User | Retries payment before 10-minute hold expires |
 | `GET` | `/api/payments/:id` | PAY-01 | Owner / Admin | Inspects payment record and status |
 | `POST` | `/api/payments/webhook` | PAY-01 | Stripe Service | Verifies signature, updates booking to Confirmed |
 | `GET` | `/api/refunds/:id` | PAY-03 | Owner / Admin | Inspects Stripe refund status (Pending, Refunded, Failed) |
+
+### Provider policy review (PAY-02)
+
+Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation. Both routes require the registered owner's session cookie. The booking must be `Pending Payment` with a future `holdExpiresAt`.
+
+- `GET /api/bookings/:type/:id/policies` returns `200` with `bookingType`, `bookingId`, and a `revision` for the returned terms. Flight responses include `segments` for the outbound and any return flight. Each segment identifies its airline and flight and includes the airline's cancellation tiers, the selected cabin's free bag allowance and per-bag weight limit, and effective extra bag prices and limits. Cabin overrides take precedence over airline defaults. Hotel responses include `hotelId`, `hotelName`, and `policies` with the hotel's local `checkInTime`, `checkOutTime`, and cancellation tiers. Unconfigured times are `null`. An absent cancellation policy or unmatched tier yields a 0% refund under FLT-09 and HTL-10. Reading this endpoint leaves acceptance unchanged.
+- `POST /api/bookings/:type/:id/accept-policies` requires `{ "accepted": true, "revision": "<revision from GET>" }`. The client submits this only after the owner checks the box. A successful request returns `200` with `bookingType`, `bookingId`, `revision`, and a server-generated UTC `acceptedAt` timestamp. Repeating the same acceptance returns the original timestamp. The audit collection stores the owner, booking type and ID, revision, and a copy of the accepted terms. Previous revisions retain their receipts.
+- Invalid types, request bodies, or revision formats return `400`. A missing session returns `401`, a disallowed role returns `403`, and an unknown booking or another user's booking returns `404`. An expired or closed hold, unavailable booked provider data, or stale revision returns `409`. If terms change while the hold is open, fetch the new revision and ask the owner to accept it.
+
+**PAY-01 integration.** Call `BookingPolicyService.assertAcceptedForPayment(actor, bookingType, bookingId)` from `PaymentsModule` before creating or retrying an intent, using the authenticated actor and persisted booking reference. The service returns a receipt only when the current terms match a stored acceptance for that owner's active hold. Use its `acceptanceId` to link the payment to the accepted terms for refunds and audit. Missing or stale receipts return `409`. PAY-01 owns the payment endpoints and booking-state concurrency checks at initiation.
+
+**Booking integration.** The flight summary creates its seat hold, presents the policy review, and emits the payment handoff with the persisted `bookingId` after a successful acceptance. HTL-16/18 can link to `/bookings/hotel/:id/policies` after creating the reservation. The hotel read projection uses `hotel_bookings` with ObjectId `_id`, `userId`, and `hotelId`, a `status` of `Pending Payment`, and a `holdExpiresAt` date.
 
 ---
 

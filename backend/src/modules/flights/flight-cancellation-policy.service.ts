@@ -22,11 +22,9 @@ export interface FlightCancellationPolicy {
 }
 
 /**
- * The one entry point downstream modules use for cancellation policies (FLT-09), so nothing queries
- * the policy storage directly:
+ * Lookup and refund evaluation for flight cancellation policies (FLT-09):
  * - FLT-17 flight details: `getPolicyForFlight()` to show the airline's current tiers.
- * - PAY-02 / booking: `snapshotForFlight()` when the user accepts the policy; store the snapshot on the booking.
- * - FLT-26 user cancellation: `evaluateForFlight()` with the booking's stored snapshot; PAY-03 refunds the
+ * - FLT-26 user cancellation: `evaluateForFlight()` with the PAY-02 snapshot linked to the payment; PAY-03 refunds the
  *   returned percentage of the booking's paid amount.
  */
 @Injectable()
@@ -50,7 +48,7 @@ export class FlightCancellationPolicyService {
     };
   }
 
-  /** The exact policy in force now, to be stored on a booking when the user accepts it (PAY-02). */
+  /** Captures the exact cancellation policy currently in force for a flight. */
   async snapshotForFlight(flightId: string, capturedAt = new Date()): Promise<CancellationPolicySnapshot> {
     const { policy } = await this.getPolicyForFlight(flightId);
     return {

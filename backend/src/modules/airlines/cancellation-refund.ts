@@ -9,9 +9,8 @@ export interface CancellationTierRule {
 }
 
 /**
- * The exact cancellation tiers a booking was made under (FLT-09). Taken with
- * `FlightCancellationPolicyService.snapshotForFlight()` when the user accepts the policy (PAY-02) and
- * stored on the booking, so later policy changes never affect existing bookings.
+ * The exact cancellation tiers a booking was made under (FLT-09). For a paid booking these come
+ * from the PAY-02 acceptance linked to the payment.
  */
 export interface CancellationPolicySnapshot {
   airlineId: string;
