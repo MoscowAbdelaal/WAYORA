@@ -4,6 +4,7 @@ import { User, UserSchema } from '../auth/schemas/user.schema';
 import { AuthSession, AuthSessionSchema } from '../auth/schemas/auth-session.schema';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { NotificationModule } from '../notifications/notification.module';
+import { EmailModule } from '../email/email.module';
 import { AdminAccountsController } from './admin-accounts.controller';
 import { AdminAccountsService } from './admin-accounts.service';
 import { AdminBookingsController } from './admin-bookings.controller';
@@ -24,6 +25,7 @@ export class AdminModule {
       module: AdminModule,
       imports: [
         NotificationModule.forRoot(),
+        EmailModule,
         ...(process.env.MONGODB_URI
           ? [MongooseModule.forFeature([
               { name: User.name, schema: UserSchema },

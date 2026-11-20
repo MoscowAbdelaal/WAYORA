@@ -102,6 +102,16 @@ describe('NotificationService', () => {
       eventId: 'flight-event-1',
     });
 
+  it('returns an empty array when the user has no notifications', async () => {
+    const result = await service.listForUser('user-with-no-notifications');
+
+    expect(result).toEqual([]);
+
+    expect(notifications.find).toHaveBeenCalledWith({
+      userId: 'user-with-no-notifications',
+    });
+  });
+  
     const updated = await service.markAsRead(notification.id, 'user-1');
     expect(updated.readAt).toEqual(expect.any(Date));
     await expect(service.markAsRead(notification.id, 'user-2')).rejects.toBeInstanceOf(NotFoundException);
