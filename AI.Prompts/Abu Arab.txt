@@ -144,3 +144,26 @@ How the output was used:
 Cancellation tiers were added on feature/HTL-10-hotel-cancellation-policy, which already contains the HTL-09 check-in and check-out work. The assigned moderator replaces tiers through PUT /api/hotels/:id/policies. evaluateHotelCancellationRefund and HotelCancellationPolicyService.refundFor select the tier and return 0% when none applies. Stripe refunds were not added. Assumptions are written in docs/architecture/hotel-cancellation-policy-integration.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-11
+Prompt:
+create this having the two branch created as well with to implement hotel search using location, stay dates, guest count, room count, hotel status, room availability, and room occupancy.
+
+Functional Requirements
+Allow guests and registered users to search by city or country.
+Accept check-in date, check-out date, number of guests, and number of rooms.
+Default the requested room count to one when omitted.
+Reject check-out dates that are not after check-in.
+Reject check-in dates in the past.
+Return only active hotels with enough rooms available throughout the entire stay.
+Ensure the combined maximum occupancy of the qualifying rooms can accommodate the requested guests.
+Exclude rooms unavailable because of confirmed reservations, unexpired holds, blocked dates, or deactivation.
+Return a clear empty result when no hotels match.
+
+How the output was used:
+Hotel search was added on feature/HTL-11-hotel-search, created from develop after the HTL-09 and HTL-10 branches were merged. GET /api/hotels/search filters active hotels by seeded city or country, stay dates, guests, and room count. Room eligibility uses HotelRoomsService.freeRoomsForHotels, including the reservation guard for confirmed stays and pending holds. Assumptions are written in docs/architecture/hotel-search-integration.md.
+================================================
+

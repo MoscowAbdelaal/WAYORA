@@ -16,9 +16,12 @@ import { City, CitySchema } from '../src/common/reference/city.schema';
 import { Country, CountrySchema } from '../src/common/reference/country.schema';
 import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
 import { HotelCancellationPolicyService } from '../src/modules/hotels/hotel-cancellation-policy.service';
+import { HotelSearchController } from '../src/modules/hotels/hotel-search.controller';
+import { HOTEL_SEARCH_CLOCK, HotelSearchService } from '../src/modules/hotels/hotel-search.service';
 import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
+import { ProviderStatus } from '../src/common/provider-status';
 import { HotelRoom, HotelRoomSchema } from '../src/modules/hotels/schemas/hotel-room.schema';
 import { Hotel, HotelSchema } from '../src/modules/hotels/schemas/hotel.schema';
 import { HotelReview, HotelReviewSchema } from '../src/modules/hotels/schemas/hotel-review.schema';
@@ -78,11 +81,13 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     };
 
     const fixture = await Test.createTestingModule({
-      controllers: [HotelsController],
+      controllers: [HotelSearchController, HotelsController],
       providers: [
         HotelsService,
         HotelRoomsService,
         HotelCancellationPolicyService,
+        HotelSearchService,
+        { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date('2026-11-20T12:00:00.000Z') },
         PlatformCurrencyService,
         ResourceAccessPolicy,
         AccessTokenGuard,
@@ -495,6 +500,83 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       await request(app.getHttpServer()).put(`/api/hotels/${hotel.id}/policies`).send({ tiers }).expect(401);
       const preview = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/policies/refund`).query({ daysRemaining: 30 }).expect(200);
       expect(preview.body).toEqual({ refundPercentage: 0, daysRemaining: 30, appliedTier: null });
+    });
+  });
+
+  describe('GET /api/hotels/search', () => {
+    async function addRoom(
+      hotelId: string,
+      name: string,
+      maxOccupancy: number,
+      periods: Array<{ startDate: string; endDate: string }>,
+      extra: { status?: string; blockedPeriods?: Array<{ startDate: string; endDate: string }> } = {},
+    ) {
+      await rooms.create({
+        hotelId: new Types.ObjectId(hotelId),
+        name,
+        type: 'Double',
+        beds: 1,
+        maxOccupancy,
+        pricePerNight: 10000,
+        currency: 'EGP',
+        availabilityPeriods: periods,
+        blockedPeriods: extra.blockedPeriods ?? [],
+        status: extra.status ?? ProviderStatus.Active,
+      });
+    }
+
+    it('returns only active hotels that can hold the stay without authentication', async () => {
+      const open = await createHotel('Nile View');
+      const closed = await createHotel('Closed House');
+      await hotels.updateOne({ _id: closed.id }, { $set: { status: ProviderStatus.Deactivated } });
+      const stay = [{ startDate: '2026-12-01', endDate: '2026-12-04' }];
+      await addRoom(open.id, '201', 2, stay);
+      await addRoom(closed.id, '101', 4, stay);
+
+      const result = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2 })
+        .expect(200);
+
+      expect(result.body.items.map((item: { name: string }) => item.name)).toEqual(['Nile View']);
+      expect(result.body).toMatchObject({
+        total: 1,
+        criteria: { city: { city_id: 'cairo', name: 'Cairo' }, guests: 2, rooms: 1 },
+      });
+      expect(result.body.items[0].availableRoomCount).toBe(1);
+      expect(JSON.stringify(result.body)).not.toMatch(/userId|reservationReference|Pending Payment/);
+    });
+
+    it('rejects a past check-in, a reversed stay, and an unknown city', async () => {
+      const past = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-11-19', checkOut: '2026-11-21', guests: 1 })
+        .expect(400);
+      expect(JSON.stringify(past.body)).toContain('checkIn');
+      const reversed = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-12-04', checkOut: '2026-12-01', guests: 1 })
+        .expect(400);
+      expect(JSON.stringify(reversed.body)).toContain('checkOut');
+      const unknown = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'paris', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 1 })
+        .expect(400);
+      expect(JSON.stringify(unknown.body)).toContain('cityId');
+    });
+
+    it('returns an empty list when the free rooms cannot cover the guests or a blocked night', async () => {
+      const hotel = await createHotel('Nile View');
+      await addRoom(hotel.id, '201', 2, [{ startDate: '2026-12-01', endDate: '2026-12-04' }], {
+        blockedPeriods: [{ startDate: '2026-12-02', endDate: '2026-12-03' }],
+      });
+
+      const result = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ countryCode: 'eg', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, rooms: 1 })
+        .expect(200);
+
+      expect(result.body).toMatchObject({ items: [], total: 0, totalPages: 0, criteria: { country: { code: 'EG', name: 'Egypt' }, rooms: 1 } });
     });
   });
 });

@@ -55,3 +55,4 @@ export class HotelRoom {
 
 export const HotelRoomSchema = SchemaFactory.createForClass(HotelRoom);
 HotelRoomSchema.index({ hotelId: 1, name: 1 }, { unique: true });
+HotelRoomSchema.index({ hotelId: 1, status: 1 });
