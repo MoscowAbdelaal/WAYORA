@@ -180,7 +180,11 @@ export function PaymentCheckout({
         </Elements>
       )}
       {payment?.status === "Succeeded" && (
-        <p role="status">Payment verified. Your booking is confirmed.</p>
+        <p role="status">
+          {payment.refundStatus
+            ? `Payment verified. Refund status ${payment.refundStatus}.`
+            : "Payment verified. Your booking is confirmed."}
+        </p>
       )}
       {payment?.status === "Refund Required" && (
         <p role="status">

@@ -92,4 +92,16 @@ describe("Stripe payment checkout", () => {
     expect(window.location.search).toBe(`?payment=${paymentId}`);
     expect(startPayment).not.toHaveBeenCalled();
   });
+
+  it("shows the refund status when revisiting checkout after a paid booking was cancelled", async () => {
+    window.history.replaceState(null, "", `/?payment=${paymentId}`);
+    vi.mocked(getPayment).mockResolvedValue({
+      ...payment(),
+      status: "Succeeded",
+      refundStatus: "Pending",
+    });
+    render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
+    expect(await screen.findByText("Payment verified. Refund status Pending.")).toBeInTheDocument();
+    expect(screen.queryByText("Payment verified. Your booking is confirmed.")).not.toBeInTheDocument();
+  });
 });
