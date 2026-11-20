@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -6,7 +6,9 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -15,13 +17,64 @@ import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { Authorize } from '../authorization/authorize.decorator';
 import { CreateHotelReservationDto } from './dto/create-hotel-reservation.dto';
+import { HotelReservationDetailDto, HotelReservationGroupsDto } from './dto/hotel-reservation-detail.dto';
 import { HotelReservationResponseDto } from './dto/hotel-reservation-response.dto';
+import { ListHotelReservationsQueryDto } from './dto/list-hotel-reservations-query.dto';
+import { HotelReservationReadService } from './hotel-reservation-read.service';
 import { HotelReservationService } from './hotel-reservation.service';
 
 @ApiTags('Hotel Bookings')
 @Controller('hotel-bookings')
 export class HotelReservationController {
-  constructor(private readonly reservations: HotelReservationService) {}
+  constructor(
+    private readonly reservations: HotelReservationService,
+    private readonly reads: HotelReservationReadService,
+  ) {}
+
+  @Get()
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'List the authenticated user’s hotel reservations (HTL-20)',
+    description:
+      'Returns only reservations owned by the session user, grouped as Upcoming, Past, and Cancelled. ' +
+      'A client-supplied user id is rejected. Each item keeps the stored status, reference, hotel, rooms, guests, dates, and total. ' +
+      'Cancelled and Expired reservations are in Cancelled. Completed reservations, and any other reservation whose check-out date ' +
+      'is today or earlier in UTC, are Past. The rest are Upcoming. Empty groups are empty arrays.',
+  })
+  @ApiOkResponse({ type: HotelReservationGroupsDto })
+  @ApiBadRequestResponse({ description: 'A client-supplied user id or other unknown query field was sent.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only a registered user may list their reservations.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reservations are unavailable because the database is not configured.' })
+  list(
+    @Req() request: AuthenticatedRequest,
+    @Query() _query: ListHotelReservationsQueryDto,
+  ): Promise<HotelReservationGroupsDto> {
+    return this.reads.listOwn(request.authUser);
+  }
+
+  @Get(':id')
+  @Authorize(UserRole.RegisteredUser, UserRole.Administrator)
+  @ApiCookieAuth('accessCookie')
+  @ApiParam({ name: 'id', description: 'Reservation ID' })
+  @ApiOperation({
+    summary: 'Read one hotel reservation (HTL-20, ACC-11)',
+    description:
+      'A registered user can read a reservation they own. An administrator can read any reservation. ' +
+      'Another user’s reservation, a missing id, and a malformed id all return 404.',
+  })
+  @ApiOkResponse({ type: HotelReservationDetailDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only a registered user or an administrator may read a reservation.' })
+  @ApiNotFoundResponse({ description: 'Reservation not found, or it belongs to another registered user.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reservations are unavailable because the database is not configured.' })
+  readOne(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') reservationId: string,
+  ): Promise<HotelReservationDetailDto> {
+    return this.reads.getOne(request.authUser, reservationId);
+  }
 
   @Post()
   @Authorize(UserRole.RegisteredUser)

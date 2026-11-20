@@ -251,3 +251,23 @@ How the output was used:
 Confirmation was added on feature/HTL-17-hotel-reservation-confirmation, branched from develop after HTL-18 was merged. PAY-01 calls confirmVerifiedPayment after it verifies a payment. A succeeded outcome confirms the pending reservation, keeps its booking reference, retains every room, and sends one booking notification. Failed, unverified, expired, and duplicate callbacks do not create another confirmation. Stripe and PDF documents were not added. The contract is written in docs/architecture/hotel-reservation-confirmation.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-20
+Prompt:
+create and implement this branch and then I want to commit these change and push and do a pull request            Allow registered users to retrieve their hotel reservations, grouped by reservation status and date.
+
+Functional Requirements
+Allow a registered user to list their own hotel reservations.
+Group reservations into Upcoming, Past and Cancelled categories.
+Include the booking reference, hotel, rooms, dates, guests, total price and status.
+Allow the user to open a reservation's full details.
+Prevent users from viewing another user's private reservation details.
+Ensure reservation data reflects the persisted reservation state.
+
+How the output was used:
+Reservation retrieval was added on feature/HTL-20-hotel-reservation-retrieval, branched from develop after HTL-17 was merged. GET /api/hotel-bookings returns the session user's reservations in Upcoming, Past, and Cancelled. GET /api/hotel-bookings/:id returns one owned reservation, and another user's id returns 404. The stored status and total are returned unchanged. Grouping rules are written in docs/architecture/hotel-reservation-retrieval.md.
+================================================
+
