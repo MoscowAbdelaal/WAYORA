@@ -33,6 +33,9 @@ import { FlightBooking, FlightBookingSchema } from '../modules/flight-bookings/s
 import { HotelReservation, HotelReservationSchema } from '../modules/hotel-bookings/schemas/hotel-reservation.schema';
 import { ItineraryBookingsService } from './itinerary-bookings.service';
 import { ItineraryBookingsController } from './itinerary-bookings.controller';
+import { ItineraryPdfController } from './itinerary-pdf.controller';
+import { ItineraryPdfService } from './itinerary-pdf.service';
+import { ItineraryPdfRenderer } from './itinerary-pdf.renderer';
 
 @Module({})
 export class ItinerariesModule {
@@ -54,8 +57,8 @@ export class ItinerariesModule {
             ]),
           ]
         : [])],
-      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController, ItineraryHotelSearchController, ItineraryFlightSearchController, ItineraryBookingsController],
-      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService, ItineraryHotelSearchService, ItineraryFlightSearchService, ItineraryBookingsService],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController, ItineraryHotelSearchController, ItineraryFlightSearchController, ItineraryBookingsController, ItineraryPdfController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService, ItineraryHotelSearchService, ItineraryFlightSearchService, ItineraryBookingsService, ItineraryPdfService, ItineraryPdfRenderer],
       exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService],
     };
   }
