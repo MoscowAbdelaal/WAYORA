@@ -4,6 +4,8 @@ import { City, CitySchema } from '../../common/reference/city.schema';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { MediaModule } from '../media/media.module';
+import { NotificationModule } from '../notifications/notification.module';
+import { PolicyAcceptance, PolicyAcceptanceSchema } from '../payments/schemas/policy-acceptance.schema';
 import { HotelsController } from './hotels.controller';
 import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
 import { HotelSearchController } from './hotel-search.controller';
@@ -11,6 +13,7 @@ import { HOTEL_SEARCH_CLOCK, HotelSearchService } from './hotel-search.service';
 import { HotelAvailableRoomsService } from './hotel-available-rooms.service';
 import { HotelReservationController } from '../hotel-bookings/hotel-reservation.controller';
 import { HotelReservationGuard, hotelReservationGuardProvider } from '../hotel-bookings/hotel-reservation.guard';
+import { HotelReservationConfirmationService } from '../hotel-bookings/hotel-reservation-confirmation.service';
 import { HotelReservationHoldService } from '../hotel-bookings/hotel-reservation-hold.service';
 import { HotelReservationService } from '../hotel-bookings/hotel-reservation.service';
 import { HotelReservation, HotelReservationSchema } from '../hotel-bookings/schemas/hotel-reservation.schema';
@@ -28,6 +31,7 @@ export class HotelsModule {
       module: HotelsModule,
       imports: [
         MediaModule.forRoot(),
+        NotificationModule.forRoot(),
         ...(process.env.MONGODB_URI
           ? [
               MongooseModule.forFeature([
@@ -38,6 +42,7 @@ export class HotelsModule {
                 { name: City.name, schema: CitySchema },
                 { name: Country.name, schema: CountrySchema },
                 { name: HotelReservation.name, schema: HotelReservationSchema },
+                { name: PolicyAcceptance.name, schema: PolicyAcceptanceSchema },
               ]),
             ]
           : []),
@@ -53,10 +58,11 @@ export class HotelsModule {
         HotelAvailableRoomsService,
         HotelReservationService,
         HotelReservationHoldService,
+        HotelReservationConfirmationService,
         { provide: HOTEL_ROOM_AVAILABILITY, useExisting: HotelRoomsService },
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date() },
       ],
-      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService, HotelReservationService, HotelReservationGuard, HotelReservationHoldService],
+      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService, HotelReservationService, HotelReservationGuard, HotelReservationHoldService, HotelReservationConfirmationService],
     };
   }
 }

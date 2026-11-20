@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { HotelReservationStatus } from '../hotel-reservation-status';
 
 export class HotelReservationAmountDto {
@@ -77,4 +77,7 @@ export class HotelReservationResponseDto {
 
   @ApiProperty({ description: 'UTC instant when the unpaid hold stops claiming the rooms.' })
   holdExpiresAt!: string;
+
+  @ApiPropertyOptional({ description: 'UTC instant when a verified payment confirmed the reservation.' })
+  confirmedAt?: string;
 }

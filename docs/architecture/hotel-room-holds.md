@@ -13,4 +13,4 @@ Running the job again matches no reservation, so it does not release a stay that
 
 ## Payment
 
-PAY-01 confirms a reservation only while it is `Pending Payment` and `holdExpiresAt` is still in the future, in the same transaction that sets the matching `heldStays.holdExpiresAt` to null. That condition and the expiration condition cannot both succeed. This module does not call Stripe and does not confirm a reservation.
+`HotelReservationConfirmationService.confirmVerifiedPayment` confirms a reservation only when PAY-01 reports `outcome: succeeded`, the reservation is `Pending Payment`, and `holdExpiresAt` is still in the future. That same transaction sets the matching `heldStays.holdExpiresAt` to null. The expiration job uses the opposite deadline, so only one of those transitions can commit. This module does not call Stripe. A failed or unverified payment does not confirm the reservation.

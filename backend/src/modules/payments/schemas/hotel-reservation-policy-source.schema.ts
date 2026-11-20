@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 
 /** Read projection of the pending reservation contract shared with HTL-16/18. */
-@Schema({ collection: 'hotel_bookings', autoCreate: false, autoIndex: false })
+@Schema({ collection: 'hotel_reservations', autoCreate: false, autoIndex: false })
 export class HotelReservationPolicySource {
   @Prop({ type: Types.ObjectId })
   userId!: Types.ObjectId;

@@ -69,7 +69,7 @@ export class HotelReservationService {
       input.rooms.map((room) => room.roomId),
       () => this.hold(userId, input, hotel, location, currency),
     );
-    return toResponse(created);
+    return toHotelReservationResponse(created);
   }
 
   private async hold(
@@ -313,7 +313,7 @@ function roomAvailable(room: HotelRoom, checkIn: string, checkOut: string): bool
     && !(room.blockedPeriods ?? []).some((period) => period.startDate < checkOut && period.endDate > checkIn);
 }
 
-function toResponse(reservation: HotelReservationDocument): HotelReservationResponseDto {
+export function toHotelReservationResponse(reservation: HotelReservationDocument): HotelReservationResponseDto {
   return {
     id: reservation._id.toString(),
     bookingReference: reservation.bookingReference,
@@ -338,6 +338,7 @@ function toResponse(reservation: HotelReservationDocument): HotelReservationResp
     })),
     totalAmount: { value: reservation.totalAmount.value, currency: reservation.totalAmount.currency },
     holdExpiresAt: reservation.holdExpiresAt.toISOString(),
+    ...(reservation.confirmedAt ? { confirmedAt: reservation.confirmedAt.toISOString() } : {}),
   };
 }
 

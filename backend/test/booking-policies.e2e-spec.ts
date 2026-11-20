@@ -177,7 +177,7 @@ describe('Booking policy acceptance (PAY-02)', () => {
         tripType: TripType.RoundTrip,
       }),
       connection
-        .collection('hotel_bookings')
+        .collection('hotel_reservations')
         .insertOne({ _id: hotelBookingId, ...hold, hotelId }),
       connection.collection('hotels').insertOne({
         _id: hotelId,
@@ -356,7 +356,7 @@ describe('Booking policy acceptance (PAY-02)', () => {
     });
 
     await connection
-      .collection('hotel_bookings')
+      .collection('hotel_reservations')
       .updateOne(
         { _id: hotelBookingId },
         { $set: { holdExpiresAt: new Date(0) } },

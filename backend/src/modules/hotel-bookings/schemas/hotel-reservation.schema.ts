@@ -104,10 +104,23 @@ export class HotelReservation {
   /** Set when an unpaid hold moves from Pending Payment to Expired. */
   @Prop({ type: Date, default: null })
   expiredAt!: Date | null;
+
+  /** Set when a verified payment confirms the reservation. */
+  @Prop({ type: Date, default: null })
+  confirmedAt!: Date | null;
+
+  /** PAY-01 payment id that confirmed this reservation. A second payment must not replace it. */
+  @Prop({ type: String, default: null })
+  paymentId!: string | null;
+
+  /** Set after the confirmation notification is sent, so a webhook retry does not send another. */
+  @Prop({ type: Date, default: null })
+  confirmationNotifiedAt!: Date | null;
 }
 
 export const HotelReservationSchema = SchemaFactory.createForClass(HotelReservation);
 HotelReservationSchema.index({ bookingReference: 1 }, { unique: true });
+HotelReservationSchema.index({ paymentId: 1 }, { unique: true, partialFilterExpression: { paymentId: { $type: 'string' } } });
 HotelReservationSchema.index({ status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ 'rooms.roomId': 1, status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ userId: 1, createdAt: -1 });
