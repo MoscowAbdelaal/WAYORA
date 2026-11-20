@@ -1,7 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { normalizeCountryCode, trimString } from './hotel-fields';
+
+/** HTL-12 sort fields. No other field is supported. */
+export enum HotelSearchSort {
+  Price = 'price',
+  Rating = 'rating',
+}
+
+/** GEN-05 sort direction. The tie-breaker stays ascending. */
+export enum HotelSearchOrder {
+  Asc = 'asc',
+  Desc = 'desc',
+}
 
 const emptyToUndefined = ({ value }: { value: unknown }) => {
   const trimmed = trimString({ value });
@@ -54,6 +66,54 @@ export class SearchHotelsQueryDto {
   @IsInt({ message: 'rooms must be a whole number' })
   @Min(1, { message: 'rooms must be at least 1' })
   rooms?: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    description: 'Inclusive minimum nightly price, in minor units of the platform currency. Uses the cheapest qualifying room.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'minPrice must be a whole number of minor currency units' })
+  @Min(0, { message: 'minPrice must not be negative' })
+  minPrice?: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    description: 'Inclusive maximum nightly price, in minor units. Must not be lower than minPrice.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'maxPrice must be a whole number of minor currency units' })
+  @Min(0, { message: 'maxPrice must not be negative' })
+  maxPrice?: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: 5,
+    description: 'Inclusive minimum average rating from 1 to 5. Unrated hotels are excluded.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'minRating must be a whole number from 1 to 5' })
+  @Min(1, { message: 'minRating must be a whole number from 1 to 5' })
+  @Max(5, { message: 'minRating must be a whole number from 1 to 5' })
+  minRating?: number;
+
+  @ApiPropertyOptional({
+    enum: HotelSearchSort,
+    description: 'price uses the cheapest qualifying room. rating uses the maintained average. Ties break by name, then id.',
+  })
+  @IsOptional()
+  @IsEnum(HotelSearchSort, { message: 'sort must be price or rating' })
+  sort?: HotelSearchSort;
+
+  @ApiPropertyOptional({ enum: HotelSearchOrder, description: 'Direction for sort. Requires sort. Defaults to asc.' })
+  @IsOptional()
+  @IsEnum(HotelSearchOrder, { message: 'order must be asc or desc' })
+  order?: HotelSearchOrder;
 
   @ApiPropertyOptional({ type: 'integer', default: 1, minimum: 1 })
   @IsOptional()

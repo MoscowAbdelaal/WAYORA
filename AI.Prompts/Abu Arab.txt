@@ -333,3 +333,25 @@ How the output was used:
 The public review list was added on feature/HTL-24-hotel-ratings-reviews, branched from develop after HTL-23 was merged. GET /api/hotels/:id/reviews returns the maintained average and rating count with a newest-first page. An unrated hotel returns a null average and an empty page. Reservation and account details are not included. The rules are written in docs/architecture/hotel-public-reviews.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-12
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request Extend hotel search to support filtering and sorting according to the mandatory hotel-search requirements.
+
+Functional Requirements
+Allow guests and registered users to filter hotel search results by minimum and maximum price per night.
+Treat the minimum and maximum prices as inclusive.
+Determine the hotel's qualifying price using its cheapest room that satisfies the search criteria.
+Allow users to filter results by minimum average rating from 1 to 5.
+Exclude unrated hotels when a minimum-rating filter is applied.
+Support sorting by price and average rating.
+Preserve the original search criteria, including destination, dates, guests and room count.
+Apply filtering and sorting to hotels that satisfy the existing availability rules.
+
+How the output was used:
+Price and rating filters were added on feature/HTL-12-hotel-search-filters, branched from develop after HTL-24 was merged. GET /api/hotels/search keeps the existing availability rules and adds inclusive nightly price bounds, a minimum rating that drops unrated hotels, and price or rating sort. The sort runs in MongoDB before the page of hotels is loaded. The rules are written in docs/architecture/hotel-search-filters.md.
+================================================
+
