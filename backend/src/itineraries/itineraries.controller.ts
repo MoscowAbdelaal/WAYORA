@@ -39,6 +39,18 @@ import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 export class ItinerariesController {
   constructor(private readonly itineraries: ItinerariesService) {}
 
+  @Post(':id/clone')
+  @Authorize()
+  @ApiOperation({ summary: 'Clone a Public itinerary into a new owned Private itinerary (ITN-21)',
+    description: 'Authenticated accounts only. Copies days, activities, original-currency budgets and transport with new IDs and remapped day references. Records source author attribution. GEN-08 image attachments are not copied. No request body.' })
+  @ApiCreatedResponse({ type: ItineraryReadResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Guests cannot clone.' })
+  @ApiNotFoundResponse({ description: 'Missing, Private, deleted or deactivated-author source.' })
+  @ApiBadRequestResponse({ description: 'Invalid canonical references in source itinerary.' })
+  clone(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.itineraries.clonePublic(id, request.authUser);
+  }
+
   @Delete(':id/days/:dayId')
   @Authorize()
   @ApiOperation({ summary: 'Delete an owned day after explicit confirmation (ITN-07)',
