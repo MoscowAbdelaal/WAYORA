@@ -69,7 +69,7 @@ Flight times are stored and compared as UTC instants. Every response that return
 - **Frontend:** display `local` as-is (it already carries the right offset). Do not re-convert `utc` with the browser's time zone, and do not compute durations from local strings.
 
 ### Where `schedule` appears
-`POST /api/flights` and `PATCH /api/flights/:id` (the `flight` object), every `GET /api/flights/search` item (both segments of a round trip), `GET /api/flights/:id`, and each segment's `flight` in `POST /api/flight-bookings/summary`.
+`POST /api/flights` and `PATCH /api/flights/:id` (the `flight` object), every `GET /api/flights/search` item (both segments of a round trip), `GET /api/flights/:id`, the `flight` object of the FLT-29 airline booking list `GET /api/flights/:id/bookings`, and each segment's `flight` in `POST /api/flight-bookings/summary`.
 
 The older fields stay as they are: `departureTime`/`arrivalTime` (UTC with milliseconds), `departureLocalTime`/`arrivalLocalTime` (`yyyy-MM-ddTHH:mm` without offset), and the details endpoint's nested `time`/`localTime`/`timeZone`/`utcOffset`. New code should use `schedule`.
 
@@ -88,7 +88,7 @@ These are configuration problems, never guessed or replaced with UTC:
 | Seeding | The seed is rejected, listing each bad airport |
 | Application startup | One error is logged listing the bad airports; the app still starts |
 | Creating or editing a flight | `503` |
-| Single-flight responses (create/edit result, details) | `503` |
+| Single-flight responses (create/edit result, details, FLT-29 booking list) | `503` |
 | Search on a route with a bad airport | `503`. Other routes are unaffected. |
 | Lists that mix flights (booking summary) | That airport's `local` and `timeZone` are `null`; `utc` is kept |
 | Notifications | The time is shown in labelled UTC instead of a wrong local time |
