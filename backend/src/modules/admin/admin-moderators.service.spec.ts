@@ -42,10 +42,12 @@ describe('AdminModeratorsService', () => {
     );
   });
 
-  it.each([
+  const moderatorCases: Array<[CreateModeratorDto['role'], 'airline' | 'hotel']> = [
     [UserRole.AirlineModerator, 'airline'],
     [UserRole.HotelModerator, 'hotel'],
-  ])('creates a %s with one provider association and a forced password change', async (role, providerType) => {
+  ];
+
+  it.each(moderatorCases)('creates a %s with one provider association and a forced password change', async (role, providerType) => {
     const result = await service.createModerator(input({ role }));
 
     if (providerType === 'airline') {

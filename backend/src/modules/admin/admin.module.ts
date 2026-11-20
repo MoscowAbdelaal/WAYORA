@@ -4,6 +4,7 @@ import { User, UserSchema } from '../auth/schemas/user.schema';
 import { AuthSession, AuthSessionSchema } from '../auth/schemas/auth-session.schema';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { NotificationModule } from '../notifications/notification.module';
+import { EmailModule } from '../email/email.module';
 import { AdminAccountsController } from './admin-accounts.controller';
 import { AdminAccountsService } from './admin-accounts.service';
 import { AdminBookingsController } from './admin-bookings.controller';
@@ -16,6 +17,16 @@ import { AdminProviderStatusController } from './admin-provider-status.controlle
 import { AdminProviderStatusService } from './admin-provider-status.service';
 import { AdminAuditLog, AdminAuditLogSchema } from './schemas/admin-audit-log.schema';
 import { AdminAuditLogService } from './admin-audit-log.service';
+import { AdminAuditLogController } from './admin-audit-log.controller';
+import { AdminContentModerationController } from './admin-content-moderation.controller';
+import { AdminContentModerationService } from './admin-content-moderation.service';
+import { BlogPost, BlogPostSchema } from '../blog/schemas/blog-post.schema';
+import { BlogComment, BlogCommentSchema } from '../blog/schemas/blog-comment.schema';
+import { HotelReview, HotelReviewSchema } from '../hotels/schemas/hotel-review.schema';
+import { Itinerary, ItinerarySchema } from '../../itineraries/schemas/itinerary.schema';
+import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
+import { AdminBookingAnalyticsController } from './admin-booking-analytics.controller';
+import { AdminBookingAnalyticsService } from './admin-booking-analytics.service';
 
 @Module({})
 export class AdminModule {
@@ -24,12 +35,18 @@ export class AdminModule {
       module: AdminModule,
       imports: [
         NotificationModule.forRoot(),
+        EmailModule,
         ...(process.env.MONGODB_URI
           ? [MongooseModule.forFeature([
               { name: User.name, schema: UserSchema },
               { name: AuthSession.name, schema: AuthSessionSchema },
               { name: Airline.name, schema: AirlineSchema },
               { name: AdminAuditLog.name, schema: AdminAuditLogSchema },
+              { name: BlogPost.name, schema: BlogPostSchema },
+              { name: BlogComment.name, schema: BlogCommentSchema },
+              { name: HotelReview.name, schema: HotelReviewSchema },
+              { name: Itinerary.name, schema: ItinerarySchema },
+              { name: FlightBooking.name, schema: FlightBookingSchema },
             ])]
           : []),
         ...(options.imports ?? []),
@@ -37,17 +54,22 @@ export class AdminModule {
       controllers: [
         AdminAccountsController,
         AdminBookingsController,
+        AdminBookingAnalyticsController,
         AdminModeratorsController,
         AdminPasswordResetController,
         AdminProviderStatusController,
+        AdminAuditLogController,
+        AdminContentModerationController,
       ],
       providers: [
         AdminAccountsService,
         AdminBookingsService,
+        AdminBookingAnalyticsService,
         AdminModeratorsService,
         AdminPasswordResetService,
         AdminProviderStatusService,
         AdminAuditLogService,
+        AdminContentModerationService,
         ...(options.providers ?? []),
       ],
     };
