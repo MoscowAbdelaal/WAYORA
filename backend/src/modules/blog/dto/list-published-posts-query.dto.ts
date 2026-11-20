@@ -8,6 +8,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { DEFAULT_PAGE_SIZE } from '../../../common/pagination/pagination';
 
 export class ListPublishedPostsQueryDto {
   @IsOptional()
@@ -21,7 +22,7 @@ export class ListPublishedPostsQueryDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limit = DEFAULT_PAGE_SIZE;
 
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))

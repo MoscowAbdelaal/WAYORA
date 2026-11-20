@@ -100,12 +100,13 @@ export class HotelsService {
     const reviews = this.requireReviews();
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
-    const reviewCount = hotel.reviewCount ?? 0;
+    const visibleFilter = { hotelId: hotel._id, isHidden: { $ne: true } };
+    const reviewCount = await reviews.countDocuments(visibleFilter).exec();
     const totalPages = reviewCount === 0 ? 0 : Math.ceil(reviewCount / limit);
     const items = reviewCount === 0
       ? []
       : await reviews
-        .find({ hotelId: hotel._id })
+        .find(visibleFilter)
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit);
@@ -324,7 +325,7 @@ export class HotelsService {
   private async reviewSummary(hotelId: Types.ObjectId): Promise<Pick<HotelDetailsResponseDto, 'averageRating' | 'reviewCount' | 'reviews'>> {
     if (!this.reviews) return { averageRating: null, reviewCount: 0, reviews: [] };
     const id = new Types.ObjectId(hotelId);
-    const match = { hotelId: id };
+    const match = { hotelId: id, isHidden: { $ne: true } };
     const [stats] = await this.reviews.aggregate<{ averageRating: number; reviewCount: number }>([
       { $match: match },
       { $group: { _id: null, averageRating: { $avg: '$rating' }, reviewCount: { $sum: 1 } } },

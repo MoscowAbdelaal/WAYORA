@@ -44,6 +44,15 @@ export class HotelReview {
   /** One hotel-moderator reply (HTL-26). Null until the assigned moderator replies. */
   @Prop({ type: HotelReviewReplySchema, default: null })
   reply!: HotelReviewReply | null;
+
+  @Prop({ type: Boolean, default: false, index: true })
+  isHidden!: boolean;
+
+  @Prop({ type: Date, default: null })
+  hiddenAt!: Date | null;
+
+  @Prop({ type: String, default: null })
+  hiddenBy!: string | null;
 }
 
 export const HotelReviewSchema = SchemaFactory.createForClass(HotelReview);

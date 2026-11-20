@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
+import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
 import {
   AdminBookingType,
   FLIGHT_BOOKING_READ_REPOSITORY,
@@ -34,7 +35,7 @@ export class AdminBookingsService {
 
   async listBookings(query: ListAdminBookingsQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const skip = (page - 1) * limit;
     const filters = toFilters(query);
 

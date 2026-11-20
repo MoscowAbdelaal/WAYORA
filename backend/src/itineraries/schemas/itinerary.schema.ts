@@ -43,6 +43,15 @@ export class Itinerary {
   @Prop({ type: String, enum: ['Private', 'Public'], default: 'Private' })
   visibility!: 'Private' | 'Public';
 
+  @Prop({ type: Boolean, default: false, index: true })
+  isHidden!: boolean;
+
+  @Prop({ type: Date, default: null })
+  hiddenAt!: Date | null;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
+  hiddenBy!: Types.ObjectId | null;
+
   @Prop({ type: [ItineraryDaySchema], default: [], validate: {
     validator: (days: ItineraryDay[]) => days.length <= MAX_ITINERARY_DAYS,
     message: 'An itinerary cannot exceed 60 days',

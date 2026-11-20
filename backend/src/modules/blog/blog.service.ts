@@ -41,6 +41,7 @@ import {
   AttachBlogItineraryDto,
   BlogPostItinerarySummaryDto,
 } from './dto/attach-blog-itinerary.dto';
+import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
 
 @Injectable()
 export class BlogService {
@@ -125,10 +126,11 @@ export class BlogService {
     }
     const posts = this.requirePosts();
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const filter = {
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
       ...(query.tag
         ? { tags: new RegExp(`^${escapeRegExp(query.tag)}$`, 'i') }
         : {}),
@@ -166,7 +168,7 @@ export class BlogService {
   async searchPublished(query: ListPublishedPostsQueryDto) {
     const posts = this.requirePosts();
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const rawSearch = query.search ?? query.q ?? query.keyword;
     const searchKeyword = rawSearch?.trim();
     if (rawSearch !== undefined && (!searchKeyword || searchKeyword.length > 100)) {
@@ -186,6 +188,7 @@ export class BlogService {
     const filter: Record<string, unknown> = {
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
       ...(query.tag
         ? { tags: new RegExp(`^${escapeRegExp(query.tag)}$`, 'i') }
         : {}),
@@ -244,6 +247,7 @@ export class BlogService {
         _id: new Types.ObjectId(id),
         status: BlogPostStatus.Published,
         deletedAt: null,
+        isHidden: { $ne: true },
       })
       .exec();
     if (!post) throw new NotFoundException('Published post not found');
@@ -283,7 +287,7 @@ export class BlogService {
     try {
       const result = await posts
         .updateOne(
-          { _id: id, status: BlogPostStatus.Published, deletedAt: null },
+          { _id: id, status: BlogPostStatus.Published, deletedAt: null, isHidden: { $ne: true } },
           { $inc: { commentCount: 1 } },
         )
         .exec();
@@ -377,7 +381,7 @@ export class BlogService {
 
   private async loadComments(postId: string): Promise<BlogCommentResponseDto[]> {
     const records = await this.requireComments()
-      .find({ postId })
+      .find({ postId, isHidden: { $ne: true } })
       .sort({ createdAt: 1, _id: 1 })
       .exec();
     return records.map((comment) => this.toCommentResponse(comment));
@@ -412,6 +416,7 @@ export class BlogService {
       _id: id,
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
     };
     const post = await posts.findOne(postFilter).exec();
     if (!post) throw new NotFoundException('Published post not found');
@@ -463,6 +468,7 @@ export class BlogService {
       _id: id,
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
     };
     const post = await posts.findOne(postFilter).exec();
     if (!post) throw new NotFoundException('Published post not found');
@@ -510,7 +516,7 @@ export class BlogService {
   async listMine(author: AuthenticatedUser, query: ListMyPostsQueryDto) {
     const posts = this.requirePosts();
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const filter = { authorId: author.id, deletedAt: null };
     const [records, total] = await Promise.all([
       posts
@@ -538,10 +544,11 @@ export class BlogService {
     }
     const posts = this.requirePosts();
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const filter = {
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
       tags: new RegExp(`^${escapeRegExp(normalizedTag)}$`, 'i'),
     };
     const [records, total] = await Promise.all([

@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { AccountStatus, UserRole } from '../../auth/schemas/user.schema';
+import { DEFAULT_PAGE_SIZE } from '../../../common/pagination/pagination';
 
 export class ListAccountsQueryDto {
   @IsOptional()
@@ -27,5 +28,5 @@ export class ListAccountsQueryDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limit = DEFAULT_PAGE_SIZE;
 }

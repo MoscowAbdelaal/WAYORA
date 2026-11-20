@@ -7,6 +7,7 @@ import {
   AdminAuditTargetType,
 } from './schemas/admin-audit-log.schema';
 import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto';
+import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
 
 @Injectable()
 export class AdminAuditLogService {
@@ -25,7 +26,7 @@ export class AdminAuditLogService {
       throw new ServiceUnavailableException('Administrative audit logging is unavailable because the database is not configured');
     }
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const filter: Record<string, unknown> = {};
     if (query.action) filter.action = query.action;
     if (query.targetType) filter.targetType = query.targetType;
