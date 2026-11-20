@@ -105,6 +105,9 @@ export class FlightBooking {
   @Prop({ type: Date, default: null })
   cancelledAt!: Date | null;
 
+  @Prop({ type: Number, min: 0, max: 100, default: null })
+  userCancellationRefundPercentage!: number | null;
+
   @Prop({ type: Date, default: null })
   expiredAt!: Date | null;
 

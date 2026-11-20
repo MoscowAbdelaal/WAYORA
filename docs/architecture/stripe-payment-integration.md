@@ -20,7 +20,7 @@ A signed success with the complete capture amount confirms the booking and inven
 
 FLT-06 writes a Pending refund with 100% of the booking's stored amount in its cancellation transaction. The execution worker acquires a database lease and then calls Stripe outside the transaction with `refund:flight:<bookingId>`. It checks for an existing matching refund before creation, including retries after Stripe's idempotency-key retention window. The worker and signed events reconcile the Stripe refund ID and result without issuing another refund. A completed refund becomes `Refunded`. Stripe's terminal failures become `Failed`. Recoverable execution failures can be retried by the worker. Refund status notifications are written after commit with a stable identity per refund and status. [Stripe refunds](https://docs.stripe.com/refunds)
 
-FLT-26 and HTL-21 can record policy-based refunds through `RefundService.requestRefund()` in their cancellation transactions. Their server-side cancellation workflows determine the percentage and eligibility from the accepted terms. The `payments.acceptanceId` links the paid booking to `booking_policy_acceptances`, and the worker validates the request against the captured payment. A 0% refund needs no Stripe request.
+The owner cancellation routes calculate the refund from the terms linked by `payments.acceptanceId`. They record a positive refund through `RefundService.requestRefund()` in the cancellation transaction. The worker revalidates the amount against the captured payment. [Refund workflow and verification](stripe-refund-integration.md)
 
 ## Verification scenarios
 

@@ -1,11 +1,18 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { Airport, AirportSchema } from '../../common/reference/airport.schema';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import {
   FlightBooking,
   FlightBookingSchema,
 } from '../flight-bookings/schemas/flight-booking.schema';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
+import { AirportReferenceService } from '../flights/airport-reference.service';
+import { FlightCancellationPolicyService } from '../flights/flight-cancellation-policy.service';
+import {
+  FlightSeatAssignment,
+  FlightSeatAssignmentSchema,
+} from '../flights/schemas/flight-seat-assignment.schema';
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { HotelReservationConfirmationService } from '../hotel-bookings/hotel-reservation-confirmation.service';
 import {
@@ -20,6 +27,8 @@ import { Hotel, HotelSchema } from '../hotels/schemas/hotel.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { BookingPoliciesController } from './booking-policies.controller';
 import { BookingPolicyService } from './booking-policy.service';
+import { PaidBookingCancellationController } from './paid-booking-cancellation.controller';
+import { PaidBookingCancellationService } from './paid-booking-cancellation.service';
 import { RefundService } from './refund.service';
 import { PaymentBookingService } from './payment-booking.service';
 import { PaymentService } from './payment.service';
@@ -46,6 +55,11 @@ export class PaymentsModule {
                 { name: Refund.name, schema: RefundSchema },
                 { name: FlightBooking.name, schema: FlightBookingSchema },
                 { name: Flight.name, schema: FlightSchema },
+                { name: Airport.name, schema: AirportSchema },
+                {
+                  name: FlightSeatAssignment.name,
+                  schema: FlightSeatAssignmentSchema,
+                },
                 { name: Airline.name, schema: AirlineSchema },
                 { name: Hotel.name, schema: HotelSchema },
                 { name: HotelReservation.name, schema: HotelReservationSchema },
@@ -58,12 +72,16 @@ export class PaymentsModule {
       ],
       controllers: [
         BookingPoliciesController,
+        PaidBookingCancellationController,
         PaymentsController,
         RefundsController,
       ],
       providers: [
         RefundService,
         BookingPolicyService,
+        AirportReferenceService,
+        FlightCancellationPolicyService,
+        PaidBookingCancellationService,
         FlightInventoryService,
         HotelReservationConfirmationService,
         StripeTestGateway,

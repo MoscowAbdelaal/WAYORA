@@ -15,7 +15,8 @@ import {
 } from '../notifications/notification.constants';
 import { NotificationService } from '../notifications/notification.service';
 import { PolicyBookingType } from './dto/booking-policies.dto';
-import { RefundBookingType, RefundStatus } from './refund-status';
+import { RefundBookingType, RefundReason, RefundStatus } from './refund-status';
+import { refundMinorUnits } from './refund.service';
 import { Payment, PaymentStatus } from './schemas/payment.schema';
 import { Refund, RefundDocument } from './schemas/refund.schema';
 import { StripeTestGateway } from './stripe-test-gateway';
@@ -110,6 +111,9 @@ export class RefundExecutionService {
             payment_intent: paymentId,
             amount: refund.amount.value,
             metadata: { wayora_refund_id: String(refund._id) },
+            ...(refund.reason === RefundReason.UserCancellation
+              ? { reason: 'requested_by_customer' }
+              : {}),
           },
           { idempotencyKey: refund.idempotencyKey },
         ));
@@ -126,10 +130,8 @@ export class RefundExecutionService {
         },
         {
           $set: {
-            status:
-              refund.stripeRefundId && refund.status === RefundStatus.Pending
-                ? RefundStatus.Pending
-                : RefundStatus.Failed,
+            // A transport error can follow a successful Stripe request. Reconcile before declaring failure.
+            status: RefundStatus.Pending,
             failureReason:
               'Stripe refund could not be reconciled. A retry is scheduled.',
             nextAttemptAt: new Date(Date.now() + retryMs),
@@ -176,15 +178,19 @@ export class RefundExecutionService {
             ? PolicyBookingType.Flight
             : PolicyBookingType.Hotel,
         currency: refund.amount.currency,
-        amount: { $gte: refund.amount.value },
-        status: {
-          $in: [PaymentStatus.Succeeded, PaymentStatus.RefundRequired],
-        },
+        status:
+          refund.reason === RefundReason.PaidAfterHold
+            ? PaymentStatus.RefundRequired
+            : PaymentStatus.Succeeded,
       })
-      .select('stripePaymentId')
+      .select('stripePaymentId amount')
       .lean()
       .exec();
-    if (!payment?.stripePaymentId)
+    if (
+      !payment?.stripePaymentId ||
+      refundMinorUnits(payment.amount, refund.percentage) !==
+        refund.amount.value
+    )
       throw new ServiceUnavailableException(
         'Captured Stripe payment is unavailable',
       );
@@ -231,7 +237,8 @@ export class RefundExecutionService {
           status,
           failureReason:
             status === RefundStatus.Failed
-              ? 'Stripe could not complete the refund.'
+              ? (result.failure_reason ??
+                'Stripe could not complete the refund.')
               : null,
           nextAttemptAt:
             status === RefundStatus.Pending
@@ -254,20 +261,14 @@ export class RefundExecutionService {
       .exec();
     for (const refund of records) {
       try {
-        const message =
-          refund.status === RefundStatus.Refunded
-            ? 'Stripe completed your refund.'
-            : refund.status === RefundStatus.Failed
-              ? 'Your refund could not be completed. Check the booking for its latest status.'
-              : 'Your refund is pending.';
-        await this.notifications.createNotificationOnce(String(refund.userId), {
-          type: NotificationType.RefundUpdate,
-          category: NotificationCategory.Refund,
-          title: `Refund ${refund.status.toLowerCase()}`,
-          message,
-          bookingId: String(refund.bookingId),
-          eventId: `refund:${refund._id}:${refund.status}`,
-        });
+        // A Stripe webhook can settle the request before the scheduled worker first sees it.
+        if (
+          refund.notifiedStatus == null &&
+          refund.status !== RefundStatus.Pending
+        ) {
+          await this.notifyStatus(refund, RefundStatus.Pending);
+        }
+        await this.notifyStatus(refund, refund.status);
         await refunds.updateOne(
           { _id: refund._id, status: refund.status },
           { $set: { notifiedStatus: refund.status } },
@@ -278,6 +279,26 @@ export class RefundExecutionService {
         );
       }
     }
+  }
+
+  private async notifyStatus(
+    refund: Pick<Refund, 'bookingId' | 'userId'> & { _id: Types.ObjectId },
+    status: RefundStatus,
+  ): Promise<void> {
+    const message =
+      status === RefundStatus.Refunded
+        ? 'Stripe completed your refund.'
+        : status === RefundStatus.Failed
+          ? 'Your refund could not be completed. Check the booking for its latest status.'
+          : 'Your refund was requested.';
+    await this.notifications.createNotificationOnce(String(refund.userId), {
+      type: NotificationType.RefundUpdate,
+      category: NotificationCategory.Refund,
+      title: `Refund ${status.toLowerCase()}`,
+      message,
+      bookingId: String(refund.bookingId),
+      eventId: `refund:${refund._id}:${status}`,
+    });
   }
 
   private model(): Model<Refund> {
