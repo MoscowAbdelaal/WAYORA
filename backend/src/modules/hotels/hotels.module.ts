@@ -6,6 +6,8 @@ import { User, UserSchema } from '../auth/schemas/user.schema';
 import { MediaModule } from '../media/media.module';
 import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
+import { HotelRoomsService } from './hotel-rooms.service';
+import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
 import { HotelReview, HotelReviewSchema } from './schemas/hotel-review.schema';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
 
@@ -20,6 +22,7 @@ export class HotelsModule {
           ? [
               MongooseModule.forFeature([
                 { name: Hotel.name, schema: HotelSchema },
+                { name: HotelRoom.name, schema: HotelRoomSchema },
                 { name: HotelReview.name, schema: HotelReviewSchema },
                 { name: User.name, schema: UserSchema },
                 { name: City.name, schema: CitySchema },
@@ -29,8 +32,8 @@ export class HotelsModule {
           : []),
       ],
       controllers: [HotelsController],
-      providers: [HotelsService],
-      exports: [HotelsService],
+      providers: [HotelsService, HotelRoomsService],
+      exports: [HotelsService, HotelRoomsService],
     };
   }
 }

@@ -343,6 +343,8 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 
 `GET /api/hotels/:id` is the public HTL-02 details read. It returns the HTL-01 profile plus `checkInTime`, `checkOutTime`, `cancellationPolicy`, `averageRating`, `reviewCount`, `reviews`, and `roomAvailability`. Times and cancellation tiers are null or unconfigured until HTL-08/HTL-10 saves them. Reviews are read from the `reviews` collection (`hotelId`, `rating`, `text`) and are empty until HTL-23 writes them. Optional `checkIn` and `checkOut` query dates ask for rooms free for the whole stay. Until a room-availability provider is connected, the response status is `unavailable` and no rooms are invented. Create and edit responses stay the HTL-01 profile.
 
+**Room creation (HTL-03).** `POST /api/hotels/:id/rooms` and `GET /api/hotels/:id/rooms` are restricted to the hotel moderator assigned to the target hotel. The create body is `{ name, type, beds, maxOccupancy, pricePerNight }`; `name` is unique within that hotel, `beds` and `maxOccupancy` are positive integers, and `pricePerNight` is a positive integer in minor units of the configured platform currency. The server assigns the currency and parent hotel; clients cannot choose either. Duplicate names return `409`, invalid fields return the shared field-level `400` format, and deactivated hotels cannot receive new rooms. The list response contains only the room fields needed by hotel management (`id`, `hotelId`, `name`, `type`, `beds`, `maxOccupancy`, `pricePerNight`, `currency`).
+
 ---
 
 ## 6. Hotel Booking & Reviews (Owner: Abu Arab)

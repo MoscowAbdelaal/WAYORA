@@ -36,7 +36,10 @@ import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
 import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
+import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
+import { HotelRoomResponseDto } from './dto/hotel-room-response.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
+import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelsService } from './hotels.service';
 
 const PHOTO_FILE_SCHEMA = {
@@ -63,7 +66,7 @@ const TEXT_PROPERTIES = {
 @ApiTags('Hotels')
 @Controller('hotels')
 export class HotelsController {
-  constructor(private readonly hotels: HotelsService) {}
+  constructor(private readonly hotels: HotelsService, private readonly rooms: HotelRoomsService) {}
 
   @Post()
   @Authorize(UserRole.Administrator)
@@ -158,5 +161,38 @@ export class HotelsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<HotelResponseDto> {
     return this.hotels.update(request.authUser, id, input, files);
+  }
+
+  @Post(':id/rooms')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Create a room for the assigned hotel (HTL-03)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiBody({ type: CreateHotelRoomDto })
+  @ApiCreatedResponse({ type: HotelRoomResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid room fields.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may create rooms.' })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiOkResponse({ type: HotelRoomResponseDto })
+  createRoom(
+    @Param('id') id: string,
+    @Body() input: CreateHotelRoomDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomResponseDto> {
+    return this.rooms.create(request.authUser, id, input);
+  }
+
+  @Get(':id/rooms')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'List rooms for the assigned hotel (HTL-03)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiOkResponse({ type: HotelRoomResponseDto, isArray: true })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may list rooms.' })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  listRooms(@Param('id') id: string, @Req() request: AuthenticatedRequest): Promise<HotelRoomResponseDto[]> {
+    return this.rooms.list(request.authUser, id);
   }
 }
