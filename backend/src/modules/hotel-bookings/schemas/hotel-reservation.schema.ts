@@ -100,9 +100,14 @@ export class HotelReservation {
 
   @Prop({ type: Date, required: true })
   holdExpiresAt!: Date;
+
+  /** Set when an unpaid hold moves from Pending Payment to Expired. */
+  @Prop({ type: Date, default: null })
+  expiredAt!: Date | null;
 }
 
 export const HotelReservationSchema = SchemaFactory.createForClass(HotelReservation);
 HotelReservationSchema.index({ bookingReference: 1 }, { unique: true });
+HotelReservationSchema.index({ status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ 'rooms.roomId': 1, status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ userId: 1, createdAt: -1 });

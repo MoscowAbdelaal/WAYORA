@@ -12,7 +12,7 @@ The price is calculated only after the dates, guest counts, and availability che
 
 The saved status is `Pending Payment`. `holdExpiresAt` is 10 minutes after creation. The rooms are claimed together in one MongoDB transaction. If any room is deactivated, missing a night, blocked, already confirmed, or already held by an unexpired reservation, the transaction rolls back and nothing is saved. The same `HotelReservationGuard` is what hotel search and room blocking call, so a new hold is immediately unavailable to search.
 
-A hold whose `holdExpiresAt` is not in the future no longer claims the room, even before a worker changes its status to `Expired`. This issue does not confirm a reservation and does not take payment.
+A hold whose `holdExpiresAt` is not in the future no longer claims the room. Search uses that rule immediately. `HotelReservationHoldService` then records the lifecycle change: at most 100 due reservations each minute move from `Pending Payment` to `Expired`, and the same transaction removes `heldStays` for that reservation. A second run finds nothing to change. A reservation that payment has already set to `Confirmed` is not expired, and its room claim is not removed. This issue does not confirm a reservation and does not take payment.
 
 ## Payment coordination
 
@@ -27,6 +27,6 @@ Fields a payment integration can rely on:
 - `bookingReference` (same 8-character alphabet as flight bookings, unique in this collection)
 - `hotelId`, `checkIn`, `checkOut`, and the snapshotted room prices
 
-Confirmation must require `status: Pending Payment` and `holdExpiresAt` still in the future, then set `status` to `Confirmed` in the same transaction that keeps the room claim. A confirmed stay is represented by `heldStays.holdExpiresAt: null` on the room. This issue does not perform that confirmation. A late payment for an expired hold must not confirm it.
+Confirmation (PAY-01) must require `status: Pending Payment` and `holdExpiresAt` still in the future, then set `status` to `Confirmed` in the same transaction that keeps the room claim. A confirmed stay is represented by `heldStays.holdExpiresAt: null` on the room. The expiration job uses the opposite condition, `holdExpiresAt` no longer in the future, so only one of those transitions can commit. This reservation module does not perform confirmation and does not call Stripe. A late payment for an `Expired` hold must not confirm it. `expiredAt` records when the unpaid hold was released.
 
 City and country display names are snapshotted from the hotel's seeded `cityId` and `countryCode`. The client cannot send location metadata.
