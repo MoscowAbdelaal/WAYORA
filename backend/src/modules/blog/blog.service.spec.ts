@@ -203,6 +203,7 @@ describe('BlogService (BLG-01)', () => {
     expect(posts.find).toHaveBeenCalledWith({
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
       tags: /^Cairo$/i,
     });
     expect(skip).toHaveBeenCalledWith(10);
@@ -306,6 +307,7 @@ describe('BlogService (BLG-01)', () => {
     expect(posts.find).toHaveBeenCalledWith({
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
       $or: [
         { title: /Cairo/i },
         { tags: /Cairo/i },
@@ -392,6 +394,7 @@ describe('BlogService (BLG-01)', () => {
       _id: id,
       status: BlogPostStatus.Published,
       deletedAt: null,
+      isHidden: { $ne: true },
     });
   });
 
@@ -425,7 +428,7 @@ describe('BlogService (BLG-01)', () => {
       postId: id.toString(), authorId: author.id, content: '  Great post!  ',
     });
     expect(posts.updateOne).toHaveBeenCalledWith(
-      { _id: id, status: BlogPostStatus.Published, deletedAt: null },
+      { _id: id, status: BlogPostStatus.Published, deletedAt: null, isHidden: { $ne: true } },
       { $inc: { commentCount: 1 } },
     );
     expect(result).toMatchObject({
@@ -614,7 +617,7 @@ describe('BlogService (BLG-01)', () => {
       { upsert: true },
     );
     expect(posts.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: id, status: BlogPostStatus.Published, deletedAt: null },
+      { _id: id, status: BlogPostStatus.Published, deletedAt: null, isHidden: { $ne: true } },
       { $inc: { likeCount: 1 } },
       { returnDocument: 'after' },
     );

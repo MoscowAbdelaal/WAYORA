@@ -5,7 +5,7 @@ import { PlatformCurrencyService } from '../../common/currency/platform-currency
 import { ProviderStatus } from '../../common/provider-status';
 import { City, CitySchema } from '../../common/reference/city.schema';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
-import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
+import { User, UserSchema } from '../auth/schemas/user.schema';
 import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
 import { CreateHotelReservationDto } from './dto/create-hotel-reservation.dto';
 import { HotelReservationGuard } from './hotel-reservation.guard';

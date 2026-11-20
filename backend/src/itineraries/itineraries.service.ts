@@ -44,7 +44,7 @@ export class ItinerariesService {
 
   private publicPipeline(id?: Types.ObjectId, details = false): PipelineStage[] {
     return [
-      { $match: { visibility: 'Public', deletedAt: null, isDeleted: { $ne: true }, ...(id ? { _id: id } : {}) } },
+      { $match: { visibility: 'Public', deletedAt: null, isDeleted: { $ne: true }, isHidden: { $ne: true }, ...(id ? { _id: id } : {}) } },
       { $lookup: {
         from: 'users', let: { owner: '$ownerId' },
         pipeline: [

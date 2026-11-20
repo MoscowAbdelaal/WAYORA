@@ -8,12 +8,18 @@ export enum AdminAuditAction {
   AccountReactivated = 'account_reactivated',
   ProviderDeactivated = 'provider_deactivated',
   ProviderReactivated = 'provider_reactivated',
+  ContentHidden = 'content_hidden',
+  ContentDeleted = 'content_deleted',
 }
 
 export enum AdminAuditTargetType {
   Account = 'account',
   Airline = 'airline',
   Hotel = 'hotel',
+  BlogPost = 'blog_post',
+  BlogComment = 'blog_comment',
+  HotelReview = 'hotel_review',
+  Itinerary = 'itinerary',
 }
 
 /** Append-only record of administrator controls; no update or delete route is exposed. */

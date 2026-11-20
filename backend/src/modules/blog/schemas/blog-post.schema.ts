@@ -58,6 +58,15 @@ export class BlogPost {
   @Prop({ type: Date, default: null, index: true })
   deletedAt!: Date | null;
 
+  @Prop({ type: Boolean, default: false, index: true })
+  isHidden!: boolean;
+
+  @Prop({ type: Date, default: null })
+  hiddenAt!: Date | null;
+
+  @Prop({ type: String, default: null })
+  hiddenBy!: string | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

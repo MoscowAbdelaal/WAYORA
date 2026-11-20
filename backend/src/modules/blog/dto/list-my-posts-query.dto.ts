@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { DEFAULT_PAGE_SIZE } from '../../../common/pagination/pagination';
 
 export class ListMyPostsQueryDto {
   @IsOptional()
@@ -13,5 +14,5 @@ export class ListMyPostsQueryDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limit = DEFAULT_PAGE_SIZE;
 }

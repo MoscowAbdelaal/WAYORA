@@ -59,7 +59,7 @@ describe('AdminAccountsService', () => {
     expect(queryBuilder.select).toHaveBeenCalledWith('name email role status createdAt');
     expect(queryBuilder.sort).toHaveBeenCalledWith({ createdAt: -1, _id: 1 });
     expect(queryBuilder.skip).toHaveBeenCalledWith(0);
-    expect(queryBuilder.limit).toHaveBeenCalledWith(20);
+    expect(queryBuilder.limit).toHaveBeenCalledWith(10);
     expect(result).toEqual({
       accounts: [{
         name: 'Amina Hassan',
@@ -70,9 +70,9 @@ describe('AdminAccountsService', () => {
       }],
       pagination: {
         page: 1,
-        limit: 20,
+        limit: 10,
         total: 45,
-        totalPages: 3,
+        totalPages: 5,
         hasNextPage: true,
         hasPreviousPage: false,
       },
