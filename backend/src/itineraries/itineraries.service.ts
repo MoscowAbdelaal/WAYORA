@@ -25,6 +25,9 @@ import { DeleteItineraryDayDto } from './dto/delete-itinerary-day.dto';
 import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
 import { serializeTransportCost } from './schemas/transport-cost.schema';
 import { serializeBudgetEntry } from './schemas/budget-entry.schema';
+import { SearchPublicItinerariesQueryDto } from './dto/search-public-itineraries-query.dto';
+import { BudgetCalculatorService } from './budget-calculator.service';
+import { Attraction } from '../common/reference/attraction.schema';
 
 @Injectable()
 export class ItinerariesService {
@@ -36,11 +39,12 @@ export class ItinerariesService {
     @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
     @Optional() @InjectModel(City.name) private readonly cities?: Model<City>,
     @Optional() private readonly cityGrouping: ItineraryCityGroupingService = new ItineraryCityGroupingService(),
+    @Optional() @InjectModel(Attraction.name) private readonly attractions?: Model<Attraction>,
   ) {}
 
-  private publicPipeline(id?: Types.ObjectId): PipelineStage[] {
+  private publicPipeline(id?: Types.ObjectId, details = false): PipelineStage[] {
     return [
-      { $match: { visibility: 'Public', ...(id ? { _id: id } : {}) } },
+      { $match: { visibility: 'Public', deletedAt: null, isDeleted: { $ne: true }, ...(id ? { _id: id } : {}) } },
       { $lookup: {
         from: 'users', let: { owner: '$ownerId' },
         pipeline: [
@@ -49,17 +53,48 @@ export class ItinerariesService {
         ], as: 'author',
       } },
       { $unwind: '$author' },
+      { $set: {
+        numberOfDays: { $cond: [{ $isArray: '$days' }, { $size: '$days' }, { $ifNull: ['$numberOfDays', 0] }] },
+        cityIds: { $cond: [{ $isArray: '$days' }, { $setUnion: [{ $map: { input: '$days', as: 'd', in: '$$d.cityId' } }, []] }, { $ifNull: ['$cityIds', []] }] },
+      } },
       // Explicit public allowlist: never expose private account fields or future internal fields.
       { $project: { _id: 1, title: 1, countries: 1, startDate: 1, numberOfDays: 1,
-        cityIds: 1, visibility: 1, createdAt: 1, updatedAt: 1, author: 1 } },
+        cityIds: 1, visibility: 1, createdAt: 1, updatedAt: 1, author: 1,
+        ...(details ? { days: 1, transportCosts: 1, attribution: 1 } : {}) } },
     ];
   }
 
-  async searchPublic(query: ListItinerariesQueryDto) {
+  async searchPublic(query: SearchPublicItinerariesQueryDto) {
+    if (query.minDuration !== undefined && query.maxDuration !== undefined && query.minDuration > query.maxDuration) {
+      throw new BadRequestException('minDuration cannot exceed maxDuration');
+    }
+    const filters: Record<string, unknown>[] = [];
+    if (query.country) {
+      if (!this.countries) throw new ServiceUnavailableException('Country reference data unavailable');
+      if (!await this.countries.exists({ code: query.country })) throw new BadRequestException('country must reference a canonical country code');
+      filters.push({ countries: query.country });
+    }
+    if (query.cityId) { await this.requireCity(query.cityId); filters.push({ cityIds: query.cityId }); }
+    if (query.minDuration !== undefined || query.maxDuration !== undefined) {
+      filters.push({ numberOfDays: { ...(query.minDuration !== undefined ? { $gte: query.minDuration } : {}),
+        ...(query.maxDuration !== undefined ? { $lte: query.maxDuration } : {}) } });
+    }
+    if (query.keyword?.trim()) {
+      if (!this.countries || !this.cities) throw new ServiceUnavailableException('Search reference data unavailable');
+      const literal = query.keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(literal, 'i');
+      const [countries, cities] = await Promise.all([
+        this.countries.find({ name: regex }).select('code').lean().exec(),
+        this.cities.find({ name: regex }).select('city_id').lean().exec(),
+      ]);
+      filters.push({ $or: [{ title: regex }, { countries: { $in: countries.map((c) => c.code) } },
+        { cityIds: { $in: cities.map((c) => c.city_id) } }] });
+    }
     const [result] = await this.requireItineraryModel().aggregate<{
       items: Itinerary[]; count: { total: number }[];
     }>([
       ...this.publicPipeline(),
+      ...(filters.length ? [{ $match: { $and: filters } }] : []),
       { $facet: {
         items: [{ $sort: { updatedAt: -1, _id: -1 } }, { $skip: (query.page - 1) * query.limit }, { $limit: query.limit }],
         count: [{ $count: 'total' }],
@@ -72,9 +107,49 @@ export class ItinerariesService {
 
   async publicDetail(id: string) {
     if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Itinerary not found');
-    const [record] = await this.requireItineraryModel().aggregate<Itinerary>(this.publicPipeline(new Types.ObjectId(id))).exec();
+    const [record] = await this.requireItineraryModel().aggregate<Itinerary>(this.publicPipeline(new Types.ObjectId(id), true)).exec();
     if (!record) throw new NotFoundException('Itinerary not found');
-    return (await this.resolveReferences([record]))[0];
+    const detail = (await this.resolveReferences([record]))[0];
+    return { ...detail, budget: new BudgetCalculatorService().summarize(record.startDate, record.days ?? [], record.transportCosts ?? []) };
+  }
+
+  async clonePublic(id: string, actor: AuthenticatedUser) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Itinerary not found');
+    const [record] = await this.requireItineraryModel().aggregate<Itinerary & { _id: Types.ObjectId; author: { _id: Types.ObjectId; name: string } }>(
+      this.publicPipeline(new Types.ObjectId(id), true)).exec();
+    if (!record) throw new NotFoundException('Itinerary not found');
+    // Copy stable canonical references, never reference display data.
+    await this.resolveReferences([record]);
+    for (const cityId of new Set([...(record.days ?? []).map((d) => d.cityId),
+      ...(record.transportCosts ?? []).flatMap((t) => [t.fromCityId, t.toCityId])])) await this.requireCity(cityId);
+    const dayIds = new Map((record.days ?? []).map((day) => [day._id.toString(), new Types.ObjectId()]));
+    const days = [];
+    for (const day of record.days ?? []) {
+      const activities = [];
+      for (const a of day.activities ?? []) {
+        if (a.attractionId) {
+          if (!this.attractions) throw new ServiceUnavailableException('Attraction reference data unavailable');
+          if (!await this.attractions.exists({ attraction_id: a.attractionId, city_id: day.cityId })) {
+            throw new BadRequestException('Source attraction must reference the day city');
+          }
+        }
+        activities.push({ _id: new Types.ObjectId(), name: a.name, description: a.description,
+          time: a.time, cost: a.cost, costCurrency: a.costCurrency, attractionId: a.attractionId });
+      }
+      days.push({ _id: dayIds.get(day._id.toString())!, cityId: day.cityId, notes: day.notes, activities,
+        budgetEntries: (day.budgetEntries ?? []).map((b) => ({ _id: new Types.ObjectId(), category: b.category, amount: b.amount, currency: b.currency })) });
+    }
+    const transportCosts = (record.transportCosts ?? []).map((t) => {
+      const dayId = dayIds.get(t.dayId.toString());
+      if (!dayId) throw new BadRequestException('Source transport references a missing day');
+      return { _id: new Types.ObjectId(), dayId, mode: t.mode, fromCityId: t.fromCityId, toCityId: t.toCityId, amount: t.amount, currency: t.currency };
+    });
+    // One insert of the embedded graph; no partial clone across collections.
+    const clone = await this.requireItineraryModel().create({ title: record.title, countries: record.countries,
+      startDate: record.startDate, ownerId: new Types.ObjectId(actor.id), visibility: 'Private', days, transportCosts,
+      numberOfDays: days.length, cityIds: [...new Set(days.map((day) => day.cityId))],
+      attribution: { sourceItineraryId: record._id, authorId: record.author._id, authorName: record.author.name } });
+    return this.detail(clone.id, actor);
   }
 
   async list(actor: AuthenticatedUser, query: ListItinerariesQueryDto) {

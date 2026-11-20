@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Param, Query } from '@nestjs/common';
-import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ListItinerariesQueryDto } from './dto/list-itineraries-query.dto';
-import { PublicItineraryDto, PublicItineraryListDto } from './dto/public-itinerary.dto';
+import { ApiBadRequestResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { SearchPublicItinerariesQueryDto } from './dto/search-public-itineraries-query.dto';
+import { PublicItineraryDetailDto, PublicItineraryListDto } from './dto/public-itinerary.dto';
 import { ItinerariesService } from './itineraries.service';
 
 @ApiTags('Public itineraries')
@@ -11,16 +11,17 @@ export class PublicItinerariesController {
 
   @Get('search')
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Browse currently Public itineraries (ITN-20)', description: 'No authentication required. Private, deleted, and deactivated-author records are excluded. Advanced search filters belong to ITN-21.' })
+  @ApiOperation({ summary: 'Search Public itineraries (ITN-21)', description: 'Guest access. Literal keyword matches titles and canonical country/city names; country and cityId filters use canonical identifiers. Inclusive minDuration/maxDuration, combined with AND. Private, deleted and deactivated-author records excluded.' })
   @ApiOkResponse({ type: PublicItineraryListDto })
-  search(@Query() query: ListItinerariesQueryDto) {
+  @ApiBadRequestResponse({ description: 'Invalid pagination/duration bounds or unknown canonical country/city identifier.' })
+  search(@Query() query: SearchPublicItinerariesQueryDto) {
     return this.itineraries.searchPublic(query);
   }
 
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'View a currently Public itinerary without editing rights' })
-  @ApiOkResponse({ type: PublicItineraryDto })
+  @ApiOkResponse({ type: PublicItineraryDetailDto })
   @ApiNotFoundResponse({ description: 'Missing, Private, deleted, or unavailable author.' })
   detail(@Param('id') id: string) {
     return this.itineraries.publicDetail(id);

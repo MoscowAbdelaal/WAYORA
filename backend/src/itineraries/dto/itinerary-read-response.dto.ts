@@ -45,7 +45,14 @@ class ItineraryCityGroupDto {
   @ApiProperty({ format: 'date' }) endDate!: string;
 }
 
+class ItineraryAttributionDto {
+  @ApiProperty() sourceItineraryId!: string;
+  @ApiProperty() authorId!: string;
+  @ApiProperty({ description: 'Source author name at clone time; retained if original is removed.' }) authorName!: string;
+}
+
 export class ItineraryReadResponseDto {
+  @ApiProperty({ type: ItineraryAttributionDto, required: false }) attribution?: ItineraryAttributionDto;
   @ApiProperty({ type: [TransportCostResponseDto], description: 'Original transport amounts/currencies and stable day/city references; no conversion or totals.' })
   transportCosts!: TransportCostResponseDto[];
   @ApiProperty({ type: [ItineraryCityGroupDto] }) cityGroups!: ItineraryCityGroupDto[];
