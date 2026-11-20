@@ -444,6 +444,20 @@ describe('BlogService (BLG-01)', () => {
     expect(comments.create).not.toHaveBeenCalled();
   });
 
+  it('does not list comments for a hidden post', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+
+    await expect(service.findComments(id.toString())).rejects.toThrow(NotFoundException);
+    expect(posts.findOne).toHaveBeenCalledWith({
+      _id: id,
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+      isHidden: { $ne: true },
+    });
+    expect(comments.find).not.toHaveBeenCalled();
+  });
+
   it('removes a created comment if the post stops being public before count update', async () => {
     const id = new Types.ObjectId();
     const commentId = new Types.ObjectId();
@@ -1438,6 +1452,37 @@ describe('BlogService (BLG-01)', () => {
     expect(invalidRefResult.id).toBe(postId.toString());
     expect(invalidRefResult.itineraryId).toBeNull();
     expect(invalidRefResult.itinerary).toBeNull();
+  });
+
+  it('does not expose a hidden attached itinerary through a public post', async () => {
+    const postId = new Types.ObjectId();
+    const itineraryId = new Types.ObjectId();
+    posts.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(
+        storedPost({
+          _id: postId,
+          status: BlogPostStatus.Published,
+          authorId: author.id,
+          itineraryId: itineraryId.toString(),
+        }),
+      ),
+    });
+    itineraries.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        _id: itineraryId,
+        title: 'Hidden plan',
+        countries: ['EG'],
+        startDate: new Date('2026-12-01T00:00:00Z'),
+        ownerId: author.id,
+        visibility: 'Public',
+        isHidden: true,
+        days: [],
+      }),
+    });
+
+    const result = await service.findPublishedById(postId.toString());
+    expect(result.itineraryId).toBeNull();
+    expect(result.itinerary).toBeNull();
   });
 
   it('rejects invalid itinerary references, itineraries owned by another user, and unauthorized post modifications (BLG-13)', async () => {

@@ -1280,3 +1280,18 @@ Used to:
 - Exclude inactive and blocked rooms from stay availability results.
 - Add focused service tests and document the current integration dependency.
 ================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-10 (GitHub Issue #102)
+Prompt:
+Ensure moderated content is consistently excluded from public access and discovery. Audit direct and nested reads for blog posts and comments, attached itineraries, hotel reviews, and public itineraries; preserve authenticated owner access where applicable; prevent hidden records from leaking through parent-resource responses; add regression tests and document the visibility contract. Do not change unrelated moderation or ownership behavior.
+
+How the output was used:
+Used to:
+- Require the hidden-state predicate when creating comments or listing comments for a published blog post.
+- Prevent hidden itineraries from being exposed as attached itinerary summaries on public blog-post reads.
+- Add regression coverage for hidden parent posts and hidden attached itineraries.
+- Update the API contract to describe direct and nested visibility enforcement.
+================================================
