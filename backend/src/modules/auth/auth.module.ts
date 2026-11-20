@@ -2,6 +2,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthController } from './auth.controller';
 import { AccessTokenGuard } from './access-token.guard';
+import { EmailVerifiedGuard } from './email-verified.guard';
 import { AuthSession, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthSessionService } from './auth-session.service';
 import { AuthService } from './auth.service';
@@ -33,10 +34,11 @@ export class AuthModule {
         AuthService,
         AuthSessionService,
         AccessTokenGuard,
+        EmailVerifiedGuard,
         UserProfileService,
         AccountDeactivationService,
       ],
-      exports: [AccessTokenGuard, AuthSessionService],
+      exports: [AccessTokenGuard, EmailVerifiedGuard, AuthSessionService],
     };
   }
 }

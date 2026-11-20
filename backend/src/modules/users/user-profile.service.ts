@@ -22,7 +22,7 @@ export class UserProfileService {
     const users = this.requireUsers();
     const user = await users
       .findById(userId)
-      .select('name email phoneNumber preferredCurrency role');
+      .select('name email phoneNumber preferredCurrency role emailVerified');
     if (!user) throw new NotFoundException('User profile not found');
     return toPublicProfile(user);
   }
@@ -46,7 +46,7 @@ export class UserProfileService {
 
     const user = await this.requireUsers()
       .findByIdAndUpdate(userId, { $set: updates }, { new: true, runValidators: true })
-      .select('name email phoneNumber preferredCurrency role');
+      .select('name email phoneNumber preferredCurrency role emailVerified');
     if (!user) throw new NotFoundException('User profile not found');
     return toPublicProfile(user);
   }
@@ -106,5 +106,6 @@ function toPublicProfile(user: HydratedDocument<User>) {
     phoneNumber: user.phoneNumber ?? null,
     preferredCurrency: user.preferredCurrency ?? null,
     role: user.role,
+    emailVerified: Boolean(user.emailVerified),
   };
 }

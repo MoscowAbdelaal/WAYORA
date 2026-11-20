@@ -20,6 +20,7 @@ describe('UserProfileService', () => {
       phoneNumber: '+201012345678',
       preferredCurrency: 'EGP',
       role: 'Registered User',
+      emailVerified: false,
       status: 'Active',
       passwordHash: 'sensitive-hash',
     };
@@ -46,6 +47,7 @@ describe('UserProfileService', () => {
       phoneNumber: '+201012345678',
       preferredCurrency: 'EGP',
       role: 'Registered User',
+      emailVerified: false,
     });
     expect(JSON.stringify(profile)).not.toMatch(/passwordHash|status|failedLoginAttempts/);
   });

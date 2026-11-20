@@ -135,6 +135,7 @@ function publicUser() {
     name: 'Amina Hassan',
     email: 'amina@example.com',
     role: UserRole.RegisteredUser,
+    emailVerified: false,
     mustChangePassword: false,
   };
 }

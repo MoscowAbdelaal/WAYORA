@@ -34,6 +34,7 @@ export interface AuthenticatedUser {
   name: string;
   email: string;
   role: UserRole;
+  emailVerified: boolean;
   mustChangePassword: boolean;
 }
 
@@ -359,6 +360,7 @@ function toPublicUser(user: UserDocument): AuthenticatedUser {
     name: user.name,
     email: user.email,
     role: user.role ?? UserRole.RegisteredUser,
+    emailVerified: Boolean(user.emailVerified),
     mustChangePassword: Boolean(user.mustChangePassword),
   };
 }

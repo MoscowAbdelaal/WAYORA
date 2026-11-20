@@ -26,6 +26,7 @@ describe('AuthSessionService', () => {
       passwordHash: await hashPassword('Travel2026'),
       role: UserRole.RegisteredUser,
       status: AccountStatus.Active,
+      emailVerified: false,
       mustChangePassword: false,
       failedLoginAttempts: 0,
       lockUntil: null,

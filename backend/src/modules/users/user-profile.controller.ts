@@ -43,6 +43,7 @@ export class UserProfileController {
         phoneNumber: '+201012345678',
         preferredCurrency: 'EGP',
         role: 'Registered User',
+        emailVerified: false,
       },
     },
   })

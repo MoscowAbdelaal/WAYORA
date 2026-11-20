@@ -6,6 +6,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { createPaginatedResponse } from '../../common/pagination/pagination';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
@@ -60,24 +61,21 @@ export class AdminAccountsService {
       users.countDocuments(filter),
     ]);
 
-    const totalPages = Math.ceil(total / limit);
-    return {
-      accounts: records.map((account) => ({
-        name: account.name,
-        email: account.email,
-        role: account.role,
-        status: account.status,
-        registrationDate: account.createdAt,
-      })),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && totalPages > 0,
-      },
-    };
+    const accounts = records.map((account) => ({
+    name: account.name,
+    email: account.email,
+    role: account.role,
+    status: account.status,
+    registrationDate: account.createdAt,
+  }));
+
+  return createPaginatedResponse(
+    'accounts',
+    accounts,
+    page,
+    limit,
+    total,
+  );
   }
 
   async suspendAccount(accountId: string, actorId: string) {

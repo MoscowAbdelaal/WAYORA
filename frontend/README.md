@@ -1,36 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WAYORA shared UI replacements
 
-## Getting Started
+This package contains replacements for the frontend files present in the supplied `Pasted text (2)(1).txt`.
 
-First, run the development server:
+## Apply
+1. Back up the current files.
+2. Copy the `components/` directory into the matching frontend source directory (merge, do not delete unrelated components).
+3. Keep your existing `lib/utils/cn`, `lib/config/navigation`, and `components/ui/badge` files.
+4. Run the project's lint, type-check, test, and production build commands.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Existing project assumptions
+- Next.js App Router, React and TypeScript.
+- Tailwind CSS is already configured.
+- The project already provides semantic utility classes used by the original snippets: `bg-surface`, `text-foreground`, `border-line`, `bg-brand`, `text-brand`, `ring-ring`, `bg-brand-soft`, `text-brand-soft-fg`, `bg-success-soft`, `text-success`, `bg-warning-soft`, `text-warning`, `bg-danger-soft`, `text-danger`, `bg-danger-solid`, `hover:bg-danger-solid-hover`, `bg-surface-muted`, `text-muted`, and `text-subtle`.
+- `cn()` is already provided at `lib/utils/cn`.
+- `primaryNav` and `NavItem` are already provided at `lib/config/navigation`.
+- `Badge` is already provided at `components/ui/badge`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+If your Tailwind theme does not define those semantic classes, these components will need to be aligned with your actual `tailwind.config` / global stylesheet before they can build.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Important scope boundary
+These are frontend shared-component replacements only. They do not implement backend favourites, SMTP delivery, password reset, email verification, or empty API response behavior. Those require the actual NestJS modules, schemas, DTOs, controllers, services, and tests. The attached files did not include those backend sources.

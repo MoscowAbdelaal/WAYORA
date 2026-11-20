@@ -51,6 +51,21 @@ export class User {
   @Prop({ required: true })
   termsAndPrivacyConsent!: boolean;
 
+  @Prop({ type: Boolean, default: false })
+  emailVerified!: boolean;
+
+  @Prop({ type: String, select: false, default: null })
+  emailVerificationTokenHash?: string | null;
+
+  @Prop({ type: Date, select: false, default: null })
+  emailVerificationExpiresAt?: Date | null;
+
+  @Prop({ type: String, select: false, default: null })
+  passwordResetTokenHash?: string | null;
+
+  @Prop({ type: Date, select: false, default: null })
+  passwordResetExpiresAt?: Date | null;
+
   /**
    * The single provider a moderator is assigned to (ACC-13), interpreted by role: an airline for
    * Airline Moderators, a hotel for Hotel Moderators. Set only by administrators; never from requests.

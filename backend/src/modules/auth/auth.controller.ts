@@ -12,6 +12,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  EmailAddressDto,
+  EmailTokenDto,
+} from './dto/email-token.dto';
+import {
   ApiBadRequestResponse,
   ApiCookieAuth,
   ApiConflictResponse,
@@ -54,6 +58,7 @@ export class AuthController {
         id: '6712f8a64ed426807929a123',
         name: 'Amina Hassan',
         email: 'amina@example.com',
+        emailVerified: false,
         termsAndPrivacyConsent: true,
         createdAt: '2026-10-31T10:00:00.000Z',
       },
@@ -85,7 +90,59 @@ export class AuthController {
   register(@Body() input: RegisterDto) {
     return this.authService.register(input);
   }
-
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Verify a registered email address (ACC-02)',
+    description:
+      'Verifies an email address using a valid, unused verification token. ' +
+      'The token expires after 24 hours.',
+  })
+  @ApiOkResponse({
+    description: 'Email address verified successfully.',
+    schema: {
+      example: {
+        message: 'Email address verified successfully',
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'The verification token is invalid, expired, or already used.',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'Verification link is invalid, expired, or already used',
+        error: 'Bad Request',
+      },
+    },
+  })
+  verifyEmail(@Body() input: EmailTokenDto) {
+    return this.authService.verifyEmail(input.token);
+  }
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Resend the email verification link (ACC-02)',
+    description:
+      'Sends a new verification link if the account exists and is not verified. ' +
+      'The response does not reveal whether an email address is registered.',
+  })
+  @ApiOkResponse({
+    description: 'The request was processed.',
+    schema: {
+      example: {
+        message:
+          'If the account requires verification, a verification link will be sent.',
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'The supplied email address is invalid.',
+  })
+  resendVerificationEmail(@Body() input: EmailAddressDto) {
+    return this.authService.resendVerificationEmail(input.email);
+  }
+  
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Log in, set secure cookies, and safely resume an application route (ACC-04, ACC-05, ACC-10)' })

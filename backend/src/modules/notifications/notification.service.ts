@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
   ServiceUnavailableException,
@@ -15,6 +16,8 @@ import {
 } from './notification.constants';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { Notification, NotificationDocument } from './schemas/notification.schema';
+import { User } from '../auth/schemas/user.schema';
+import { EmailService } from '../email/email.service';
 
 export interface NotificationListItem {
   id: string;
@@ -31,8 +34,12 @@ export interface NotificationListItem {
 
 @Injectable()
 export class NotificationService {
+  private readonly logger = new Logger(NotificationService.name);
+
   constructor(
     @Optional() @InjectModel(Notification.name) private readonly notifications?: Model<Notification>,
+    @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
+    @Optional() private readonly emailService?: EmailService,
   ) {}
 
   async createNotification(userId: string, input: CreateNotificationDto): Promise<NotificationListItem> {
@@ -46,6 +53,9 @@ export class NotificationService {
       userId,
       readAt: null,
     });
+
+    // In-app persistence succeeds independently; email delivery is best-effort.
+    await this.sendEmailCopy(userId, notification);
     return this.toResponse(notification);
   }
 
@@ -87,6 +97,22 @@ export class NotificationService {
     ).exec();
     if (!notification) throw new NotFoundException('Notification not found');
     return this.toResponse(notification);
+  }
+
+  private async sendEmailCopy(userId: string, notification: NotificationDocument): Promise<void> {
+    if (!this.users || !this.emailService) return;
+    try {
+      const user = await this.users.findById(userId).select('email');
+      if (user?.email) {
+        await this.emailService.sendNotificationEmail(
+          user.email,
+          notification.title,
+          notification.message,
+        );
+      }
+    } catch {
+      this.logger.warn('Could not prepare notification email; in-app notification remains available');
+    }
   }
 
   private requirePersistence(): Model<Notification> {

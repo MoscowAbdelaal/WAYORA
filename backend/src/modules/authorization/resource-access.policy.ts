@@ -48,6 +48,16 @@ export class ResourceAccessPolicy {
     }
   }
 
+  /** Hotel profiles are public; hotel moderators may edit only their assigned hotel. */
+  assertHotelModeratorProfileAccess(actor: ProviderModeratorActor, hotelId: string): void {
+    if (actor.role !== UserRole.HotelModerator) {
+      throw new ForbiddenException('Hotel moderator access is required');
+    }
+    if (!actor.assignedProviderId || actor.assignedProviderId !== hotelId) {
+      throw new ForbiddenException('Hotel moderators can edit only their own hotel profile');
+    }
+  }
+
   assertHotelModeratorReservationAccess(
     actor: ProviderModeratorActor,
     reservationHotelId: string,

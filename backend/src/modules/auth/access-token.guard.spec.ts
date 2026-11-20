@@ -11,6 +11,7 @@ describe('AccessTokenGuard', () => {
     name: 'Amina Hassan',
     email: 'amina@example.com',
     role: UserRole.RegisteredUser,
+    emailVerified: false,
     mustChangePassword: false,
   };
   let authenticateAccessToken: jest.Mock;

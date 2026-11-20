@@ -54,6 +54,44 @@ export class AdminAccountsController {
           hasNextPage: false,
           hasPreviousPage: false,
         },
+      examples: {
+        populated: {
+          summary: 'Page containing accounts',
+          value: {
+            accounts: [
+              {
+                name: 'Amina Hassan',
+                email: 'amina@example.com',
+                role: 'Registered User',
+                status: 'Active',
+                registrationDate: '2026-10-16T10:30:00.000Z',
+              },
+            ],
+            pagination: {
+              page: 1,
+              limit: 20,
+              total: 1,
+              totalPages: 1,
+              hasNextPage: false,
+              hasPreviousPage: false,
+            },
+          },
+        },
+        empty: {
+          summary: 'No accounts match the search or filters',
+          value: {
+            accounts: [],
+            pagination: {
+              page: 1,
+              limit: 20,
+              total: 0,
+              totalPages: 0,
+              hasNextPage: false,
+              hasPreviousPage: false,
+            },
+          },
+        },
+      },
       },
     },
   })

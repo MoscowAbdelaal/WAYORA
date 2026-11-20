@@ -11,6 +11,7 @@ import { hashPassword } from '../auth/password-hasher';
 import { AccountStatus, User, UserRole } from '../auth/schemas/user.schema';
 import { Airline } from '../airlines/schemas/airline.schema';
 import { CreateModeratorDto } from './dto/create-moderator.dto';
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class AdminModeratorsService {
@@ -18,6 +19,7 @@ export class AdminModeratorsService {
     @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
     @Optional() @InjectModel(Airline.name) private readonly airlines?: Model<Airline>,
     @Optional() @InjectConnection() private readonly connection?: Connection,
+    @Optional() private readonly emailService?: EmailService,
   ) {}
 
   async createModerator(input: CreateModeratorDto) {
@@ -43,6 +45,15 @@ export class AdminModeratorsService {
         lockUntil: null,
         termsAndPrivacyConsent: false,
       });
+
+      // The temporary credential is delivered through the configured SMTP adapter.
+      // The adapter never logs the password and routes mail to SMTP_TEST_INBOX in test mode.
+      await this.emailService?.sendModeratorInvitation(
+        moderator.email,
+        moderator.name,
+        moderator.role,
+        input.temporaryPassword,
+      );
 
       return {
         id: moderator._id.toString(),
