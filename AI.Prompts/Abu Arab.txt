@@ -271,3 +271,22 @@ How the output was used:
 Reservation retrieval was added on feature/HTL-20-hotel-reservation-retrieval, branched from develop after HTL-17 was merged. GET /api/hotel-bookings returns the session user's reservations in Upcoming, Past, and Cancelled. GET /api/hotel-bookings/:id returns one owned reservation, and another user's id returns 404. The stored status and total are returned unchanged. Grouping rules are written in docs/architecture/hotel-reservation-retrieval.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-22
+Prompt:
+Create and implement this branch then  i want  I want to commit these change and push and do a pull request  Allow a hotel moderator to view reservations associated with their own hotel.
+
+Functional Requirements
+Allow a hotel moderator to retrieve reservations for the hotel they manage.
+Include guest information, reservation dates and reservation status.
+Restrict access to reservations belonging to the moderator's assigned hotel.
+Prevent moderators from accessing reservation information for unrelated hotels.
+Ensure results reflect current reservation statuses.
+
+How the output was used:
+The moderator list was added on feature/HTL-22-hotel-moderator-reservations, branched from the HTL-20 reservation retrieval work. GET /api/hotels/:id/reservations returns reservations only when the path hotel matches the moderator's stored assignment. Each item includes the stored status, dates, and the adult count and child ages already saved on each room. Guest accounts are not included. The rules are written in docs/architecture/hotel-moderator-reservations.md.
+================================================
+
