@@ -347,6 +347,8 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 
 **Room availability periods (HTL-04).** `POST /api/hotels/:id/rooms/:roomId/availability` creates a bookable half-open period `[startDate, endDate)` and `GET` on the same route retrieves the periods. Both dates use `YYYY-MM-DD`; the end date must be after the start date. Periods for the same room must not overlap, adjacent periods are allowed, and the check is performed atomically so concurrent requests cannot create a conflict. Only the assigned hotel moderator may manage a room belonging to their hotel.
 
+**Room editing (HTL-05).** `PATCH /api/hotels/:id/rooms/:roomId` accepts any non-empty subset of `beds`, `maxOccupancy`, and `pricePerNight`; positive integer values are required and the server retains the room identity and platform currency. `PATCH /api/hotels/:id/rooms/:roomId/availability` replaces the complete availability-period set after validating each half-open range and rejecting overlaps. Both operations are restricted to the assigned hotel moderator. Reservation records are not present in the current hotel module, so booking-time price snapshots and confirmed-reservation date protections must be enforced by the reservation integration when that module is introduced.
+
 ---
 
 ## 6. Hotel Booking & Reviews (Owner: Abu Arab)

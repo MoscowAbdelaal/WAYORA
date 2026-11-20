@@ -1212,6 +1212,22 @@ Used to:
 - Add moderator-only POST and GET availability endpoints.
 - Enforce atomic overlap checks and calendar-date validation in the backend.
 - Add focused availability tests and update the API contract documentation.
+
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-05 (GitHub Issue #34)
+Prompt:
+Implement hotel-room editing and availability updates for the assigned hotel moderator. Add validated partial room updates for beds, maximum occupancy, and future nightly price; add complete availability-period replacement with strict date and overlap validation; preserve room identity and platform currency; enforce ownership; document the reservation-integration boundary; and test valid, invalid, missing-room, overlapping, and unauthorized cases.
+
+How the output was used:
+Used to:
+- Add moderator-only PATCH endpoints for room details and availability periods.
+- Validate positive integer updates and atomically replace sorted, non-overlapping periods.
+- Preserve stored room identity/currency and document that reservation price snapshots and reservation conflicts require the future booking module.
+- Add automated HTL-05 service coverage.
 ================================================
 ================================================
 ================================================
