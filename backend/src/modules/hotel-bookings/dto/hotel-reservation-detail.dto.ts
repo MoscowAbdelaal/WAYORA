@@ -1,0 +1,62 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { HotelReservationStatus } from '../hotel-reservation-status';
+import { HotelReservationAmountDto, HotelReservationRoomResponseDto } from './hotel-reservation-response.dto';
+
+/** One persisted reservation as returned by the list and detail reads (HTL-20). */
+export class HotelReservationDetailDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: 'K7QM2XWD' })
+  bookingReference!: string;
+
+  @ApiProperty({ enum: HotelReservationStatus })
+  status!: HotelReservationStatus;
+
+  @ApiProperty()
+  hotelId!: string;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Current hotel name. Null when the hotel record no longer exists.' })
+  hotelName!: string | null;
+
+  @ApiProperty({ example: { city_id: 'cairo', name: 'Cairo' } })
+  city!: { city_id: string; name: string };
+
+  @ApiProperty({ example: { code: 'EG', name: 'Egypt' } })
+  country!: { code: string; name: string };
+
+  @ApiProperty()
+  checkIn!: string;
+
+  @ApiProperty()
+  checkOut!: string;
+
+  @ApiProperty()
+  nights!: number;
+
+  @ApiProperty({ type: [HotelReservationRoomResponseDto] })
+  rooms!: HotelReservationRoomResponseDto[];
+
+  @ApiProperty({ type: HotelReservationAmountDto })
+  totalAmount!: HotelReservationAmountDto;
+
+  @ApiProperty()
+  holdExpiresAt!: string;
+
+  @ApiPropertyOptional()
+  confirmedAt?: string;
+
+  @ApiProperty()
+  createdAt!: string;
+}
+
+export class HotelReservationGroupsDto {
+  @ApiProperty({ type: [HotelReservationDetailDto] })
+  upcoming!: HotelReservationDetailDto[];
+
+  @ApiProperty({ type: [HotelReservationDetailDto] })
+  past!: HotelReservationDetailDto[];
+
+  @ApiProperty({ type: [HotelReservationDetailDto] })
+  cancelled!: HotelReservationDetailDto[];
+}

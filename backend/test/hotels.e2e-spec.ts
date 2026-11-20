@@ -21,6 +21,7 @@ import { HOTEL_SEARCH_CLOCK, HotelSearchService } from '../src/modules/hotels/ho
 import { HotelAvailableRoomsService } from '../src/modules/hotels/hotel-available-rooms.service';
 import { HotelReservationController } from '../src/modules/hotel-bookings/hotel-reservation.controller';
 import { HotelReservationGuard, hotelReservationGuardProvider } from '../src/modules/hotel-bookings/hotel-reservation.guard';
+import { HotelReservationReadService } from '../src/modules/hotel-bookings/hotel-reservation-read.service';
 import { HotelReservationService } from '../src/modules/hotel-bookings/hotel-reservation.service';
 import { HotelReservation, HotelReservationSchema } from '../src/modules/hotel-bookings/schemas/hotel-reservation.schema';
 import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
@@ -98,6 +99,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         HotelSearchService,
         HotelAvailableRoomsService,
         HotelReservationService,
+        HotelReservationReadService,
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date('2026-11-20T12:00:00.000Z') },
         PlatformCurrencyService,
         ResourceAccessPolicy,
@@ -658,6 +660,55 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       }).expect(400);
       expect(JSON.stringify(noAdult.body)).toContain('adult');
       expect(await reservations.countDocuments()).toBe(0);
+    });
+  });
+
+  describe('GET /api/hotel-bookings', () => {
+    it('lists only the caller’s reservations and refuses another user’s details', async () => {
+      const hotel = await createHotel('Nile View');
+      const cookie = await login(UserRole.RegisteredUser);
+      const ownerId = cookie.replace('access_token=token-', '');
+      const other = await login(UserRole.RegisteredUser);
+      await reservations.create({
+        bookingReference: 'JKLM6789',
+        userId: new Types.ObjectId(ownerId),
+        hotelId: new Types.ObjectId(hotel.id),
+        cityId: 'cairo',
+        cityName: 'Cairo',
+        countryCode: 'EG',
+        countryName: 'Egypt',
+        checkIn: '2026-12-01',
+        checkOut: '2026-12-04',
+        nights: 3,
+        rooms: [{
+          roomId: new Types.ObjectId(), name: '201', type: 'Double', beds: 1, maxOccupancy: 2,
+          adults: 2, children: [], pricePerNight: 10000, currency: 'EGP', totalStayPrice: 30000,
+        }],
+        status: 'Confirmed',
+        totalAmount: { value: 30000, currency: 'EGP' },
+        holdExpiresAt: new Date('2026-11-20T12:10:00.000Z'),
+      });
+
+      await request(app.getHttpServer()).get('/api/hotel-bookings').expect(401);
+      await request(app.getHttpServer()).get('/api/hotel-bookings').set('Cookie', await login(UserRole.HotelModerator, hotel.id)).expect(403);
+      const rejected = await request(app.getHttpServer()).get('/api/hotel-bookings').query({ userId: other.replace('access_token=token-', '') }).set('Cookie', cookie).expect(400);
+      expect(JSON.stringify(rejected.body)).toContain('userId');
+      const listed = await request(app.getHttpServer()).get('/api/hotel-bookings').set('Cookie', cookie).expect(200);
+      expect(listed.body.upcoming).toHaveLength(1);
+      expect(listed.body.past).toEqual([]);
+      expect(listed.body.cancelled).toEqual([]);
+      expect(listed.body.upcoming[0]).toMatchObject({
+        bookingReference: 'JKLM6789', status: 'Confirmed', hotelName: 'Nile View', totalAmount: { value: 30000, currency: 'EGP' },
+      });
+      expect(listed.body.upcoming[0].userId).toBeUndefined();
+      const empty = await request(app.getHttpServer()).get('/api/hotel-bookings').set('Cookie', other).expect(200);
+      expect(empty.body).toEqual({ upcoming: [], past: [], cancelled: [] });
+
+      const id = listed.body.upcoming[0].id as string;
+      await request(app.getHttpServer()).get(`/api/hotel-bookings/${id}`).set('Cookie', cookie).expect(200);
+      await request(app.getHttpServer()).get(`/api/hotel-bookings/${id}`).set('Cookie', other).expect(404);
+      await request(app.getHttpServer()).get(`/api/hotel-bookings/${id}`).set('Cookie', await login(UserRole.Administrator)).expect(200);
+      await request(app.getHttpServer()).get('/api/hotel-bookings/not-an-id').set('Cookie', cookie).expect(404);
     });
   });
 });
