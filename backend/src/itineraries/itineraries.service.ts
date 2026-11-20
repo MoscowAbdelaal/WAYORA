@@ -28,6 +28,7 @@ import { serializeBudgetEntry } from './schemas/budget-entry.schema';
 import { SearchPublicItinerariesQueryDto } from './dto/search-public-itineraries-query.dto';
 import { BudgetCalculatorService } from './budget-calculator.service';
 import { Attraction } from '../common/reference/attraction.schema';
+import { ItineraryBookingsService } from './itinerary-bookings.service';
 
 @Injectable()
 export class ItinerariesService {
@@ -40,6 +41,7 @@ export class ItinerariesService {
     @Optional() @InjectModel(City.name) private readonly cities?: Model<City>,
     @Optional() private readonly cityGrouping: ItineraryCityGroupingService = new ItineraryCityGroupingService(),
     @Optional() @InjectModel(Attraction.name) private readonly attractions?: Model<Attraction>,
+    @Optional() private readonly bookings?: ItineraryBookingsService,
   ) {}
 
   private publicPipeline(id?: Types.ObjectId, details = false): PipelineStage[] {
@@ -60,7 +62,7 @@ export class ItinerariesService {
       // Explicit public allowlist: never expose private account fields or future internal fields.
       { $project: { _id: 1, title: 1, countries: 1, startDate: 1, numberOfDays: 1,
         cityIds: 1, visibility: 1, createdAt: 1, updatedAt: 1, author: 1,
-        ...(details ? { days: 1, transportCosts: 1, attribution: 1 } : {}) } },
+        ...(details ? { days: 1, transportCosts: 1, attribution: 1, ownerId: 1 } : {}) } },
     ];
   }
 
@@ -109,8 +111,7 @@ export class ItinerariesService {
     if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Itinerary not found');
     const [record] = await this.requireItineraryModel().aggregate<Itinerary>(this.publicPipeline(new Types.ObjectId(id), true)).exec();
     if (!record) throw new NotFoundException('Itinerary not found');
-    const detail = (await this.resolveReferences([record]))[0];
-    return { ...detail, budget: new BudgetCalculatorService().summarize(record.startDate, record.days ?? [], record.transportCosts ?? []) };
+    return (await this.resolveReferences([record]))[0];
   }
 
   async clonePublic(id: string, actor: AuthenticatedUser) {
@@ -119,10 +120,15 @@ export class ItinerariesService {
       this.publicPipeline(new Types.ObjectId(id), true)).exec();
     if (!record) throw new NotFoundException('Itinerary not found');
     // Copy stable canonical references, never reference display data.
+    const dayIds = new Map((record.days ?? []).map((day) => [day._id.toString(), new Types.ObjectId()]));
+    const transportCosts = (record.transportCosts ?? []).map((t) => {
+      const dayId = dayIds.get(t.dayId.toString());
+      if (!dayId) throw new BadRequestException('Source transport references a missing day');
+      return { _id: new Types.ObjectId(), dayId, mode: t.mode, fromCityId: t.fromCityId, toCityId: t.toCityId, amount: t.amount, currency: t.currency };
+    });
     await this.resolveReferences([record]);
     for (const cityId of new Set([...(record.days ?? []).map((d) => d.cityId),
       ...(record.transportCosts ?? []).flatMap((t) => [t.fromCityId, t.toCityId])])) await this.requireCity(cityId);
-    const dayIds = new Map((record.days ?? []).map((day) => [day._id.toString(), new Types.ObjectId()]));
     const days = [];
     for (const day of record.days ?? []) {
       const activities = [];
@@ -139,11 +145,6 @@ export class ItinerariesService {
       days.push({ _id: dayIds.get(day._id.toString())!, cityId: day.cityId, notes: day.notes, activities,
         budgetEntries: (day.budgetEntries ?? []).map((b) => ({ _id: new Types.ObjectId(), category: b.category, amount: b.amount, currency: b.currency })) });
     }
-    const transportCosts = (record.transportCosts ?? []).map((t) => {
-      const dayId = dayIds.get(t.dayId.toString());
-      if (!dayId) throw new BadRequestException('Source transport references a missing day');
-      return { _id: new Types.ObjectId(), dayId, mode: t.mode, fromCityId: t.fromCityId, toCityId: t.toCityId, amount: t.amount, currency: t.currency };
-    });
     // One insert of the embedded graph; no partial clone across collections.
     const clone = await this.requireItineraryModel().create({ title: record.title, countries: record.countries,
       startDate: record.startDate, ownerId: new Types.ObjectId(actor.id), visibility: 'Private', days, transportCosts,
@@ -297,24 +298,32 @@ export class ItinerariesService {
     if (codes.some((code) => !countryMap.has(code)) || cityIds.some((id) => !cityMap.has(id))) {
       throw new ServiceUnavailableException('Itinerary reference data is inconsistent; run the reference seed');
     }
-    return records.map((record) => ({
-      ...record,
-      transportCosts: (record.transportCosts ?? []).map(serializeTransportCost),
-      cityIds: record.cityIds ?? [],
-      countries: record.countries.map((code) => countryMap.get(code)!),
-      cities: (record.cityIds ?? []).map((id) => cityMap.get(id)!),
-      numberOfDays: record.numberOfDays ?? 0,
-      visibility: record.visibility ?? 'Private',
-      ...(record.days ? {
-        numberOfDays: record.days.length,
-        cityIds: [...new Set(record.days.map((day) => day.cityId))],
-        cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
-      } : {}),
-      days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day,
-        budgetEntries: (day.budgetEntries ?? []).map(serializeBudgetEntry),
-        activities: (day.activities ?? []).map(serializeItineraryActivity), city: cityMap.get(day.cityId)! })),
-      cityGroups: this.cityGrouping.summarize(record.startDate, record.days ?? [], record.transportCosts ?? [])
-        .map((group) => ({ ...group, city: cityMap.get(group.cityId)! })),
+    return Promise.all(records.map(async (record) => {
+      const costs = await this.bookings?.costs(record) ?? [];
+      const publicView = 'author' in record;
+      const safeRecord = { ...record };
+      if (publicView) Reflect.deleteProperty(safeRecord, 'ownerId');
+      return {
+        ...safeRecord,
+        ...(publicView && record.ownerId ? { budget: new BudgetCalculatorService().summarize(record.startDate, record.days ?? [], record.transportCosts ?? [], costs) } : {}),
+        transportCosts: (record.transportCosts ?? []).map(serializeTransportCost),
+        cityIds: record.cityIds ?? [],
+        countries: record.countries.map((code) => countryMap.get(code)!),
+        cities: (record.cityIds ?? []).map((id) => cityMap.get(id)!),
+        numberOfDays: record.numberOfDays ?? 0,
+        visibility: record.visibility ?? 'Private',
+        ...(record.days ? {
+          numberOfDays: record.days.length,
+          cityIds: [...new Set(record.days.map((day) => day.cityId))],
+          cities: [...new Set(record.days.map((day) => day.cityId))].map((id) => cityMap.get(id)!),
+        } : {}),
+        days: deriveItineraryDays(record.startDate, record.days ?? []).map((day) => ({ ...day,
+          ...(publicView ? { bookingLinks: undefined } : {}),
+          budgetEntries: (day.budgetEntries ?? []).map(serializeBudgetEntry),
+          activities: (day.activities ?? []).map(serializeItineraryActivity), city: cityMap.get(day.cityId)! })),
+        cityGroups: this.cityGrouping.summarize(record.startDate, record.days ?? [], record.transportCosts ?? [], costs)
+          .map((group) => ({ ...group, city: cityMap.get(group.cityId)! })),
+      };
     }));
   }
 

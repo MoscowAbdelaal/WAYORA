@@ -29,6 +29,10 @@ import { FlightsModule } from '../modules/flights/flights.module';
 import { Airport, AirportSchema } from '../common/reference/airport.schema';
 import { ItineraryFlightSearchController } from './itinerary-flight-search.controller';
 import { ItineraryFlightSearchService } from './itinerary-flight-search.service';
+import { FlightBooking, FlightBookingSchema } from '../modules/flight-bookings/schemas/flight-booking.schema';
+import { HotelReservation, HotelReservationSchema } from '../modules/hotel-bookings/schemas/hotel-reservation.schema';
+import { ItineraryBookingsService } from './itinerary-bookings.service';
+import { ItineraryBookingsController } from './itinerary-bookings.controller';
 
 @Module({})
 export class ItinerariesModule {
@@ -45,11 +49,13 @@ export class ItinerariesModule {
               { name: Attraction.name, schema: AttractionSchema },
               { name: ExchangeRateSnapshot.name, schema: ExchangeRateSnapshotSchema },
               { name: User.name, schema: UserSchema },
+              { name: FlightBooking.name, schema: FlightBookingSchema },
+              { name: HotelReservation.name, schema: HotelReservationSchema },
             ]),
           ]
         : [])],
-      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController, ItineraryHotelSearchController, ItineraryFlightSearchController],
-      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService, ItineraryHotelSearchService, ItineraryFlightSearchService],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController, ItineraryHotelSearchController, ItineraryFlightSearchController, ItineraryBookingsController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService, ItineraryHotelSearchService, ItineraryFlightSearchService, ItineraryBookingsService],
       exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService],
     };
   }

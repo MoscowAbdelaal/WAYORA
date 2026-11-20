@@ -4,10 +4,14 @@ import { MAX_ITINERARY_DAYS } from '../itinerary-days';
 import { ItineraryActivity, ItineraryActivitySchema } from './itinerary-activity.schema';
 import { TransportCost, TransportCostSchema } from './transport-cost.schema';
 import { BudgetEntry, BudgetEntrySchema } from './budget-entry.schema';
+import { ItineraryBookingLink, ItineraryBookingLinkSchema } from './itinerary-booking-link.schema';
 
 @Schema({ _id: true, versionKey: false })
 export class ItineraryDay {
   _id!: Types.ObjectId;
+
+  @Prop({ type: [ItineraryBookingLinkSchema], default: [] })
+  bookingLinks!: ItineraryBookingLink[];
 
   @Prop({ type: String, required: true })
   cityId!: string;
