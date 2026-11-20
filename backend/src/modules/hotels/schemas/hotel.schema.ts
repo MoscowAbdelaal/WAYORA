@@ -2,6 +2,29 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 import { ProviderStatus } from '../../../common/provider-status';
 
+/** Refund tier counted before check-in. HTL-10 writes these; HTL-02 only reads them. */
+@Schema({ _id: false, versionKey: false })
+export class HotelCancellationTier {
+  @Prop({ required: true, min: 0 })
+  daysBeforeCheckIn!: number;
+
+  @Prop({ required: true, min: 0, max: 100 })
+  refundPercentage!: number;
+}
+
+export const HotelCancellationTierSchema = SchemaFactory.createForClass(HotelCancellationTier);
+
+@Schema({ _id: false, versionKey: false })
+export class HotelCancellationPolicy {
+  @Prop({ required: true, min: 1, default: 1 })
+  version!: number;
+
+  @Prop({ type: [HotelCancellationTierSchema], required: true, default: [] })
+  tiers!: HotelCancellationTier[];
+}
+
+export const HotelCancellationPolicySchema = SchemaFactory.createForClass(HotelCancellationPolicy);
+
 export type HotelDocument = HydratedDocument<Hotel>;
 
 /** Reference to a GEN-08 media asset holding one hotel photo. */
@@ -47,6 +70,18 @@ export class Hotel {
 
   @Prop({ type: [String], required: true })
   amenities!: string[];
+
+  /** Local clock time `HH:mm`. Null until a hotel policy is saved (HTL-08). */
+  @Prop({ type: String, default: null })
+  checkInTime!: string | null;
+
+  /** Local clock time `HH:mm`. Null until a hotel policy is saved (HTL-08). */
+  @Prop({ type: String, default: null })
+  checkOutTime!: string | null;
+
+  /** Null until the hotel saves cancellation tiers (HTL-10). */
+  @Prop({ type: HotelCancellationPolicySchema, default: null })
+  cancellationPolicy!: HotelCancellationPolicy | null;
 
   /** ACC-15 provider status. Not accepted from HTL-01 create or edit requests. */
   @Prop({ type: String, enum: Object.values(ProviderStatus), default: ProviderStatus.Active, index: true })

@@ -6,6 +6,7 @@ import { User, UserSchema } from '../auth/schemas/user.schema';
 import { MediaModule } from '../media/media.module';
 import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
+import { HotelReview, HotelReviewSchema } from './schemas/hotel-review.schema';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
 
 @Module({})
@@ -19,6 +20,7 @@ export class HotelsModule {
           ? [
               MongooseModule.forFeature([
                 { name: Hotel.name, schema: HotelSchema },
+                { name: HotelReview.name, schema: HotelReviewSchema },
                 { name: User.name, schema: UserSchema },
                 { name: City.name, schema: CitySchema },
                 { name: Country.name, schema: CountrySchema },

@@ -323,7 +323,7 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/hotels` | HTL-01 | Admin | Creates hotel profile |
 | `GET` | `/api/hotels/search` | HTL-11, HTL-12 | Public | Searches active hotels with full-stay room availability |
-| `GET` | `/api/hotels/:id` | HTL-02 | Public | Hotel profile. HTL-01 returns the stored profile; check-in/out times and reviews are later requirements |
+| `GET` | `/api/hotels/:id` | HTL-02 | Public | Hotel profile, amenities, check-in/out times, cancellation policy, reviews, and stay availability |
 | `PATCH` | `/api/hotels/:id` | HTL-01 | Hotel Mod | Edits hotel details |
 | `POST` | `/api/hotels/:id/rooms` | HTL-03 | Hotel Mod | Adds room unit (name/number, type, beds, occupancy, price) |
 | `PATCH` | `/api/hotels/:id/rooms/:roomId` | HTL-05 | Hotel Mod | Edits room occupancy, beds, price |
@@ -341,7 +341,7 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 
 `cityId` must be an exact seeded `Cities.csv` identifier, and `countryCode` must be that city's seeded `Countries.csv` code. Responses resolve display names from those collections: `{ id, name, address, city: { city_id, name }, country: { code, name }, description, photos: [{ assetId, url }], starClassification, amenities }`. `starClassification` is an integer from 1 to 5. Amenities are a non-empty list of unique labels; the repository does not define a closed amenity catalog. Provider `status` stays on the document for ACC-15 and is not accepted in the HTL-01 body. Room management is not part of HTL-01.
 
-`GET /api/hotels/:id` reads that profile back, including after an edit. It does not yet include check-in/out times or reviews.
+`GET /api/hotels/:id` is the public HTL-02 details read. It returns the HTL-01 profile plus `checkInTime`, `checkOutTime`, `cancellationPolicy`, `averageRating`, `reviewCount`, `reviews`, and `roomAvailability`. Times and cancellation tiers are null or unconfigured until HTL-08/HTL-10 saves them. Reviews are read from the `reviews` collection (`hotelId`, `rating`, `text`) and are empty until HTL-23 writes them. Optional `checkIn` and `checkOut` query dates ask for rooms free for the whole stay. Until a room-availability provider is connected, the response status is `unavailable` and no rooms are invented. Create and edit responses stay the HTL-01 profile.
 
 ---
 

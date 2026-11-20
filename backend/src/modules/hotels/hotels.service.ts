@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
   Optional,
@@ -16,8 +17,12 @@ import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
 import { MEDIA_ENTITY_LIMITS, MediaEntityType, UploadedMediaFile } from '../media/media.constants';
 import { MediaUploadService } from '../media/media-upload.service';
 import { CreateHotelDto } from './dto/create-hotel.dto';
+import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
+import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
+import { HOTEL_ROOM_AVAILABILITY, type HotelRoomAvailability } from './hotel-room-availability';
+import { HOTEL_REVIEW_PREVIEW_LIMIT, HotelReview } from './schemas/hotel-review.schema';
 import { Hotel, HotelDocument, HotelPhoto } from './schemas/hotel.schema';
 
 interface LocationNames {
@@ -34,6 +39,8 @@ export class HotelsService {
     @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
     @Optional() @InjectModel(City.name) private readonly cities?: Model<City>,
     @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
+    @Optional() @InjectModel(HotelReview.name) private readonly reviews?: Model<HotelReview>,
+    @Optional() @Inject(HOTEL_ROOM_AVAILABILITY) private readonly roomAvailability?: HotelRoomAvailability,
   ) {}
 
   /** Administrator-only (enforced by the controller). */
@@ -78,6 +85,37 @@ export class HotelsService {
   async findById(hotelId: string): Promise<HotelResponseDto> {
     const hotel = await this.findHotel(hotelId);
     return toHotelResponse(hotel, await this.resolveStoredLocation(hotel));
+  }
+
+  /** Public hotel details (HTL-02). Profile data is required; policy, reviews and rooms are included only when stored. */
+  async getDetails(hotelId: string, query: HotelDetailsQueryDto = {}): Promise<HotelDetailsResponseDto> {
+    const hotel = await this.findHotel(hotelId);
+    const location = await this.resolveStoredLocation(hotel);
+    const stay = this.stayDates(query);
+    const [reviewSummary, roomAvailability] = await Promise.all([
+      this.reviewSummary(hotel._id),
+      this.roomAvailabilityFor(hotel._id.toString(), stay),
+    ]);
+    const tiers = [...(hotel.cancellationPolicy?.tiers ?? [])].sort(
+      (left, right) => right.daysBeforeCheckIn - left.daysBeforeCheckIn,
+    );
+
+    return {
+      ...toHotelResponse(hotel, location),
+      checkInTime: hotel.checkInTime ?? null,
+      checkOutTime: hotel.checkOutTime ?? null,
+      cancellationPolicy: {
+        configured: hotel.cancellationPolicy !== null && hotel.cancellationPolicy !== undefined,
+        tiers: tiers.map((tier) => ({
+          daysBeforeCheckIn: tier.daysBeforeCheckIn,
+          refundPercentage: tier.refundPercentage,
+        })),
+      },
+      averageRating: reviewSummary.averageRating,
+      reviewCount: reviewSummary.reviewCount,
+      reviews: reviewSummary.reviews,
+      roomAvailability,
+    };
   }
 
   /**
@@ -204,6 +242,50 @@ export class HotelsService {
     return user?.assignedProviderId?.toString() ?? undefined;
   }
 
+  private stayDates(query: HotelDetailsQueryDto): { checkIn: string; checkOut: string } | undefined {
+    if (query.checkIn === undefined && query.checkOut === undefined) return undefined;
+    if (query.checkIn === undefined) invalid('checkIn', 'Provide both checkIn and checkOut');
+    if (query.checkOut === undefined) invalid('checkOut', 'Provide both checkIn and checkOut');
+    if (!isCalendarDate(query.checkIn)) invalid('checkIn', 'checkIn must be a real calendar date');
+    if (!isCalendarDate(query.checkOut)) invalid('checkOut', 'checkOut must be a real calendar date');
+    if (query.checkOut <= query.checkIn) invalid('checkOut', 'checkOut must be after checkIn');
+    return { checkIn: query.checkIn, checkOut: query.checkOut };
+  }
+
+  private async reviewSummary(hotelId: Types.ObjectId): Promise<Pick<HotelDetailsResponseDto, 'averageRating' | 'reviewCount' | 'reviews'>> {
+    if (!this.reviews) return { averageRating: null, reviewCount: 0, reviews: [] };
+    const id = new Types.ObjectId(hotelId);
+    const match = { hotelId: id };
+    const [stats] = await this.reviews.aggregate<{ averageRating: number; reviewCount: number }>([
+      { $match: match },
+      { $group: { _id: null, averageRating: { $avg: '$rating' }, reviewCount: { $sum: 1 } } },
+    ]);
+    const items = await this.reviews
+      .find(match)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(HOTEL_REVIEW_PREVIEW_LIMIT);
+    return {
+      averageRating: stats ? Math.round(stats.averageRating * 10) / 10 : null,
+      reviewCount: stats?.reviewCount ?? 0,
+      reviews: items.map((review) => ({
+        id: review._id.toString(),
+        rating: review.rating,
+        text: review.text,
+        createdAt: (review.get('createdAt') as Date).toISOString(),
+      })),
+    };
+  }
+
+  private async roomAvailabilityFor(
+    hotelId: string,
+    stay: { checkIn: string; checkOut: string } | undefined,
+  ): Promise<HotelDetailsResponseDto['roomAvailability']> {
+    if (!stay) return { status: 'dates-required' };
+    if (!this.roomAvailability) return { status: 'unavailable', checkIn: stay.checkIn, checkOut: stay.checkOut };
+    const rooms = await this.roomAvailability.roomsForStay(hotelId, stay.checkIn, stay.checkOut);
+    return { status: 'ready', checkIn: stay.checkIn, checkOut: stay.checkOut, rooms };
+  }
+
   private requireHotels(): Model<Hotel> {
     if (!this.hotels) {
       throw new ServiceUnavailableException('Hotel profiles are unavailable because the database is not configured');
@@ -246,4 +328,11 @@ function invalid(field: string, message: string): never {
 
 function hotelNotFound(): NotFoundException {
   return new NotFoundException('Hotel not found');
+}
+
+function isCalendarDate(value: string): boolean {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }

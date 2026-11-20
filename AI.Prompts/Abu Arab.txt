@@ -80,3 +80,28 @@ How the output was used:
 The generated NestJS hotels module, authorization check, tests, and HTL-01 integration note were reviewed and added on feature/HTL-01-hotel-profile. Room management was not added. Star values 1-5 and free-form unique amenities were kept only where the repository had no stricter official list, and those assumptions are written in docs/architecture/hotel-profile-integration.md.
 ================================================
 
+================================================
+Date: 2026-11-19
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-02
+Prompt:
+implement
+
+The implementation request followed this issue, supplied in the previous message:
+
+Implement a hotel details page that displays the hotel's profile, amenities, check-in and check-out times, cancellation policy, ratings, reviews and available rooms when search dates are provided.
+
+Functional Requirements
+Display hotel name and location, description and photos, star classification, amenities, standard check-in and check-out times, hotel cancellation policy, average rating and reviews when available, and available rooms when the user supplies check-in and check-out dates. Room availability must reflect the requested stay dates.
+
+Acceptance Criteria
+Users can open a hotel's details page. Hotel profile information, photos, amenities, star classification, check-in and check-out times, and the cancellation policy are displayed. Average rating and reviews are displayed when available. Providing dates displays rooms available for the full requested stay. Invalid hotel IDs are handled. Missing optional information does not break the page. Loading, empty and error states are handled.
+
+Implementation Notes
+Retrieve hotel information from the backend. Do not hardcode room availability, ratings or cancellation policies. Integrate room availability when the relevant room-management and reservation functionality becomes available. Keep the page usable when dates have not been supplied. Do not implement room management in this issue. The dependency is HTL-01.
+
+How the output was used:
+The hotel details endpoint and Next.js page were added on feature/HTL-02-hotel-details. Profile fields come from the HTL-01 hotel record. Check-in, check-out, cancellation tiers and reviews are read when stored and shown as empty otherwise. Room lists are requested from a room-availability provider that is not connected yet, so dates do not produce invented rooms. Assumptions are written in docs/architecture/hotel-details-integration.md.
+================================================
+
