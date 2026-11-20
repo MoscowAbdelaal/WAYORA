@@ -4,7 +4,7 @@
 
 Each tier is `{ daysBeforeCheckIn, refundPercentage }`. Thresholds are unique whole numbers of at least 0. Percentages are numbers from 0 to 100 inclusive; decimals such as 12.5 are accepted because the issue does not require a whole percentage. Tiers are stored in ascending threshold order. Each replacement increments `version`. An empty list is a configured policy.
 
-`evaluateHotelCancellationRefund(tiers, daysRemaining)` is the reusable calculation. `HotelCancellationPolicyService.refundFor(hotelId, daysRemaining)` loads the saved tiers and calls it. The reservation cancellation workflow should call that service. `GET /api/hotels/:id/policies/refund?daysRemaining=` returns the same result. The highest `daysBeforeCheckIn` that does not exceed `daysRemaining` applies. If none applies, `refundPercentage` is 0 and `appliedTier` is null. PAY-03 executes the Stripe refund; this issue does not.
+`evaluateHotelCancellationRefund(tiers, daysRemaining)` is the shared calculation. `GET /api/hotels/:id/policies/refund?daysRemaining=` previews the current hotel configuration through `HotelCancellationPolicyService.refundFor()`. Paid reservation cancellation passes the tiers accepted at payment to the shared calculation. The highest threshold that does not exceed `daysRemaining` applies. When no tier applies, the result is 0% with no selected tier. [Paid reservation cancellation](stripe-refund-integration.md)
 
 `GET /api/hotels/:id` still returns the tiers for the details page, sorted from the largest threshold to the smallest.
 

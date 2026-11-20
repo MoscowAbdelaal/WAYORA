@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   Optional,
@@ -22,6 +23,10 @@ export interface RefundRequest {
   paidAmount: PlatformMoney;
   percentage: number;
   reason: RefundReason;
+}
+
+export function refundMinorUnits(paid: number, percentage: number): number {
+  return percentage === 100 ? paid : Math.round((paid * percentage) / 100);
 }
 
 /**
@@ -60,7 +65,7 @@ export class RefundService {
       );
     }
     await this.currency.assertConfigured(input.paidAmount.currency);
-    const value = Math.round((input.paidAmount.value * input.percentage) / 100);
+    const value = refundMinorUnits(input.paidAmount.value, input.percentage);
     if (
       !Number.isSafeInteger(input.paidAmount.value) ||
       !Number.isFinite(input.percentage) ||
@@ -105,8 +110,21 @@ export class RefundService {
         session,
       },
     );
+    const refund = result.value!;
+    if (
+      refund.bookingType !== input.bookingType ||
+      !refund.userId.equals(input.userId) ||
+      refund.amount.value !== value ||
+      refund.amount.currency !== input.paidAmount.currency ||
+      refund.reason !== input.reason ||
+      refund.percentage !== input.percentage
+    ) {
+      throw new ConflictException(
+        'An incompatible refund request already exists for this booking',
+      );
+    }
     return {
-      refund: result.value!,
+      refund,
       created: !result.lastErrorObject?.updatedExisting,
     };
   }
@@ -114,10 +132,12 @@ export class RefundService {
   async findForBooking(
     bookingId: Types.ObjectId,
     bookingType: RefundBookingType,
+    session?: ClientSession,
   ) {
     const refund = await this.refunds
       ?.findOne({ bookingId, bookingType })
       .select('amount status')
+      .session(session ?? null)
       .lean()
       .exec();
     return refund

@@ -301,7 +301,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `POST` | `/api/flight-bookings` | FLT-19, FLT-21, FLT-22 | Registered User | Creates one Pending Payment booking with passenger and extra-baggage details and a unique `bookingReference` (8 characters, e.g. `K7QM2XWD`); reserves one seat per passenger per segment for 10 minutes |
 | `GET` | `/api/flight-bookings` | FLT-25 | Registered User | User's bookings grouped: Upcoming, Past, Cancelled |
 | `GET` | `/api/flight-bookings/:id` | FLT-25, ACC-11 | Owner / Admin | Detailed flight booking inspection |
-| `POST` | `/api/flight-bookings/:id/cancel` | FLT-26 | Owner | Cancels confirmed booking; computes refund tier |
+| `GET` | `/api/flight-bookings/:id/cancellation-quote` | FLT-26, PAY-03 | Owner | Previews the refund for a paid booking before outbound departure |
+| `POST` | `/api/flight-bookings/:id/cancel` | FLT-26, PAY-03 | Owner | Cancels the whole paid booking and records any positive refund |
 | `GET` | `/api/flight-bookings/:id/e-ticket` | FLT-23 | Owner | Generates / downloads e-ticket PDF |
 | `PATCH` | `/api/flight-bookings/:id/change-flight` | FLT-27 (Bonus) | Owner | Changes flight date/time with fare difference |
 | `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Implemented: selects or changes one passenger's seat in the booking's cabin; availability checked atomically at submission |
@@ -388,7 +389,8 @@ Reservation checks are defined by `HOTEL_ROOM_RESERVATION_GUARD`. `HotelsModule`
 | `POST` | `/api/hotel-bookings` | HTL-16, HTL-18 | Registered User | Holds selected rooms together for 10 minutes |
 | `GET` | `/api/hotel-bookings` | HTL-20 | Registered User | User's reservations grouped: Upcoming, Past, Cancelled |
 | `GET` | `/api/hotel-bookings/:id` | HTL-20, ACC-11 | Owner / Admin | Reservation full details |
-| `POST` | `/api/hotel-bookings/:id/cancel` | HTL-21 | Owner | Cancels full reservation prior to check-in with tier refund |
+| `GET` | `/api/hotel-bookings/:id/cancellation-quote` | HTL-21, PAY-03 | Owner | Previews the refund for a paid reservation before its check-in date |
+| `POST` | `/api/hotel-bookings/:id/cancel` | HTL-21, PAY-03 | Owner | Cancels the whole paid reservation and records any positive refund |
 | `POST` | `/api/hotel-bookings/:id/review` | HTL-23 | Owner | Submits rating (1-5) and review for Completed reservation |
 | `PATCH` | `/api/reviews/:id` | HTL-23 | Owner | Edits review |
 | `DELETE`| `/api/reviews/:id` | HTL-23 | Owner / Admin | Deletes review |
@@ -428,6 +430,13 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 - `POST /api/payments/webhook` verifies `Stripe-Signature` against the original request bytes. Only a matching test-mode `payment_intent.succeeded` for the complete amount can confirm the booking and finalize inventory. Duplicate deliveries leave the payment and inventory unchanged. A failed attempt leaves the booking pending. A successful charge received after the hold can no longer be confirmed creates a full refund request in the processing transaction.
 - An expiry worker cancels outstanding Stripe intents for ended holds. The refund worker executes stored requests after commit with their stable Stripe idempotency keys. It reconciles pending refunds and retries recoverable failures. Stripe's terminal refund failures remain visible as `Failed`.
 - `GET /api/refunds/:id` returns status to the owner or an administrator. `GET /api/flight-bookings/:id` and `GET /api/hotel-bookings/:id` include the refund ID, amount, and status when a refund exists. See the test-mode setup and scenario checklist in [Stripe payment integration](../architecture/stripe-payment-integration.md).
+
+### Cancellation refunds (PAY-03)
+
+- Both owner quote routes return `200` with `{ refundPercentage, refundAmount: { value, currency } }`. The booking must be `Confirmed` and have a matching captured payment and PAY-02 policy receipt. The service evaluates the accepted outbound airline policy before departure or the accepted hotel tiers before the UTC check-in date.
+- Both owner cancellation routes recompute the quote at cancellation time and return `200` with the quote, `bookingId`, `status: "Cancelled"`, `cancelledAt`, and `refund`. The booking status, inventory release, and any positive refund request commit together. The refund is `null` for an amount that rounds to zero. Repeated cancellation returns the original amount and timestamp with the current refund status.
+- An unknown or non-owned booking returns `404`. An ineligible status, missing verified payment or receipt, or passed cancellation cutoff returns `409`. The booking ID comes from the path and the owner comes from the session.
+- The worker sends the stored refund after commit. An ambiguous Stripe response keeps it `Pending` while the worker reconciles and retries. Verified outcomes become `Refunded` or `Failed`. The request and outcome each have an idempotent notification. For airline cancellations and late captures, the amount is 100% of the captured booking amount. [Refund workflow and verification](../architecture/stripe-refund-integration.md)
 
 ---
 

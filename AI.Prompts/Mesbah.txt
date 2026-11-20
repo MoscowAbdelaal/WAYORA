@@ -258,3 +258,86 @@ Used to:
 - Execute committed refund requests in a scheduled worker with the stored idempotency key, recover from a lost Stripe response, and expose and notify users about refund status.
 - Add automated tests with real Stripe signature generation, a stub for provider API calls, and an isolated MongoDB replica set. Document how to configure and exercise Stripe test mode.
 ================================================
+
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-03 (issue #57)
+Prompt:
+# **[PAY-03] Implement Stripe Refund Processing and Refund Status Tracking #57**
+
+
+
+## Overview
+
+Implement refund processing through the Stripe Refunds API and expose refund status on the relevant booking details.
+
+## Functional Requirements
+
+- Process refunds when a cancellation has a positive refund amount.
+- Support user cancellations according to the applicable provider cancellation policy.
+- Support provider-initiated cancellations that require a 100% refund.
+- Record the refund and its associated booking, amount, currency, Stripe refund identifier, and status.
+- Expose refund status as Pending, Refunded, or Failed.
+- Trigger an in-app notification for the user when a refund is initiated or its status changes, according to the notification design.
+- Prevent duplicate cancellation requests or webhook deliveries from issuing duplicate refunds.
+
+## Acceptance Criteria
+
+- A valid positive refund amount initiates a Stripe refund.
+- A zero-refund cancellation does not create a positive-value refund.
+- Refund status is available through the booking details API.
+- Failed refunds are recorded and can be distinguished from successful refunds.
+- Repeated requests do not issue duplicate refunds.
+- Refund processing does not bypass the relevant booking cancellation rules.
+
+## Dependencies
+
+- Requirements: PAY-01, FLT-09, HTL-10, GEN-01
+- GitHub issue dependencies: [\[FLT-09\] Implement Flight Cancellation Policy Configuration #21](https://github.com/MoscowAbdelaal/WAYORA/issues/21), [\[GEN-01\] Implement In-App Notifications and Unread Counts #38](https://github.com/MoscowAbdelaal/WAYORA/issues/38), [\[HTL-10\] Implement Hotel Cancellation Policy Tiers #49](https://github.com/MoscowAbdelaal/WAYORA/issues/49), [\[PAY-01\] Implement Stripe Test-Mode Payments and Webhook Verification #55](https://github.com/MoscowAbdelaal/WAYORA/issues/55)
+
+## Implementation Notes
+
+- Keep refund calculation separate from refund execution.
+- Verify the booking and payment before requesting a refund.
+- Coordinate flight and hotel cancellation integrations with their respective owners.
+
+## Definition of Done
+
+- Refund execution and status tracking are implemented.
+- Tests cover successful, failed, duplicate, and zero-refund cases.
+- API documentation is updated.
+
+## FLT-06 Refund Integration Contract
+
+The FLT-06 implementation introduces the initial refund schema and `RefundService.requestRefund()`. It records a Pending refund request; **Stripe execution, retries, webhooks, and status tracking remain the responsibility of this issue**.
+
+### Shared refund model and request behavior
+
+- Reuse the shared `Refund` schema and `requestRefund()`; do not create a second refund collection/service.
+- The initial model includes `bookingId` (unique), `bookingType`, `userId`, `amount { value, currency }`, `percentage`, `reason`, `status` (Pending/Refunded/Failed), `idempotencyKey` (unique), `stripeRefundId`, `failureReason`, and `attempts`.
+- `requestRefund()` validates the booking's paid currency against PAY-04 and records an idempotent Pending request. Preserve the currency validation and fail-closed behavior.
+- Airline-initiated flight cancellation requests a 100% refund for each affected Confirmed booking using the booking's persisted `totalAmount` snapshot. It does not call Stripe from inside the cancellation transaction.
+- The provider-cancellation idempotency key is `refund:flight:<bookingId>`. The unique booking constraint and upsert prevent duplicate refund records when cancellation/transaction work is retried.
+
+### Work still required in this issue
+
+- Execute Pending refunds through Stripe after the database transaction commits.
+- Pass the persisted idempotency key as Stripe's Idempotency-Key and safely handle retry/replay.
+- Persist `stripeRefundId`, attempts, failure reason, and the final `Refunded`/`Failed` state.
+- Handle refund webhooks idempotently and reconcile ambiguous Stripe outcomes.
+- Expose refund status through booking details and trigger status-change notifications.
+- Ensure user-cancellation policy refunds and airline-initiated 100% refunds share the same execution pipeline while retaining the correct reason and percentage.
+- A late successful payment for an already Expired/Cancelled booking must not revive the booking; coordinate refund handling with PAY-01 and GEN-11.
+
+### Transaction and notification boundary
+
+Refund record creation can be part of FLT-06's MongoDB transaction. Stripe API calls and notification delivery cannot. Run them after commit through a reliable retryable mechanism. Until Stripe execution succeeds, the refund is Pending; user-facing messages must not imply that money has already been returned.
+
+How the output was used:
+Used to:
+- Add owner refund quotes and cancellation endpoints for verified flight bookings and hotel reservations. Evaluate the accepted terms, release the inventory, and queue positive refunds in the same database transaction.
+- Reuse the PAY-01 Stripe refund worker and FLT-06 request path. Keep ambiguous outcomes Pending, store verified failure reasons, and deliver one notification for the request and one for its final status.
+- Document the UTC date-based hotel cancellation cutoff and the flight round-trip rule. Add integration coverage for success, terminal failure, concurrent retries, loss of a Stripe response, and amounts that round to zero.
+================================================

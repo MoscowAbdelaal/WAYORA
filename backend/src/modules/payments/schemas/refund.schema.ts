@@ -15,7 +15,7 @@ export class RefundAmount {
 }
 
 /**
- * Durable refund request. The booking transaction records the request, and PAY-01 executes it after commit.
+ * Durable refund request. The cancellation transaction records it, and the worker executes it after commit.
  */
 @Schema({ collection: 'refunds', timestamps: true, versionKey: false })
 export class Refund {
@@ -33,7 +33,7 @@ export class Refund {
   amount!: RefundAmount;
 
   /** Share of the paid amount being refunded (100 for airline cancellations). */
-  @Prop({ required: true, min: 1, max: 100 })
+  @Prop({ required: true, validate: (value: number) => value > 0, max: 100 })
   percentage!: number;
 
   @Prop({ type: String, enum: Object.values(RefundReason), required: true })
