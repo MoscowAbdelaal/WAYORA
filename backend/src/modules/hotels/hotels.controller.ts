@@ -1,16 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Put,
-  Query,
-  Req,
-  UploadedFiles,
-  UseInterceptors,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -38,13 +26,19 @@ import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
 import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
-import { HotelStandardTimesDto, SetHotelStandardTimesDto } from './dto/hotel-standard-times.dto';
+import {
+  HotelCancellationRefundDto,
+  HotelPoliciesResponseDto,
+  HotelRefundQueryDto,
+  SetHotelPoliciesDto,
+} from './dto/hotel-cancellation-policy.dto';
 import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
 import { HotelRoomResponseDto } from './dto/hotel-room-response.dto';
 import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
 import { HotelRoomAvailabilityResponseDto } from './dto/hotel-room-availability-response.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
+import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
 import { HotelsService } from './hotels.service';
 
 const PHOTO_FILE_SCHEMA = {
@@ -71,7 +65,11 @@ const TEXT_PROPERTIES = {
 @ApiTags('Hotels')
 @Controller('hotels')
 export class HotelsController {
-  constructor(private readonly hotels: HotelsService, private readonly rooms: HotelRoomsService) {}
+  constructor(
+    private readonly hotels: HotelsService,
+    private readonly rooms: HotelRoomsService,
+    private readonly cancellation: HotelCancellationPolicyService,
+  ) {}
 
   @Post()
   @Authorize(UserRole.Administrator)
@@ -168,30 +166,75 @@ export class HotelsController {
     return this.hotels.update(request.authUser, id, input, files);
   }
 
+  @Get(':id/policies/refund')
+  @ApiOperation({
+    summary: 'Calculate the cancellation refund percentage for a hotel (HTL-10, public)',
+    description:
+      'Uses the saved tiers and the supplied whole number of days remaining before check-in. ' +
+      'The highest threshold that does not exceed that number applies. If none applies, the refund is 0%. ' +
+      'This does not execute a Stripe refund.',
+  })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiOkResponse({ type: HotelCancellationRefundDto })
+  @ApiBadRequestResponse({ description: 'daysRemaining is missing or is not a whole number.' })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  refund(
+    @Param('id') id: string,
+    @Query() query: HotelRefundQueryDto,
+  ): Promise<HotelCancellationRefundDto> {
+    return this.cancellation.refundFor(id, query.daysRemaining);
+  }
+
+  @Get(':id/policies')
+  @ApiOperation({
+    summary: 'Read a hotel\'s standard times and cancellation tiers (HTL-09, HTL-10, public)',
+  })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiOkResponse({ type: HotelPoliciesResponseDto })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  policies(@Param('id') id: string): Promise<HotelPoliciesResponseDto> {
+    return this.policyView(id);
+  }
+
   @Put(':id/policies')
   @Authorize(UserRole.HotelModerator)
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
-    summary: "Set your hotel's standard check-in and check-out times (HTL-09)",
+    summary: "Set your hotel's standard times and cancellation tiers (HTL-09, HTL-10)",
     description:
-      'Replaces both times. Each value is a local clock time HH:mm from 00:00 through 23:59, with no seconds or offset. ' +
-      'Check-out may be earlier than check-in. Cancellation tiers are not accepted here. ' +
-      'Booking summaries and payment policy displays read the saved times from the hotel record.',
+      'Send checkInTime and checkOutTime to replace both clock times. Send tiers to replace the cancellation policy. ' +
+      'Either group may be sent alone. Times are local HH:mm values. Each tier needs a unique whole-number ' +
+      'daysBeforeCheckIn of at least 0 and a refundPercentage from 0 to 100 inclusive. An empty tier list refunds 0%.',
   })
   @ApiParam({ name: 'id', description: "The moderator's assigned hotel ID." })
-  @ApiBody({ type: SetHotelStandardTimesDto })
-  @ApiOkResponse({ type: HotelStandardTimesDto, description: 'The saved standard times.' })
-  @ApiBadRequestResponse({ description: 'A time is missing or is not HH:mm.' })
+  @ApiBody({ type: SetHotelPoliciesDto })
+  @ApiOkResponse({ type: HotelPoliciesResponseDto, description: 'The hotel times and cancellation policy after the update.' })
+  @ApiBadRequestResponse({ description: 'A time, threshold, or percentage is invalid, or a threshold is duplicated.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: "Not a hotel moderator, or the hotel is not the moderator's assigned hotel." })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
   @ApiServiceUnavailableResponse({ description: 'The database is unavailable.' })
-  setStandardTimes(
+  async setPolicies(
     @Param('id') id: string,
-    @Body() input: SetHotelStandardTimesDto,
+    @Body() input: SetHotelPoliciesDto,
     @Req() request: AuthenticatedRequest,
-  ): Promise<HotelStandardTimesDto> {
-    return this.hotels.setStandardTimes(request.authUser, id, input);
+  ): Promise<HotelPoliciesResponseDto> {
+    const hasTimes = input.checkInTime !== undefined || input.checkOutTime !== undefined;
+    const hasTiers = input.tiers !== undefined;
+    if (!hasTimes && !hasTiers) {
+      throw new BadRequestException({
+        message: ['Provide check-in and check-out times or cancellation tiers'],
+        errors: [{ field: 'body', messages: ['Provide check-in and check-out times or cancellation tiers'] }],
+      });
+    }
+    if (hasTimes) {
+      await this.hotels.setStandardTimes(request.authUser, id, {
+        checkInTime: input.checkInTime as string,
+        checkOutTime: input.checkOutTime as string,
+      });
+    }
+    if (hasTiers) await this.cancellation.replacePolicy(request.authUser, id, input.tiers ?? []);
+    return this.policyView(id);
   }
 
   @Post(':id/rooms')
@@ -265,5 +308,13 @@ export class HotelsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<HotelRoomAvailabilityResponseDto> {
     return this.rooms.availability(request.authUser, hotelId, roomId);
+  }
+
+  private async policyView(id: string): Promise<HotelPoliciesResponseDto> {
+    const [times, cancellationPolicy] = await Promise.all([
+      this.hotels.standardTimes(id),
+      this.cancellation.readPolicy(id),
+    ]);
+    return { ...times, cancellationPolicy };
   }
 }

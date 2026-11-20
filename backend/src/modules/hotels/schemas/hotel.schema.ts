@@ -6,7 +6,7 @@ import { HOTEL_CLOCK_TIME } from '../dto/hotel-fields';
 /** Refund tier counted before check-in. HTL-10 writes these; HTL-02 only reads them. */
 @Schema({ _id: false, versionKey: false })
 export class HotelCancellationTier {
-  @Prop({ required: true, min: 0 })
+  @Prop({ required: true, min: 0, validate: Number.isInteger })
   daysBeforeCheckIn!: number;
 
   @Prop({ required: true, min: 0, max: 100 })

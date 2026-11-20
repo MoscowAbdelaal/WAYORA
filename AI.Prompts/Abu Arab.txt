@@ -124,3 +124,23 @@ How the output was used:
 Check-in and check-out configuration was added on feature/HTL-09-hotel-check-in-times. PUT /api/hotels/:id/policies stores both HH:mm times on the hotel. GET /api/hotels/:id and HotelsService.standardTimes read them back for later booking and payment use. Cancellation tiers were not added. Assumptions are written in docs/architecture/hotel-standard-times-integration.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-10
+Prompt:
+i want also to create this branch having the recent branch implemented with it. Allow a hotel moderator to configure cancellation tiers and calculate the refund percentage applicable to a reservation.
+
+Functional Requirements
+Allow an authorized hotel moderator to create and update cancellation tiers.
+Each tier must have a unique days-before-check-in threshold.
+Thresholds must be integers greater than or equal to zero.
+Refund percentages must be between 0 and 100 inclusive.
+Calculate the applicable refund using the highest threshold that does not exceed the number of days remaining before check-in.
+Return a 0% refund when no tier applies.
+
+How the output was used:
+Cancellation tiers were added on feature/HTL-10-hotel-cancellation-policy, which already contains the HTL-09 check-in and check-out work. The assigned moderator replaces tiers through PUT /api/hotels/:id/policies. evaluateHotelCancellationRefund and HotelCancellationPolicyService.refundFor select the tier and return 0% when none applies. Stripe refunds were not added. Assumptions are written in docs/architecture/hotel-cancellation-policy-integration.md.
+================================================
+

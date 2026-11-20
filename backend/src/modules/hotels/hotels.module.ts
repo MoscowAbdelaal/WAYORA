@@ -5,6 +5,7 @@ import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { MediaModule } from '../media/media.module';
 import { HotelsController } from './hotels.controller';
+import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
 import { HotelsService } from './hotels.service';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
@@ -32,8 +33,8 @@ export class HotelsModule {
           : []),
       ],
       controllers: [HotelsController],
-      providers: [HotelsService, HotelRoomsService],
-      exports: [HotelsService, HotelRoomsService],
+      providers: [HotelsService, HotelRoomsService, HotelCancellationPolicyService],
+      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService],
     };
   }
 }
