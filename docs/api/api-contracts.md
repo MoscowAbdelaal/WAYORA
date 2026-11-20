@@ -544,6 +544,8 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `GET` | `/api/tags/:tag/posts` | BLG-08, BLG-11 | Public | Paginated published posts matching the exact tag (case-insensitive) |
 | `GET` | `/api/authors/:id` | BLG-12 | Public | Public author profile showing posts and public itineraries |
 | `PATCH` | `/api/posts/:id/itinerary` | BLG-13 | Author | Attaches an owned itinerary reference to an owned blog post |
+| `POST` | `/api/reports` | GEN-09 | Registered User | Submits a report for a post, comment, hotel review, or public itinerary with a required reason |
+| `POST` | `/api/reports/:type/:id` | GEN-09 | Registered User | Parameterized report submission for supported content with a required reason |
 
 ---
 
@@ -592,6 +594,29 @@ Tag values are normalized to lowercase and duplicates are rejected after normali
 ### BLG-13 blog post itinerary attachments
 
 `PATCH /api/posts/:id/itinerary` (and optional `itineraryId` on `POST /api/posts` and `PATCH /api/posts/:id`) requires an authenticated registered user and enforces both blog-post ownership (`authorId`) and itinerary ownership (`ownerId`). The backend validates that `itineraryId` is a valid itinerary reference owned by the caller and persists only `itineraryId` on the blog post without duplicating itinerary content. When retrieving a published post (`GET /api/posts/:id` or published post listings), the attached itinerary reference (`itineraryId` and `itinerary: { id, title, countries, startDate, numberOfDays, visibility }`) is exposed only when the referenced itinerary exists and has `visibility: 'Public'`. Missing, invalid, or `Private` itinerary references are handled safely by returning `itineraryId: null` and `itinerary: null` on public reads. Blank or malformed `itineraryId` values return `400`; guests receive `401`, disallowed roles receive `403`, and missing or unowned posts/itineraries return `404`.
+
+### GEN-09 user content reporting
+
+`POST /api/reports` and `POST /api/reports/:type/:id` allow authenticated registered users to report inappropriate or policy-violating content across the platform. Supported content types include blog posts (`post`), blog comments (`comment`), hotel reviews (`review`), and public itineraries (`itinerary`).
+
+- **Authentication & Authorization**: Requires an active registered user access cookie (`access_token`). Unauthenticated requests receive `401 Unauthorized`; non-registered user roles receive `403 Forbidden`.
+- **Payload & Parameters**:
+  - `POST /api/reports` accepts JSON `{ contentType: 'post' | 'comment' | 'review' | 'itinerary', contentId: string, reason: string }` (aliases `type` and `id` are supported).
+  - `POST /api/reports/:type/:id` accepts path parameters `type` and `id`, with JSON body `{ reason: string }`.
+  - `reason` is required, trimmed, and must contain between 1 and 1000 characters. Blank or missing reasons return `400 Bad Request`.
+- **Content Existence & Reportability Validation**:
+  - Blog posts must exist, have status `Published`, `deletedAt: null`, and not be hidden (`isHidden != true`). Draft, deleted, or hidden posts return `404 Not Found`.
+  - Blog comments must exist and not be hidden (`isHidden != true`). Missing or hidden comments return `404 Not Found`.
+  - Hotel reviews must exist and not be hidden (`isHidden != true`). Missing or hidden reviews return `404 Not Found`.
+  - Itineraries must exist, have visibility `Public`, and not be hidden (`isHidden != true`). Private, missing, or hidden itineraries return `404 Not Found`.
+  - Unsupported content types or malformed content IDs return `400 Bad Request`.
+- **Duplicate Prevention**:
+  - Each user may report a given content item at most once.
+  - Uniqueness is enforced both in application logic and by a compound unique index on `{ reporterId: 1, contentType: 1, contentId: 1 }` in the `content_reports` collection.
+  - Duplicate submissions return `409 Conflict` without creating duplicate records.
+- **Administrative Moderation Access**:
+  - Reports are stored with `status: 'Open'` and timestamps.
+  - `GET /api/admin/reports` (Administrator-only) provides paginated access to open and historical reports with standard pagination metadata (`page`, `limit`, `total`, `totalPages`, `hasNextPage`, `hasPreviousPage`) and optional filtering by `status` and `contentType`.
 
 ## 10. Shared Data Contracts & Cross-Module Interfaces
 

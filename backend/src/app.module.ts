@@ -22,6 +22,7 @@ import { AirlinesModule } from './modules/airlines/airlines.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { BlogModule } from './modules/blog/blog.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
 import { PlatformCurrencyModule } from './common/currency/platform-currency.module';
 
@@ -67,6 +68,7 @@ const flightsModule = FlightsModule.forRoot({
     hotelsModule,
     NotificationModule.forRoot(),
     BlogModule.forRoot(),
+    ReportsModule.forRoot(),
     ItinerariesModule.forRoot(hotelsModule, flightsModule),
   ],
   controllers: [AppController],
