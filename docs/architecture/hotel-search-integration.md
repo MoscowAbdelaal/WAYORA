@@ -19,7 +19,7 @@ Only `Active` hotels are considered. For each hotel, `HotelRoomsService.freeRoom
 
 The hotel matches when at least `rooms` of those free rooms exist and the `rooms` rooms with the highest `maxOccupancy` sum to at least `guests`. Otherwise it is omitted. No match is `200` with `items: []`, `total: 0`, and `totalPages: 0`.
 
-The booking module owns hold expiry. It must register `HOTEL_ROOM_RESERVATION_GUARD` and report an unexpired Pending Payment hold as an overlap. Search does not query reservation or user documents, so a result cannot include a guest, account, or reservation reference. A search result is not a hold; booking must check the same availability again.
+`HotelReservationGuard` is registered as `HOTEL_ROOM_RESERVATION_GUARD` and reports an unexpired Pending Payment hold as an overlap. Search does not query reservation or user documents, so a result cannot include a guest, account, or reservation reference. A search result is not a hold; booking checks the same availability again inside its transaction.
 
 ## Assumptions
 

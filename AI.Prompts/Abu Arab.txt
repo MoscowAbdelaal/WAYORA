@@ -187,3 +187,25 @@ How the output was used:
 Available-room details were added on feature/HTL-15-available-room-details, created from develop after HTL-11 was merged. GET /api/hotels/:id/rooms/available lists rooms that are free for every night, with type, beds, occupancy, nightly price, and total stay price. Check-out is exclusive. Optional room ids price a selection and do not create a reservation. Assumptions are written in docs/architecture/hotel-available-rooms-integration.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-16
+Prompt:
+create and implement and make sure to have the recent branch created while doing this one a branch to Implement the backend workflow for creating a reservation containing one or more rooms in the same hotel for the same dates.
+
+Functional Requirements
+Require an authenticated registered user.
+Allow one or more rooms in the same hotel to be requested for identical check-in and check-out dates.
+Assign adults and children aged 0–17 to each room.
+Require at least one adult per reservation.
+Prevent a room's assigned guests from exceeding its maximum occupancy.
+Calculate the total price as the sum of nights multiplied by each selected room's price at booking time.
+Validate room identifiers, dates, guest counts, and prices on the backend.
+Do not trust client-supplied totals.
+
+How the output was used:
+Reservation creation was added on feature/HTL-16-hotel-reservation, branched from the HTL-15 available-room work. POST /api/hotel-bookings stores a Pending Payment hold for the authenticated user, prices it on the server, and claims the selected rooms together for 10 minutes through HotelReservationGuard. Payment confirmation was not added. Assumptions are written in docs/architecture/hotel-reservation-integration.md.
+================================================
+
