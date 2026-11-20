@@ -52,3 +52,36 @@ export function selectRoomsForRequest<T extends OccupancyRoom>(
 export function utcCalendarDate(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
+
+export interface StayDateProblem {
+  field: 'checkIn' | 'checkOut';
+  message: string;
+}
+
+/** Shared stay-date checks for hotel search and room details. Check-out is exclusive. */
+export function stayDateProblems(checkIn: string, checkOut: string, today: string): StayDateProblem[] {
+  const problems: StayDateProblem[] = [];
+  const checkInOk = isCalendarDate(checkIn);
+  const checkOutOk = isCalendarDate(checkOut);
+  if (!checkInOk) problems.push({ field: 'checkIn', message: 'checkIn must be a real calendar date' });
+  if (!checkOutOk) problems.push({ field: 'checkOut', message: 'checkOut must be a real calendar date' });
+  if (checkInOk && checkOutOk && checkOut <= checkIn) {
+    problems.push({ field: 'checkOut', message: 'checkOut must be after checkIn' });
+  }
+  if (checkInOk && checkIn < today) problems.push({ field: 'checkIn', message: 'checkIn cannot be before today' });
+  return problems;
+}
+
+/** Nights in the half-open stay. Call only after `stayDateProblems` is empty. */
+export function stayNights(checkIn: string, checkOut: string): number {
+  const start = Date.parse(`${checkIn}T00:00:00.000Z`);
+  const end = Date.parse(`${checkOut}T00:00:00.000Z`);
+  return Math.round((end - start) / 86_400_000);
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}

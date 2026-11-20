@@ -214,7 +214,7 @@ export class HotelRoomsService implements HotelRoomAvailability {
     return grouped.get(hotelId) ?? [];
   }
 
-  /** Rooms free for every night of the stay, grouped by hotel. Search and hotel details share this check. */
+  /** Rooms free for every night of the stay, grouped by hotel. Search and room details share this check. */
   async freeRoomsForHotels(hotelIds: readonly string[], checkIn: string, checkOut: string): Promise<Map<string, AvailableHotelRoom[]>> {
     const startDate = normalizeDate(checkIn, 'checkIn');
     const endDate = normalizeDate(checkOut, 'checkOut');
