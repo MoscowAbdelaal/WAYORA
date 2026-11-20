@@ -833,6 +833,48 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     });
   });
 
+  describe('POST /api/reviews/:id/reply', () => {
+    it('saves the assigned moderator reply and rejects another hotel or an invalid review', async () => {
+      const hotel = await createHotel('Nile View');
+      const other = await createHotel('Desert');
+      await hotels.updateOne({ _id: hotel.id }, { $set: { averageRating: 5, reviewCount: 1 } });
+      const review = await reviews.create({
+        hotelId: hotel.id,
+        userId: new Types.ObjectId(),
+        reservationId: new Types.ObjectId(),
+        rating: 5,
+        text: 'Quiet and clean',
+      });
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+      const stranger = await login(UserRole.HotelModerator, other.id);
+
+      await request(app.getHttpServer()).post(`/api/reviews/${review.id}/reply`).send({ text: 'Thanks' }).expect(401);
+      await request(app.getHttpServer()).post(`/api/reviews/${review.id}/reply`).set('Cookie', await login(UserRole.RegisteredUser)).send({ text: 'Thanks' }).expect(403);
+      await request(app.getHttpServer()).post(`/api/reviews/${review.id}/reply`).set('Cookie', stranger).send({ text: 'Thanks' }).expect(403);
+      await request(app.getHttpServer()).post('/api/reviews/not-an-id/reply').set('Cookie', moderator).send({ text: 'Thanks' }).expect(404);
+      await request(app.getHttpServer()).post(`/api/reviews/${new Types.ObjectId().toString()}/reply`).set('Cookie', moderator).send({ text: 'Thanks' }).expect(404);
+      const blank = await request(app.getHttpServer()).post(`/api/reviews/${review.id}/reply`).set('Cookie', moderator).send({ text: '   ' }).expect(400);
+      expect(JSON.stringify(blank.body)).toContain('text');
+      const extra = await request(app.getHttpServer()).post(`/api/reviews/${review.id}/reply`).set('Cookie', moderator).send({ text: 'Thanks', hotelId: other.id }).expect(400);
+      expect(JSON.stringify(extra.body)).toContain('hotelId');
+
+      const saved = await request(app.getHttpServer()).post(`/api/reviews/${review.id}/reply`).set('Cookie', moderator).send({ text: '  Thank you  ' }).expect(201);
+      expect(saved.body).toEqual({ reviewId: review.id, text: 'Thank you', createdAt: expect.any(String) });
+      expect(saved.body.moderatorId).toBeUndefined();
+
+      const listed = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}/reviews`).expect(200);
+      expect(listed.body.items).toEqual([expect.objectContaining({
+        id: review.id,
+        text: 'Quiet and clean',
+        reply: { text: 'Thank you', createdAt: saved.body.createdAt },
+      })]);
+      expect(listed.body.items[0].reply.moderatorId).toBeUndefined();
+      const details = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}`).expect(200);
+      expect(details.body.reviews[0].reply).toEqual({ text: 'Thank you', createdAt: saved.body.createdAt });
+      await request(app.getHttpServer()).post(`/api/reviews/${review.id}/reply`).set('Cookie', moderator).send({ text: 'Again' }).expect(409);
+    });
+  });
+
   describe('GET /api/hotels/:id/reviews', () => {
     it('returns the maintained rating and a newest-first page to guests and registered users', async () => {
       const hotel = await createHotel('Nile View');

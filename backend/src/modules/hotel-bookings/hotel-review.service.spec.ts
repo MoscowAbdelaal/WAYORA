@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, NotFoundException } from '@nestj
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
-import { UserRole } from '../auth/schemas/user.schema';
+import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
 import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
 import { MediaUploadService } from '../media/media-upload.service';
 import { HotelsService } from '../hotels/hotels.service';
@@ -21,6 +21,7 @@ describe('HotelReviewService (HTL-23)', () => {
   let hotels: Model<Hotel>;
   let reservations: Model<HotelReservation>;
   let reviews: Model<HotelReview>;
+  let users: Model<User>;
   let service: HotelReviewService;
   const now = new Date('2026-11-20T12:00:00.000Z');
 
@@ -30,14 +31,15 @@ describe('HotelReviewService (HTL-23)', () => {
     hotels = connection.model(Hotel.name, HotelSchema) as Model<Hotel>;
     reservations = connection.model(HotelReservation.name, HotelReservationSchema) as Model<HotelReservation>;
     reviews = connection.model(HotelReview.name, HotelReviewSchema) as Model<HotelReview>;
-    await Promise.all([hotels, reservations, reviews].map((model) => model.createCollection()));
-    await Promise.all([hotels, reservations, reviews].map((model) => model.createIndexes()));
+    users = connection.model(User.name, UserSchema) as Model<User>;
+    await Promise.all([hotels, reservations, reviews, users].map((model) => model.createCollection()));
+    await Promise.all([hotels, reservations, reviews, users].map((model) => model.createIndexes()));
     const completion = new HotelReservationCompletionService(reservations, () => now);
-    service = new HotelReviewService(completion, reservations, reviews, hotels);
+    service = new HotelReviewService(completion, reservations, reviews, hotels, users, new ResourceAccessPolicy());
   });
 
   beforeEach(async () => {
-    await Promise.all([hotels.deleteMany({}), reservations.deleteMany({}), reviews.deleteMany({})]);
+    await Promise.all([hotels.deleteMany({}), reservations.deleteMany({}), reviews.deleteMany({}), users.deleteMany({})]);
   });
 
   afterAll(async () => {
@@ -136,10 +138,73 @@ describe('HotelReviewService (HTL-23)', () => {
     expect(stored?.averageRating).toBe(Math.round(stats.averageRating * 10) / 10);
     expect(stored?.reviewCount).toBe(2);
   });
+
+  it('saves one reply for the assigned hotel and returns it with the review', async () => {
+    const hotel = await hotels.create(hotelRecord());
+    const otherHotel = await hotels.create({ ...hotelRecord(), name: 'Desert Inn' });
+    const owner = new Types.ObjectId();
+    const guest = actor(owner.toString());
+    const ownStay = await reservations.create(stay(owner, hotel._id, 'ABCD6789', HotelReservationStatus.Completed, '2026-11-01', '2026-11-08'));
+    const otherStay = await reservations.create(stay(owner, otherHotel._id, 'EFGH6789', HotelReservationStatus.Completed, '2026-11-01', '2026-11-08'));
+    const review = await service.create(guest, ownStay.id, { rating: 5, text: 'Quiet' });
+    const otherReview = await service.create(guest, otherStay.id, { rating: 4, text: 'Fine' });
+    const assigned = await moderatorAccount(hotel._id);
+    const outsider = await moderatorAccount(otherHotel._id);
+    const unassigned = await moderatorAccount(null);
+
+    const saved = await service.reply(moderator(assigned.id), review.id, { text: '  Thank you  ' });
+    expect(saved).toMatchObject({ reviewId: review.id, text: 'Thank you' });
+    expect(saved).not.toHaveProperty('moderatorId');
+    expect((await reviews.findById(review.id))?.reply?.moderatorId.toString()).toBe(assigned.id);
+
+    const listing = new HotelsService({} as MediaUploadService, new ResourceAccessPolicy(), hotels, undefined, undefined, undefined, reviews);
+    const page = await listing.listReviews(hotel.id, { page: 1, limit: 10 });
+    expect(page.items).toEqual([expect.objectContaining({
+      id: review.id,
+      reply: { text: 'Thank you', createdAt: saved.createdAt },
+    })]);
+    expect(JSON.stringify(page)).not.toMatch(/moderatorId|userId|reservationId/);
+
+    await expect(service.reply(moderator(assigned.id), review.id, { text: 'Again' })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.reply(moderator(outsider.id), review.id, { text: 'Not yours' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.reply(moderator(unassigned.id), otherReview.id, { text: 'No hotel' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect((await reviews.findById(review.id))?.reply?.text).toBe('Thank you');
+    expect((await reviews.findById(otherReview.id))?.reply ?? null).toBeNull();
+  });
+
+  it('rejects an unauthorized caller and an invalid review reference', async () => {
+    const hotel = await hotels.create(hotelRecord());
+    const owner = new Types.ObjectId();
+    const reservation = await reservations.create(stay(owner, hotel._id, 'JKLM6789', HotelReservationStatus.Completed, '2026-11-01', '2026-11-08'));
+    const review = await service.create(actor(owner.toString()), reservation.id, { rating: 5 });
+    const assigned = await moderatorAccount(hotel._id);
+
+    await expect(service.reply(actor(assigned.id), review.id, { text: 'Hi' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.reply(moderator(assigned.id), 'not-an-id', { text: 'Hi' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.reply(moderator(assigned.id), new Types.ObjectId().toString(), { text: 'Hi' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.reply(moderator(assigned.id), review.id, { text: '   ' })).rejects.toMatchObject({ response: { errors: [{ field: 'text' }] } });
+    await expect(service.reply(moderator(assigned.id), review.id, { text: 'a'.repeat(1001) })).rejects.toMatchObject({ response: { errors: [{ field: 'text' }] } });
+    expect((await reviews.findById(review.id))?.reply ?? null).toBeNull();
+  });
+
+  function moderatorAccount(hotelId: Types.ObjectId | null) {
+    return users.create({
+      name: 'Moderator',
+      email: `${new Types.ObjectId().toString()}@example.com`,
+      passwordHash: 'hash',
+      role: UserRole.HotelModerator,
+      termsAndPrivacyConsent: true,
+      assignedProviderId: hotelId,
+    });
+  }
 });
 
 function actor(id: string): AuthenticatedUser {
   return { id, name: 'Guest', email: 'guest@example.com', role: UserRole.RegisteredUser, mustChangePassword: false };
+}
+
+function moderator(id: string): AuthenticatedUser {
+  return { id, name: 'Moderator', email: 'moderator@example.com', role: UserRole.HotelModerator, mustChangePassword: false };
 }
 
 function hotelRecord() {

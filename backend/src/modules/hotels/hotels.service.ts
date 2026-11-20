@@ -18,7 +18,7 @@ import { MEDIA_ENTITY_LIMITS, MediaEntityType, UploadedMediaFile } from '../medi
 import { MediaUploadService } from '../media/media-upload.service';
 import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
-import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
+import { HotelDetailsResponseDto, HotelReviewItemResponseDto } from './dto/hotel-details-response.dto';
 import { HotelPublicReviewsResponseDto } from './dto/hotel-public-reviews-response.dto';
 import { ListHotelReviewsQueryDto } from './dto/list-hotel-reviews-query.dto';
 import { HOTEL_CLOCK_TIME, hotelClockTimeMessage } from './dto/hotel-fields';
@@ -26,7 +26,7 @@ import { HotelResponseDto } from './dto/hotel-response.dto';
 import { HotelStandardTimesDto, SetHotelStandardTimesDto } from './dto/hotel-standard-times.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { HOTEL_ROOM_AVAILABILITY, type HotelRoomAvailability } from './hotel-room-availability';
-import { HOTEL_REVIEW_PREVIEW_LIMIT, HotelReview } from './schemas/hotel-review.schema';
+import { HOTEL_REVIEW_PREVIEW_LIMIT, HotelReview, HotelReviewDocument } from './schemas/hotel-review.schema';
 import { Hotel, HotelDocument, HotelPhoto } from './schemas/hotel.schema';
 
 interface LocationNames {
@@ -112,12 +112,7 @@ export class HotelsService {
     return {
       averageRating: reviewCount === 0 ? null : hotel.averageRating ?? null,
       reviewCount,
-      items: items.map((review) => ({
-        id: review._id.toString(),
-        rating: review.rating,
-        text: review.text ?? '',
-        createdAt: (review.get('createdAt') as Date).toISOString(),
-      })),
+      items: items.map((review) => toPublicReview(review)),
       total: reviewCount,
       page,
       limit,
@@ -341,12 +336,7 @@ export class HotelsService {
     return {
       averageRating: stats ? Math.round(stats.averageRating * 10) / 10 : null,
       reviewCount: stats?.reviewCount ?? 0,
-      reviews: items.map((review) => ({
-        id: review._id.toString(),
-        rating: review.rating,
-        text: review.text,
-        createdAt: (review.get('createdAt') as Date).toISOString(),
-      })),
+      reviews: items.map((review) => toPublicReview(review)),
     };
   }
 
@@ -380,6 +370,19 @@ export class HotelsService {
     }
     return { cities: this.cities, countries: this.countries };
   }
+}
+
+function toPublicReview(review: HotelReviewDocument): HotelReviewItemResponseDto {
+  const reply = review.reply;
+  return {
+    id: review._id.toString(),
+    rating: review.rating,
+    text: review.text ?? '',
+    createdAt: (review.get('createdAt') as Date).toISOString(),
+    reply: reply?.text
+      ? { text: reply.text, createdAt: new Date(reply.createdAt).toISOString() }
+      : null,
+  };
 }
 
 function toPhotos(images: Array<{ id: string; url: string }>): HotelPhoto[] {

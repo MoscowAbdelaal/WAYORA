@@ -168,7 +168,8 @@ export class HotelsController {
     description:
       'Guests and registered users receive the hotel’s maintained average rating, the number of ratings, and one page of reviews. ' +
       'Reviews are newest first. page defaults to 1 and limit defaults to 10, with a maximum of 50. A hotel with no ratings ' +
-      'returns a null average, a zero count, and an empty page. The response does not include reservation or account details.',
+      'returns a null average, a zero count, and an empty page. Each review includes reply as null until the assigned hotel moderator replies. ' +
+      'The response does not include reservation or account details.',
   })
   @ApiParam({ name: 'id', description: 'Hotel ID.' })
   @ApiOkResponse({ type: HotelPublicReviewsResponseDto })

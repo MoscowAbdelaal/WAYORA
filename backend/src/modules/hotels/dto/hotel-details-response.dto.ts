@@ -17,6 +17,14 @@ export class HotelCancellationPolicyResponseDto {
   tiers!: HotelCancellationTierResponseDto[];
 }
 
+export class HotelReviewReplyItemDto {
+  @ApiProperty({ example: 'Thank you for staying with us' })
+  text!: string;
+
+  @ApiProperty({ example: '2026-11-21T10:00:00.000Z' })
+  createdAt!: string;
+}
+
 export class HotelReviewItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -29,6 +37,9 @@ export class HotelReviewItemResponseDto {
 
   @ApiProperty({ example: '2026-11-01T10:00:00.000Z' })
   createdAt!: string;
+
+  @ApiProperty({ type: HotelReviewReplyItemDto, nullable: true, description: 'Null until the assigned hotel moderator replies (HTL-26).' })
+  reply!: HotelReviewReplyItemDto | null;
 }
 
 export class AvailableRoomResponseDto {
