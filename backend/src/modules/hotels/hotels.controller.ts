@@ -58,6 +58,9 @@ import { HotelRoomStatusListResponseDto } from './dto/hotel-room-status-response
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { AvailableHotelRoomsQueryDto } from './dto/available-hotel-rooms-query.dto';
 import { AvailableHotelRoomsResponseDto } from './dto/available-hotel-rooms-response.dto';
+import { HotelModeratorReservationListDto } from '../hotel-bookings/dto/hotel-moderator-reservation.dto';
+import { ListHotelModeratorReservationsQueryDto } from '../hotel-bookings/dto/list-hotel-moderator-reservations-query.dto';
+import { HotelModeratorReservationService } from '../hotel-bookings/hotel-moderator-reservation.service';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelAvailableRoomsService } from './hotel-available-rooms.service';
 import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
@@ -92,6 +95,7 @@ export class HotelsController {
     private readonly rooms: HotelRoomsService,
     private readonly cancellation: HotelCancellationPolicyService,
     private readonly availableRooms: HotelAvailableRoomsService,
+    private readonly moderatorReservations: HotelModeratorReservationService,
   ) {}
 
   @Post()
@@ -129,6 +133,31 @@ export class HotelsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<HotelResponseDto> {
     return this.hotels.create(request.authUser, input, files);
+  }
+
+  @Get(':id/reservations')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'List reservations for the moderator’s assigned hotel (HTL-22)',
+    description:
+      'The hotel id must match the hotel stored on the authenticated moderator’s account. ' +
+      'The list reads the current reservation status and the guests assigned to each room. ' +
+      'It does not include the guest account. An empty hotel returns an empty items array.',
+  })
+  @ApiParam({ name: 'id', description: "The moderator's assigned hotel ID." })
+  @ApiOkResponse({ type: HotelModeratorReservationListDto })
+  @ApiBadRequestResponse({ description: 'A client-supplied user id or other unknown query field was sent.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the hotel moderator assigned to this hotel may list its reservations.' })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reservations are unavailable because the database is not configured.' })
+  listReservations(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') hotelId: string,
+    @Query() _query: ListHotelModeratorReservationsQueryDto,
+  ): Promise<HotelModeratorReservationListDto> {
+    return this.moderatorReservations.list(request.authUser, hotelId);
   }
 
   @Get(':id')
