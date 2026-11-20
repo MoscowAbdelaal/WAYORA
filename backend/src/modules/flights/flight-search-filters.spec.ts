@@ -207,7 +207,7 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
       await expect(search({ sort: FlightSortField.DepartureTime, order: SortOrder.Desc }).then(ids))
         .resolves.toEqual([evening.id, noon.id, morning.id]);
       await expect(search({ sort: FlightSortField.DepartureTime }).then((result) => result.filters))
-        .resolves.toEqual({ minPrice: null, maxPrice: null, sort: FlightSortField.DepartureTime, order: SortOrder.Asc });
+        .resolves.toEqual({ minPrice: null, maxPrice: null, sort: FlightSortField.DepartureTime, order: SortOrder.Asc, cabinType: null });
     });
 
     it('sorts by the departure instant, not the local clock string, across a DST fall-back', async () => {
