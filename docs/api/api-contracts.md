@@ -510,7 +510,9 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `POST` | `/api/itineraries/:id/clone` | ITN-21 | Authenticated account (all itinerary roles) | Implemented: 201 Private independent snapshot with new day/activity/budget/transport IDs, remapped transport days and source-author attribution; GEN-08 image associations are not copied |
 | `GET` | `/api/itineraries/:id/hotels` | ITN-09, ITN-25 | Authenticated owner or available Public reader | Implemented: groupStartDayId=cityGroups[].dayIds[0], guests, optional rooms/page/limit; derives canonical city/country and inclusive check-in/exclusive checkout; delegates unchanged to HTL-11 hotel search |
 | `GET` | `/api/itineraries/:id/flights` | ITN-26 | Authenticated owner or available Public reader | Implemented: departureAirport/passengers, optional tripType/date overrides and shared refinements; exact first-day city_id to airport mapping; start/last-day defaults; unchanged FLT-11/12 pages per airport; explicit unsupported destination when none |
-| `POST` | `/api/itineraries/:id/bookings` | ITN-27 (Bonus) | Owner | Links booked flights/hotels to itinerary days |
+| `POST` | `/api/itineraries/:id/bookings` | ITN-27 (Bonus) | Owner | Implemented: {dayId,bookingType,bookingId}; 201 reference to an owned Confirmed/Completed flight/hotel booking; one contribution per itinerary; duplicate/ineligible/concurrent day change 409 |
+| `GET` | `/api/itineraries/:id/bookings` | ITN-27 | Owner | Implemented: {items:[references with dayId]}; Private/Public non-owner denied; no passenger/payment data |
+| `DELETE` | `/api/itineraries/:id/bookings/:linkId` | ITN-27 | Owner | Implemented: unlinks only, never cancels/refunds booking; live budget removes cost |
 | `GET` | `/api/itineraries/:id/pdf` | ITN-28 (Bonus) | Owner | Exports itinerary as PDF |
 
 ---

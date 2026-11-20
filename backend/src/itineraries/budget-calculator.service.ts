@@ -7,6 +7,9 @@ export type BudgetDay = StoredItineraryDay;
 export interface BudgetTransport {
   _id: { toString(): string }; dayId: { toString(): string }; amount: Amount; currency: string;
 }
+export interface BookingBudgetCost {
+  dayId: { toString(): string }; bookingType: 'flight' | 'hotel'; amount: string; currency: string;
+}
 export interface CurrencyTotals {
   currency: string; categories: Record<BudgetCategory, string>; intercityTransport: string; total: string;
 }
@@ -16,7 +19,7 @@ export interface UnresolvedCost { source: 'activity'; id: string; dayId: string;
 /** Exact source-currency arithmetic. No FX, cached totals, or persisted copies of activity/transport costs. */
 @Injectable()
 export class BudgetCalculatorService {
-  summarize(startDate: Date, days: BudgetDay[], transport: BudgetTransport[] = []) {
+  summarize(startDate: Date, days: BudgetDay[], transport: BudgetTransport[] = [], bookings: BookingBudgetCost[] = []) {
     const total = new Map<string, Bucket>();
     const unresolvedCosts: UnresolvedCost[] = [];
     const dayMaps = new Map(days.map((day) => [day._id.toString(), new Map<string, Bucket>()]));
@@ -45,6 +48,7 @@ export class BudgetCalculatorService {
       }
     }
     for (const entry of transport) add(entry.dayId.toString(), entry.currency, entry.amount);
+    for (const entry of bookings) add(entry.dayId.toString(), entry.currency, entry.amount, entry.bookingType === 'hotel' ? 'Accommodation' : undefined);
     return { status: unresolvedCosts.length ? 'incomplete' as const : 'complete' as const,
       byCurrency: this.output(total), unresolvedCosts,
       days: deriveItineraryDays(startDate, days).map((day) => {

@@ -62,3 +62,7 @@ node --test test/transport-costs.node-test.cjs test/itinerary-activity-images.no
 ```
 
 See the testing report for automated results and the user's completed manual Swagger acceptance, and the Swagger checklist for reusable scenarios. Historical ITN-07/08/09 reports describe the earlier pending budget dependency; current integration adds source-currency calculations, while ITN-18 conversion remains separate.
+
+## ITN-27 booking integration (2026-11-20)
+
+Eligible owned Confirmed/Completed booking references are resolved on read, not copied into manual expenses. Hotel totals contribute to Accommodation; flight totals to intercityTransport. Full original minor-unit totals are converted exactly to decimal source-currency values and charged once to the selected day per itinerary. Pending/Expired/Cancelled bookings do not contribute; refund accounting is separate. These costs feed day/itinerary/group summaries and preferred-currency budget display without modifying booking prices. Public responses omit references; clones do not copy them. See [booking link integration](itinerary-booking-links-integration.md).

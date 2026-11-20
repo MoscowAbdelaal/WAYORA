@@ -7,6 +7,7 @@ import { Itinerary, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateBudgetEntryDto, UpdateBudgetEntryDto } from './dto/budget-entry.dto';
 import { serializeBudgetEntry } from './schemas/budget-entry.schema';
 import { BudgetCalculatorService } from './budget-calculator.service';
+import { ItineraryBookingsService } from './itinerary-bookings.service';
 
 @Injectable()
 export class BudgetEntriesService {
@@ -14,6 +15,7 @@ export class BudgetEntriesService {
     @Optional() @InjectModel(Itinerary.name) private readonly itineraries?: Model<ItineraryDocument>,
     @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
     @Optional() private readonly calculator: BudgetCalculatorService = new BudgetCalculatorService(),
+    @Optional() private readonly bookings?: ItineraryBookingsService,
   ) {}
   private model() {
     if (!this.itineraries) throw new ServiceUnavailableException('Budget persistence is unavailable');
@@ -87,6 +89,6 @@ export class BudgetEntriesService {
   }
   async summary(value: string, actor: AuthenticatedUser) {
     const record = await this.owned(value, actor);
-    return this.calculator.summarize(record.startDate, record.days ?? [], record.transportCosts ?? []);
+    return this.calculator.summarize(record.startDate, record.days ?? [], record.transportCosts ?? [], await this.bookings?.costs(record) ?? []);
   }
 }

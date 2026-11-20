@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { ItineraryActivityResponseDto } from './itinerary-activity.dto';
 import { TransportCostResponseDto } from './transport-cost.dto';
 import { BudgetEntryResponseDto } from './budget-entry.dto';
 import { CurrencyBudgetTotalsDto, UnresolvedActivityCostDto } from './budget-summary.dto';
+import { ItineraryBookingLinkResponseDto } from './itinerary-booking-link.dto';
 
 class ItineraryCountryDto {
   @ApiProperty() code!: string;
@@ -15,7 +16,9 @@ class ItineraryCityDto {
   @ApiProperty() country_code!: string;
 }
 
+class EmbeddedBookingLinkDto extends OmitType(ItineraryBookingLinkResponseDto, ['dayId'] as const) {}
 class ItineraryDayResponseDto {
+  @ApiProperty({ type: [EmbeddedBookingLinkDto], required: false, description: 'Owner-only booking references; omitted in Public views and empty in clones.' }) bookingLinks?: EmbeddedBookingLinkDto[];
   @ApiProperty({ type: [BudgetEntryResponseDto] }) budgetEntries!: BudgetEntryResponseDto[];
   @ApiProperty({ type: [ItineraryActivityResponseDto], description: 'Day activities with stable IDs; optional decimal costs remain available for ITN-14.' })
   activities!: ItineraryActivityResponseDto[];
