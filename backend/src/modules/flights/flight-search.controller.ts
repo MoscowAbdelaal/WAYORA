@@ -44,10 +44,14 @@ export class FlightSearchController {
       'parameter and no conversion). Each cabin that can seat every passenger is kept only if its fare is within ' +
       '[minPrice, maxPrice]; a flight is returned if at least one cabin remains, and only those cabins are listed. ' +
       'minPrice may equal maxPrice but not exceed it. sort=price orders by the lowest listed cabin fare; ' +
-      'sort=duration orders by arrivalTime - departureTime in UTC. order=asc (default) or desc applies to the sort ' +
+      'sort=duration orders by arrivalTime - departureTime in UTC; sort=departureTime orders by the UTC departure ' +
+      'instant (with order=desc for latest first). order=asc (default) or desc applies to the sort ' +
       'field and requires sort. Ties are always broken by earlier departureTime, then flight ID. Filtering and ' +
       'sorting run in the database before pagination and never change the search criteria or the eligibility ' +
       'rules above. For a round trip they apply to the outbound and return segments independently, before pairing.\n\n' +
+      '**Cabin-class filter (FLT-12(c)):** optional cabinType (Economy, Premium Economy, Business or First) lists only ' +
+      'that cabin; flights without it (with enough seats and inside any price range) are left out. On a round trip it ' +
+      'applies to both segments, before pairing. It is echoed as filters.cabinType (null when omitted).\n\n' +
       '**Round trip (FLT-12):** tripType=round-trip with returnDate. The outbound segment is departureAirport -> ' +
       'arrivalAirport on departureDate; the return segment is arrivalAirport -> departureAirport on returnDate, ' +
       "interpreted in the arrival (destination) airport's time zone. returnDate may equal departureDate but not be " +
@@ -76,7 +80,7 @@ export class FlightSearchController {
       'passenger count that is not a whole number >= 1, invalid page/limit/returnPage/returnLimit, an unknown ' +
       'query parameter, an unknown tripType, a round trip without returnDate, a returnDate earlier than ' +
       'departureDate, returnDate/returnPage/returnLimit on a one-way search, a minPrice or maxPrice that is not a ' +
-      'whole number >= 0, minPrice greater than maxPrice, a sort other than price/duration, an order other than ' +
+      'whole number >= 0, minPrice greater than maxPrice, a sort other than price/duration/departureTime, an order other than ' +
       'asc/desc, or order without sort.',
   })
   @ApiServiceUnavailableResponse({

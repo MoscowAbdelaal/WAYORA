@@ -2147,8 +2147,184 @@ Used to:
 Date: 2026-11-16
 Student: Sokkary
 Tool: Claude Code (Claude Opus 5.5)
-Related Requirement: GEN-06 (issue #91)
 Related Requirement: FLT-29 (issue #87)
+Prompt:
+You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Implement the airline booking list and passenger export according to FLT-29 of the official WAYORA requirements workbook. An airline moderator can view the bookings for each flight managed by their airline, see the seats remaining per cabin, and export the passenger list as a CSV file.
+
+The project description maps these endpoints to FLT-29:
+
+* GET /api/flights/:id/bookings (FLT-29)
+* GET /api/flights/:id/passengers/export (FLT-29)
+
+Out of scope for this issue:
+
+* creating, editing, or cancelling bookings
+* payments and refunds
+* the administrator booking view (ACC-17)
+* the user's own booking list (FLT-25)
+* the frontend moderator dashboard
+
+Both endpoints are read-only.
+
+Before writing code:
+
+1. Inspect the existing repository and understand its architecture.
+2. Review the official FLT-29 requirement and this issue's description.
+3. Locate the existing implementations this issue builds on and confirm they are in place:
+   * FLT-23 (GitHub issue #29): booking confirmation, the booking model, booking references, and booking statuses
+   * FLT-19: passenger records on bookings
+   * FLT-22: the authoritative booked and active held seat calculation
+   * FLT-04: cabin configuration (categories and seat counts)
+   * FLT-12: the two-segment round-trip booking representation, if it has been implemented
+   * FLT-28: seat selection, if it has been implemented
+   * FLT-01: the Moderator Assignment that links an airline moderator to exactly one airline
+   If the booking or passenger models are missing or incomplete, report it before implementing anything. Do not build placeholder booking or passenger logic.
+4. Clarify what "seats" means in the booking information. Report whether the official specification means the number of seats booked, the selected seat numbers (which exist only if the optional FLT-28 is implemented), or both. If it is unclear, present the options and wait for my decision.
+5. Clarify which passenger fields are permitted in the CSV export. Report the fields that the official specification lists. If it does not list them, propose a minimal set (for example, booking reference, passenger name, passenger type, cabin, seat, and booking status) and wait for my decision. Do not include sensitive fields such as passport numbers, dates of birth, or contact details unless the specification requires them.
+6. Clarify which bookings appear. The issue names the Confirmed and Cancelled statuses. Report whether bookings in other states, such as pending or expired, must be excluded, and whether the CSV export includes Cancelled bookings or only Confirmed ones. If it is unclear, present the options and wait for my decision.
+7. Check whether the project has shared pagination and filtering conventions, and whether a CSV library is already used. Prefer an existing library over adding a new dependency.
+8. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
+9. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Authorization requirements:
+
+* Only an authenticated airline moderator can access these endpoints, and only for flights that belong to their own airline.
+* Determine ownership on the backend by comparing the flight's airline with the airline in the moderator's Moderator Assignment. Never trust a client-supplied airline ID.
+* Scope every database query to the moderator's airline, so that a mistake in one check cannot leak another airline's data.
+* Reject requests from guests, registered users, hotel moderators, and moderators of other airlines with the appropriate status code. Reject administrators too, unless the official specification grants them access through these endpoints.
+* For a flight that belongs to another airline, return the same response as the project uses elsewhere for another provider's resource (403 or 404), and apply it consistently to both endpoints.
+* Return 404 if the flight does not exist.
+* Allow moderators to view bookings for their flights in any flight status, including Cancelled and Departed flights. The public bookable-flight filter must not be applied here.
+
+Booking list requirements:
+
+* GET /api/flights/:id/bookings returns the bookings for the flight. Each booking includes:
+  * the booking reference
+  * the passenger names
+  * the cabin
+  * the seats, following the step 4 decision
+  * the booking status
+* Distinguish Confirmed and Cancelled bookings clearly, and support filtering by status if this fits the project's conventions.
+* Follow the step 6 decision for bookings in other states.
+* For round-trip bookings, show only the segment and passengers that relate to the requested flight, and indicate that the booking is part of a round trip if the booking model supports this.
+* Apply pagination if the project has a shared pagination convention, with a deterministic order.
+
+Seats remaining requirements:
+
+* Report the seats remaining for each cabin category of the flight.
+* Calculate them from the authoritative inventory data (total seats minus booked seats minus active held seats), reusing the FLT-22 calculation. Do not write a competing calculation.
+* Make sure Cancelled bookings and expired holds do not reduce the seats remaining.
+* Include every cabin configured on the flight, including cabins with no bookings.
+
+CSV export requirements:
+
+* GET /api/flights/:id/passengers/export returns the passenger list for the flight as a CSV file.
+* Include only the permitted fields decided in step 5, with a header row, and one row per passenger.
+* Export only data that belongs to the requested flight. Follow the step 6 decision on which booking statuses are included.
+* Set the response headers correctly: Content-Type text/csv with UTF-8 encoding, and Content-Disposition as an attachment with a meaningful file name, for example passengers-<flight number>-<departure date>.csv.
+* Escape values correctly according to RFC 4180: wrap values that contain commas, double quotes, or line breaks in double quotes, and double any double quotes inside them.
+* Prevent CSV formula injection: neutralize values that start with =, +, -, @, a tab, or a carriage return, for example by prefixing them with a single quote, so that spreadsheet applications do not execute them.
+* Handle non-Latin characters correctly, such as Arabic names.
+* Return a valid CSV with only the header row when the flight has no passengers.
+* Do not export the full passenger list without the same authorization checks as the booking list.
+
+Data protection requirements:
+
+* Never expose payment credentials, card details, Stripe identifiers, or payment tokens.
+* Do not expose user account details such as email addresses, password data, or internal user IDs, unless the official specification requires them.
+* Return only the passenger information needed for a passenger list.
+
+Implementation requirements:
+
+* Follow the existing NestJS module architecture, and reuse the existing flight, cabin, booking, and passenger models.
+* Separate controllers, services, DTOs, and database schemas appropriately.
+* Query efficiently, without one query per booking or passenger.
+* Return appropriate HTTP status codes and error responses (for example, 401 for unauthenticated requests, 403 for unauthorized roles, and 404 for a missing flight).
+* Document both endpoints with Swagger, including the response shape, the status filter, the seats-remaining formula, the CSV columns, the text/csv response type, auth requirements, and error responses.
+* Do not duplicate existing functionality or modify unrelated modules.
+
+Testing and completion:
+
+* Add automated tests covering authorization:
+  * a moderator listing bookings and exporting passengers for their own airline's flight
+  * a moderator being unable to list or export for another airline's flight
+  * registered users, hotel moderators, and unauthenticated requests being rejected on both endpoints
+  * a missing flight returning 404
+* Add automated tests covering the booking list:
+  * each booking including the reference, passenger names, cabin, seats, and status
+  * Confirmed and Cancelled bookings being distinguished, and the status filter working if implemented
+  * bookings in other states being handled according to the step 6 decision
+  * bookings from other flights never appearing
+  * bookings for a Cancelled or Departed flight still being viewable
+  * no payment or account data appearing in the response
+* Add automated tests covering seats remaining:
+  * the count per cabin subtracting Confirmed bookings and active holds
+  * Cancelled bookings and expired holds not reducing the count
+  * a cabin with no bookings showing its full seat count
+* Add automated tests covering the CSV export:
+  * the header row and the permitted columns only
+  * one row per passenger, for the selected flight only
+  * values containing commas, double quotes, and line breaks being escaped correctly
+  * values starting with =, +, -, or @ being neutralized
+  * Arabic names being exported correctly
+  * a flight with no passengers returning only the header row
+  * the Content-Type and Content-Disposition headers being correct
+* Run the full test suite and tsc --noEmit, and confirm that both pass.
+* Explain how to run the tests.
+* List the files created or modified.
+* Explain any assumptions or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-29-airline-bookings-export.
+* Use Conventional Commit messages that reference FLT-29, for example: feat(flights): add airline booking list and passenger export (FLT-29).
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference FLT-29 and the related GitHub issue in the PR description.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-29), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* An airline moderator can list bookings for an authorised flight.
+* Each booking includes the required booking and passenger information.
+* Seats remaining are reported for each cabin category.
+* The booking list distinguishes Confirmed and Cancelled bookings.
+* The CSV export contains the permitted passenger-list fields.
+* Exported data corresponds to the selected flight.
+* A moderator cannot view or export bookings for another airline's flights.
+* Unauthorised roles cannot access the endpoints.
+
+Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options: add bookingReference myself (FLT-23 is closed but never added one); seats = seat count plus each passenger's FLT-28 seat; list Confirmed, Cancelled and Completed with a status filter, CSV only Confirmed and Completed; minimal CSV columns (booking reference, last name, first name, cabin, seat, booking status, segment).
+
+How the output was used:
+Used to:
+- Report that FLT-23 (#29) is closed without an implementation: no booking reference, and nothing calls confirmHeldSeats, so no booking becomes Confirmed in the running app; confirm FLT-19/21/22, FLT-12 round-trip fields and FLT-28 seats are in place, and that no CSV library exists.
+- Add a unique bookingReference (8 characters without look-alikes) generated at booking creation, with a retry on collision and a partial unique index.
+- Implement GET /api/flights/:id/bookings (airline-scoped flight query, 404 for other airlines, status filter, pagination, round-trip segment, FLT-28 seats, no contact or payment data) and the per-cabin seats remaining by extracting the shared FLT-22 calculation from the public availability pipeline.
+- Implement GET /api/flights/:id/passengers/export with an RFC 4180 CSV writer, formula-injection neutralisation, a UTF-8 BOM and attachment headers.
+- Add unit tests (CSV writer, booking references, reference collision retry) and e2e tests for authorization, the booking list, seats remaining and the CSV export; fix a Flights spec typing error already on develop; document both endpoints in api-contracts.md.
+================================================
+
+Date: 2026-11-16
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-06 (issue #91)
 Prompt:
 You are helping implement the Flights module for WAYORA, a university Travel Planning and Booking Platform.
 
@@ -2169,22 +2345,6 @@ Out of scope for this issue:
 * new search, booking, editing, or cancellation features
 * changes to the airport reference dataset itself
 * frontend formatting (the frontend consumes the documented API convention)
-Task: Implement the airline booking list and passenger export according to FLT-29 of the official WAYORA requirements workbook. An airline moderator can view the bookings for each flight managed by their airline, see the seats remaining per cabin, and export the passenger list as a CSV file.
-
-The project description maps these endpoints to FLT-29:
-
-* GET /api/flights/:id/bookings (FLT-29)
-* GET /api/flights/:id/passengers/export (FLT-29)
-
-Out of scope for this issue:
-
-* creating, editing, or cancelling bookings
-* payments and refunds
-* the administrator booking view (ACC-17)
-* the user's own booking list (FLT-25)
-* the frontend moderator dashboard
-
-Both endpoints are read-only.
 
 Before writing code:
 
@@ -2272,78 +2432,6 @@ Implementation requirements:
 * Follow the existing NestJS module architecture.
 * Do not change business rules while refactoring. Existing flight-search and flight-details behavior must continue to work.
 * Document the date-time convention in Swagger on every affected endpoint and DTO, with examples, and add a short description of the convention to the API documentation folder if the repository has one.
-2. Review the official FLT-29 requirement and this issue's description.
-3. Locate the existing implementations this issue builds on and confirm they are in place:
-   * FLT-23 (GitHub issue #29): booking confirmation, the booking model, booking references, and booking statuses
-   * FLT-19: passenger records on bookings
-   * FLT-22: the authoritative booked and active held seat calculation
-   * FLT-04: cabin configuration (categories and seat counts)
-   * FLT-12: the two-segment round-trip booking representation, if it has been implemented
-   * FLT-28: seat selection, if it has been implemented
-   * FLT-01: the Moderator Assignment that links an airline moderator to exactly one airline
-   If the booking or passenger models are missing or incomplete, report it before implementing anything. Do not build placeholder booking or passenger logic.
-4. Clarify what "seats" means in the booking information. Report whether the official specification means the number of seats booked, the selected seat numbers (which exist only if the optional FLT-28 is implemented), or both. If it is unclear, present the options and wait for my decision.
-5. Clarify which passenger fields are permitted in the CSV export. Report the fields that the official specification lists. If it does not list them, propose a minimal set (for example, booking reference, passenger name, passenger type, cabin, seat, and booking status) and wait for my decision. Do not include sensitive fields such as passport numbers, dates of birth, or contact details unless the specification requires them.
-6. Clarify which bookings appear. The issue names the Confirmed and Cancelled statuses. Report whether bookings in other states, such as pending or expired, must be excluded, and whether the CSV export includes Cancelled bookings or only Confirmed ones. If it is unclear, present the options and wait for my decision.
-7. Check whether the project has shared pagination and filtering conventions, and whether a CSV library is already used. Prefer an existing library over adding a new dependency.
-8. Identify the existing authentication guards, role decorators, validation patterns, error-handling and API response conventions, and coding conventions.
-9. Explain which files you intend to create or modify, then wait for my approval before implementing.
-
-Authorization requirements:
-
-* Only an authenticated airline moderator can access these endpoints, and only for flights that belong to their own airline.
-* Determine ownership on the backend by comparing the flight's airline with the airline in the moderator's Moderator Assignment. Never trust a client-supplied airline ID.
-* Scope every database query to the moderator's airline, so that a mistake in one check cannot leak another airline's data.
-* Reject requests from guests, registered users, hotel moderators, and moderators of other airlines with the appropriate status code. Reject administrators too, unless the official specification grants them access through these endpoints.
-* For a flight that belongs to another airline, return the same response as the project uses elsewhere for another provider's resource (403 or 404), and apply it consistently to both endpoints.
-* Return 404 if the flight does not exist.
-* Allow moderators to view bookings for their flights in any flight status, including Cancelled and Departed flights. The public bookable-flight filter must not be applied here.
-
-Booking list requirements:
-
-* GET /api/flights/:id/bookings returns the bookings for the flight. Each booking includes:
-  * the booking reference
-  * the passenger names
-  * the cabin
-  * the seats, following the step 4 decision
-  * the booking status
-* Distinguish Confirmed and Cancelled bookings clearly, and support filtering by status if this fits the project's conventions.
-* Follow the step 6 decision for bookings in other states.
-* For round-trip bookings, show only the segment and passengers that relate to the requested flight, and indicate that the booking is part of a round trip if the booking model supports this.
-* Apply pagination if the project has a shared pagination convention, with a deterministic order.
-
-Seats remaining requirements:
-
-* Report the seats remaining for each cabin category of the flight.
-* Calculate them from the authoritative inventory data (total seats minus booked seats minus active held seats), reusing the FLT-22 calculation. Do not write a competing calculation.
-* Make sure Cancelled bookings and expired holds do not reduce the seats remaining.
-* Include every cabin configured on the flight, including cabins with no bookings.
-
-CSV export requirements:
-
-* GET /api/flights/:id/passengers/export returns the passenger list for the flight as a CSV file.
-* Include only the permitted fields decided in step 5, with a header row, and one row per passenger.
-* Export only data that belongs to the requested flight. Follow the step 6 decision on which booking statuses are included.
-* Set the response headers correctly: Content-Type text/csv with UTF-8 encoding, and Content-Disposition as an attachment with a meaningful file name, for example passengers-<flight number>-<departure date>.csv.
-* Escape values correctly according to RFC 4180: wrap values that contain commas, double quotes, or line breaks in double quotes, and double any double quotes inside them.
-* Prevent CSV formula injection: neutralize values that start with =, +, -, @, a tab, or a carriage return, for example by prefixing them with a single quote, so that spreadsheet applications do not execute them.
-* Handle non-Latin characters correctly, such as Arabic names.
-* Return a valid CSV with only the header row when the flight has no passengers.
-* Do not export the full passenger list without the same authorization checks as the booking list.
-
-Data protection requirements:
-
-* Never expose payment credentials, card details, Stripe identifiers, or payment tokens.
-* Do not expose user account details such as email addresses, password data, or internal user IDs, unless the official specification requires them.
-* Return only the passenger information needed for a passenger list.
-
-Implementation requirements:
-
-* Follow the existing NestJS module architecture, and reuse the existing flight, cabin, booking, and passenger models.
-* Separate controllers, services, DTOs, and database schemas appropriately.
-* Query efficiently, without one query per booking or passenger.
-* Return appropriate HTTP status codes and error responses (for example, 401 for unauthenticated requests, 403 for unauthorized roles, and 404 for a missing flight).
-* Document both endpoints with Swagger, including the response shape, the status filter, the seats-remaining formula, the CSV columns, the text/csv response type, auth requirements, and error responses.
 * Do not duplicate existing functionality or modify unrelated modules.
 
 Testing and completion:
@@ -2370,33 +2458,6 @@ Testing and completion:
 * Run the full test suite and tsc --noEmit, and confirm that both pass, including the existing tests for flight creation, editing, search, details, status rules, and cancellation policy.
 * Explain how to run the tests.
 * List the files created or modified, grouped by module.
-* Add automated tests covering authorization:
-  * a moderator listing bookings and exporting passengers for their own airline's flight
-  * a moderator being unable to list or export for another airline's flight
-  * registered users, hotel moderators, and unauthenticated requests being rejected on both endpoints
-  * a missing flight returning 404
-* Add automated tests covering the booking list:
-  * each booking including the reference, passenger names, cabin, seats, and status
-  * Confirmed and Cancelled bookings being distinguished, and the status filter working if implemented
-  * bookings in other states being handled according to the step 6 decision
-  * bookings from other flights never appearing
-  * bookings for a Cancelled or Departed flight still being viewable
-  * no payment or account data appearing in the response
-* Add automated tests covering seats remaining:
-  * the count per cabin subtracting Confirmed bookings and active holds
-  * Cancelled bookings and expired holds not reducing the count
-  * a cabin with no bookings showing its full seat count
-* Add automated tests covering the CSV export:
-  * the header row and the permitted columns only
-  * one row per passenger, for the selected flight only
-  * values containing commas, double quotes, and line breaks being escaped correctly
-  * values starting with =, +, -, or @ being neutralized
-  * Arabic names being exported correctly
-  * a flight with no passengers returning only the header row
-  * the Content-Type and Content-Disposition headers being correct
-* Run the full test suite and tsc --noEmit, and confirm that both pass.
-* Explain how to run the tests.
-* List the files created or modified.
 * Explain any assumptions or requirements that remain unclear.
 
 Git and pull request requirements:
@@ -2406,11 +2467,6 @@ Git and pull request requirements:
 * Open the pull request against develop, never main.
 * Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
 * Reference the requirement ID and the related GitHub issue in the PR description, describe the date-time convention for the frontend team, and list every existing module that was changed.
-* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), named feature/FLT-29-airline-bookings-export.
-* Use Conventional Commit messages that reference FLT-29, for example: feat(flights): add airline booking list and passenger export (FLT-29).
-* Open the pull request against develop, never main.
-* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
-* Reference FLT-29 and the related GitHub issue in the PR description.
 
 AI prompt log:
 
@@ -2428,18 +2484,6 @@ Acceptance criteria:
 * Missing or invalid airport time-zone data is handled safely.
 * Existing flight-search and flight-details functionality continues to work.
 * API responses use a documented date-time convention.
-* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (FLT-29), Prompt, and How the output was used.
-
-Acceptance criteria:
-
-* An airline moderator can list bookings for an authorised flight.
-* Each booking includes the required booking and passenger information.
-* Seats remaining are reported for each cabin category.
-* The booking list distinguishes Confirmed and Cancelled bookings.
-* The CSV export contains the permitted passenger-list fields.
-* Exported data corresponds to the selected flight.
-* A moderator cannot view or export bookings for another airline's flights.
-* Unauthorised roles cannot access the endpoints.
 
 Do not invent requirements. If a necessary detail is missing from the official specification, identify it before making a design decision.
 
@@ -2453,14 +2497,412 @@ Used to:
 - Add the `schedule` object to flight creation/editing, search, details and the FLT-21 booking summary; validate both airport zones in search and editing; add a startup check that logs invalid airport zones.
 - Add unit tests for conversion, DST, 23/25-hour days, half-hour offsets and invalid zones, plus service tests for cross-zone, next-day, earlier-date, DST-spanning flights, identical search/details output and broken-zone handling; update existing expectations for the new field.
 - Document the convention for the frontend team in docs/api/api-conventions.md and in Swagger.
-- Selected options: add bookingReference myself (FLT-23 is closed but never added one); seats = seat count plus each passenger's FLT-28 seat; list Confirmed, Cancelled and Completed with a status filter, CSV only Confirmed and Completed; minimal CSV columns (booking reference, last name, first name, cabin, seat, booking status, segment).
+================================================
+
+Date: 2026-11-20
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: Flights workbook audit (FLT-01, FLT-02, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-11, FLT-12, FLT-15, FLT-17, FLT-29, FLT-30, GEN-06, FLT-28)
+Prompt:
+You are helping verify the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Backend: NestJS and TypeScript
+* Database: MongoDB Atlas
+* API documentation: Swagger
+
+Task: Audit the implementation of the Flights issues against the official WAYORA requirements workbook (Final_ SP1_Reviewed_Requirements.xlsx). The workbook is the authoritative source. Where a GitHub issue description and the workbook disagree, the workbook wins.
+
+This is a verification task first. Do not change any code until I approve the fixes.
+
+Issues to audit:
+
+* FLT-01, FLT-02, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09
+* FLT-11, FLT-12, FLT-15, FLT-17, FLT-29, FLT-30, GEN-06
+* FLT-28 (optional bonus; audit only if implemented)
+
+==================================================
+Official requirements (verbatim from the workbook)
+==================================================
+
+FLT-01 (Admin, Airline Moderator; depends on GEN-08):
+The system shall allow an admin to create an airline profile and an airline moderator to edit their airline's profile (name, code, logo).
+
+FLT-02 (System; depends on GEN-12):
+The system shall provide a predefined, read-only list of airports (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and flight search shall accept only airports from this list.
+
+FLT-03 (Airline Moderator; depends on FLT-01, FLT-02):
+The system shall allow an airline moderator to create a flight with flight number, departure and arrival airports, and departure and arrival date-times entered in each airport's local time and stored in UTC. It shall reject identical airports, an arrival not after departure (compared in UTC), a departure in the past, and a duplicate flight number for the same airline on the same departure date.
+
+FLT-04 (Airline Moderator; depends on FLT-03):
+The system shall allow an airline moderator to define cabin categories per flight from the fixed set {Economy, Premium Economy, Business, First}, each used at most once per flight, with a seat count (whole number, >0), price (>0), free baggage allowance (bag count) and maximum weight (kg) per bag.
+
+FLT-05 (Airline Moderator; depends on FLT-03, FLT-04, GEN-01, FLT-30):
+The system shall allow an airline moderator to edit departure/arrival times, cabin prices and cabin seat counts of their own Scheduled flights. Airports cannot be changed once the flight has any booking. Seat counts cannot be reduced below seats already booked or held. Price changes do not affect existing bookings. Any time change sends an in-app notification to passengers with Confirmed bookings.
+
+FLT-06 (Airline Moderator; depends on FLT-23, PAY-03, GEN-01, FLT-30):
+The system shall allow an airline moderator to cancel a Scheduled flight after confirmation. The flight becomes Cancelled and is hidden from search; all its Confirmed bookings become Cancelled with a 100% refund (PAY-03); pending seat holds are released; passengers receive an in-app notification.
+
+FLT-08 (Airline Moderator; depends on FLT-04):
+The system shall allow an airline moderator to define a price per extra bag (>0) and a maximum number of extra bags per passenger (>=0). Each extra bag has the same maximum weight as the cabin's free baggage allowance.
+
+FLT-09 (Airline Moderator; depends on FLT-01):
+The system shall allow an airline moderator to define cancellation tiers, each with a unique days-before-departure threshold (integer >=0) and a refund percentage (0-100%). The refund for a cancellation uses the tier with the highest threshold not exceeding the days remaining; if no tier applies, the refund is 0%.
+
+FLT-11 (Guest, Registered User; depends on FLT-02, FLT-03, FLT-04, FLT-22):
+The system shall allow a guest or registered user to search flights by selecting a departure airport, arrival airport, departure date (local date at the departure airport) and number of passengers; list Scheduled flights of active airlines on that date whose available seats (total - booked - held) are sufficient; allow the user to select a flight and cabin category to continue; or show "no flights found" when no match exists.
+
+FLT-12 (Guest, Registered User; depends on FLT-11, FLT-19):
+The system shall support: (a) round-trip search returning outbound and return options, booked as one booking with two segments, one payment and one reference, and cancelled as a whole using the outbound segment's tier; (b) passenger types adult (12+), child (2-11) and infant (<2): adults and children pay the cabin fare and occupy a seat, infants pay 10% of the fare and occupy no seat, each booking needs at least one adult and no more infants than adults, and the type is validated against the date of birth (FLT-19); (c) an optional cabin-class filter in search.
+
+FLT-15 (Guest, Registered User; depends on FLT-11):
+The system shall allow a guest or registered user to filter flight results by an inclusive minimum and maximum price while preserving the other search criteria, show an error if min > max, and sort results by price, duration or departure time.
+
+FLT-17 (Guest, Registered User; depends on FLT-11):
+The system shall provide a flight details page showing airline, flight number, airports, local departure and arrival times, duration, each cabin category with price, seats remaining and baggage allowance, and the airline's cancellation policy.
+
+FLT-29 (Airline Moderator; depends on FLT-23):
+The system shall allow an airline moderator to view, per flight, its bookings (reference, passenger names, cabin, seats and status: Confirmed or Cancelled), see seats remaining per category, and view or export the passenger list as CSV.
+
+FLT-30 (System; depends on FLT-03):
+Flights shall have a status of Scheduled, Cancelled or Departed. A flight becomes Departed once its departure time has passed; only Scheduled flights are searchable, editable or bookable.
+
+GEN-06 (System; depends on FLT-02, FLT-03):
+The system shall show flight times in each airport's local time zone.
+
+FLT-28 (Bonus; depends on FLT-11):
+The system shall allow seat selection.
+
+Related cross-cutting rules that the Flights issues must also respect:
+
+* ACC-11: Access to bookings is restricted to their owner, except that admins may view all bookings (ACC-17) and moderators may view bookings for their own hotel or airline (FLT-29, HTL-22). Unauthorised requests shall be rejected (403/404).
+* ACC-15: A deactivated provider's listings are hidden from search and cannot be booked; existing Confirmed bookings remain valid.
+* FLT-26: A user can cancel their own Confirmed booking any time before departure, with the refund computed from the airline's tiers (FLT-09). Cancellation after departure is blocked.
+* GEN-03: Confirmation before destructive actions (delete, cancel).
+* GEN-04: Friendly empty states when a list or search has no results.
+* GEN-05: Paginate every list longer than 10 rows (page size 10).
+* GEN-08: JPG or PNG images only, up to 5 MB each, with 1 logo per airline. Uploads outside these limits are rejected with an error.
+* GEN-11: Bookings follow Pending Payment -> Confirmed -> Completed, with Pending Payment -> Expired and Confirmed -> Cancelled as the only other transitions.
+* GEN-13: All validation, business rules and authorisation are enforced by the backend.
+* PAY-04: All flight prices, payments and refunds use a single platform currency.
+
+==================================================
+Known discrepancies to check first
+==================================================
+
+The issue descriptions differed from the workbook in these places. Check each one and report what the code currently does:
+
+1. FLT-15: The workbook requires sorting by price, duration, OR DEPARTURE TIME. The GitHub issue said not to add departure-time sorting. Check whether departure-time sorting exists. If it is missing, it is a gap against the workbook.
+2. FLT-12: The workbook includes (b) passenger types with infant pricing and adult/infant ratio rules, and (c) an optional cabin-class filter in search. The GitHub issue covered only round-trip search. Check whether (b) and (c) are implemented anywhere, or covered by another issue (for example FLT-19), and report any gap.
+3. FLT-30: The flight status rules issue did not state its ID. It is FLT-30 in the workbook. Check that branches, commits, PRs, Swagger, and the AI prompt log reference FLT-30. Also check whether the "NEW-02" dependency referenced in the FLT-05 and FLT-06 issues refers to FLT-30.
+4. GEN-06: The airport-local time issue did not state its ID. It is GEN-06 in the workbook. Check the same references as above.
+5. FLT-02: The GitHub issue listed "NEW-05" as its prerequisite. The workbook lists GEN-12. Report what NEW-05 refers to, if anything.
+6. FLT-01: Check that only admins can create airlines and only the airline's own moderator can edit it, and that the logo follows GEN-08 (JPG or PNG, max 5 MB, one logo per airline).
+7. FLT-17: The workbook shows the free baggage allowance only. Check that the details response matches.
+8. FLT-29: The workbook says "view or export". Check that both viewing the passenger list and exporting it as CSV are supported.
+9. GEN-05: Check that every Flights list endpoint longer than 10 rows is paginated with a page size of 10 (for example, search results and the FLT-29 booking list).
+
+==================================================
+Audit steps
+==================================================
+
+1. Inspect the repository and pull the latest develop branch (or the repository's equivalent integration branch).
+2. For each requirement above, locate the implementation: controllers, services, DTOs, schemas, guards, and tests.
+3. Check every clause of the workbook text separately. A requirement passes only when every clause is satisfied.
+4. For each clause, check that:
+   * the behavior is enforced on the backend (GEN-13), not only in DTO shapes
+   * authorization uses the correct role and the moderator's own airline from the Moderator Assignment
+   * the correct status codes and the project's error conventions are used
+   * an automated test covers it
+   * Swagger documents it
+5. Run the full test suite, lint, tsc --noEmit, and the build, and record the results.
+6. Check the endpoints against the project description's endpoint list (section 8.3), and report any required endpoint that is missing or named differently.
+7. Do not modify any code during the audit.
+
+==================================================
+Report format
+==================================================
+
+Produce a report with one section per requirement, containing:
+
+* Status: Pass, Partial, Fail, or Not implemented
+* Clause-by-clause check, each with Pass or Fail and the file and line evidence
+* Missing or incorrect behavior
+* Missing tests
+* Missing or incorrect Swagger documentation
+* Proposed fix, with the files that would change
+
+Then add:
+
+* a summary table of all requirements and their status
+* the results of the test suite, lint, tsc --noEmit, and the build
+* a list of gaps ordered by priority: mandatory requirements first, then bonus
+* any clause where the workbook itself is ambiguous, stated as an open question rather than an assumption
+
+Wait for my approval before making any fixes.
+
+==================================================
+Fixes (only after approval)
+==================================================
+
+* Fix each approved gap on its own branch created from the latest develop branch, named fix/<requirement-id>-<short-description>, for example fix/FLT-15-departure-time-sort.
+* Keep each fix limited to its requirement. Do not modify unrelated modules.
+* Add or update tests and Swagger documentation for each fix.
+* Run the full test suite, lint, tsc --noEmit, and the build again, and confirm that all of them pass.
+* Use Conventional Commit messages that reference the requirement ID, for example: fix(flights): add departure-time sorting (FLT-15).
+* Open each pull request against develop, never main.
+* Write each PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template, quote the workbook clause being fixed, and reference the related GitHub issue.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this audit, and each approved fix, in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure each entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement, Prompt, and How the output was used.
+
+Do not invent requirements. If the workbook does not define a detail, report it as an open question instead of treating it as a failure.
+
+Follow-up prompts:
+- This is a follow-up to the Flights audit you just completed. Below is the verbatim text of the remaining workbook rows that the Flights requirements depend on or interact with. They come from the official WAYORA requirements workbook (Final_ SP1_Reviewed_Requirements.xlsx), which is the authoritative source.
+
+Use them to re-check your audit and update the report. This is still a verification task. Do not change any code until I approve the fixes.
+
+==================================================
+Booking workflow (verbatim)
+==================================================
+
+FLT-19 (Registered User; depends on FLT-11, FLT-08):
+The system shall allow a registered user, during booking, to enter each passenger's full name, date of birth and passport/ID number and optionally add extra baggage (bags and weight) per passenger up to the airline's maximum, with any baggage fee added to the booking total.
+
+FLT-21 (Registered User; depends on FLT-19):
+The system shall show a booking summary (flight, passengers, baggage, total) before payment.
+
+FLT-22 (System; depends on FLT-11, GEN-11):
+When a user proceeds to payment, the system shall atomically reserve the requested seats only if enough remain, creating a booking in Pending Payment status held for 10 minutes. If payment does not succeed within the hold, the booking becomes Expired and the seats are released. Concurrent requests shall never result in more seats booked than available.
+
+FLT-23 (System; depends on FLT-21, FLT-22, PAY-01, PAY-02, GEN-01):
+After successful payment, the system shall set the flight booking to Confirmed, convert the held seats into booked seats, generate a unique booking reference, show a confirmation page, send an in-app notification with the booking details, and offer a downloadable e-ticket (PDF).
+
+FLT-25 (Registered User; depends on FLT-23):
+The system shall allow a registered user to view their flight bookings grouped as Upcoming, Past and Cancelled, showing reference, flight, date, passengers, cabin and status, and to open full details.
+
+FLT-26 (Registered User; depends on FLT-23, FLT-09, PAY-03):
+The system shall allow a registered user to cancel their own Confirmed flight booking any time before departure, after viewing the refund amount computed from the airline's tiers (FLT-09) and confirming. The booking becomes Cancelled, its seats return to inventory and a refund is created (PAY-03). Cancellation after departure is blocked.
+
+==================================================
+Payments and policies (verbatim)
+==================================================
+
+PAY-01 (Registered User; depends on FLT-21, HTL-16, FLT-22, HTL-18):
+The system shall allow a registered user to pay for a Pending Payment flight booking or hotel reservation within its hold period using Stripe in test mode (Stripe Elements / PaymentIntents), so that card details never reach the backend. The booking is confirmed only after the backend verifies that the PaymentIntent succeeded (via Stripe webhook). On failure an error is shown and the user may retry until the hold expires; when the hold expires the PaymentIntent is cancelled. Only the Stripe payment ID, amount, currency and status are stored.
+
+PAY-02 (Registered User; depends on FLT-04, FLT-08, FLT-09, HTL-09, HTL-10):
+Before payment, the system shall show the provider's policies (airline: cancellation and baggage policies; hotel: cancellation policy and check-in/check-out times) and require an acceptance checkbox. Payment is blocked until accepted, and acceptance is stored with a timestamp.
+
+PAY-03 (System; depends on PAY-01, FLT-09, HTL-10, GEN-01):
+For every cancellation with a positive refund amount (user cancellations per the provider's tiers; provider-initiated cancellations at 100%), the system shall issue a refund through the Stripe Refunds API, record it, and show its status (Pending, Refunded, Failed) on the booking details. The user receives an in-app notification.
+
+PAY-04 (System):
+All flight and hotel prices, payments and refunds shall use a single platform currency.
+
+==================================================
+Accounts and administration (verbatim)
+==================================================
+
+ACC-11 (System; depends on ACC-04):
+The system shall restrict access to bookings and private itineraries to their owner, except that admins may view all bookings (ACC-17) and moderators may view bookings for their own hotel or airline (FLT-29, HTL-22). Unauthorised requests shall be rejected (403/404).
+
+ACC-13 (Admin; depends on ACC-04, FLT-01, HTL-01):
+The system shall allow an admin to create a hotel or airline moderator account (name, email, role) linked to exactly one hotel or airline, with a temporary password set by the admin. The moderator must change the password on first login.
+
+ACC-15 (Admin; depends on ACC-13, GEN-01):
+The system shall allow an admin to suspend and reactivate a moderator account (a suspended moderator cannot log in) and, separately, to deactivate and reactivate a hotel or airline. A deactivated provider's listings are hidden from search and cannot be booked; existing Confirmed bookings remain valid. Affected parties receive an in-app notification.
+
+ACC-17 (Admin; depends on FLT-23, HTL-17):
+The system shall allow an admin to view a read-only list of all flight and hotel bookings (reference, user, provider, dates, amount, status), filterable by type, status and date range.
+
+==================================================
+Cross-cutting rules (verbatim)
+==================================================
+
+GEN-01 (System):
+The system shall show in-app notifications (unread count, notification list, mark as read) for booking confirmation, cancellation and refund, flight schedule change, and account or provider suspension.
+
+GEN-02 (System):
+The system shall show field-level validation messages on all forms.
+
+GEN-03 (System):
+The system shall ask for confirmation before destructive actions (delete, cancel).
+
+GEN-04 (System):
+The system shall show friendly empty states when a list or search has no results.
+
+GEN-05 (System):
+The system shall paginate every list longer than 10 rows (page size 10).
+
+GEN-08 (System):
+The system shall accept image uploads in JPG or PNG format, up to 5 MB each, with up to 5 images per post, activity or hotel and 1 logo per airline, stored on the server and served by URL. Uploads outside these limits are rejected with an error.
+
+GEN-11 (System; depends on FLT-22, HTL-18, PAY-01):
+Flight bookings and hotel reservations shall follow the lifecycle Pending Payment -> Confirmed -> Completed, with Pending Payment -> Expired (hold timeout) and Confirmed -> Cancelled (user or provider cancellation) as the only other transitions.
+
+GEN-12 (System):
+The system shall seed reference data at setup: airports, cities, countries and supported currencies.
+
+GEN-13 (System):
+All validation, business rules and authorisation shall be enforced by the backend regardless of frontend checks, and passwords shall be stored only as salted hashes.
+
+==================================================
+Itinerary integration (verbatim)
+==================================================
+
+ITN-26 (Registered User; depends on FLT-02, FLT-11, FLT-12, ITN-05):
+The system shall allow a user to search one-way or round-trip flights from a chosen origin airport to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; the search reuses FLT-11 and FLT-12.
+
+==================================================
+Bonus (verbatim, audit only if implemented)
+==================================================
+
+FLT-27 (Bonus; Registered User; depends on FLT-26, FLT-22, PAY-01, PAY-03):
+The system shall allow a registered user to change a Confirmed flight booking's date or flight (same route and cabin), paying any fare difference via Stripe or receiving a refund of a lower fare, subject to seat availability.
+
+==================================================
+What to re-check with this context
+==================================================
+
+1. FLT-05: Check that the seat-count reduction rule counts held seats as unexpired Pending Payment bookings (FLT-22, 10-minute hold), and booked seats as Confirmed bookings. Expired and Cancelled bookings must not count. Check that schedule-change notifications go only to Confirmed bookings (GEN-01).
+2. FLT-06: Check that cancellation uses only the GEN-11 transition Confirmed -> Cancelled, that refunds go through the PAY-03 Stripe Refunds API at 100% with a recorded status (Pending, Refunded, Failed), and that pending holds become Expired or are released without being refunded. Check that the user receives the PAY-03 refund notification.
+3. FLT-08 and FLT-19: Check that the baggage rules expose exactly what FLT-19 needs: per-passenger extra bags up to the airline's maximum, the price per bag for the booking total, and the cabin's maximum weight per bag.
+4. FLT-09, FLT-26, and FLT-12(a): Check that the tier evaluation can be used by FLT-26 to show the refund amount before confirmation, that cancellation after departure is blocked, and that round-trip cancellation uses the outbound segment's tier.
+5. FLT-09 and PAY-02: Check that the cancellation and baggage policies can be shown before payment, and that acceptance is stored with a timestamp. Report whether existing bookings are evaluated against the policy accepted at booking time or the current policy, and whether this matches the decision made during FLT-09.
+6. FLT-11 and FLT-22: Check that search availability (total - booked - held) uses the same definitions of booked and held as FLT-22, so that search and reservation can never disagree.
+7. FLT-11 and ACC-15: Check that flights of a deactivated airline are hidden from search and cannot be held or booked, while their existing Confirmed bookings remain valid and visible to their owners.
+8. FLT-12(b): Check the passenger-type rules against FLT-19:
+   * adult (12+), child (2-11), and infant (<2), validated against the date of birth
+   * adults and children pay the cabin fare and occupy a seat
+   * infants pay 10% of the fare and occupy no seat, so they must not reduce seat availability in search or holds
+   * at least one adult per booking
+   * no more infants than adults
+   Report which issue owns each rule, and whether any is missing.
+9. FLT-12(a) and FLT-23: Check that a round trip produces one booking with two segments, one payment, one booking reference, and one e-ticket flow.
+10. FLT-29, ACC-11, and ACC-17: Check that moderators see only their own airline's bookings, that unauthorised requests return 403 or 404, and that the moderator view does not overlap with or weaken the admin booking view.
+11. FLT-01 and ACC-13: Check that the moderator's airline link used for authorization in every Flights endpoint is the one created by ACC-13 (exactly one airline per moderator).
+12. GEN-05: Check that the FLT-29 booking list, flight search results, and any other Flights list longer than 10 rows use a page size of 10.
+13. GEN-02 and GEN-04: Check that every Flights endpoint returns field-level validation errors, and that searches and lists return an empty result in the same shape when there are no matches.
+14. ITN-26: Check that flight search can be reused from the itinerary context, with both one-way and round-trip search callable as a service, not only through the HTTP endpoint.
+15. FLT-27: If it is implemented, audit it. If it is not, mark it as not implemented (bonus) and do not count it as a failure.
+
+==================================================
+Updated report
+==================================================
+
+* Update the existing report instead of starting a new one. For every changed finding, mark it as "Updated with full context" and explain what changed.
+* Add a section for integration gaps: places where a Flights requirement is correct on its own but does not connect correctly to the booking, payment, notification, or admin requirements.
+* For each gap, state which requirement owns the fix. If it belongs to a teammate's issue (for example FLT-19, FLT-22, FLT-23, or PAY-03), mark it as "Coordinate with owner" instead of proposing to change their module.
+* Keep the priority order: mandatory requirements first, then bonus.
+* State any clause where the workbook itself is ambiguous as an open question rather than an assumption.
+
+Wait for my approval before making any fixes. The fix, Git, PR, and AI prompt log rules from the previous prompt still apply.
+- go ahead do this fixes for the issues i own
+- make sure they are are all done on one branch from develop you could call it fixs
+- Selected options: FLT-12(c) one optional cabinType applied to both round-trip legs; keep `passengers` as the seat count (adults + children) with infant rules enforced at booking; age measured on the outbound departure date; infant fare 10% rounded half up in minor units.
 
 How the output was used:
 Used to:
-- Report that FLT-23 (#29) is closed without an implementation: no booking reference, and nothing calls confirmHeldSeats, so no booking becomes Confirmed in the running app; confirm FLT-19/21/22, FLT-12 round-trip fields and FLT-28 seats are in place, and that no CSV library exists.
-- Add a unique bookingReference (8 characters without look-alikes) generated at booking creation, with a retry on collision and a partial unique index.
-- Implement GET /api/flights/:id/bookings (airline-scoped flight query, 404 for other airlines, status filter, pagination, round-trip segment, FLT-28 seats, no contact or payment data) and the per-cabin seats remaining by extracting the shared FLT-22 calculation from the public availability pipeline.
-- Implement GET /api/flights/:id/passengers/export with an RFC 4180 CSV writer, formula-injection neutralisation, a UTF-8 BOM and attachment headers.
-- Add unit tests (CSV writer, booking references, reference collision retry) and e2e tests for authorization, the booking list, seats remaining and the CSV export; fix a Flights spec typing error already on develop; document both endpoints in api-contracts.md.
+- Audit every clause of the 16 Flights requirements on the latest develop, with file and line evidence, and run the unit, e2e, lint, build and tsc checks (1194/1194 unit; 447/451 e2e, with the 4 failures in other modules).
+- Confirm that FLT-30 and GEN-06 are referenced in branches, commits, PRs, Swagger and the log; identify NEW-02 as FLT-30 and NEW-05 as GEN-12.
+- Report the Flights gaps (no FLT-15 departure-time sort, no FLT-12(c) cabin filter, FLT-12(b) passenger types missing, no GEN-06 schedule on the FLT-29 list, no FLT-05 price-snapshot test, a stale NEW-02 note) and the integration gaps for other owners (FLT-23 confirmation, notification and e-ticket; ACC-17 has no flight adapter; GEN-11 Completed never set; ACC-15 not rechecked at payment; FLT-19 date of birth, passport and GEN-02 errors; GEN-06 in FLT-25 and the frontend summary).
+- List the open questions where the workbook is ambiguous, and fix only the gaps in Sokkary-owned requirements after approval, all on one `fixs` branch from develop (one entry per fix below).
+- Repair the GEN-06 and FLT-29 entries in this log, which a merge had interleaved line by line.
+================================================
+
+Date: 2026-11-20
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-15 (issue #24), workbook audit fix
+Prompt:
+go ahead do this fixes for the issues i own
+(Approval of the Flights workbook audit recorded in the previous entry; its fix, Git, PR and AI prompt log rules apply. Workbook FLT-15: "sort results by price, duration or departure time".)
+
+Follow-up prompts:
+- None.
+
+How the output was used:
+Used to:
+- Add `departureTime` as a third FLT-15 sort field (the UTC departure instant, asc or desc via the existing `order`), keeping the always-ascending departureTime/flight-ID tie-breaker and sorting before pagination.
+- Update the validation messages, the Swagger parameter and operation description, api-contracts.md and flight-search-integration.md.
+- Add unit tests (both directions, DST fall-back with identical local strings, price filter plus pagination, identical-instant ties) and an e2e test over HTTP; change the e2e "unsupported sort" example from departureTime to rating.
+================================================
+
+Date: 2026-11-20
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-12(c) (issue #23), workbook audit fix
+Prompt:
+go ahead do this fixes for the issues i own
+(Approval of the Flights workbook audit recorded in this log on 2026-11-20; its fix, Git, PR and AI prompt log rules apply. Workbook FLT-12(c): "an optional cabin-class filter in search".)
+
+Follow-up prompts:
+- Selected option: one optional cabinType (one class) applied to both round-trip segments and echoed in filters.
+
+How the output was used:
+Used to:
+- Add the optional `cabinType` search parameter (the four FLT-04 categories), applied as an extra condition in the existing cabin filter next to the seat and price checks, for one-way searches and both round-trip segments before pairing.
+- Echo it as `filters.cabinType` (null when omitted), and document it in Swagger (parameter, response DTO, operation description), api-contracts.md and flight-search-integration.md.
+- Add unit tests (only the requested cabin listed, seats still required in that cabin, combined price range and price sort, both round-trip segments) and an e2e test (filter, empty result, invalid class 400, Swagger); add cabinType: null to the existing exact filters assertions.
+================================================
+
+Date: 2026-11-20
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-12(b) (issue #23), workbook audit fix
+Prompt:
+go ahead do this fixes for the issues i own
+(Approval of the Flights workbook audit recorded in this log on 2026-11-20; its fix, Git, PR and AI prompt log rules apply. Workbook FLT-12(b): "passenger types adult (12+), child (2-11) and infant (<2): adults and children pay the cabin fare and occupy a seat, infants pay 10% of the fare and occupy no seat, each booking needs at least one adult and no more infants than adults, and the type is validated against the date of birth (FLT-19)".)
+
+Follow-up prompts:
+- Selected options: keep `passengers` as the seat count (adults + children) with infant rules enforced at booking; age measured on the outbound departure date; infant fare 10% rounded half up in minor units.
+
+How the output was used:
+Used to:
+- Add the shared passenger-type helper (passenger-type.ts): age in completed years on the outbound local departure date, type from age, seats required, the infant fare (10%, half up, integer arithmetic), and classifyPassengers with GEN-02 field errors for invalid or future dates of birth, a declared type that does not match, no adult, and more infants than adults.
+- Document in Swagger and api-contracts.md that search `passengers` counts seat-taking passengers only, and write flight-passenger-types.md as the hand-off for the flight-booking owner (FLT-19 date of birth and passport, FLT-21/22 seats and pricing, FLT-28 seat selection); correct the FLT-28 doc's "no passenger types" note.
+- Add unit tests for ages (birthday boundaries, 29 February), types, seats, fares and rounding, and every classification rule; add a Swagger assertion to the search e2e test.
+================================================
+
+Date: 2026-11-20
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-06 (issue #91), workbook audit fix for the FLT-29 booking list
+Prompt:
+go ahead do this fixes for the issues i own
+(Approval of the Flights workbook audit recorded in this log on 2026-11-20; its fix, Git, PR and AI prompt log rules apply. Workbook GEN-06: "The system shall show flight times in each airport's local time zone." This completes the follow-up promised in the GEN-06 PR once FLT-29 merged.)
+
+Follow-up prompts:
+- None.
+
+How the output was used:
+Used to:
+- Add the GEN-06 `schedule` object to the `flight` of GET /api/flights/:id/bookings (FLT-29), built with the shared requireFlightSchedule from the airports' seeded IANA zones; a missing airport record or invalid zone returns 503 (the single-flight rule), and the CSV export is unaffected.
+- Document it in the response DTO, the endpoint's Swagger description and 503 response, api-contracts.md and api-conventions.md §6.
+- Add e2e tests for the exact schedule, a westbound flight arriving on an earlier local clock, and the 503 cases for an invalid zone and a missing airport.
+================================================
+
+Date: 2026-11-20
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-05 (issue #18) and FLT-30 (issue #43), workbook audit fixes
+Prompt:
+go ahead do this fixes for the issues i own
+(Approval of the Flights workbook audit recorded in this log on 2026-11-20; its fix, Git, PR and AI prompt log rules apply. Workbook FLT-05: "Price changes do not affect existing bookings.")
+
+Follow-up prompts:
+- make sure they are are all done on one branch from develop you could call it fixs
+
+How the output was used:
+Used to:
+- Add the missing FLT-05 e2e test: a cabin price edit offers the new price while an existing Confirmed booking and an active Pending Payment hold keep their snapshotted totals, the counters are unchanged, and no notification is sent.
+- Correct flight-cancellation-integration.md: NEW-02, listed as a prerequisite in issues #18 and #19, is the draft ID of FLT-30 (issue #43).
+- Combine every approved fix on the single `fixs` branch from develop, aligning the FLT-15 departure-time test with the FLT-12(c) cabinType echo.
 ================================================
 

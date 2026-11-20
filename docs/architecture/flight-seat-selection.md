@@ -35,7 +35,7 @@ It is delivered in two parts:
 | Booking states | **Pending Payment** (hold not expired) and **Confirmed**, before departure |
 | Price | Free |
 | Changing seats | Allowed while the booking is in an allowed state; the old seat is released and the new one assigned atomically |
-| Granularity | One seat per passenger. There are no passenger types (no infants), so every passenger may have a seat |
+| Granularity | One seat per seat-taking passenger. Bookings do not store FLT-12(b) passenger types yet, so every passenger may have a seat today; once they do, infants (who occupy no seat) must be rejected (see `flight-passenger-types.md`) |
 | Cabin | The seat must be in the booking's cabin |
 | Release | **Status-based:** an assignment holds its seat only while its booking is Confirmed, or Pending Payment with `holdExpiresAt` in the future or unset. Expired holds (even before FLT-22 processes them), Expired, Cancelled and Completed bookings release their seats with no clean-up needed. Cancelling a flight (FLT-06) also deletes its assignments, in the cancellation transaction. |
 

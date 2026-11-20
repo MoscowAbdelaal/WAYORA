@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { CabinType } from '../cabin-type';
 import { TripType } from '../round-trip';
 import { IsAirportCode } from '../validators/is-airport-code.decorator';
 
@@ -10,6 +11,7 @@ export const LOCAL_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export enum FlightSortField {
   Price = 'price',
   Duration = 'duration',
+  DepartureTime = 'departureTime',
 }
 
 /** GEN-05 sort direction. */
@@ -62,11 +64,31 @@ export class SearchFlightsQueryDto {
   @Matches(LOCAL_DATE_PATTERN, { message: 'returnDate must use the format YYYY-MM-DD' })
   returnDate?: string;
 
-  @ApiProperty({ type: 'integer', example: 2, minimum: 1, description: 'Number of passengers (seats) needed on every segment.' })
+  @ApiProperty({
+    type: 'integer',
+    example: 2,
+    minimum: 1,
+    description:
+      'Number of seat-taking passengers needed on every segment: adults (12+) and children (2-11). FLT-12(b): infants ' +
+      '(under 2) occupy no seat, so they are not counted here and never reduce availability; the booking step applies ' +
+      'the infant fare and the adult/infant rules.',
+  })
   @Type(() => Number)
   @IsInt({ message: 'passengers must be a whole number' })
   @Min(1, { message: 'passengers must be at least 1' })
   passengers!: number;
+
+  @ApiPropertyOptional({
+    enum: CabinType,
+    example: CabinType.Business,
+    description:
+      'FLT-12(c): optional cabin-class filter. Only that cabin is listed for each flight, and flights without it ' +
+      '(with enough seats and inside any price range) are left out. On a round trip it applies to the outbound and ' +
+      'return segments. Omit to list every eligible cabin.',
+  })
+  @IsOptional()
+  @IsEnum(CabinType, { message: `cabinType must be one of: ${Object.values(CabinType).join(', ')}` })
+  cabinType?: CabinType;
 
   @ApiPropertyOptional({ type: 'integer', default: 1, minimum: 1, description: 'Page of (outbound) results.' })
   @IsOptional()
@@ -115,11 +137,12 @@ export class SearchFlightsQueryDto {
     enum: FlightSortField,
     description:
       'FLT-15: price = the lowest fare among the listed cabins (those with enough seats and inside the price range); ' +
-      'duration = arrivalTime - departureTime in UTC. Ties: earlier departureTime, then flight ID. Without sort, ' +
-      'results keep the default order (departureTime, then flight ID).',
+      'duration = arrivalTime - departureTime in UTC; departureTime = the UTC departure instant (for one route this is ' +
+      'also local departure-time order at the departure airport). Ties: earlier departureTime, then flight ID. ' +
+      'Without sort, results keep the default order (departureTime ascending, then flight ID).',
   })
   @IsOptional()
-  @IsEnum(FlightSortField, { message: 'sort must be price or duration' })
+  @IsEnum(FlightSortField, { message: 'sort must be price, duration or departureTime' })
   sort?: FlightSortField;
 
   @ApiPropertyOptional({ enum: SortOrder, default: SortOrder.Asc, description: 'Direction for sort (requires sort). The tie-breaker is always ascending.' })

@@ -1,4 +1,4 @@
-import { INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
+import { BadRequestException, INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
@@ -51,6 +51,8 @@ describe('Airline booking list and passenger export (e2e, FLT-29)', () => {
   let assignments: Model<FlightSeatAssignment>;
   let app: INestApplication<App>;
   const sessions = new Map<string, AuthenticatedUser>();
+  /** Seeded IANA zones by IATA code, as AirportReferenceService.requireAirports would return them (GEN-06). */
+  const zones = new Map<string, string>();
   let ms: Types.ObjectId;
   let ba: Types.ObjectId;
   let msModerator: string;
@@ -78,7 +80,16 @@ describe('Airline booking list and passenger export (e2e, FLT-29)', () => {
         AccessTokenGuard,
         RoleGuard,
         Reflector,
-        { provide: AirportReferenceService, useValue: {} },
+        {
+          provide: AirportReferenceService,
+          useValue: {
+            requireAirports: async (references: Record<string, string>) => {
+              const unknown = Object.keys(references).filter((field) => !zones.has(references[field]));
+              if (unknown.length > 0) throw new BadRequestException({ message: ['unknown airport'], errors: unknown.map((field) => ({ field, messages: ['unknown'] })) });
+              return Object.fromEntries(Object.entries(references).map(([field, code]) => [field, { iata_code: code, time_zone: zones.get(code) }]));
+            },
+          },
+        },
         { provide: FLIGHT_CLOCK, useValue: { now: () => NOW } },
         ...Object.entries(models).map(([name, model]) => ({ provide: getModelToken(name), useValue: model })),
         {
@@ -106,6 +117,8 @@ describe('Airline booking list and passenger export (e2e, FLT-29)', () => {
 
   beforeEach(async () => {
     sessions.clear();
+    zones.clear();
+    zones.set('CAI', 'Africa/Cairo').set('LHR', 'Europe/London').set('JFK', 'America/New_York');
     await Promise.all([flights, airlines, users, bookings, assignments].map((model) => (model as Model<unknown>).deleteMany({})));
     ms = (await airlines.create({ name: 'EgyptAir', code: 'MS', status: ProviderStatus.Active, logo: { assetId: 'a', url: 'http://x/ms.png' } }))._id;
     ba = (await airlines.create({ name: 'British Airways', code: 'BA', status: ProviderStatus.Active, logo: { assetId: 'b', url: 'http://x/ba.png' } }))._id;
@@ -249,6 +262,11 @@ describe('Airline booking list and passenger export (e2e, FLT-29)', () => {
       expect(response.body.flight).toEqual({
         flightId: target.id, flightNumber: 'MS985', departureAirport: 'CAI', arrivalAirport: 'LHR',
         departureTime: '2030-12-05T10:00:00.000Z', departureLocalDate: '2030-12-05', status: FlightStatus.Scheduled,
+        schedule: {
+          departure: { utc: '2030-12-05T10:00:00Z', local: '2030-12-05T12:00:00+02:00', timeZone: 'Africa/Cairo' },
+          arrival: { utc: '2030-12-05T15:00:00Z', local: '2030-12-05T15:00:00+00:00', timeZone: 'Europe/London' },
+          durationMinutes: 300,
+        },
       });
       const items = response.body.items as Record<string, any>[];
       expect(items.map((item) => item.bookingId)).toEqual([confirmed.id, cancelled.id, completed.id, lateConfirmed.id, roundTrip.id]);
@@ -326,6 +344,34 @@ describe('Airline booking list and passenger export (e2e, FLT-29)', () => {
       expect(response.body.flight.status).toBe(status);
       expect(response.body.total).toBe(1);
       expect(csvLines((await exportCsv(target.id, msModerator).expect(200)).body)).toHaveLength(2);
+    });
+
+    it('shows each airport in its own local time (GEN-06), including a westbound arrival on an earlier local clock', async () => {
+      // 23:30 in London on 5 Dec = 23:30Z; 7.5 h later is 07:00Z on 6 Dec = 02:00 on 6 Dec in New York (UTC-5).
+      const westbound = await flight({
+        flightNumber: 'MS990', departureAirport: 'LHR', arrivalAirport: 'JFK',
+        departureTime: new Date('2030-12-05T23:30:00.000Z'), arrivalTime: new Date('2030-12-06T07:00:00.000Z'),
+      });
+
+      const response = await list(westbound.id, msModerator).expect(200);
+
+      expect(response.body.flight.schedule).toEqual({
+        departure: { utc: '2030-12-05T23:30:00Z', local: '2030-12-05T23:30:00+00:00', timeZone: 'Europe/London' },
+        arrival: { utc: '2030-12-06T07:00:00Z', local: '2030-12-06T02:00:00-05:00', timeZone: 'America/New_York' },
+        durationMinutes: 450,
+      });
+    });
+
+    it.each([
+      ['an invalid IANA zone', () => zones.set('LHR', 'Mars/Olympus')],
+      ['a missing airport record', () => zones.delete('CAI')],
+    ])('returns 503 instead of a guessed local time for %s, while the CSV export still works', async (_case, breakZone) => {
+      const target = await flight();
+      breakZone();
+
+      const response = await list(target.id, msModerator).expect(503);
+      expect(JSON.stringify(response.body)).not.toContain('Invalid DateTime');
+      await request(app.getHttpServer()).get(`/api/flights/${target.id}/passengers/export`).set('Cookie', msModerator).expect(200);
     });
 
     it('returns no payment, amount, account or contact data', async () => {

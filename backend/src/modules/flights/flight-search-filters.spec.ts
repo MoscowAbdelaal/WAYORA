@@ -198,6 +198,44 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
         .resolves.toEqual([sixHours.id, fiveHours.id, fourHours.id]);
     });
 
+    it('sorts by departure time (UTC instant), ascending by default and descending on request', async () => {
+      const noon = await flight({ departure: '2030-12-05T10:00:00.000Z', price: 20000 });
+      const morning = await flight({ departure: '2030-12-05T06:00:00.000Z', price: 90000 });
+      const evening = await flight({ departure: '2030-12-05T16:00:00.000Z', price: 50000 });
+
+      await expect(search({ sort: FlightSortField.DepartureTime }).then(ids)).resolves.toEqual([morning.id, noon.id, evening.id]);
+      await expect(search({ sort: FlightSortField.DepartureTime, order: SortOrder.Desc }).then(ids))
+        .resolves.toEqual([evening.id, noon.id, morning.id]);
+      await expect(search({ sort: FlightSortField.DepartureTime }).then((result) => result.filters))
+        .resolves.toEqual({ minPrice: null, maxPrice: null, sort: FlightSortField.DepartureTime, order: SortOrder.Asc, cabinType: null });
+    });
+
+    it('sorts by the departure instant, not the local clock string, across a DST fall-back', async () => {
+      // 3 Nov 2030 in New York: 01:30 EDT (05:30Z) and 01:30 EST (06:30Z) have the same local string.
+      const route = { from: 'JFK', to: 'HND' };
+      const later = await flight({ ...route, departure: '2030-11-03T06:30:00.000Z', minutes: 300 });
+      const earlier = await flight({ ...route, departure: '2030-11-03T05:30:00.000Z', minutes: 300 });
+      const byDeparture = (order: SortOrder) =>
+        search({ departureAirport: 'JFK', arrivalAirport: 'HND', departureDate: '2030-11-03', sort: FlightSortField.DepartureTime, order });
+
+      await expect(byDeparture(SortOrder.Asc).then(ids)).resolves.toEqual([earlier.id, later.id]);
+      await expect(byDeparture(SortOrder.Desc).then(ids)).resolves.toEqual([later.id, earlier.id]);
+    });
+
+    it('filters by price before sorting by departure time, and pages are slices of the sorted result', async () => {
+      const outOfRange = await flight({ departure: '2030-12-05T05:00:00.000Z', price: 99000 });
+      const first = await flight({ departure: '2030-12-05T07:00:00.000Z', price: 30000 });
+      const second = await flight({ departure: '2030-12-05T09:00:00.000Z', price: 31000 });
+      const third = await flight({ departure: '2030-12-05T11:00:00.000Z', price: 32000 });
+      const refined = { maxPrice: 40000, sort: FlightSortField.DepartureTime, order: SortOrder.Desc, limit: 2 };
+
+      const page1 = await search({ ...refined, page: 1 });
+      const page2 = await search({ ...refined, page: 2 });
+      expect([ids(page1), ids(page2)]).toEqual([[third.id, second.id], [first.id]]);
+      expect(page1.total).toBe(3);
+      expect([...ids(page1), ...ids(page2)]).not.toContain(outOfRange.id);
+    });
+
     it('uses UTC instants across time zones, even where local wall-clock times would mislead', async () => {
       // 3 Nov 2030: New York falls back at 02:00 EDT, so 01:30 local happens twice. Both flights "depart 01:30".
       const route = { from: 'JFK', to: 'HND' };
@@ -225,6 +263,17 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
       }
     });
 
+    it('breaks departure-time ties (identical instants) by flight ID ascending, in both directions', async () => {
+      const a = await flight({ departure: '2030-12-05T06:00:00.000Z' });
+      const b = await flight({ departure: '2030-12-05T06:00:00.000Z' });
+      const later = await flight({ departure: '2030-12-05T09:00:00.000Z' });
+      const [firstId, secondId] = [a.id, b.id].sort();
+
+      await expect(search({ sort: FlightSortField.DepartureTime }).then(ids)).resolves.toEqual([firstId, secondId, later.id]);
+      await expect(search({ sort: FlightSortField.DepartureTime, order: SortOrder.Desc }).then(ids))
+        .resolves.toEqual([later.id, firstId, secondId]);
+    });
+
     it('keeps the default order (departure time, then flight ID) without sort', async () => {
       const second = await flight({ departure: '2030-12-05T08:00:00.000Z', price: 10000 });
       const first = await flight({ departure: '2030-12-05T07:00:00.000Z', price: 90000 });
@@ -247,14 +296,14 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
 
       expect(ids(result)).toEqual([inRangeDear.id, inRangeCheap.id]);
       expect(result.criteria).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 });
-      expect(result.filters).toEqual({ minPrice: 30000, maxPrice: 40000, sort: FlightSortField.Price, order: SortOrder.Desc });
+      expect(result.filters).toEqual({ minPrice: 30000, maxPrice: 40000, sort: FlightSortField.Price, order: SortOrder.Desc, cabinType: null });
     });
 
     it('echoes order asc when only sort is supplied, and nulls when nothing is applied', async () => {
       await expect(search({ sort: FlightSortField.Duration }).then((result) => result.filters))
-        .resolves.toEqual({ minPrice: null, maxPrice: null, sort: FlightSortField.Duration, order: SortOrder.Asc });
+        .resolves.toEqual({ minPrice: null, maxPrice: null, sort: FlightSortField.Duration, order: SortOrder.Asc, cabinType: null });
       await expect(search().then((result) => result.filters))
-        .resolves.toEqual({ minPrice: null, maxPrice: null, sort: null, order: null });
+        .resolves.toEqual({ minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null });
     });
 
     it('returns an empty result in the same shape when no flight is in range', async () => {
@@ -262,7 +311,7 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
       await expect(search({ minPrice: 60000, sort: FlightSortField.Price })).resolves.toEqual({
         items: [], total: 0, page: 1, limit: 10, totalPages: 0,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 },
-        filters: { minPrice: 60000, maxPrice: null, sort: FlightSortField.Price, order: SortOrder.Asc },
+        filters: { minPrice: 60000, maxPrice: null, sort: FlightSortField.Price, order: SortOrder.Asc, cabinType: null },
       });
     });
   });
@@ -308,7 +357,7 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
       expect(ids(result.outbound)).not.toContain(outCheap.id);
       expect(ids(result.return)).toEqual([retIn2.id, retIn.id]);
       expect(result.criteria).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-10', passengers: 2 });
-      expect(result.filters).toEqual({ minPrice: 25000, maxPrice: 35000, sort: FlightSortField.Duration, order: SortOrder.Asc });
+      expect(result.filters).toEqual({ minPrice: 25000, maxPrice: 35000, sort: FlightSortField.Duration, order: SortOrder.Asc, cabinType: null });
     });
 
     it('pairs on the filtered segments, so both are empty when the filter removes every compatible partner', async () => {
@@ -322,6 +371,80 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
     });
   });
 
+  describe('cabin-class filter (FLT-12(c))', () => {
+    it('lists only the requested cabin, leaves out flights without it, and echoes it', async () => {
+      const both = await flight({
+        departure: '2030-12-05T06:00:00.000Z',
+        cabins: [{ type: CabinType.Economy, price: 30000 }, { type: CabinType.Business, price: 90000 }],
+      });
+      await flight({ departure: '2030-12-05T07:00:00.000Z', cabins: [{ type: CabinType.Economy, price: 25000 }] });
+
+      const result = await search({ cabinType: CabinType.Business });
+
+      expect(ids(result)).toEqual([both.id]);
+      expect(result.items[0].cabins.map((cabin) => cabin.type)).toEqual([CabinType.Business]);
+      expect(result.total).toBe(1);
+      expect(result.filters).toEqual({ minPrice: null, maxPrice: null, sort: null, order: null, cabinType: CabinType.Business });
+      await expect(search().then((all) => all.total)).resolves.toBe(2);
+    });
+
+    it('still requires enough seats in that cabin, even when another cabin has room', async () => {
+      await flight({
+        cabins: [{ type: CabinType.Economy, price: 30000, totalSeats: 50 }, { type: CabinType.First, price: 150000, totalSeats: 1 }],
+      });
+
+      await expect(search({ cabinType: CabinType.First, passengers: 2 }).then((result) => result.total)).resolves.toBe(0);
+      await expect(search({ cabinType: CabinType.First, passengers: 1 }).then((result) => result.total)).resolves.toBe(1);
+    });
+
+    it('combines with the price range and price sort, which then use only that cabin\'s fare', async () => {
+      // Economy fares would order these the other way round.
+      const cheaperBusiness = await flight({
+        departure: '2030-12-05T06:00:00.000Z',
+        cabins: [{ type: CabinType.Economy, price: 40000 }, { type: CabinType.Business, price: 80000 }],
+      });
+      const pricierBusiness = await flight({
+        departure: '2030-12-05T07:00:00.000Z',
+        cabins: [{ type: CabinType.Economy, price: 20000 }, { type: CabinType.Business, price: 95000 }],
+      });
+      await flight({
+        departure: '2030-12-05T08:00:00.000Z',
+        cabins: [{ type: CabinType.Economy, price: 10000 }, { type: CabinType.Business, price: 120000 }],
+      });
+
+      const result = await search({ cabinType: CabinType.Business, maxPrice: 100000, sort: FlightSortField.Price, order: SortOrder.Desc });
+
+      expect(ids(result)).toEqual([pricierBusiness.id, cheaperBusiness.id]);
+      expect(result.items.flatMap((item) => item.cabins.map((cabin) => cabin.price))).toEqual([95000, 80000]);
+    });
+
+    it('applies to both round-trip segments, so both are empty when the return has no such cabin', async () => {
+      const out = await flight({
+        departure: '2030-12-05T06:00:00.000Z',
+        cabins: [{ type: CabinType.Economy, price: 30000 }, { type: CabinType.Business, price: 90000 }],
+      });
+      const economyOnlyReturn = await flight({
+        from: 'LHR', to: 'CAI', departure: '2030-12-10T06:00:00.000Z', cabins: [{ type: CabinType.Economy, price: 30000 }],
+      });
+      const roundTrip = (overrides: Partial<SearchFlightsQueryDto>) =>
+        service.find(query({ tripType: TripType.RoundTrip, returnDate: '2030-12-10', ...overrides })) as Promise<RoundTripSearchResponseDto>;
+
+      const business = await roundTrip({ cabinType: CabinType.Business });
+      expect([business.outbound.total, business.return.total]).toEqual([0, 0]);
+      expect(business.filters.cabinType).toBe(CabinType.Business);
+
+      const businessReturn = await flight({
+        from: 'LHR', to: 'CAI', departure: '2030-12-10T07:00:00.000Z', cabins: [{ type: CabinType.Business, price: 85000 }],
+      });
+      const paired = await roundTrip({ cabinType: CabinType.Business });
+      expect(ids(paired.outbound)).toEqual([out.id]);
+      expect(ids(paired.return)).toEqual([businessReturn.id]);
+      expect(ids(paired.return)).not.toContain(economyOnlyReturn.id);
+      expect([...paired.outbound.items, ...paired.return.items].flatMap((item) => item.cabins.map((cabin) => cabin.type)))
+        .toEqual([CabinType.Business, CabinType.Business]);
+    });
+  });
+
   describe('validation', () => {
     it('rejects minPrice greater than maxPrice', async () => {
       await expect(fieldErrors({ minPrice: 40001, maxPrice: 40000 }))
@@ -330,7 +453,7 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
 
     it('rejects order without sort', async () => {
       await expect(fieldErrors({ order: SortOrder.Desc }))
-        .resolves.toEqual([{ field: 'order', messages: ['order requires sort (price or duration)'] }]);
+        .resolves.toEqual([{ field: 'order', messages: ['order requires sort (price, duration or departureTime)'] }]);
     });
 
     it('reports filter errors together with the existing search validation, on round trips too', async () => {

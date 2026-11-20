@@ -41,8 +41,9 @@
 - The booking contract is in `docs/api/round-trip-booking-contract.md`, and the types are in `flight-booking-integration.ts`.
 
 ### FLT-15 (price filter and sorting): implemented
-- Optional `minPrice`/`maxPrice` (inclusive, per passenger, whole minor units), `sort` (`price` | `duration`) and `order` (`asc` | `desc`, requires `sort`). Cross-field errors come from `refinementErrors()` in the service.
+- Optional `minPrice`/`maxPrice` (inclusive, per passenger, whole minor units), `sort` (`price` | `duration` | `departureTime`) and `order` (`asc` | `desc`, requires `sort`). Cross-field errors come from `refinementErrors()` in the service.
 - The price range is an extra condition on the cabin `$filter`, next to the seat check, so only in-range cabins with enough seats are listed. `$addFields.sortValue` is the lowest listed fare (`$min: '$cabins.price'`) or `arrivalTime - departureTime` (UTC milliseconds). The `$facet` sorts by `{ sortValue, departureTime: 1, _id: 1 }` before `$skip`/`$limit`.
+- Optional FLT-12(c) `cabinType`: an equality condition on `$$cabin.type` in the same cabin `$filter` (both segments of a round trip), echoed in `filters.cabinType`.
 - Every segment search passes the same `refinements` through `runSegment`, so round trips filter and sort each segment independently. The pairing bounds are computed on the filtered sets.
 - The one-way response (`OneWaySearchResponseDto`) echoes `criteria` and `filters`; the round-trip response echoes `filters` next to `criteria`. Segment pages keep the plain GEN-05 shape.
 
@@ -57,3 +58,4 @@
 - **Maximum passengers per search:** none is enforced. Availability limits the results naturally.
 - **Past dates:** rejected with `400` (team decision). The specification only says "validate the departure date".
 - **Seat sufficiency:** at least one cabin must seat the whole party, and only those cabins are listed (team decision). A booking uses one cabin.
+- **Passenger types (FLT-12(b)):** `passengers` counts seat-taking passengers (adults and children); infants occupy no seat and are not counted (team decision, no API change). The type, fare and ratio rules are in `passenger-type.ts`; see `flight-passenger-types.md`.

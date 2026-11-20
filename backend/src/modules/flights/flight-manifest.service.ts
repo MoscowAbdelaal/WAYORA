@@ -1,9 +1,11 @@
-import { Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { FlightBookingStatus } from '../flight-bookings/flight-booking-status';
 import { FlightBooking } from '../flight-bookings/schemas/flight-booking.schema';
+import { AirportReferenceService } from './airport-reference.service';
+import { FlightSchedule, requireFlightSchedule } from './airport-time';
 import { CabinType } from './cabin-type';
 import {
   FlightBookingsResponseDto,
@@ -44,6 +46,7 @@ interface ManifestFlight {
   departureAirport: string;
   arrivalAirport: string;
   departureTime: Date;
+  arrivalTime: Date;
   departureLocalDate: string;
   status: Flight['status'];
   cabins: (Omit<ManifestCabinDto, 'cabinId'> & { _id: Types.ObjectId })[];
@@ -80,6 +83,7 @@ export interface PassengerExport {
 export class FlightManifestService {
   constructor(
     private readonly flightsService: FlightsService,
+    private readonly airports: AirportReferenceService,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @InjectModel(FlightBooking.name) private readonly bookings?: Model<FlightBooking>,
     @Optional() @InjectModel(FlightSeatAssignment.name) private readonly assignments?: Model<FlightSeatAssignment>,
@@ -89,6 +93,7 @@ export class FlightManifestService {
   async listBookings(actor: AuthenticatedUser, flightId: string, query: ListFlightBookingsQueryDto): Promise<FlightBookingsResponseDto> {
     const now = this.clock.now();
     const flight = await this.findOwnFlight(actor, flightId, 'view bookings', now);
+    const schedule = await this.flightSchedule(flight);
     const statuses = query.status ? [query.status] : [...MANIFEST_LIST_STATUSES];
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -113,6 +118,7 @@ export class FlightManifestService {
         arrivalAirport: flight.arrivalAirport,
         departureTime: flight.departureTime.toISOString(),
         departureLocalDate: flight.departureLocalDate,
+        schedule,
         status: effectiveFlightStatus(flight, now),
       },
       cabins: [...flight.cabins]
@@ -189,6 +195,26 @@ export class FlightManifestService {
     };
   }
 
+  /**
+   * GEN-06 `schedule` (airport-local times) for the flight. This is a single-flight response, so a missing airport
+   * record or an invalid IANA zone is a 503, never a guessed local time.
+   */
+  private async flightSchedule(flight: ManifestFlight): Promise<FlightSchedule> {
+    let zones: { departureAirport: { time_zone: string }; arrivalAirport: { time_zone: string } };
+    try {
+      zones = await this.airports.requireAirports({
+        departureAirport: flight.departureAirport,
+        arrivalAirport: flight.arrivalAirport,
+      });
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw new ServiceUnavailableException("The flight's airports are missing from the airport reference data");
+      }
+      throw error;
+    }
+    return requireFlightSchedule(flight, zones.departureAirport.time_zone, zones.arrivalAirport.time_zone);
+  }
+
   /** The moderator's own flight with FLT-22 seat counts per cabin; 404 for missing, malformed or other airlines' IDs. */
   private async findOwnFlight(actor: AuthenticatedUser, flightId: string, action: string, now: Date): Promise<ManifestFlight> {
     const flights = this.require(this.flights);
@@ -204,6 +230,7 @@ export class FlightManifestService {
             departureAirport: 1,
             arrivalAirport: 1,
             departureTime: 1,
+            arrivalTime: 1,
             departureLocalDate: 1,
             status: 1,
             cabins: {

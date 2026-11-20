@@ -43,7 +43,9 @@ export class FlightManifestController {
       'Seats remaining per cabin = totalSeats - bookedSeats - active heldSeats (FLT-22), never below 0; expired ' +
       'payment holds and Cancelled bookings do not reduce it.\n\n' +
       "Each booking has its reference, status, cabin, seat count and passengers' names with their selected seat " +
-      '(FLT-28, null if none). No email, account, payment or amount data is returned.',
+      '(FLT-28, null if none). No email, account, payment or amount data is returned.\n\n' +
+      "GEN-06: `flight.schedule` gives the departure and arrival times in each airport's local time zone (with UTC " +
+      'instants, IANA zones and the duration), in the same format as every other flight response.',
   })
   @ApiParam({ name: 'id', description: 'Flight ID' })
   @ApiOkResponse({ type: FlightBookingsResponseDto })
@@ -51,7 +53,11 @@ export class FlightManifestController {
   @ApiUnauthorizedResponse({ description: 'Not signed in.' })
   @ApiForbiddenResponse({ description: FORBIDDEN_DOC })
   @ApiNotFoundResponse({ description: NOT_FOUND_DOC })
-  @ApiServiceUnavailableResponse({ description: 'The database is not configured.' })
+  @ApiServiceUnavailableResponse({
+    description:
+      "The database is not configured, or an airport of the flight is missing from the reference data or has no valid " +
+      'IANA time zone (GEN-06: no guessed local time is returned).',
+  })
   listBookings(
     @Req() request: AuthenticatedRequest,
     @Param('id') flightId: string,

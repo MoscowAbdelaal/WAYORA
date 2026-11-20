@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { FlightBookingStatus } from '../../flight-bookings/flight-booking-status';
 import { CabinType } from '../cabin-type';
+import { FLIGHT_SCHEDULE_DOC, FlightScheduleDto } from './flight-schedule.dto';
 import { FlightStatus } from '../flight-status';
 import { TripType } from '../round-trip';
 import { MANIFEST_LIST_STATUSES } from './list-flight-bookings-query.dto';
@@ -12,6 +13,7 @@ export class ManifestFlightDto {
   @ApiProperty({ example: 'LHR' }) arrivalAirport!: string;
   @ApiProperty({ example: '2030-12-01T10:30:00.000Z' }) departureTime!: string;
   @ApiProperty({ example: '2030-12-01', description: 'Calendar date at the departure airport.' }) departureLocalDate!: string;
+  @ApiProperty({ type: FlightScheduleDto, description: FLIGHT_SCHEDULE_DOC }) schedule!: FlightScheduleDto;
   @ApiProperty({ enum: FlightStatus, description: 'Effective status (FLT-30): a Scheduled flight past its departure time is Departed.' })
   status!: FlightStatus;
 }
