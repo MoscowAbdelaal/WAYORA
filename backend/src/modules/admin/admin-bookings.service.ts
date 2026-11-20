@@ -16,7 +16,7 @@ import type {
   AdminBookingRecord,
 } from './booking-read-repository';
 import { ListAdminBookingsQueryDto } from './dto/list-admin-bookings-query.dto';
-
+import { createPaginatedResponse } from '../../common/pagination/pagination';
 export interface TypedBooking extends AdminBookingRecord {
   bookingType: AdminBookingType;
 }
@@ -74,7 +74,13 @@ export class AdminBookingsService {
       .sort(compareBookings)
       .slice(skip, skip + limit);
 
-    return { bookings, pagination: pagination(page, limit, total) };
+    return createPaginatedResponse(
+      'bookings',
+      bookings,
+      page,
+      limit,
+      total,
+    );
   }
 
   private async listSingleType(
@@ -89,10 +95,17 @@ export class AdminBookingsService {
       repository.count(filters),
       repository.list(filters, { skip, limit }),
     ]);
-    return {
-      bookings: records.map((booking): TypedBooking => ({ ...booking, bookingType })),
-      pagination: pagination(page, limit, total),
-    };
+    const bookings = records.map(
+  (booking): TypedBooking => ({ ...booking, bookingType }),
+  );
+
+  return createPaginatedResponse(
+    'bookings',
+    bookings,
+    page,
+    limit,
+    total,
+  );
   }
 
   private requireRepository(type: AdminBookingType): AdminBookingReadRepository {
@@ -118,18 +131,6 @@ function toFilters(query: ListAdminBookingsQueryDto): AdminBookingFilters {
     });
   }
   return { status: query.status?.trim() || undefined, dateFrom, dateTo };
-}
-
-function pagination(page: number, limit: number, total: number) {
-  const totalPages = Math.ceil(total / limit);
-  return {
-    page,
-    limit,
-    total,
-    totalPages,
-    hasNextPage: page < totalPages,
-    hasPreviousPage: page > 1 && totalPages > 0,
-  };
 }
 
 function compareBookings(left: TypedBooking, right: TypedBooking): number {

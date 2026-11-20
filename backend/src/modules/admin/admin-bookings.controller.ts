@@ -56,6 +56,30 @@ export class AdminBookingsController {
         },
       },
     },
+    examples: {
+      populated: {
+        summary: 'Page containing bookings',
+        value: {
+          bookings: [{
+            bookingType: 'flight',
+            bookingReference: 'WAY-ABC123',
+            user: { id: '6712f8a64ed426807929a123', name: 'Amina Hassan' },
+            provider: { id: '6712f8a64ed426807929a456', name: 'Example Airline' },
+            dates: { startDate: '2026-12-01T08:00:00.000Z', endDate: '2026-12-01T12:00:00.000Z' },
+            amount: { value: 450, currency: 'USD' },
+            status: 'Confirmed',
+          }],
+          pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+        },
+      },
+      empty: {
+        summary: 'No bookings match the filters',
+        value: {
+          bookings: [],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false },
+        },
+      },
+    },
   })
   @ApiBadRequestResponse({ description: 'Invalid filter values or dateFrom later than dateTo.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
