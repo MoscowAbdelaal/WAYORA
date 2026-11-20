@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BookingRefundDto } from '../../payments/dto/booking-refund.dto';
 import { HotelReservationStatus } from '../hotel-reservation-status';
 import { HotelReservationAmountDto, HotelReservationRoomResponseDto } from './hotel-reservation-response.dto';
 
@@ -45,6 +46,9 @@ export class HotelReservationDetailDto {
 
   @ApiPropertyOptional()
   confirmedAt?: string;
+
+  @ApiPropertyOptional({ type: BookingRefundDto })
+  refund?: BookingRefundDto;
 
   @ApiProperty()
   createdAt!: string;

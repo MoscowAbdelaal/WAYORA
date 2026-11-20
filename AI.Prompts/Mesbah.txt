@@ -175,3 +175,86 @@ Used to:
 - Document the API, the audit record, and the remaining PAY-01 and hotel reservation integration points.
 - Verify the backend and frontend builds, lint checks, 929 backend tests, 6 targeted backend integration tests, and 50 frontend tests before syncing with the latest develop changes.
 ================================================
+
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-01 (issue #55)
+Prompt:
+# **[PAY-01] Implement Stripe Test-Mode Payments and Webhook Verification #55**
+
+[**\[PAY-01\] Implement Stripe Test-Mode Payments and Webhook Verification**](https://github.com/MoscowAbdelaal/WAYORA/issues/55#top)#55
+
+## Overview
+
+Implement Stripe test-mode payment processing for Pending Payment flight bookings and hotel reservations.
+
+## Functional Requirements
+
+- Allow an authenticated registered user to pay for an eligible flight booking or hotel reservation during its hold period.
+- Use Stripe Elements and PaymentIntents so card details never reach the backend.
+- Confirm a booking or reservation only after the backend verifies successful payment through a Stripe webhook.
+- Allow retry after payment failure while the hold remains valid.
+- Cancel the PaymentIntent when the associated hold expires.
+- Store only the Stripe payment ID, amount, currency, and status as payment data.
+- Prevent duplicate webhook delivery from creating duplicate payment or confirmation effects.
+
+## Acceptance Criteria
+
+- Payment initiation is available only for eligible Pending Payment records.
+- The backend creates or retrieves the appropriate PaymentIntent.
+- Card details are not accepted or stored by the backend.
+- A valid successful webhook triggers the confirmation workflow.
+- Failed payments do not confirm bookings.
+- Expired holds cannot be paid successfully through the application flow.
+- Webhook signatures are verified.
+
+## Dependencies
+
+- Requirements: FLT-21, HTL-16, FLT-22, HTL-18
+- GitHub issue dependencies: [\[FLT-21\] Implement Flight Booking Summary #27](https://github.com/MoscowAbdelaal/WAYORA/issues/27), [\[FLT-22\] Implement Flight Seat Holds and Payment Expiration #28](https://github.com/MoscowAbdelaal/WAYORA/issues/28), [\[HTL-16\] Implement Hotel Reservation Creation and Guest Assignment #52](https://github.com/MoscowAbdelaal/WAYORA/issues/52), [\[HTL-18\] Implement Atomic Hotel Room Holds and Payment Expiration #53](https://github.com/MoscowAbdelaal/WAYORA/issues/53)
+- Required external configuration: Stripe test-mode credentials and webhook secret.
+
+## Implementation Notes
+
+- Use the existing Stripe integration and environment configuration.
+- Never trust a frontend success redirect as proof of payment.
+- Coordinate the webhook contract with flight and hotel confirmation owners.
+
+## Definition of Done
+
+- Stripe test-mode payment flow is implemented.
+- Webhook signature verification and idempotency are tested.
+- Success, failure, retry, and expiration scenarios are documented.
+
+## FLT-06 Payment Integration Contract
+
+The FLT-06 work introduces a minimal `Refund` model and `RefundService.requestRefund()`; it does **not** execute Stripe refunds. Treat the shared service as the request/recording boundary and implement the actual payment execution here.
+
+### Pending refund execution
+
+- FLT-06 records provider-cancellation refunds as `Pending` with a 100% amount derived from the booking's stored `totalAmount`.
+- Execute Pending records through the Stripe Refunds API outside any MongoDB transaction. Never call Stripe inside the FLT-06 cancellation transaction because external effects cannot be rolled back.
+- Use the stored `idempotencyKey` as Stripe's Idempotency-Key (provider cancellation format: `refund:flight:<bookingId>`). Persist the Stripe refund ID and transition the record to `Refunded` or `Failed` based on the verified result.
+- Implement safe retries for Pending/Failed execution without creating a second refund. Respect the unique booking/refund and idempotency constraints already introduced by the shared model.
+- Handle duplicate webhook deliveries and reconcile Stripe outcomes without issuing duplicate refunds.
+
+### Booking and cancellation integration
+
+- Support airline-initiated flight cancellation as a mandatory 100% refund path, in addition to user-initiated cancellations governed by cancellation policies.
+- Do not calculate the provider-cancellation amount from a frontend value or current mutable fare; FLT-06 uses the booking's persisted `totalAmount` snapshot.
+- A late successful payment for an already Expired/Cancelled booking must not confirm the booking; coordinate the refund of that captured payment with PAY-01/PAY-03.
+- Expose refund status in booking details and implement refund-status notifications as specified in this issue. FLT-06's cancellation notification is sent after commit and currently says a refund was initiated/requested; ensure the user-facing wording/status accurately reflects that the Stripe refund is still Pending until execution succeeds.
+
+### Currency and transaction boundary
+
+The shared `requestRefund()` validates the paid currency against PAY-04 and fails closed on mismatch. Preserve that validation. Refund record creation may participate in the FLT-06 MongoDB transaction, but Stripe execution, retries, and external notifications must happen after commit through a reliable worker/outbox or equivalent recoverable mechanism.
+
+How the output was used:
+Used to:
+- Add Stripe Elements checkout for active flight and hotel holds. Reuse the same intent on retry and require ownership, the persisted booking amount, and PAY-02 acceptance.
+- Verify signed test-mode Stripe webhooks against the original request bytes. Confirm bookings and inventory atomically, cancel expired intents, and record full refunds for late captures.
+- Execute committed refund requests in a scheduled worker with the stored idempotency key, recover from a lost Stripe response, and expose and notify users about refund status.
+- Add automated tests with real Stripe signature generation, a stub for provider API calls, and an isolated MongoDB replica set. Document how to configure and exercise Stripe test mode.
+================================================

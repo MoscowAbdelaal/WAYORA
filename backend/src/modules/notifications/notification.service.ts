@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { createHash } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import {
   NOTIFICATION_CATEGORY_BY_TYPE,
@@ -46,6 +47,19 @@ export class NotificationService {
       readAt: null,
     });
     return this.toResponse(notification);
+  }
+
+  /** Stable event identity for a worker that can be retried after making the notification visible. */
+  async createNotificationOnce(userId: string, input: CreateNotificationDto & { eventId: string }): Promise<void> {
+    if (input.category !== NOTIFICATION_CATEGORY_BY_TYPE[input.type]) {
+      throw new BadRequestException('Notification category does not match its type');
+    }
+    const digest = createHash('sha256').update(JSON.stringify([userId, input.type, input.eventId])).digest('hex');
+    await this.requirePersistence().updateOne(
+      { _id: new Types.ObjectId(digest.slice(0, 24)) },
+      { $setOnInsert: { ...input, userId, readAt: null } },
+      { upsert: true, timestamps: { updatedAt: false } },
+    ).exec();
   }
 
   async listForUser(userId: string): Promise<NotificationListItem[]> {

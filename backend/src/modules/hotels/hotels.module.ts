@@ -6,6 +6,8 @@ import { User, UserSchema } from '../auth/schemas/user.schema';
 import { MediaModule } from '../media/media.module';
 import { NotificationModule } from '../notifications/notification.module';
 import { PolicyAcceptance, PolicyAcceptanceSchema } from '../payments/schemas/policy-acceptance.schema';
+import { Refund, RefundSchema } from '../payments/schemas/refund.schema';
+import { RefundService } from '../payments/refund.service';
 import { HotelsController } from './hotels.controller';
 import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
 import { HotelSearchController } from './hotel-search.controller';
@@ -45,6 +47,7 @@ export class HotelsModule {
                 { name: Country.name, schema: CountrySchema },
                 { name: HotelReservation.name, schema: HotelReservationSchema },
                 { name: PolicyAcceptance.name, schema: PolicyAcceptanceSchema },
+                { name: Refund.name, schema: RefundSchema },
               ]),
             ]
           : []),
@@ -62,6 +65,7 @@ export class HotelsModule {
         HotelReservationHoldService,
         HotelReservationConfirmationService,
         HotelReservationReadService,
+        RefundService,
         HotelModeratorReservationService,
         { provide: HOTEL_ROOM_AVAILABILITY, useExisting: HotelRoomsService },
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date() },

@@ -11,6 +11,8 @@ import { generateBookingReference } from './booking-reference';
 import { Airline } from '../airlines/schemas/airline.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { UserRole } from '../auth/schemas/user.schema';
+import { RefundService } from '../payments/refund.service';
+import { RefundBookingType } from '../payments/refund-status';
 import { FLIGHT_CLOCK, systemFlightClock } from '../flights/flight-clock';
 import type { FlightClock } from '../flights/flight-clock';
 import { Flight } from '../flights/schemas/flight.schema';
@@ -41,6 +43,7 @@ export class FlightBookingReadService {
     @Optional()
     @Inject(FLIGHT_CLOCK)
     private readonly clock: FlightClock = systemFlightClock,
+    @Optional() private readonly refunds?: RefundService,
   ) {}
 
   async listOwnBookings(
@@ -112,7 +115,9 @@ export class FlightBookingReadService {
     // A non-owner receives the same 404 as a missing ID, so booking existence is not disclosed.
     if (!booking) throw new NotFoundException('Booking not found');
     await this.ensureReferences([booking]);
-    return (await this.mapBookings([booking]))[0];
+    const [response] = await this.mapBookings([booking]);
+    const refund = await this.refunds?.findForBooking(booking._id, RefundBookingType.Flight);
+    return refund ? { ...response, refund } : response;
   }
 
   /** Backfills the FLT-23 reference once for pre-FLT-25 records without changing their booking state. */

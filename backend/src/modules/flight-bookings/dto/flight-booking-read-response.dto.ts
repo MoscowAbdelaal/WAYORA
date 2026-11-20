@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TripType } from '../../flights/round-trip';
 import { FlightBookingStatus } from '../flight-booking-status';
+import { BookingRefundDto } from '../../payments/dto/booking-refund.dto';
 
 export class FlightBookingPassengerReadDto {
   @ApiProperty({ example: '67a1b2c3d4e5f67890123456' })
@@ -103,6 +104,9 @@ export class FlightBookingReadResponseDto {
     nullable: true,
   })
   holdExpiresAt!: string | null;
+
+  @ApiPropertyOptional({ type: BookingRefundDto })
+  refund?: BookingRefundDto;
 }
 
 export class FlightBookingGroupsResponseDto {

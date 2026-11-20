@@ -17,10 +17,10 @@
       - Pending Payment bookings → **Expired**, which releases their holds;
       - one 100% `RefundService.requestRefund()` per cancelled booking.
 3. **After the commit**, one GEN-01 `booking_cancellation` notification goes to each affected **booking owner**:
-   - Confirmed bookings: "cancelled … a full (100%) refund has been initiated".
+   - Confirmed bookings: the booking was cancelled and a full refund was requested. The refund is pending until Stripe reports a result.
    - Pending Payment bookings: "your unpaid reservation has been released".
 
-**If anything fails inside the transaction** (database error, PAY-03 or currency failure, concurrent booking change), it all rolls back. The flight stays Scheduled, no booking changes, and no refund is recorded, so a retry is safe. **Stripe is not called inside the transaction.** Refund records are created as `Pending`, and PAY-03 executes them afterwards with their idempotency key (see below). An external call can't be rolled back, so it must never run inside the transaction.
+If the booking transaction fails, the flight, bookings and refund requests roll back together. Refund records commit as `Pending`. The PAY-01 refund worker calls Stripe after commit with each record's idempotency key.
 
 ## Flights module: owned by Sokkary (FLT-06)
 
@@ -65,10 +65,8 @@
 - `RefundService.requestRefund()`. It checks the paid currency against the PAY-04 platform currency (failing closed), then **upserts by `bookingId` with `$setOnInsert`**. Retries, concurrent calls and transaction re-runs therefore return the same record and never create a second refund.
 
 **What remains for the owner**
-- **Executing refunds:** process `Pending` refunds through the Stripe Refunds API, using `idempotencyKey` as the Stripe `Idempotency-Key`. Then set `stripeRefundId` and `Refunded`, or `Failed` with a `failureReason`.
-- **Retries:** retry `Failed` or stuck `Pending` refunds; the retry policy is PAY-03's. Handle refund webhooks idempotently.
-- Expose refund status in booking details and send the refund-status notifications PAY-03 requires.
-- Link refunds to the PAY-01 payment record (payment intent) once it exists. **No Stripe call is made yet**, because there are no payment records to refund against.
+- PAY-01 executes and reconciles Pending refunds with the captured booking's Stripe intent. Recoverable failures are retried using the original idempotency key. Stripe's terminal result determines `Refunded` or `Failed`.
+- Booking details expose the current refund status. The refund worker sends status notifications after commit. [Stripe payment integration](stripe-payment-integration.md)
 
 ## Assumptions to confirm
 
