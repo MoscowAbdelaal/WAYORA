@@ -38,6 +38,8 @@ import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availabi
 import { HotelRoomAvailabilityResponseDto } from './dto/hotel-room-availability-response.dto';
 import { UpdateHotelRoomDto } from './dto/update-hotel-room.dto';
 import { UpdateHotelRoomAvailabilityDto } from './dto/update-hotel-room-availability.dto';
+import { HotelRoomStatusQueryDto } from './dto/hotel-room-status-query.dto';
+import { HotelRoomStatusListResponseDto } from './dto/hotel-room-status-response.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelCancellationPolicyService } from './hotel-cancellation-policy.service';
@@ -353,6 +355,26 @@ export class HotelsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<HotelRoomAvailabilityResponseDto> {
     return this.rooms.replaceAvailability(request.authUser, hotelId, roomId, input);
+  }
+
+  @Get(':id/availability')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Inspect room status for a date range (HTL-08)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiQuery({ name: 'startDate', required: true, example: '2026-06-01', description: 'Inclusive range start.' })
+  @ApiQuery({ name: 'endDate', required: true, example: '2026-06-05', description: 'Exclusive range end.' })
+  @ApiOkResponse({ type: HotelRoomStatusListResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid or reversed date range.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may inspect room status.' })
+  @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  getRoomStatus(
+    @Param('id') hotelId: string,
+    @Query() query: HotelRoomStatusQueryDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomStatusListResponseDto> {
+    return this.rooms.status(request.authUser, hotelId, query);
   }
 
   private async policyView(id: string): Promise<HotelPoliciesResponseDto> {

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
@@ -14,6 +14,10 @@ import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availabi
 import { HotelRoomAvailabilityResponseDto } from './dto/hotel-room-availability-response.dto';
 import { UpdateHotelRoomDto } from './dto/update-hotel-room.dto';
 import { UpdateHotelRoomAvailabilityDto } from './dto/update-hotel-room-availability.dto';
+import { HotelRoomStatus, HotelRoomStatusListResponseDto } from './dto/hotel-room-status-response.dto';
+import { HotelRoomStatusQueryDto } from './dto/hotel-room-status-query.dto';
+import { HOTEL_ROOM_STATUS_RESERVATIONS } from './hotel-room-status';
+import type { HotelRoomStatusReservations } from './hotel-room-status';
 
 @Injectable()
 export class HotelRoomsService {
@@ -23,6 +27,7 @@ export class HotelRoomsService {
     @Optional() @InjectModel(HotelRoom.name) private readonly rooms?: Model<HotelRoom>,
     @Optional() @InjectModel(Hotel.name) private readonly hotels?: Model<Hotel>,
     @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
+    @Optional() @Inject(HOTEL_ROOM_STATUS_RESERVATIONS) private readonly reservations?: HotelRoomStatusReservations,
   ) {}
 
   async create(actor: AuthenticatedUser, hotelId: string, input: CreateHotelRoomDto): Promise<HotelRoomResponseDto> {
@@ -168,6 +173,39 @@ export class HotelRoomsService {
     ).exec();
     if (result.matchedCount === 0) throw new NotFoundException('Room not found');
     return { roomId, periods: sorted };
+  }
+
+  async status(
+    actor: AuthenticatedUser,
+    hotelId: string,
+    query: HotelRoomStatusQueryDto,
+  ): Promise<HotelRoomStatusListResponseDto> {
+    const rooms = this.requireRooms();
+    if (!Types.ObjectId.isValid(hotelId)) throw hotelNotFound();
+    this.resourceAccess.assertHotelModeratorProfileAccess(
+      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
+      hotelId,
+    );
+    await this.requireHotel(hotelId);
+    const startDate = normalizeDate(query.startDate, 'startDate');
+    const endDate = normalizeDate(query.endDate, 'endDate');
+    if (startDate >= endDate) throw new BadRequestException('endDate must be after startDate');
+    const [roomRecords, bookings] = await Promise.all([
+      rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).lean().exec(),
+      this.reservations?.reservationsForRange(hotelId, startDate, endDate) ?? Promise.resolve([]),
+    ]);
+    const bookingByRoom = new Map(bookings.map((booking) => [booking.roomId, booking.reservationReference]));
+    return {
+      hotelId,
+      startDate,
+      endDate,
+      rooms: roomRecords.map((room) => {
+        const reservationReference = bookingByRoom.get(room._id.toString());
+        if (reservationReference) return { roomId: room._id.toString(), roomName: room.name, status: HotelRoomStatus.Booked, reservationReference };
+        const available = (room.availabilityPeriods ?? []).some((period) => period.startDate <= startDate && period.endDate >= endDate);
+        return { roomId: room._id.toString(), roomName: room.name, status: available ? HotelRoomStatus.Available : HotelRoomStatus.Blocked };
+      }),
+    };
   }
 
   private async requireHotel(hotelId: string): Promise<Hotel & { _id: Types.ObjectId }> {
