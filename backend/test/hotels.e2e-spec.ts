@@ -536,7 +536,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       name: string,
       maxOccupancy: number,
       periods: Array<{ startDate: string; endDate: string }>,
-      extra: { status?: string; blockedPeriods?: Array<{ startDate: string; endDate: string }> } = {},
+      extra: { status?: string; blockedPeriods?: Array<{ startDate: string; endDate: string }>; pricePerNight?: number } = {},
     ) {
       await rooms.create({
         hotelId: new Types.ObjectId(hotelId),
@@ -544,7 +544,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         type: 'Double',
         beds: 1,
         maxOccupancy,
-        pricePerNight: 10000,
+        pricePerNight: extra.pricePerNight ?? 10000,
         currency: 'EGP',
         availabilityPeriods: periods,
         blockedPeriods: extra.blockedPeriods ?? [],
@@ -604,6 +604,35 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         .expect(200);
 
       expect(result.body).toMatchObject({ items: [], total: 0, totalPages: 0, criteria: { country: { code: 'EG', name: 'Egypt' }, rooms: 1 } });
+    });
+
+    it('filters by price and rating and rejects an invalid filter', async () => {
+      const stay = [{ startDate: '2026-12-01', endDate: '2026-12-04' }];
+      const cheap = await createHotel('Cheap');
+      const rated = await createHotel('Rated');
+      const plain = await createHotel('Plain');
+      await addRoom(cheap.id, 'A', 2, stay, { pricePerNight: 10000 });
+      await addRoom(rated.id, 'B', 2, stay, { pricePerNight: 20000 });
+      await addRoom(plain.id, 'C', 2, stay, { pricePerNight: 15000 });
+      await hotels.updateOne({ _id: rated.id }, { $set: { averageRating: 4, reviewCount: 1 } });
+
+      const listed = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, minPrice: 15000, minRating: 4, sort: 'price' })
+        .expect(200);
+      expect(listed.body.items.map((item: { name: string }) => item.name)).toEqual(['Rated']);
+      expect(listed.body.criteria).toMatchObject({ guests: 2, rooms: 1 });
+      expect(listed.body.filters).toMatchObject({ minPrice: 15000, minRating: 4, sort: 'price', order: 'asc' });
+
+      const invalid = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, minPrice: 20, maxPrice: 10 })
+        .expect(400);
+      expect(JSON.stringify(invalid.body)).toContain('minPrice');
+      await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, minRating: 6 })
+        .expect(400);
     });
   });
 

@@ -15,7 +15,7 @@ export class HotelSearchController {
   @Get('search')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Search active hotels by location, stay, guests, and rooms (HTL-11, public)',
+    summary: 'Search active hotels by location, stay, guests, and rooms (HTL-11, HTL-12, public)',
     description:
       'No authentication required; guests and registered users get the same results. Provide a canonical ' +
       'Cities.csv city_id, a Countries.csv country code, or both when the city belongs to that country. ' +
@@ -26,7 +26,11 @@ export class HotelSearchController {
       'The requested number of those rooms, choosing the highest occupancies, must fit the guests. Rooms are ' +
       'excluded when they are deactivated, blocked on any night, or reported by the reservation guard as a ' +
       'Confirmed reservation or an unexpired Pending Payment hold. Results contain the public hotel profile and ' +
-      'a room count. They do not include guest, user, or reservation records, and they are not a hold.',
+      'a room count. They do not include guest, user, or reservation records, and they are not a hold.\n\n' +
+      'Optional minPrice and maxPrice are inclusive nightly prices in minor units. The hotel price is the cheapest ' +
+      'free room that can take part in the requested stay. minRating is a whole number from 1 to 5 and excludes ' +
+      'unrated hotels. sort is price or rating, and order is asc or desc. order requires sort. Ties break by name, ' +
+      'then id. Filtering and sorting run before pagination and do not change the location, dates, guests, or room count.',
   })
   @ApiOkResponse({
     type: HotelSearchResponseDto,
@@ -35,7 +39,9 @@ export class HotelSearchController {
   @ApiBadRequestResponse({
     description:
       'Missing location, a city or country that is not in the seeded reference data, a country that does not match ' +
-      'the city, an invalid or reversed stay, a check-in before today, or a guest or room count below 1.',
+      'the city, an invalid or reversed stay, a check-in before today, a guest or room count below 1, a price that is ' +
+      'not a whole number of at least 0, minPrice greater than maxPrice, a rating outside 1 to 5, a sort other than ' +
+      'price or rating, an order other than asc or desc, or order without sort.',
   })
   @ApiServiceUnavailableResponse({ description: 'The database or reference data is unavailable.' })
   find(@Query() query: SearchHotelsQueryDto): Promise<HotelSearchResponseDto> {

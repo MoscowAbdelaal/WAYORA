@@ -1,15 +1,21 @@
 import { BadRequestException, Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { City } from '../../common/reference/city.schema';
 import { Country } from '../../common/reference/country.schema';
 import { FieldValidationError } from '../../common/validation/validation-error.util';
 import { ProviderStatus } from '../../common/provider-status';
 import { HotelSearchResponseDto, HotelSearchResultDto } from './dto/hotel-search-response.dto';
-import { SearchHotelsQueryDto } from './dto/search-hotels-query.dto';
+import { HotelSearchOrder, HotelSearchSort, SearchHotelsQueryDto } from './dto/search-hotels-query.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
-import { selectRoomsForRequest, stayDateProblems, utcCalendarDate } from './hotel-stay-availability';
+import { qualifyingNightlyPrice, stayDateProblems, utcCalendarDate } from './hotel-stay-availability';
 import { Hotel, HotelPhoto } from './schemas/hotel.schema';
+
+interface QualifyingHotel {
+  id: string;
+  nightlyPrice: number;
+  availableRoomCount: number;
+}
 
 /** Supplies the instant used to reject a check-in before today. */
 export const HOTEL_SEARCH_CLOCK = Symbol('HOTEL_SEARCH_CLOCK');
@@ -41,6 +47,7 @@ export class HotelSearchService {
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
       errors.push({ field: 'limit', messages: ['limit must be a whole number from 1 to 50'] });
     }
+    validateFilters(query, errors);
     const location = await this.resolveLocation(query, errors);
     if (errors.length > 0 || dateProblems.length > 0 || guests === undefined || roomCount === undefined || !location) {
       throw new BadRequestException({
@@ -50,10 +57,16 @@ export class HotelSearchService {
     }
 
     const hotels = this.requireHotels();
-    const filter: { status: ProviderStatus; cityId?: string; countryCode?: string } = { status: ProviderStatus.Active };
+    const filter: {
+      status: ProviderStatus;
+      cityId?: string;
+      countryCode?: string;
+      averageRating?: { $gte: number };
+    } = { status: ProviderStatus.Active };
     if (location.city) filter.cityId = location.city.city_id;
     if (location.country) filter.countryCode = location.country.code;
-    const matches = await hotels.find(filter).sort({ name: 1, _id: 1 }).lean().exec();
+    if (query.minRating !== undefined) filter.averageRating = { $gte: query.minRating };
+    const matches = await hotels.find(filter).select('_id').lean().exec();
     const checkIn = query.checkIn;
     const checkOut = query.checkOut;
     const freeRooms = await this.rooms.freeRoomsForHotels(
@@ -61,15 +74,23 @@ export class HotelSearchService {
       checkIn,
       checkOut,
     );
-    const fitting = matches.flatMap((hotel) => {
-      const available = freeRooms.get(hotel._id.toString()) ?? [];
-      return selectRoomsForRequest(available, roomCount, guests) ? [{ hotel, availableRoomCount: available.length }] : [];
+    const fitting = matches.flatMap((hotel): QualifyingHotel[] => {
+      const id = hotel._id.toString();
+      const available = freeRooms.get(id) ?? [];
+      const nightlyPrice = qualifyingNightlyPrice(available, roomCount, guests);
+      if (nightlyPrice === null) return [];
+      if (query.minPrice !== undefined && nightlyPrice < query.minPrice) return [];
+      if (query.maxPrice !== undefined && nightlyPrice > query.maxPrice) return [];
+      return [{ id, nightlyPrice, availableRoomCount: available.length }];
     });
 
-    const start = (page - 1) * limit;
-    const pageItems = fitting.slice(start, start + limit);
+    const pageItems = await this.orderedPage(fitting, query.sort, query.order ?? HotelSearchOrder.Asc, page, limit);
+    const docs = pageItems.length === 0
+      ? []
+      : await hotels.find({ _id: { $in: pageItems.map((item) => new Types.ObjectId(item.id)) } }).lean().exec();
+    const byId = new Map(docs.map((hotel) => [hotel._id.toString(), hotel]));
     return {
-      items: await Promise.all(pageItems.map((item) => this.toResult(item.hotel, item.availableRoomCount))),
+      items: await Promise.all(pageItems.map((item) => this.toResult(byId.get(item.id)!, item.availableRoomCount))),
       total: fitting.length,
       page,
       limit,
@@ -82,7 +103,43 @@ export class HotelSearchService {
         guests,
         rooms: roomCount,
       },
+      filters: appliedFilters(query),
     };
+  }
+
+  /**
+   * Sorts the qualifying hotels in MongoDB and returns one page. Full hotel documents are loaded only for that page.
+   * Equal prices or ratings keep name, then id, ascending.
+   */
+  private async orderedPage(
+    fitting: readonly QualifyingHotel[],
+    sort: HotelSearchSort | undefined,
+    order: HotelSearchOrder,
+    page: number,
+    limit: number,
+  ): Promise<QualifyingHotel[]> {
+    if (fitting.length === 0) return [];
+    const prices = Object.fromEntries(fitting.map((item) => [item.id, item.nightlyPrice]));
+    const direction = order === HotelSearchOrder.Desc ? -1 : 1;
+    const sortSpec: Record<string, 1 | -1> = sort === HotelSearchSort.Price
+      ? { nightlyPrice: direction, name: 1, _id: 1 }
+      : sort === HotelSearchSort.Rating
+        ? { averageRating: direction, name: 1, _id: 1 }
+        : { name: 1, _id: 1 };
+    const rows = await this.requireHotels().aggregate<{ _id: Types.ObjectId }>([
+      { $match: { _id: { $in: fitting.map((item) => new Types.ObjectId(item.id)) } } },
+      {
+        $addFields: {
+          nightlyPrice: { $getField: { field: { $toString: '$_id' }, input: prices } },
+        },
+      },
+      { $project: { _id: 1, nightlyPrice: 1, name: 1, averageRating: 1 } },
+      { $sort: sortSpec },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+    ]).exec();
+    const byId = new Map(fitting.map((item) => [item.id, item]));
+    return rows.map((row) => byId.get(row._id.toString())!);
   }
 
   private async resolveLocation(
@@ -145,6 +202,40 @@ export class HotelSearchService {
       throw new ServiceUnavailableException('Hotel reference data is unavailable; run the reference seed');
     }
     return { cities: this.cities, countries: this.countries };
+  }
+}
+
+function appliedFilters(query: SearchHotelsQueryDto) {
+  return {
+    minPrice: query.minPrice ?? null,
+    maxPrice: query.maxPrice ?? null,
+    minRating: query.minRating ?? null,
+    sort: query.sort ?? null,
+    order: query.sort ? query.order ?? HotelSearchOrder.Asc : null,
+  };
+}
+
+function validateFilters(query: SearchHotelsQueryDto, errors: FieldValidationError[]): void {
+  for (const field of ['minPrice', 'maxPrice'] as const) {
+    const value = query[field];
+    if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
+      errors.push({ field, messages: [`${field} must be a whole number of at least 0`] });
+    }
+  }
+  if (query.minPrice !== undefined && query.maxPrice !== undefined && query.minPrice > query.maxPrice) {
+    errors.push({ field: 'minPrice', messages: ['minPrice cannot exceed maxPrice'] });
+  }
+  if (query.minRating !== undefined && (!Number.isInteger(query.minRating) || query.minRating < 1 || query.minRating > 5)) {
+    errors.push({ field: 'minRating', messages: ['minRating must be a whole number from 1 to 5'] });
+  }
+  if (query.sort !== undefined && query.sort !== HotelSearchSort.Price && query.sort !== HotelSearchSort.Rating) {
+    errors.push({ field: 'sort', messages: ['sort must be price or rating'] });
+  }
+  if (query.order !== undefined && query.order !== HotelSearchOrder.Asc && query.order !== HotelSearchOrder.Desc) {
+    errors.push({ field: 'order', messages: ['order must be asc or desc'] });
+  }
+  if (query.order !== undefined && query.sort === undefined) {
+    errors.push({ field: 'order', messages: ['order requires sort (price or rating)'] });
   }
 }
 

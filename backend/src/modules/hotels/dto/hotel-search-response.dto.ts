@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { HotelCityResponseDto, HotelCountryResponseDto, HotelResponseDto } from './hotel-response.dto';
+import { HotelSearchOrder, HotelSearchSort } from './search-hotels-query.dto';
 
 export class HotelSearchCriteriaDto {
   @ApiPropertyOptional({ type: HotelCityResponseDto })
@@ -29,6 +30,23 @@ export class HotelSearchResultDto extends HotelResponseDto {
   availableRoomCount!: number;
 }
 
+export class HotelSearchFiltersDto {
+  @ApiProperty({ nullable: true, example: 10000, description: 'Null when minPrice was not sent.' })
+  minPrice!: number | null;
+
+  @ApiProperty({ nullable: true, example: 25000, description: 'Null when maxPrice was not sent.' })
+  maxPrice!: number | null;
+
+  @ApiProperty({ nullable: true, example: 4, description: 'Null when minRating was not sent.' })
+  minRating!: number | null;
+
+  @ApiProperty({ enum: HotelSearchSort, nullable: true, description: 'Null keeps the default order: name, then id.' })
+  sort!: HotelSearchSort | null;
+
+  @ApiProperty({ enum: HotelSearchOrder, nullable: true, description: 'Null when sort is null. Otherwise asc unless desc was sent.' })
+  order!: HotelSearchOrder | null;
+}
+
 export class HotelSearchResponseDto {
   @ApiProperty({ type: [HotelSearchResultDto] })
   items!: HotelSearchResultDto[];
@@ -47,4 +65,7 @@ export class HotelSearchResponseDto {
 
   @ApiProperty({ type: HotelSearchCriteriaDto })
   criteria!: HotelSearchCriteriaDto;
+
+  @ApiProperty({ type: HotelSearchFiltersDto })
+  filters!: HotelSearchFiltersDto;
 }

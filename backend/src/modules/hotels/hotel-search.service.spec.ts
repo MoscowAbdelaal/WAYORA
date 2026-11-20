@@ -6,7 +6,7 @@ import { ProviderStatus } from '../../common/provider-status';
 import { City, CitySchema } from '../../common/reference/city.schema';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
-import { SearchHotelsQueryDto } from './dto/search-hotels-query.dto';
+import { HotelSearchOrder, HotelSearchSort, SearchHotelsQueryDto } from './dto/search-hotels-query.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelSearchService } from './hotel-search.service';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
@@ -82,10 +82,10 @@ describe('HotelSearchService (HTL-11)', () => {
     name: string,
     maxOccupancy: number,
     periods: Array<{ startDate: string; endDate: string }> = [stay],
-    extra: { status?: ProviderStatus; blockedPeriods?: Array<{ startDate: string; endDate: string }> } = {},
+    extra: { status?: ProviderStatus; blockedPeriods?: Array<{ startDate: string; endDate: string }>; pricePerNight?: number } = {},
   ) {
     return rooms.create({
-      hotelId, name, type: 'Double', beds: 1, maxOccupancy, pricePerNight: 10000, currency: 'EGP',
+      hotelId, name, type: 'Double', beds: 1, maxOccupancy, pricePerNight: extra.pricePerNight ?? 10000, currency: 'EGP',
       availabilityPeriods: periods,
       blockedPeriods: extra.blockedPeriods ?? [],
       status: extra.status ?? ProviderStatus.Active,
@@ -213,6 +213,91 @@ describe('HotelSearchService (HTL-11)', () => {
       { field: 'countryCode', messages: ['countryCode does not match the seeded country of cityId'] },
     ]);
   });
+
+  it('filters by inclusive nightly price of the cheapest room that can join the stay', async () => {
+    const cheap = await hotel('Cheap', 'cairo', 'EG');
+    const boundary = await hotel('Boundary', 'cairo', 'EG');
+    const expensive = await hotel('Expensive', 'cairo', 'EG');
+    const mixed = await hotel('Mixed', 'cairo', 'EG');
+    const blocked = await hotel('Blocked', 'cairo', 'EG');
+    await room(cheap._id, 'A', 2, [stay], { pricePerNight: 10000 });
+    await room(boundary._id, 'B', 2, [stay], { pricePerNight: 20000 });
+    await room(expensive._id, 'C', 2, [stay], { pricePerNight: 30000 });
+    await room(mixed._id, 'Small', 1, [stay], { pricePerNight: 5000 });
+    await room(mixed._id, 'Large', 3, [stay], { pricePerNight: 25000 });
+    await room(blocked._id, 'D', 2, [stay], {
+      pricePerNight: 10000,
+      blockedPeriods: [{ startDate: '2026-12-02', endDate: '2026-12-03' }],
+    });
+
+    await expect(names(query({ minPrice: 20000 }))).resolves.toEqual(['Boundary', 'Expensive', 'Mixed']);
+    await expect(names(query({ maxPrice: 20000 }))).resolves.toEqual(['Boundary', 'Cheap']);
+    await expect(names(query({ minPrice: 10000, maxPrice: 20000 }))).resolves.toEqual(['Boundary', 'Cheap']);
+    await expect(names(query({ minPrice: 20000, maxPrice: 20000 }))).resolves.toEqual(['Boundary']);
+    await expect(names(query({ guests: 1, maxPrice: 5000 }))).resolves.toEqual(['Mixed']);
+    await expect(names(query({ guests: 3, maxPrice: 5000 }))).resolves.toEqual([]);
+    const filtered = await service.search(query({ minPrice: 10000, maxPrice: 30000 }));
+    expect(filtered.criteria).toMatchObject({ city: { city_id: 'cairo' }, guests: 2, rooms: 1 });
+    expect(filtered.filters).toEqual({
+      minPrice: 10000, maxPrice: 30000, minRating: null, sort: null, order: null,
+    });
+    expect(filtered.total).toBe(4);
+  });
+
+  it('excludes unrated hotels when a minimum rating is set and sorts by price or rating', async () => {
+    const high = await hotel('High', 'cairo', 'EG');
+    const mid = await hotel('Mid', 'cairo', 'EG');
+    const low = await hotel('Low', 'cairo', 'EG');
+    const plain = await hotel('Plain', 'cairo', 'EG');
+    await hotels.updateOne({ _id: high._id }, { $set: { averageRating: 5, reviewCount: 1 } });
+    await hotels.updateOne({ _id: mid._id }, { $set: { averageRating: 4, reviewCount: 1 } });
+    await hotels.updateOne({ _id: low._id }, { $set: { averageRating: 3, reviewCount: 1 } });
+    await room(high._id, 'A', 2, [stay], { pricePerNight: 30000 });
+    await room(mid._id, 'B', 2, [stay], { pricePerNight: 20000 });
+    await room(low._id, 'C', 2, [stay], { pricePerNight: 20000 });
+    await room(plain._id, 'D', 2, [stay], { pricePerNight: 10000 });
+
+    await expect(names(query({ minRating: 4 }))).resolves.toEqual(['High', 'Mid']);
+    await expect(names(query({ minRating: 1 }))).resolves.toEqual(['High', 'Low', 'Mid']);
+    await expect(names(query({ sort: HotelSearchSort.Price }))).resolves.toEqual(['Plain', 'Low', 'Mid', 'High']);
+    await expect(names(query({ sort: HotelSearchSort.Price, order: HotelSearchOrder.Desc }))).resolves.toEqual(['High', 'Low', 'Mid', 'Plain']);
+    await expect(names(query({ sort: HotelSearchSort.Rating }))).resolves.toEqual(['Plain', 'Low', 'Mid', 'High']);
+    await expect(names(query({ sort: HotelSearchSort.Rating, order: HotelSearchOrder.Desc }))).resolves.toEqual(['High', 'Mid', 'Low', 'Plain']);
+
+    const page = await service.search(query({ minPrice: 20000, sort: HotelSearchSort.Rating, order: HotelSearchOrder.Desc, limit: 1 }));
+    expect(page.items.map((item) => item.name)).toEqual(['High']);
+    expect(page).toMatchObject({ total: 3, page: 1, limit: 1, totalPages: 3 });
+    expect(page.criteria).toMatchObject({ guests: 2, rooms: 1, checkIn: '2026-12-01' });
+    expect(page.filters).toEqual({
+      minPrice: 20000, maxPrice: null, minRating: null, sort: HotelSearchSort.Rating, order: HotelSearchOrder.Desc,
+    });
+  });
+
+  it('rejects invalid prices, ratings, and sort options', async () => {
+    await expect(rejected(query({ minPrice: 20000, maxPrice: 10000 }))).resolves.toEqual([
+      { field: 'minPrice', messages: ['minPrice cannot exceed maxPrice'] },
+    ]);
+    await expect(rejected(query({ minPrice: -1 }))).resolves.toEqual([
+      { field: 'minPrice', messages: ['minPrice must be a whole number of at least 0'] },
+    ]);
+    await expect(rejected(query({ minRating: 0 }))).resolves.toEqual([
+      { field: 'minRating', messages: ['minRating must be a whole number from 1 to 5'] },
+    ]);
+    await expect(rejected(query({ minRating: 6 }))).resolves.toEqual([
+      { field: 'minRating', messages: ['minRating must be a whole number from 1 to 5'] },
+    ]);
+    await expect(rejected(query({ sort: 'name' as HotelSearchSort }))).resolves.toEqual([
+      { field: 'sort', messages: ['sort must be price or rating'] },
+    ]);
+    await expect(rejected(query({ order: HotelSearchOrder.Desc }))).resolves.toEqual([
+      { field: 'order', messages: ['order requires sort (price or rating)'] },
+    ]);
+  });
+
+  async function names(input: SearchHotelsQueryDto) {
+    const result = await service.search(input);
+    return result.items.map((item) => item.name);
+  }
 
   async function rejected(input: SearchHotelsQueryDto) {
     try {
