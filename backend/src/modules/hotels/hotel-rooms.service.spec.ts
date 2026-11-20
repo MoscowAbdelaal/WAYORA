@@ -10,6 +10,9 @@ import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
 import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
 import { UpdateHotelRoomAvailabilityDto } from './dto/update-hotel-room-availability.dto';
 import { UpdateHotelRoomDto } from './dto/update-hotel-room.dto';
+import { HotelRoomStatus } from './dto/hotel-room-status-response.dto';
+import { HotelRoomStatusQueryDto } from './dto/hotel-room-status-query.dto';
+import { HotelRoomStatusReservations } from './hotel-room-status';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
 import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
@@ -154,5 +157,35 @@ describe('HotelRoomsService (HTL-03)', () => {
     await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, {
       periods: [{ startDate: '2026-06-01', endDate: '2026-07-01' }, { startDate: '2026-06-15', endDate: '2026-08-01' }],
     })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('returns available and blocked status for the requested range', async () => {
+    const available = await service.create(moderator, hotelId.toString(), input({ name: '301' }));
+    const blocked = await service.create(moderator, hotelId.toString(), input({ name: '302' }));
+    const range: HotelRoomStatusQueryDto = { startDate: '2026-06-01', endDate: '2026-06-05' };
+    await service.addAvailability(moderator, hotelId.toString(), available.id, range);
+    await expect(service.status(moderator, hotelId.toString(), range)).resolves.toMatchObject({
+      rooms: [
+        { roomId: available.id, roomName: '301', status: HotelRoomStatus.Available },
+        { roomId: blocked.id, roomName: '302', status: HotelRoomStatus.Blocked },
+      ],
+    });
+  });
+
+  it('overlays a booking reference when the booking integration reports a reservation', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const reservations: HotelRoomStatusReservations = {
+      reservationsForRange: jest.fn().mockResolvedValue([{ roomId: room.id, reservationReference: 'HTL-123' }]),
+    };
+    const integrated = new HotelRoomsService(
+      new ResourceAccessPolicy(),
+      { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService,
+      rooms,
+      hotels,
+      users,
+      reservations,
+    );
+    await expect(integrated.status(moderator, hotelId.toString(), { startDate: '2026-06-01', endDate: '2026-06-05' }))
+      .resolves.toMatchObject({ rooms: [{ status: HotelRoomStatus.Booked, reservationReference: 'HTL-123' }] });
   });
 });

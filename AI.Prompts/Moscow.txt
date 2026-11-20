@@ -1228,6 +1228,22 @@ Used to:
 - Validate positive integer updates and atomically replace sorted, non-overlapping periods.
 - Preserve stored room identity/currency and document that reservation price snapshots and reservation conflicts require the future booking module.
 - Add automated HTL-05 service coverage.
+
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-08 (GitHub Issue #36)
+Prompt:
+Implement hotel room status inspection for an assigned hotel moderator over a validated date range. Add a moderator-only status endpoint, strict half-open date validation, Available/Blocked status from persisted room availability periods, and an optional booking adapter that overlays Booked status with a reservation reference. Add tests for available, blocked, booked, invalid, and unauthorized cases, and document the boundary where reservation and explicit blocking modules integrate.
+
+How the output was used:
+Used to:
+- Add the `GET /api/hotels/:id/availability` endpoint and response DTOs.
+- Calculate full-range availability from stored room periods and support optional booking-derived Booked statuses.
+- Enforce hotel moderator ownership and date validation.
+- Add status tests and document the current reservation/blocking integration boundary.
 ================================================
 ================================================
 ================================================
