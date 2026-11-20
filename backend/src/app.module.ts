@@ -11,6 +11,9 @@ import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { NotificationModule } from './modules/notifications/notification.module';
+import { HotelsModule } from './modules/hotels/hotels.module';
+import { ItinerariesModule } from './modules/itineraries/itineraries.module';
+import { FavouritesModule } from './modules/favourites/favourites.module';
 
 @Module({
   imports: [
@@ -27,6 +30,7 @@ import { NotificationModule } from './modules/notifications/notification.module'
     FlightsModule.forRoot(),
     AirlinesModule.forRoot(),
     NotificationModule.forRoot(),
+    FavouritesModule.forRoot(),
   ],
   controllers: [AppController],
   providers: [AppService],
