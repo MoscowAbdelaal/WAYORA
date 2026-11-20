@@ -12,6 +12,8 @@ import { UserRole } from '../auth/schemas/user.schema';
 import { HOTEL_SEARCH_CLOCK, type HotelSearchClock } from '../hotels/hotel-search.service';
 import { utcCalendarDate } from '../hotels/hotel-stay-availability';
 import { Hotel } from '../hotels/schemas/hotel.schema';
+import { RefundBookingType } from '../payments/refund-status';
+import { RefundService } from '../payments/refund.service';
 import { HotelReservationDetailDto, HotelReservationGroupsDto } from './dto/hotel-reservation-detail.dto';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
@@ -39,6 +41,7 @@ export class HotelReservationReadService {
     @Optional() @InjectModel(HotelReservation.name) private readonly reservations?: Model<HotelReservation>,
     @Optional() @InjectModel(Hotel.name) private readonly hotels?: Model<Hotel>,
     @Optional() @Inject(HOTEL_SEARCH_CLOCK) private readonly clock?: HotelSearchClock,
+    @Optional() private readonly refunds?: RefundService,
   ) {}
 
   async listOwn(actor: AuthenticatedUser): Promise<HotelReservationGroupsDto> {
@@ -66,7 +69,9 @@ export class HotelReservationReadService {
       ...(ownedByCaller ? { userId: ownerId(actor.id) } : {}),
     }).lean<StoredReservation>().exec();
     if (!record) throw new NotFoundException('Reservation not found');
-    return (await this.toDetails([record]))[0];
+    const [detail] = await this.toDetails([record]);
+    const refund = await this.refunds?.findForBooking(record._id, RefundBookingType.Hotel);
+    return refund ? { ...detail, refund } : detail;
   }
 
   private async toDetails(records: StoredReservation[]): Promise<HotelReservationDetailDto[]> {

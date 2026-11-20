@@ -1,6 +1,6 @@
 # Hotel reservation confirmation (HTL-17)
 
-PAY-01 owns Stripe. After it verifies a webhook, it calls `HotelReservationConfirmationService.confirmVerifiedPayment` with the reservation id, the stable payment id, and an outcome of `succeeded`, `failed`, or `unverified`. The hotel module does not accept that outcome from the client, and it does not confirm a reservation on its own.
+PAY-01 verifies the Stripe webhook and calls `HotelReservationConfirmationService.confirmInTransaction` with the reservation ID, stable local payment ID, booked amount, owner and policy receipt. The same transaction records the verified payment and confirms the room holds. After commit, PAY-01 calls `notifyVerifiedPayment` to send the confirmation. The hotel module's `confirmVerifiedPayment` entry point also reuses the confirmation operation.
 
 A `succeeded` result confirms the reservation only when all of these are true:
 

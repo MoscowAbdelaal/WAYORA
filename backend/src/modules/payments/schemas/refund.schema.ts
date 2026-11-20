@@ -15,9 +15,7 @@ export class RefundAmount {
 }
 
 /**
- * PAY-03 refund record. MINIMAL VERSION created for FLT-06: it records refund requests with a
- * Pending status; executing them through the Stripe Refunds API (stripeRefundId, Refunded/Failed,
- * retries, webhook handling) is left to the PAY-03 owner. See docs/architecture/flight-cancellation-integration.md.
+ * Durable refund request. The booking transaction records the request, and PAY-01 executes it after commit.
  */
 @Schema({ collection: 'refunds', timestamps: true, versionKey: false })
 export class Refund {
@@ -56,6 +54,15 @@ export class Refund {
 
   @Prop({ default: 0, min: 0 })
   attempts!: number;
+
+  /** Next worker lease or retry time. Null means Stripe returned a terminal result. */
+  @Prop({ type: Date, default: () => new Date() })
+  nextAttemptAt!: Date | null;
+
+  @Prop({ type: String, enum: [...Object.values(RefundStatus), null], default: null })
+  notifiedStatus!: RefundStatus | null;
 }
 
 export const RefundSchema = SchemaFactory.createForClass(Refund);
+RefundSchema.index({ status: 1, nextAttemptAt: 1 });
+RefundSchema.index({ stripeRefundId: 1 }, { unique: true, partialFilterExpression: { stripeRefundId: { $type: 'string' } } });

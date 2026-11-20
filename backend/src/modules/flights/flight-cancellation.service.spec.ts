@@ -261,7 +261,7 @@ describe('Flight cancellation (FLT-06)', () => {
     });
     expect(refundNotice.message).toBe(
       'Flight MS985 (CAI to LHR) departing 2030-12-01 14:30 CAI local time has been cancelled by the airline. ' +
-      'Your booking has been cancelled and a full (100%) refund has been initiated.',
+      'Your booking has been cancelled. A full (100%) refund was requested and is pending.',
     );
     expect(stored.find((entry) => entry.bookingId === pending[0]._id.toString())!.message)
       .toContain('Your unpaid reservation has been released and will not be confirmed.');

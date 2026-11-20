@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Spinner } from "../../components/ui/spinner";
@@ -165,6 +166,25 @@ export function ProviderPolicyReview({
         </div>
       )}
     </main>
+  );
+}
+
+export function BookingPaymentPolicyReview({
+  bookingType,
+  bookingId,
+}: {
+  bookingType: PolicyBookingType;
+  bookingId: string;
+}) {
+  const router = useRouter();
+  return (
+    <ProviderPolicyReview
+      bookingType={bookingType}
+      bookingId={bookingId}
+      onAccepted={() =>
+        router.push(`/bookings/${bookingType}/${bookingId}/payment`)
+      }
+    />
   );
 }
 

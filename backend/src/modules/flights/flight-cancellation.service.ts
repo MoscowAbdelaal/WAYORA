@@ -50,7 +50,7 @@ export class FlightCancellationService {
    *   2. the booking module cancels Confirmed bookings, expires Pending Payment bookings (releasing
    *      their holds), and records one idempotent 100% PAY-03 refund request per cancelled booking.
    * If any step fails, everything rolls back and the flight stays Scheduled. Refund execution via
-   * Stripe happens afterwards in PAY-03 using each refund's idempotency key, so it cannot double-refund.
+   * The payment worker processes refund requests after commit using each request's idempotency key.
    * Notifications are sent only after the transaction has committed.
    */
   async cancel(actor: AuthenticatedUser, flightId: string): Promise<FlightCancellationResponseDto> {
@@ -120,8 +120,8 @@ export class FlightCancellationService {
     zones: { departure: string },
   ): Promise<CancellationNotificationSummaryDto> {
     const recipients = [
-      ...outcome.cancelledBookings.map((booking) => ({ ...booking, refunded: true })),
-      ...outcome.releasedBookings.map((booking) => ({ ...booking, refunded: false })),
+      ...outcome.cancelledBookings.map((booking) => ({ ...booking, refundRequested: true })),
+      ...outcome.releasedBookings.map((booking) => ({ ...booking, refundRequested: false })),
     ];
     const unique = [...new Map(recipients.map((recipient) => [recipient.bookingId, recipient])).values()];
     if (unique.length === 0) return { sent: 0, failed: 0, skippedReason: 'No affected bookings' };
@@ -137,8 +137,8 @@ export class FlightCancellationService {
         type: NotificationType.BookingCancellation,
         category: NotificationCategory.Booking,
         title: `Flight ${flight.flightNumber} cancelled`,
-        message: recipient.refunded
-          ? `${intro} Your booking has been cancelled and a full (100%) refund has been initiated.`
+        message: recipient.refundRequested
+          ? `${intro} Your booking has been cancelled. A full (100%) refund was requested and is pending.`
           : `${intro} Your unpaid reservation has been released and will not be confirmed.`,
         eventId: flight._id.toString(),
         bookingId: recipient.bookingId,

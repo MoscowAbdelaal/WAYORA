@@ -28,7 +28,7 @@ import type {
   FlightSegmentPolicyDto,
   PolicyAcceptanceReceiptDto,
 } from './dto/booking-policies.dto';
-import { HotelReservationPolicySource } from './schemas/hotel-reservation-policy-source.schema';
+import { HotelReservation } from '../hotel-bookings/schemas/hotel-reservation.schema';
 import { PolicyAcceptance } from './schemas/policy-acceptance.schema';
 
 type PendingBooking = {
@@ -46,8 +46,8 @@ export class BookingPolicyService {
     @InjectModel(FlightBooking.name)
     private readonly flightBookings?: Model<FlightBooking>,
     @Optional()
-    @InjectModel(HotelReservationPolicySource.name)
-    private readonly hotelReservations?: Model<HotelReservationPolicySource>,
+    @InjectModel(HotelReservation.name)
+    private readonly hotelReservations?: Model<HotelReservation>,
     @Optional()
     @InjectModel(Flight.name)
     private readonly flights?: Model<Flight>,

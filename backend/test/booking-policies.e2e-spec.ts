@@ -31,10 +31,7 @@ import { Hotel, HotelSchema } from '../src/modules/hotels/schemas/hotel.schema';
 import { BookingPoliciesController } from '../src/modules/payments/booking-policies.controller';
 import { BookingPolicyService } from '../src/modules/payments/booking-policy.service';
 import { PolicyBookingType } from '../src/modules/payments/dto/booking-policies.dto';
-import {
-  HotelReservationPolicySource,
-  HotelReservationPolicySourceSchema,
-} from '../src/modules/payments/schemas/hotel-reservation-policy-source.schema';
+import { HotelReservation, HotelReservationSchema } from '../src/modules/hotel-bookings/schemas/hotel-reservation.schema';
 import {
   PolicyAcceptance,
   PolicyAcceptanceSchema,
@@ -76,8 +73,8 @@ describe('Booking policy acceptance (PAY-02)', () => {
       connection.model(Airline.name, AirlineSchema),
       connection.model(Hotel.name, HotelSchema),
       connection.model(
-        HotelReservationPolicySource.name,
-        HotelReservationPolicySourceSchema,
+        HotelReservation.name,
+        HotelReservationSchema,
       ),
       connection.model(PolicyAcceptance.name, PolicyAcceptanceSchema),
     ];

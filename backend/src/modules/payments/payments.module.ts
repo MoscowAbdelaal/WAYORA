@@ -6,14 +6,27 @@ import {
   FlightBookingSchema,
 } from '../flight-bookings/schemas/flight-booking.schema';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
+import { FlightInventoryService } from '../flights/flight-inventory.service';
+import { HotelReservationConfirmationService } from '../hotel-bookings/hotel-reservation-confirmation.service';
+import {
+  HotelReservation,
+  HotelReservationSchema,
+} from '../hotel-bookings/schemas/hotel-reservation.schema';
+import {
+  HotelRoom,
+  HotelRoomSchema,
+} from '../hotels/schemas/hotel-room.schema';
 import { Hotel, HotelSchema } from '../hotels/schemas/hotel.schema';
+import { NotificationModule } from '../notifications/notification.module';
 import { BookingPoliciesController } from './booking-policies.controller';
 import { BookingPolicyService } from './booking-policy.service';
 import { RefundService } from './refund.service';
-import {
-  HotelReservationPolicySource,
-  HotelReservationPolicySourceSchema,
-} from './schemas/hotel-reservation-policy-source.schema';
+import { PaymentBookingService } from './payment-booking.service';
+import { PaymentService } from './payment.service';
+import { PaymentsController, RefundsController } from './payments.controller';
+import { RefundExecutionService } from './refund-execution.service';
+import { Payment, PaymentSchema } from './schemas/payment.schema';
+import { StripeTestGateway } from './stripe-test-gateway';
 import {
   PolicyAcceptance,
   PolicyAcceptanceSchema,
@@ -25,24 +38,39 @@ export class PaymentsModule {
   static forRoot(): DynamicModule {
     return {
       module: PaymentsModule,
-      imports: process.env.MONGODB_URI
-        ? [
-            MongooseModule.forFeature([
-              { name: Refund.name, schema: RefundSchema },
-              { name: FlightBooking.name, schema: FlightBookingSchema },
-              { name: Flight.name, schema: FlightSchema },
-              { name: Airline.name, schema: AirlineSchema },
-              { name: Hotel.name, schema: HotelSchema },
-              {
-                name: HotelReservationPolicySource.name,
-                schema: HotelReservationPolicySourceSchema,
-              },
-              { name: PolicyAcceptance.name, schema: PolicyAcceptanceSchema },
-            ]),
-          ]
-        : [],
-      controllers: [BookingPoliciesController],
-      providers: [RefundService, BookingPolicyService],
+      imports: [
+        NotificationModule.forRoot(),
+        ...(process.env.MONGODB_URI
+          ? [
+              MongooseModule.forFeature([
+                { name: Refund.name, schema: RefundSchema },
+                { name: FlightBooking.name, schema: FlightBookingSchema },
+                { name: Flight.name, schema: FlightSchema },
+                { name: Airline.name, schema: AirlineSchema },
+                { name: Hotel.name, schema: HotelSchema },
+                { name: HotelReservation.name, schema: HotelReservationSchema },
+                { name: HotelRoom.name, schema: HotelRoomSchema },
+                { name: Payment.name, schema: PaymentSchema },
+                { name: PolicyAcceptance.name, schema: PolicyAcceptanceSchema },
+              ]),
+            ]
+          : []),
+      ],
+      controllers: [
+        BookingPoliciesController,
+        PaymentsController,
+        RefundsController,
+      ],
+      providers: [
+        RefundService,
+        BookingPolicyService,
+        FlightInventoryService,
+        HotelReservationConfirmationService,
+        StripeTestGateway,
+        PaymentBookingService,
+        PaymentService,
+        RefundExecutionService,
+      ],
       exports: [RefundService, BookingPolicyService],
     };
   }
