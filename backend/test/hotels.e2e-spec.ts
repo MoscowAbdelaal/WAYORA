@@ -19,11 +19,8 @@ import { HotelCancellationPolicyService } from '../src/modules/hotels/hotel-canc
 import { HotelSearchController } from '../src/modules/hotels/hotel-search.controller';
 import { HOTEL_SEARCH_CLOCK, HotelSearchService } from '../src/modules/hotels/hotel-search.service';
 import { HotelAvailableRoomsService } from '../src/modules/hotels/hotel-available-rooms.service';
-import { HotelReservationCompletionService } from '../src/modules/hotel-bookings/hotel-reservation-completion.service';
 import { HotelReservationController } from '../src/modules/hotel-bookings/hotel-reservation.controller';
 import { HotelReservationGuard, hotelReservationGuardProvider } from '../src/modules/hotel-bookings/hotel-reservation.guard';
-import { HotelReviewController } from '../src/modules/hotel-bookings/hotel-review.controller';
-import { HotelReviewService } from '../src/modules/hotel-bookings/hotel-review.service';
 import { HotelModeratorReservationService } from '../src/modules/hotel-bookings/hotel-moderator-reservation.service';
 import { HotelReservationReadService } from '../src/modules/hotel-bookings/hotel-reservation-read.service';
 import { HotelReservationService } from '../src/modules/hotel-bookings/hotel-reservation.service';
@@ -93,7 +90,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     };
 
     const fixture = await Test.createTestingModule({
-      controllers: [HotelSearchController, HotelsController, HotelReservationController, HotelReviewController],
+      controllers: [HotelSearchController, HotelsController, HotelReservationController],
       providers: [
         HotelsService,
         HotelReservationGuard,
@@ -103,10 +100,8 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         HotelSearchService,
         HotelAvailableRoomsService,
         HotelReservationService,
-        HotelReservationCompletionService,
         HotelReservationReadService,
         HotelModeratorReservationService,
-        HotelReviewService,
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date('2026-11-20T12:00:00.000Z') },
         PlatformCurrencyService,
         ResourceAccessPolicy,
@@ -364,13 +359,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
           },
         },
       );
-      await reviews.create({
-        hotelId: created.id,
-        userId: new Types.ObjectId(),
-        reservationId: new Types.ObjectId(),
-        rating: 5,
-        text: 'Quiet and clean',
-      });
+      await reviews.create({ hotelId: created.id, rating: 5, text: 'Quiet and clean' });
 
       const response = await request(app.getHttpServer()).get(`/api/hotels/${created.id}`).expect(200);
       expect(response.body.checkInTime).toBe('15:00');
@@ -773,56 +762,4 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       expect(empty.body).toEqual({ items: [] });
     });
   });
-
-  describe('hotel reviews (HTL-23)', () => {
-    it('rejects an invalid rating, a long review, and a review of a stay that is not completed', async () => {
-      const cookie = await login(UserRole.RegisteredUser);
-      const userId = cookie.replace('access_token=token-', '');
-      const hotel = await createHotel('Nile View');
-      const future = await reservations.create(reviewReservation('NPQR2345', userId, hotel.id, 'Confirmed', '2026-12-01', '2026-12-04'));
-      const unpaid = await reservations.create(reviewReservation('STUV2345', userId, hotel.id, 'Pending Payment', '2026-11-01', '2026-11-10'));
-      const other = await reservations.create(reviewReservation('WXYZ2345', new Types.ObjectId().toString(), hotel.id, 'Completed', '2026-11-01', '2026-11-10'));
-
-      await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).send({ rating: 5 }).expect(401);
-      await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).set('Cookie', await login(UserRole.HotelModerator)).send({ rating: 5 }).expect(403);
-      const rating = await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).set('Cookie', cookie).send({ rating: 6 }).expect(400);
-      expect(JSON.stringify(rating.body)).toContain('rating');
-      const fraction = await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).set('Cookie', cookie).send({ rating: 1.5 }).expect(400);
-      expect(JSON.stringify(fraction.body)).toContain('rating');
-      const text = await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).set('Cookie', cookie).send({ rating: 5, text: 'a'.repeat(1001) }).expect(400);
-      expect(JSON.stringify(text.body)).toContain('text');
-      const clientUser = await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).set('Cookie', cookie).send({ rating: 5, userId }).expect(400);
-      expect(JSON.stringify(clientUser.body)).toContain('userId');
-      await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).set('Cookie', cookie).send({ rating: 5 }).expect(409);
-      await request(app.getHttpServer()).post(`/api/hotel-bookings/${unpaid.id}/review`).set('Cookie', cookie).send({ rating: 5 }).expect(409);
-      await request(app.getHttpServer()).post(`/api/hotel-bookings/${other.id}/review`).set('Cookie', cookie).send({ rating: 5 }).expect(404);
-      await request(app.getHttpServer()).patch(`/api/reviews/${new Types.ObjectId().toString()}`).send({ rating: 4 }).expect(401);
-      await request(app.getHttpServer()).delete(`/api/reviews/${new Types.ObjectId().toString()}`).set('Cookie', await login(UserRole.HotelModerator)).expect(403);
-
-      const stillConfirmed = await reservations.findById(future.id);
-      expect(stillConfirmed?.status).toBe('Confirmed');
-    });
-  });
 });
-
-function reviewReservation(bookingReference: string, userId: string, hotelId: string, status: string, checkIn: string, checkOut: string) {
-  return {
-    bookingReference,
-    userId: new Types.ObjectId(userId),
-    hotelId: new Types.ObjectId(hotelId),
-    cityId: 'cairo',
-    cityName: 'Cairo',
-    countryCode: 'EG',
-    countryName: 'Egypt',
-    checkIn,
-    checkOut,
-    nights: 2,
-    rooms: [{
-      roomId: new Types.ObjectId(), name: '201', type: 'Double', beds: 1, maxOccupancy: 2,
-      adults: 2, children: [], pricePerNight: 10000, currency: 'EGP', totalStayPrice: 20000,
-    }],
-    status,
-    totalAmount: { value: 20000, currency: 'EGP' },
-    holdExpiresAt: new Date('2026-11-20T12:10:00.000Z'),
-  };
-}

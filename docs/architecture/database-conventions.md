@@ -60,7 +60,6 @@ if (!flight) {
   `Pending Payment` -> `Confirmed` -> `Completed`
   - `Pending Payment` -> `Expired` (upon 10-minute hold expiration)
   - `Confirmed` -> `Cancelled` (user cancellation or provider cancellation)
-  - `Confirmed` -> `Completed` when the check-out date is today or earlier in UTC. Check-out is not a night. A minute job and the review submission both use the same conditional update, so repeating it changes nothing. Pending Payment, Cancelled, and Expired reservations are not completed.
 - **Flight Status Lifecycle**:
   `Scheduled` -> `Departed` (from the UTC departure instant; treated as Departed immediately, recorded by a job every minute)
   `Scheduled` -> `Cancelled` (provider-initiated with 100% refund)

@@ -18,5 +18,5 @@ The repository does not define the hotel policy or review documents yet.
 
 - Check-in and check-out are stored as `HH:mm` strings.
 - Cancellation tiers are `{ daysBeforeCheckIn, refundPercentage }`, matching the airline tier idea but counted before check-in because hotel cancellation is before check-in.
-- A review document is `{ hotelId, userId, reservationId, rating, text }` in the `reviews` collection. `text` may be empty. Hotel details still read `hotelId`, `rating`, and `text`. Paginated review browsing remains HTL-24.
+- A review document is `{ hotelId, rating, text }` in the `reviews` collection. HTL-23 should use these fields or this read model needs to change.
 - The preview is capped at 20 reviews. Paginated review browsing remains HTL-24.

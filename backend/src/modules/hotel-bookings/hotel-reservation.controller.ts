@@ -17,13 +17,11 @@ import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { Authorize } from '../authorization/authorize.decorator';
 import { CreateHotelReservationDto } from './dto/create-hotel-reservation.dto';
-import { CreateHotelReviewDto, HotelReviewResponseDto } from './dto/hotel-review.dto';
 import { HotelReservationDetailDto, HotelReservationGroupsDto } from './dto/hotel-reservation-detail.dto';
 import { HotelReservationResponseDto } from './dto/hotel-reservation-response.dto';
 import { ListHotelReservationsQueryDto } from './dto/list-hotel-reservations-query.dto';
 import { HotelReservationReadService } from './hotel-reservation-read.service';
 import { HotelReservationService } from './hotel-reservation.service';
-import { HotelReviewService } from './hotel-review.service';
 
 @ApiTags('Hotel Bookings')
 @Controller('hotel-bookings')
@@ -31,7 +29,6 @@ export class HotelReservationController {
   constructor(
     private readonly reservations: HotelReservationService,
     private readonly reads: HotelReservationReadService,
-    private readonly reviews: HotelReviewService,
   ) {}
 
   @Get()
@@ -77,34 +74,6 @@ export class HotelReservationController {
     @Param('id') reservationId: string,
   ): Promise<HotelReservationDetailDto> {
     return this.reads.getOne(request.authUser, reservationId);
-  }
-
-  @Post(':id/review')
-  @Authorize(UserRole.RegisteredUser)
-  @ApiCookieAuth('accessCookie')
-  @ApiOperation({
-    summary: 'Rate a completed reservation (HTL-23)',
-    description:
-      'The session user submits one whole-number rating from 1 to 5 for their own Completed reservation. ' +
-      'Review text is optional and cannot exceed 1000 characters. A confirmed stay whose check-out date is today ' +
-      'or earlier in UTC is completed first. A reservation that is not Completed is rejected. A second review for ' +
-      'the same reservation is rejected, including when the reservation has several rooms. Another user\'s reservation ' +
-      'returns 404. The hotel average is recalculated from the reviews.',
-  })
-  @ApiParam({ name: 'id', description: 'Reservation id.' })
-  @ApiCreatedResponse({ type: HotelReviewResponseDto })
-  @ApiBadRequestResponse({ description: 'The rating is not a whole number from 1 to 5, or the review is longer than 1000 characters.' })
-  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
-  @ApiForbiddenResponse({ description: 'Only a registered user may review a reservation.' })
-  @ApiNotFoundResponse({ description: 'Reservation not found, or it belongs to another user.' })
-  @ApiConflictResponse({ description: 'The reservation is not Completed, or it already has a review.' })
-  @ApiServiceUnavailableResponse({ description: 'Hotel reviews are unavailable because the database is not configured.' })
-  createReview(
-    @Req() request: AuthenticatedRequest,
-    @Param('id') reservationId: string,
-    @Body() dto: CreateHotelReviewDto,
-  ): Promise<HotelReviewResponseDto> {
-    return this.reviews.create(request.authUser, reservationId, dto);
   }
 
   @Post()
