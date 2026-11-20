@@ -64,7 +64,15 @@ export class SearchFlightsQueryDto {
   @Matches(LOCAL_DATE_PATTERN, { message: 'returnDate must use the format YYYY-MM-DD' })
   returnDate?: string;
 
-  @ApiProperty({ type: 'integer', example: 2, minimum: 1, description: 'Number of passengers (seats) needed on every segment.' })
+  @ApiProperty({
+    type: 'integer',
+    example: 2,
+    minimum: 1,
+    description:
+      'Number of seat-taking passengers needed on every segment: adults (12+) and children (2-11). FLT-12(b): infants ' +
+      '(under 2) occupy no seat, so they are not counted here and never reduce availability; the booking step applies ' +
+      'the infant fare and the adult/infant rules.',
+  })
   @Type(() => Number)
   @IsInt({ message: 'passengers must be a whole number' })
   @Min(1, { message: 'passengers must be at least 1' })

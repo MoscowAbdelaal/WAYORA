@@ -406,8 +406,10 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
     it('documents the new parameters in Swagger', () => {
       const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
       const operation = document.paths['/api/flights/search'].get!;
-      const parameters = operation.parameters as unknown as { name: string; required: boolean; schema: Record<string, unknown> }[];
+      const parameters = operation.parameters as unknown as { name: string; required: boolean; description?: string; schema: Record<string, unknown> }[];
       const param = (name: string) => parameters.find((entry) => entry.name === name)!;
+      // FLT-12(b): passengers counts seat-taking passengers; infants occupy no seat.
+      expect(param('passengers').description).toContain('infants (under 2) occupy no seat');
       expect(param('minPrice')).toMatchObject({ required: false, schema: expect.objectContaining({ type: 'integer', minimum: 0 }) });
       expect(param('maxPrice')).toMatchObject({ required: false, schema: expect.objectContaining({ type: 'integer', minimum: 0 }) });
       expect(param('sort')).toMatchObject({ required: false, schema: expect.objectContaining({ enum: ['price', 'duration', 'departureTime'] }) });
