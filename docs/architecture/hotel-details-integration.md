@@ -2,7 +2,7 @@
 
 `GET /api/hotels/:id` is public. The page is `frontend/src/app/hotels/[id]`.
 
-The response always includes the HTL-01 profile: name, address, seeded city and country names, description, photos, star classification, and amenities. Check-in time, check-out time, and cancellation tiers are read from the hotel document and are empty until HTL-08 and HTL-10 save them. Reviews are read from `reviews` by `hotelId`. The details page shows the newest 20, the total count, and the average rating. It does not create reviews.
+The response always includes the HTL-01 profile: name, address, seeded city and country names, description, photos, star classification, and amenities. Check-in time and check-out time are read from the hotel document and stay null until HTL-09 saves them. Cancellation tiers stay empty until HTL-10 saves them. Reviews are read from `reviews` by `hotelId`. The details page shows the newest 20, the total count, and the average rating. It does not create reviews.
 
 `checkIn` and `checkOut` are optional `YYYY-MM-DD` query parameters and must be sent together, with check-out after check-in. `roomAvailability.status` is:
 

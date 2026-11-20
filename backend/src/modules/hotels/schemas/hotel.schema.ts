@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 import { ProviderStatus } from '../../../common/provider-status';
+import { HOTEL_CLOCK_TIME } from '../dto/hotel-fields';
 
 /** Refund tier counted before check-in. HTL-10 writes these; HTL-02 only reads them. */
 @Schema({ _id: false, versionKey: false })
@@ -71,12 +72,12 @@ export class Hotel {
   @Prop({ type: [String], required: true })
   amenities!: string[];
 
-  /** Local clock time `HH:mm`. Null until a hotel policy is saved (HTL-08). */
-  @Prop({ type: String, default: null })
+  /** Local clock time `HH:mm`. Null until the assigned moderator saves it (HTL-09). */
+  @Prop({ type: String, default: null, validate: optionalClockTime })
   checkInTime!: string | null;
 
-  /** Local clock time `HH:mm`. Null until a hotel policy is saved (HTL-08). */
-  @Prop({ type: String, default: null })
+  /** Local clock time `HH:mm`. Null until the assigned moderator saves it (HTL-09). */
+  @Prop({ type: String, default: null, validate: optionalClockTime })
   checkOutTime!: string | null;
 
   /** Null until the hotel saves cancellation tiers (HTL-10). */
@@ -89,3 +90,7 @@ export class Hotel {
 }
 
 export const HotelSchema = SchemaFactory.createForClass(Hotel);
+
+function optionalClockTime(value: unknown): boolean {
+  return value == null || (typeof value === 'string' && HOTEL_CLOCK_TIME.test(value));
+}

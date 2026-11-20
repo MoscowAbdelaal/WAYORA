@@ -311,4 +311,35 @@ describe('HotelsService (HTL-01)', () => {
       await expect(service.getDetails(created.id, { checkIn: '2026-12-05', checkOut: '2026-12-01' })).rejects.toBeInstanceOf(BadRequestException);
     });
   });
+
+  describe('standard times', () => {
+    it('saves check-in and check-out for the assigned hotel and exposes them to details and later workflows', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const moderator = await account(UserRole.HotelModerator, new Types.ObjectId(created.id));
+
+      await expect(service.standardTimes(created.id)).resolves.toEqual({ checkInTime: null, checkOutTime: null });
+
+      const saved = await service.setStandardTimes(moderator, created.id, { checkInTime: '15:00', checkOutTime: '11:00' });
+      expect(saved).toEqual({ checkInTime: '15:00', checkOutTime: '11:00' });
+      await expect(service.standardTimes(created.id)).resolves.toEqual(saved);
+      await expect(service.getDetails(created.id)).resolves.toMatchObject(saved);
+
+      const updated = await service.setStandardTimes(moderator, created.id, { checkInTime: '16:00', checkOutTime: '10:30' });
+      expect(updated).toEqual({ checkInTime: '16:00', checkOutTime: '10:30' });
+      expect((await hotels.findById(created.id).lean())?.cancellationPolicy ?? null).toBeNull();
+    });
+
+    it('rejects invalid times and a moderator of another hotel', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const other = await service.create(admin, input({ name: 'Desert Inn' }), [photo]);
+      const moderator = await account(UserRole.HotelModerator, new Types.ObjectId(created.id));
+      const outsider = await account(UserRole.HotelModerator, new Types.ObjectId(other.id));
+
+      await expect(service.setStandardTimes(moderator, created.id, { checkInTime: '24:00', checkOutTime: '11:00' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.setStandardTimes(moderator, created.id, { checkInTime: '15:60', checkOutTime: '11:00' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.setStandardTimes(moderator, created.id, { checkInTime: '3:00', checkOutTime: '11:00' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.setStandardTimes(outsider, created.id, { checkInTime: '15:00', checkOutTime: '11:00' })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.standardTimes(created.id)).resolves.toEqual({ checkInTime: null, checkOutTime: null });
+    });
+  });
 });

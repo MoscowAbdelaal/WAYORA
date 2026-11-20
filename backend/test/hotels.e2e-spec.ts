@@ -10,12 +10,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { PlatformCurrencyService } from '../src/common/currency/platform-currency.service';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { City, CitySchema } from '../src/common/reference/city.schema';
 import { Country, CountrySchema } from '../src/common/reference/country.schema';
 import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
+import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
+import { HotelRoom, HotelRoomSchema } from '../src/modules/hotels/schemas/hotel-room.schema';
 import { Hotel, HotelSchema } from '../src/modules/hotels/schemas/hotel.schema';
 import { HotelReview, HotelReviewSchema } from '../src/modules/hotels/schemas/hotel-review.schema';
 import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
@@ -34,6 +37,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
   let mongo: MongoMemoryServer;
   let connection: Connection;
   let hotels: Model<Hotel>;
+  let rooms: Model<HotelRoom>;
   let reviews: Model<HotelReview>;
   let users: Model<User>;
   let cities: Model<City>;
@@ -47,6 +51,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     mongo = await MongoMemoryServer.create();
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotels-e2e' }).asPromise();
     hotels = connection.model(Hotel.name, HotelSchema) as unknown as Model<Hotel>;
+    rooms = connection.model(HotelRoom.name, HotelRoomSchema) as unknown as Model<HotelRoom>;
     reviews = connection.model(HotelReview.name, HotelReviewSchema) as unknown as Model<HotelReview>;
     users = connection.model(User.name, UserSchema) as unknown as Model<User>;
     cities = connection.model(City.name, CitySchema) as unknown as Model<City>;
@@ -75,12 +80,15 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       controllers: [HotelsController],
       providers: [
         HotelsService,
+        HotelRoomsService,
+        PlatformCurrencyService,
         ResourceAccessPolicy,
         AccessTokenGuard,
         RoleGuard,
         Reflector,
         { provide: ConfigService, useValue: config },
         { provide: getModelToken(Hotel.name), useValue: hotels },
+        { provide: getModelToken(HotelRoom.name), useValue: rooms },
         { provide: getModelToken(HotelReview.name), useValue: reviews },
         { provide: getModelToken(User.name), useValue: users },
         { provide: getModelToken(City.name), useValue: cities },
@@ -359,6 +367,61 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         .query({ checkIn: '2026-12-04', checkOut: '2026-12-01' })
         .expect(400);
       expect(JSON.stringify(response.body)).toContain('checkOut');
+    });
+  });
+
+  describe('PUT /api/hotels/:id/policies', () => {
+    it('lets the assigned moderator set times and returns them from hotel details', async () => {
+      const hotel = await createHotel();
+      const cookie = await login(UserRole.HotelModerator, hotel.id);
+      const saved = await request(app.getHttpServer())
+        .put(`/api/hotels/${hotel.id}/policies`)
+        .set('Cookie', cookie)
+        .send({ checkInTime: '15:00', checkOutTime: '11:00' })
+        .expect(200);
+      expect(saved.body).toEqual({ checkInTime: '15:00', checkOutTime: '11:00' });
+
+      const replaced = await request(app.getHttpServer())
+        .put(`/api/hotels/${hotel.id}/policies`)
+        .set('Cookie', cookie)
+        .send({ checkInTime: '16:00', checkOutTime: '10:30' })
+        .expect(200);
+      expect(replaced.body).toEqual({ checkInTime: '16:00', checkOutTime: '10:30' });
+
+      const details = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}`).expect(200);
+      expect(details.body.checkInTime).toBe('16:00');
+      expect(details.body.checkOutTime).toBe('10:30');
+    });
+
+    it('rejects invalid times, other roles, and another hotel', async () => {
+      const hotel = await createHotel();
+      const other = await createHotel('Desert Inn');
+      const cookie = await login(UserRole.HotelModerator, hotel.id);
+      const outsider = await login(UserRole.HotelModerator, other.id);
+
+      await request(app.getHttpServer()).put(`/api/hotels/${hotel.id}/policies`).send({ checkInTime: '15:00', checkOutTime: '11:00' }).expect(401);
+      await request(app.getHttpServer())
+        .put(`/api/hotels/${hotel.id}/policies`)
+        .set('Cookie', await login(UserRole.Administrator))
+        .send({ checkInTime: '15:00', checkOutTime: '11:00' })
+        .expect(403);
+      await request(app.getHttpServer())
+        .put(`/api/hotels/${hotel.id}/policies`)
+        .set('Cookie', outsider)
+        .send({ checkInTime: '15:00', checkOutTime: '11:00' })
+        .expect(403);
+
+      for (const body of [
+        { checkInTime: '24:00', checkOutTime: '11:00' },
+        { checkInTime: '15:00', checkOutTime: '11:60' },
+        { checkInTime: '15:00' },
+        { checkInTime: '15:00', checkOutTime: '11:00', tiers: [] },
+      ]) {
+        await request(app.getHttpServer()).put(`/api/hotels/${hotel.id}/policies`).set('Cookie', cookie).send(body).expect(400);
+      }
+      const details = await request(app.getHttpServer()).get(`/api/hotels/${hotel.id}`).expect(200);
+      expect(details.body.checkInTime).toBeNull();
+      expect(details.body.checkOutTime).toBeNull();
     });
   });
 });
