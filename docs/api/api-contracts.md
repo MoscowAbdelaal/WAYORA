@@ -345,6 +345,8 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 
 **Room creation (HTL-03).** `POST /api/hotels/:id/rooms` and `GET /api/hotels/:id/rooms` are restricted to the hotel moderator assigned to the target hotel. The create body is `{ name, type, beds, maxOccupancy, pricePerNight }`; `name` is unique within that hotel, `beds` and `maxOccupancy` are positive integers, and `pricePerNight` is a positive integer in minor units of the configured platform currency. The server assigns the currency and parent hotel; clients cannot choose either. Duplicate names return `409`, invalid fields return the shared field-level `400` format, and deactivated hotels cannot receive new rooms. The list response contains only the room fields needed by hotel management (`id`, `hotelId`, `name`, `type`, `beds`, `maxOccupancy`, `pricePerNight`, `currency`).
 
+**Room availability periods (HTL-04).** `POST /api/hotels/:id/rooms/:roomId/availability` creates a bookable half-open period `[startDate, endDate)` and `GET` on the same route retrieves the periods. Both dates use `YYYY-MM-DD`; the end date must be after the start date. Periods for the same room must not overlap, adjacent periods are allowed, and the check is performed atomically so concurrent requests cannot create a conflict. Only the assigned hotel moderator may manage a room belonging to their hotel.
+
 ---
 
 ## 6. Hotel Booking & Reviews (Owner: Abu Arab)

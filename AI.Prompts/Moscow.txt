@@ -1196,6 +1196,22 @@ Used to:
 - Add `POST /api/hotels/:id/rooms` and moderator-scoped room listing support.
 - Enforce per-hotel uniqueness both preflight and through the MongoDB unique index.
 - Add focused service tests and document the HTL-03 API contract.
+
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-04 (GitHub Issue #33)
+Prompt:
+Implement hotel-room availability-period management for assigned hotel moderators. Add validated date DTOs, persistent room periods, owner-scoped create/retrieve endpoints, strict calendar-date validation, atomic overlap prevention, and tests for valid, adjacent, overlapping, invalid, missing-room, and unauthorized requests. Define periods as half-open [startDate, endDate) ranges and document the contract. Keep reservation conflict handling and room blocking out of scope.
+
+How the output was used:
+Used to:
+- Store non-overlapping room availability periods in the hotel-room model.
+- Add moderator-only POST and GET availability endpoints.
+- Enforce atomic overlap checks and calendar-date validation in the backend.
+- Add focused availability tests and update the API contract documentation.
 ================================================
 ================================================
 ================================================

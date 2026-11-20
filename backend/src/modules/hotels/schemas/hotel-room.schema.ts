@@ -3,6 +3,17 @@ import { HydratedDocument, Types } from 'mongoose';
 
 export type HotelRoomDocument = HydratedDocument<HotelRoom>;
 
+@Schema({ _id: false })
+export class HotelRoomAvailabilityPeriod {
+  @Prop({ required: true, match: /^\d{4}-\d{2}-\d{2}$/ })
+  startDate!: string;
+
+  @Prop({ required: true, match: /^\d{4}-\d{2}-\d{2}$/ })
+  endDate!: string;
+}
+
+export const HotelRoomAvailabilityPeriodSchema = SchemaFactory.createForClass(HotelRoomAvailabilityPeriod);
+
 /** A separately queried room unit owned by one hotel (HTL-03). */
 @Schema({ collection: 'hotel_rooms', timestamps: true, versionKey: false })
 export class HotelRoom {
@@ -28,6 +39,10 @@ export class HotelRoom {
 
   @Prop({ required: true, uppercase: true, match: /^[A-Z]{3}$/ })
   currency!: string;
+
+  /** Half-open [startDate, endDate) bookable periods, stored as ISO calendar dates. */
+  @Prop({ type: [HotelRoomAvailabilityPeriodSchema], default: [] })
+  availabilityPeriods!: HotelRoomAvailabilityPeriod[];
 }
 
 export const HotelRoomSchema = SchemaFactory.createForClass(HotelRoom);

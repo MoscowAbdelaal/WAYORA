@@ -14,6 +14,7 @@ import {
   ApiBadRequestResponse,
   ApiBody,
   ApiConsumes,
+  ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -38,6 +39,8 @@ import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
 import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
 import { HotelRoomResponseDto } from './dto/hotel-room-response.dto';
+import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
+import { HotelRoomAvailabilityResponseDto } from './dto/hotel-room-availability-response.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelsService } from './hotels.service';
@@ -194,5 +197,45 @@ export class HotelsController {
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
   listRooms(@Param('id') id: string, @Req() request: AuthenticatedRequest): Promise<HotelRoomResponseDto[]> {
     return this.rooms.list(request.authUser, id);
+  }
+
+  @Post(':id/rooms/:roomId/availability')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Add a non-overlapping bookable period to a room (HTL-04)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiParam({ name: 'roomId', description: 'Room ID.' })
+  @ApiBody({ type: CreateHotelRoomAvailabilityDto })
+  @ApiCreatedResponse({ type: HotelRoomAvailabilityResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid dates or end date is not after start date.' })
+  @ApiConflictResponse({ description: 'The period overlaps an existing period.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may manage availability.' })
+  @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  addRoomAvailability(
+    @Param('id') hotelId: string,
+    @Param('roomId') roomId: string,
+    @Body() input: CreateHotelRoomAvailabilityDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomAvailabilityResponseDto> {
+    return this.rooms.addAvailability(request.authUser, hotelId, roomId, input);
+  }
+
+  @Get(':id/rooms/:roomId/availability')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'List bookable periods for a room (HTL-04)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiParam({ name: 'roomId', description: 'Room ID.' })
+  @ApiOkResponse({ type: HotelRoomAvailabilityResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may view availability.' })
+  @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  getRoomAvailability(
+    @Param('id') hotelId: string,
+    @Param('roomId') roomId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomAvailabilityResponseDto> {
+    return this.rooms.availability(request.authUser, hotelId, roomId);
   }
 }

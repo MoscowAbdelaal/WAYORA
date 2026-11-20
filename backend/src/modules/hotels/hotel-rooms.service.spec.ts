@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import { ProviderStatus } from '../../common/provider-status';
@@ -7,6 +7,7 @@ import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
 import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
 import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
+import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
 import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
@@ -90,5 +91,40 @@ describe('HotelRoomsService (HTL-03)', () => {
     await expect(service.create({ ...moderator, role: UserRole.RegisteredUser }, hotelId.toString(), input())).rejects.toBeInstanceOf(ForbiddenException);
     await hotels.updateOne({ _id: hotelId }, { $set: { status: ProviderStatus.Deactivated } });
     await expect(service.create(moderator, hotelId.toString(), input())).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('creates non-overlapping availability periods and retrieves them in date order', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const first: CreateHotelRoomAvailabilityDto = { startDate: '2026-06-01', endDate: '2026-07-01' };
+    const second: CreateHotelRoomAvailabilityDto = { startDate: '2026-08-01', endDate: '2026-09-01' };
+    await expect(service.addAvailability(moderator, hotelId.toString(), room.id, second)).resolves.toMatchObject({ roomId: room.id });
+    await service.addAvailability(moderator, hotelId.toString(), room.id, first);
+    await expect(service.availability(moderator, hotelId.toString(), room.id)).resolves.toEqual({
+      roomId: room.id,
+      periods: [first, second],
+    });
+  });
+
+  it('rejects invalid and overlapping availability periods', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await expect(service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-02-30', endDate: '2026-03-01' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    await service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-06-01', endDate: '2026-07-01' });
+    await expect(service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-06-15', endDate: '2026-08-01' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    await expect(service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-09-01', endDate: '2026-09-01' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('enforces room ownership for availability management', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const otherHotel = await hotels.create({
+      name: 'Other', address: 'Elsewhere', cityId: 'cairo', countryCode: 'EG', description: 'Hotel', photos: [],
+      starClassification: 3, amenities: [], status: ProviderStatus.Active,
+    });
+    await expect(service.addAvailability(moderator, otherHotel.id, room.id, { startDate: '2026-06-01', endDate: '2026-07-01' }))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.availability(moderator, hotelId.toString(), new Types.ObjectId().toString()))
+      .rejects.toBeInstanceOf(NotFoundException);
   });
 });
