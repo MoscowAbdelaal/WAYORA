@@ -105,6 +105,12 @@ export class HotelReservation {
   @Prop({ type: Date, default: null })
   expiredAt!: Date | null;
 
+  @Prop({ type: Date, default: null })
+  cancelledAt!: Date | null;
+
+  @Prop({ type: Number, min: 0, max: 100, default: null })
+  userCancellationRefundPercentage!: number | null;
+
   /** Set when a verified payment confirms the reservation. */
   @Prop({ type: Date, default: null })
   confirmedAt!: Date | null;

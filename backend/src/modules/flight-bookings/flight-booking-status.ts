@@ -10,4 +10,5 @@ export enum FlightBookingStatus {
 export enum FlightBookingCloseReason {
   /** The airline cancelled the flight (FLT-06). */
   FlightCancelled = 'flight_cancelled',
+  UserCancelled = 'user_cancelled',
 }

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { toResponse } from '../airlines/airline-cancellation-policy.service';
 import {
   CancellationPolicySnapshot,
@@ -68,8 +68,9 @@ export class FlightCancellationPolicyService {
     flightId: string,
     snapshot: CancellationPolicySnapshot,
     cancelledAt = new Date(),
+    session?: ClientSession,
   ): Promise<CancellationRefundEvaluation & { policyVersion: number }> {
-    const flight = await this.findFlight(flightId);
+    const flight = await this.findFlight(flightId, session);
     if (!flight.airlineId.equals(snapshot.airlineId)) {
       throw new BadRequestException("The policy snapshot does not belong to this flight's airline");
     }
@@ -88,12 +89,12 @@ export class FlightCancellationPolicyService {
     }
   }
 
-  private async findFlight(flightId: string): Promise<FlightDocument> {
+  private async findFlight(flightId: string, session?: ClientSession): Promise<FlightDocument> {
     if (!Types.ObjectId.isValid(flightId)) throw new NotFoundException('Flight not found');
     if (!this.flights) {
       throw new ServiceUnavailableException('Cancellation policies are unavailable because the database is not configured');
     }
-    const flight = await this.flights.findById(flightId).select('airlineId departureTime departureAirport');
+    const flight = await this.flights.findById(flightId).select('airlineId departureTime departureAirport').session(session ?? null);
     if (!flight) throw new NotFoundException('Flight not found');
     return flight;
   }
