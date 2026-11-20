@@ -8,6 +8,8 @@ import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
 import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
 import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
 import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
+import { UpdateHotelRoomAvailabilityDto } from './dto/update-hotel-room-availability.dto';
+import { UpdateHotelRoomDto } from './dto/update-hotel-room.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
 import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
@@ -126,5 +128,31 @@ describe('HotelRoomsService (HTL-03)', () => {
       .rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.availability(moderator, hotelId.toString(), new Types.ObjectId().toString()))
       .rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('updates future room fields without changing the room identity or currency', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const update: UpdateHotelRoomDto = { beds: 3, maxOccupancy: 4, pricePerNight: 150000 };
+    await expect(service.update(moderator, hotelId.toString(), room.id, update)).resolves.toMatchObject({
+      id: room.id, hotelId: room.hotelId, beds: 3, maxOccupancy: 4, pricePerNight: 150000, currency: 'EGP',
+    });
+    await expect(service.update(moderator, hotelId.toString(), room.id, {})).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('replaces availability atomically and rejects overlapping submitted periods', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const replacement: UpdateHotelRoomAvailabilityDto = {
+      periods: [
+        { startDate: '2026-09-01', endDate: '2026-10-01' },
+        { startDate: '2026-06-01', endDate: '2026-07-01' },
+      ],
+    };
+    await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, replacement)).resolves.toEqual({
+      roomId: room.id,
+      periods: [replacement.periods[1], replacement.periods[0]],
+    });
+    await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, {
+      periods: [{ startDate: '2026-06-01', endDate: '2026-07-01' }, { startDate: '2026-06-15', endDate: '2026-08-01' }],
+    })).rejects.toBeInstanceOf(ConflictException);
   });
 });
