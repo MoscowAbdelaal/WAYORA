@@ -23,6 +23,8 @@ import { RoleGuard } from '../src/modules/authorization/role.guard';
 import { NotificationService } from '../src/modules/notifications/notification.service';
 import { Notification, NotificationSchema } from '../src/modules/notifications/schemas/notification.schema';
 import { AirportReferenceService } from '../src/modules/flights/airport-reference.service';
+import { FlightBookingStatus } from '../src/modules/flight-bookings/flight-booking-status';
+import { FlightBooking, FlightBookingSchema } from '../src/modules/flight-bookings/schemas/flight-booking.schema';
 import { CabinType } from '../src/modules/flights/cabin-type';
 import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from '../src/modules/flights/flight-booking-integration';
 import { FlightCabinsController } from '../src/modules/flights/flight-cabins.controller';
@@ -61,6 +63,7 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
       [Airline.name]: connection.model(Airline.name, AirlineSchema),
       [User.name]: connection.model(User.name, UserSchema),
       [Notification.name]: connection.model(Notification.name, NotificationSchema),
+      [FlightBooking.name]: connection.model(FlightBooking.name, FlightBookingSchema),
     };
     flights = models[Flight.name] as Model<Flight>;
     notifications = models[Notification.name] as Model<Notification>;
@@ -253,6 +256,35 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
         cabin: { id: cabinId, type: 'Economy', totalSeats: 120, price: 47500, currency: 'EGP', freeBaggageAllowance: 1, maxBaggageWeightKg: 23, bookedSeats: 0, heldSeats: 0 },
       });
       expect(await notifications.countDocuments()).toBe(0);
+    });
+
+    it('leaves the agreed totals of existing bookings unchanged when the price changes (FLT-05)', async () => {
+      const bookings = models[FlightBooking.name] as Model<FlightBooking>;
+      await bookings.deleteMany({});
+      const created = await flight();
+      const cabin = created.cabins[0];
+      const passenger = (firstName: string) => ({ firstName, lastName: 'Traveller', email: `${firstName}@example.com`, extraBags: 0 });
+      await flights.updateOne({ _id: created.id }, { $set: { 'cabins.0.bookedSeats': 2, 'cabins.0.heldSeats': 1 } });
+      const confirmed = await bookings.create({
+        userId: new Types.ObjectId(), flightId: created._id, cabinId: cabin._id, seats: 2, status: FlightBookingStatus.Confirmed,
+        passengers: [passenger('Amira'), passenger('Omar')], totalAmount: { value: cabin.price * 2, currency: 'EGP' },
+      });
+      const pending = await bookings.create({
+        userId: new Types.ObjectId(), flightId: created._id, cabinId: cabin._id, seats: 1, status: FlightBookingStatus.PendingPayment,
+        passengers: [passenger('Lina')], totalAmount: { value: cabin.price, currency: 'EGP' }, holdExpiresAt: new Date(Date.now() + 600_000),
+      });
+
+      const response = await patchCabin(created.id, cabin._id.toString(), { price: cabin.price + 10000 }, msModerator).expect(200);
+
+      // The cabin offers the new price to new bookings; existing bookings keep the totals snapshotted when they were made.
+      expect(response.body.cabin).toMatchObject({ price: cabin.price + 10000, bookedSeats: 2, heldSeats: 1 });
+      const after = await bookings.find({ _id: { $in: [confirmed._id, pending._id] } }).sort({ seats: -1 }).lean();
+      expect(after.map((booking) => [booking.status, booking.totalAmount])).toEqual([
+        [FlightBookingStatus.Confirmed, { value: cabin.price * 2, currency: 'EGP' }],
+        [FlightBookingStatus.PendingPayment, { value: cabin.price, currency: 'EGP' }],
+      ]);
+      expect(await notifications.countDocuments()).toBe(0);
+      await bookings.deleteMany({});
     });
 
     it('rejects a reduction below booked plus held with 409 and accepts the exact limit', async () => {
