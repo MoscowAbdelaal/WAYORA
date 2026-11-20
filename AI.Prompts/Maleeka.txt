@@ -1100,3 +1100,65 @@ Used to:
 - Add 12 unit and 32 isolated HTTP/database/OpenAPI cases; verify all 44 focused tests and 1,167 tests across 93 Jest suites passed, with backend build and lint passing.
 - Update API contracts, integration guidance, a testing report and pending Swagger scenarios. Leave work unstaged, uncommitted and unpushed for manual acceptance and separate submission authorization.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-28, ITN-03, ITN-14, ITN-27
+Prompt:
+## Overview
+
+Allow a user to export or print an itinerary as a PDF.
+
+The exported document must represent the itinerary information available through the existing itinerary functionality.
+
+## Functional Requirements
+
+1. Provide an export or print action for an itinerary.
+2. Generate a PDF containing the itinerary's relevant information.
+3. Use the existing itinerary data as the source of truth.
+4. Include the itinerary structure and its days.
+5. Include available itinerary activity and budget information where applicable.
+6. Enforce the existing itinerary access and ownership rules.
+7. Handle invalid itinerary references and unavailable data gracefully.
+
+## Acceptance Criteria
+
+- A user can request a PDF export of an accessible itinerary.
+- The generated document contains the itinerary's available information.
+- Itinerary days are represented in the correct order.
+- The exported content reflects the current saved itinerary data.
+- Unauthorized access to private itineraries is rejected.
+- Invalid itinerary references are handled appropriately.
+- Automated tests cover export generation and access restrictions.
+
+## Dependencies
+
+- #58 — Implement Itinerary Listing and Detail APIs
+
+## Implementation Notes
+
+- Reuse existing itinerary retrieval and authorization logic.
+- Avoid creating a separate data source for exported itinerary content.
+- Keep the PDF generation implementation isolated from unrelated itinerary operations.
+- Coordinate with the frontend team on how the export is initiated and delivered.
+
+## Definition of Done
+
+- PDF export functionality is implemented.
+- Itinerary data is represented correctly.
+- Access restrictions are enforced.
+- Relevant tests are passing.
+- Export behavior is documented.
+- Changes pass linting, tests and build checks.
+- The implementation is submitted through the agreed Git workflow.
+
+How the output was used:
+Used to:
+- Review issue #111 and reuse existing owner/Public itinerary retrieval, canonical reference resolution and original-currency budget calculations rather than creating another export data source.
+- Add an authenticated PDF download/inline-print endpoint with current saved day order, notes, activities, transport, budgets and eligible linked-booking contributions; omit private booking/account details.
+- Isolate in-memory PDF rendering with bundled licensed fonts, wrapping, pagination, explicit unsupported-character handling and graceful source/rendering errors.
+- Add renderer and isolated HTTP/database/OpenAPI tests for saved content, 60 days, budget consistency, ownership, Public access/revocation, authentication, validation and failure responses.
+- Verify all 1,194 tests across 95 Jest suites passed, including 27 ITN-28 cases, with backend build and lint passing; visually inspect representative and long-content PDF pages.
+- Update API contracts, integration guidance, testing evidence and pending manual Swagger scenarios. Leave changes unstaged, uncommitted and unpushed for manual acceptance and later submission authorization.
+================================================

@@ -513,7 +513,7 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `POST` | `/api/itineraries/:id/bookings` | ITN-27 (Bonus) | Owner | Implemented: {dayId,bookingType,bookingId}; 201 reference to an owned Confirmed/Completed flight/hotel booking; one contribution per itinerary; duplicate/ineligible/concurrent day change 409 |
 | `GET` | `/api/itineraries/:id/bookings` | ITN-27 | Owner | Implemented: {items:[references with dayId]}; Private/Public non-owner denied; no passenger/payment data |
 | `DELETE` | `/api/itineraries/:id/bookings/:linkId` | ITN-27 | Owner | Implemented: unlinks only, never cancels/refunds booking; live budget removes cost |
-| `GET` | `/api/itineraries/:id/pdf` | ITN-28 (Bonus) | Owner | Exports itinerary as PDF |
+| `GET` | `/api/itineraries/:id/pdf` | ITN-28 (Bonus) | Authenticated owner or available Public reader | Implemented: binary application/pdf; optional disposition=attachment (default) or inline for browser printing; current saved days/activities/canonical names and original-currency budgets including eligible linked costs; no-store; 400 invalid query, 401 unauthenticated, 403 forced password change, 404 missing/inaccessible, 503 unavailable source/generation limit |
 
 ---
 

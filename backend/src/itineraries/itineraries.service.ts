@@ -167,14 +167,14 @@ export class ItinerariesService {
     };
   }
 
-  async detail(id: string, actor: AuthenticatedUser) {
+  async detail(id: string, actor: AuthenticatedUser, includeBudget = false) {
     if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Itinerary not found');
     const record = await this.requireItineraryModel().findOne({
       _id: new Types.ObjectId(id), ownerId: new Types.ObjectId(actor.id),
     }).lean().exec();
     if (!record) throw new NotFoundException('Itinerary not found');
     this.assertOwner(actor, record.ownerId.toString());
-    return (await this.resolveReferences([record]))[0];
+    return (await this.resolveReferences([record], includeBudget))[0];
   }
 
   private async ownedRecord(id: string, actor: AuthenticatedUser) {
@@ -281,7 +281,7 @@ export class ItinerariesService {
     return (await this.resolveReferences([result]))[0];
   }
 
-  private async resolveReferences(records: Itinerary[]) {
+  private async resolveReferences(records: Itinerary[], includeBudget = false) {
     if (!records.length) return [];
     const codes = [...new Set(records.flatMap((record) => record.countries))];
     const cityIds = [...new Set(records.flatMap((record) => record.days?.length ? record.days.map((day) => day.cityId) : record.cityIds ?? []))];
@@ -305,7 +305,7 @@ export class ItinerariesService {
       if (publicView) Reflect.deleteProperty(safeRecord, 'ownerId');
       return {
         ...safeRecord,
-        ...(publicView && record.ownerId ? { budget: new BudgetCalculatorService().summarize(record.startDate, record.days ?? [], record.transportCosts ?? [], costs) } : {}),
+        ...(record.ownerId && (publicView || includeBudget) ? { budget: new BudgetCalculatorService().summarize(record.startDate, record.days ?? [], record.transportCosts ?? [], costs) } : {}),
         transportCosts: (record.transportCosts ?? []).map(serializeTransportCost),
         cityIds: record.cityIds ?? [],
         countries: record.countries.map((code) => countryMap.get(code)!),
