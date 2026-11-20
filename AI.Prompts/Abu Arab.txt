@@ -355,3 +355,27 @@ How the output was used:
 Price and rating filters were added on feature/HTL-12-hotel-search-filters, branched from develop after HTL-24 was merged. GET /api/hotels/search keeps the existing availability rules and adds inclusive nightly price bounds, a minimum rating that drops unrated hotels, and price or rating sort. The sort runs in MongoDB before the page of hotels is loaded. The rules are written in docs/architecture/hotel-search-filters.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-26
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request
+Allow a hotel moderator to reply to a review associated with their hotel.
+
+This is a Bonus feature that extends the existing hotel review functionality.
+
+Functional Requirements
+Allow an authorized hotel moderator to submit a reply to a review for their hotel.
+Associate the reply with the correct review.
+Validate that the review exists.
+Enforce moderator authorization on the backend.
+Prevent a moderator from replying to reviews belonging to an unrelated hotel.
+Return the saved reply to the caller.
+Ensure the reply can be retrieved alongside the relevant review.
+
+How the output was used:
+Moderator replies were added on feature/HTL-26-hotel-review-replies, branched from develop after HTL-12 was merged. POST /api/reviews/:id/reply stores one reply on the review after checking the moderator's assigned hotel in the database. The public review list and hotel details return that reply beside the review. The rules are written in docs/architecture/hotel-moderator-review-replies.md.
+================================================
+

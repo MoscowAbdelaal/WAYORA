@@ -3,6 +3,21 @@ import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type HotelReviewDocument = HydratedDocument<HotelReview>;
 
+/** One reply from the hotel moderator assigned to the reviewed hotel (HTL-26). */
+@Schema({ _id: false })
+export class HotelReviewReply {
+  @Prop({ required: true, trim: true, maxlength: 1000 })
+  text!: string;
+
+  @Prop({ type: SchemaTypes.ObjectId, required: true })
+  moderatorId!: Types.ObjectId;
+
+  @Prop({ type: Date, required: true })
+  createdAt!: Date;
+}
+
+export const HotelReviewReplySchema = SchemaFactory.createForClass(HotelReviewReply);
+
 /**
  * One guest review for one completed reservation (HTL-23).
  * HTL-02 reads `hotelId`, `rating`, and `text` for the hotel details preview.
@@ -25,6 +40,10 @@ export class HotelReview {
   /** Optional. Empty when the guest rates the stay without writing a review. */
   @Prop({ type: String, default: '', trim: true, maxlength: 1000 })
   text!: string;
+
+  /** One hotel-moderator reply (HTL-26). Null until the assigned moderator replies. */
+  @Prop({ type: HotelReviewReplySchema, default: null })
+  reply!: HotelReviewReply | null;
 }
 
 export const HotelReviewSchema = SchemaFactory.createForClass(HotelReview);

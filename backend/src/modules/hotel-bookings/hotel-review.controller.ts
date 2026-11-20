@@ -1,7 +1,9 @@
-import { Body, Controller, Delete, Param, Patch, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Param, Patch, Post, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCookieAuth,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -14,13 +16,40 @@ import {
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { Authorize } from '../authorization/authorize.decorator';
-import { DeleteHotelReviewResponseDto, HotelReviewResponseDto, UpdateHotelReviewDto } from './dto/hotel-review.dto';
+import { DeleteHotelReviewResponseDto, HotelReviewReplyResponseDto, HotelReviewResponseDto, ReplyToHotelReviewDto, UpdateHotelReviewDto } from './dto/hotel-review.dto';
 import { HotelReviewService } from './hotel-review.service';
 
 @ApiTags('Hotel Bookings')
 @Controller('reviews')
 export class HotelReviewController {
   constructor(private readonly reviews: HotelReviewService) {}
+
+  @Post(':id/reply')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: 'Reply to a review for your assigned hotel (HTL-26, hotel moderators only)',
+    description:
+      'The hotel moderator assigned to the reviewed hotel can save one reply. The review id comes from the path. ' +
+      'The hotel is taken from that review and from the moderator account stored on the server. A client hotel id is rejected. ' +
+      'The reply text is required, trimmed, and at most 1000 characters. A missing or malformed review returns 404. ' +
+      'A review for another hotel returns 403. A second reply returns 409. The saved reply is also returned with the public review.',
+  })
+  @ApiParam({ name: 'id', description: 'Review id.' })
+  @ApiCreatedResponse({ type: HotelReviewReplyResponseDto })
+  @ApiBadRequestResponse({ description: 'The reply is missing, blank, longer than 1000 characters, or the body contains an unknown field.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the hotel moderator assigned to this hotel may reply.' })
+  @ApiNotFoundResponse({ description: 'Review not found.' })
+  @ApiConflictResponse({ description: 'This review already has a reply.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reviews are unavailable because the database is not configured.' })
+  reply(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') reviewId: string,
+    @Body() dto: ReplyToHotelReviewDto,
+  ): Promise<HotelReviewReplyResponseDto> {
+    return this.reviews.reply(request.authUser, reviewId, dto);
+  }
 
   @Patch(':id')
   @Authorize(UserRole.RegisteredUser)

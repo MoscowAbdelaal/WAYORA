@@ -10,10 +10,11 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
-import { UserRole } from '../auth/schemas/user.schema';
+import { User, UserRole } from '../auth/schemas/user.schema';
+import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
 import { HotelReview, HotelReviewDocument } from '../hotels/schemas/hotel-review.schema';
 import { Hotel } from '../hotels/schemas/hotel.schema';
-import { CreateHotelReviewDto, HotelReviewResponseDto, UpdateHotelReviewDto } from './dto/hotel-review.dto';
+import { CreateHotelReviewDto, HotelReviewReplyResponseDto, HotelReviewResponseDto, ReplyToHotelReviewDto, UpdateHotelReviewDto } from './dto/hotel-review.dto';
 import { HotelReservationCompletionService } from './hotel-reservation-completion.service';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { HotelReservation, HotelReservationDocument } from './schemas/hotel-reservation.schema';
@@ -30,6 +31,8 @@ export class HotelReviewService {
     @Optional() @InjectModel(HotelReservation.name) private readonly reservations?: Model<HotelReservation>,
     @Optional() @InjectModel(HotelReview.name) private readonly reviews?: Model<HotelReview>,
     @Optional() @InjectModel(Hotel.name) private readonly hotels?: Model<Hotel>,
+    @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
+    @Optional() private readonly resourceAccess?: ResourceAccessPolicy,
   ) {}
 
   async create(actor: AuthenticatedUser, reservationId: string, dto: CreateHotelReviewDto): Promise<HotelReviewResponseDto> {
@@ -111,6 +114,34 @@ export class HotelReviewService {
     return { deleted: true };
   }
 
+  /**
+   * One reply from the hotel moderator assigned to the review's hotel (HTL-26).
+   * The hotel comes from the stored review and the moderator's account, never from the request body.
+   */
+  async reply(actor: AuthenticatedUser, reviewId: string, dto: ReplyToHotelReviewDto): Promise<HotelReviewReplyResponseDto> {
+    if (actor.role !== UserRole.HotelModerator) {
+      throw new ForbiddenException('Hotel moderator access is required');
+    }
+    const text = this.replyText(dto.text);
+    const review = await this.reviewById(reviewId);
+    this.requireAccess().assertHotelModeratorProfileAccess(
+      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
+      review.hotelId.toString(),
+    );
+    const createdAt = new Date();
+    const updated = await this.requireReviews().findOneAndUpdate(
+      { _id: review._id, $or: [{ reply: { $exists: false } }, { reply: null }] },
+      { $set: { reply: { text, moderatorId: new Types.ObjectId(actor.id), createdAt } } },
+      { returnDocument: 'after' },
+    ).exec();
+    if (!updated?.reply) throw new ConflictException('This review already has a reply');
+    return {
+      reviewId: updated._id.toString(),
+      text: updated.reply.text,
+      createdAt: new Date(updated.reply.createdAt).toISOString(),
+    };
+  }
+
   private async ownedCompletedReservation(actor: AuthenticatedUser, reservationId: string): Promise<HotelReservationDocument> {
     const reservation = await this.ownedReservation(actor, reservationId);
     await this.requireCompletion().completeReservation(reservation._id);
@@ -178,6 +209,30 @@ export class HotelReviewService {
     if (text === undefined) return '';
     if (text.length > 1000) invalid('text', 'A review can be at most 1000 characters');
     return text.trim();
+  }
+
+  private replyText(text: string | undefined): string {
+    if (typeof text !== 'string' || text.length > 1000) {
+      invalid('text', typeof text === 'string' ? 'A reply can be at most 1000 characters' : 'A reply is required');
+    }
+    const trimmed = text.trim();
+    if (trimmed.length === 0) invalid('text', 'A reply is required');
+    return trimmed;
+  }
+
+  private async assignedHotelId(userId: string): Promise<string | undefined> {
+    if (!this.users) {
+      throw new ServiceUnavailableException('Hotel reviews are unavailable because the database is not configured');
+    }
+    const user = await this.users.findById(userId).select('assignedProviderId').exec();
+    return user?.assignedProviderId?.toString() ?? undefined;
+  }
+
+  private requireAccess(): ResourceAccessPolicy {
+    if (!this.resourceAccess) {
+      throw new ServiceUnavailableException('Hotel reviews are unavailable because the database is not configured');
+    }
+    return this.resourceAccess;
   }
 
   private requireRegisteredUser(actor: AuthenticatedUser): void {

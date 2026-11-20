@@ -4,7 +4,7 @@
 
 A hotel with no ratings returns `averageRating: null`, `reviewCount: 0`, `items: []`, `total: 0`, and `totalPages: 0`. A missing or malformed hotel id returns 404.
 
-Each review item is `id`, `rating`, `text`, and `createdAt`. The reservation id, reviewer account, and payment data are not returned.
+Each review item is `id`, `rating`, `text`, `createdAt`, and `reply`. `reply` is null until the assigned hotel moderator saves one. A saved reply is `{ text, createdAt }`. The reservation id, reviewer account, moderator account, and payment data are not returned.
 
 The average and the rating count are the fields `HotelReviewService` writes when a review is created, edited, or deleted. This endpoint reads those fields. It does not aggregate every rating on the public read. Hotel details (`GET /api/hotels/:id`) still aggregate the preview of the newest 20 reviews.
 
