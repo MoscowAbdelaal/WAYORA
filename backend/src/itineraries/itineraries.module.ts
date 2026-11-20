@@ -22,13 +22,16 @@ import { User, UserSchema } from '../modules/auth/schemas/user.schema';
 import { ExchangeRatesService } from './exchange-rates.service';
 import { BudgetConversionService } from './budget-conversion.service';
 import { BudgetConversionController } from './budget-conversion.controller';
+import { HotelsModule } from '../modules/hotels/hotels.module';
+import { ItineraryHotelSearchController } from './itinerary-hotel-search.controller';
+import { ItineraryHotelSearchService } from './itinerary-hotel-search.service';
 
 @Module({})
 export class ItinerariesModule {
-  static forRoot(): DynamicModule {
+  static forRoot(hotelsModule: DynamicModule = HotelsModule.forRoot()): DynamicModule {
     return {
       module: ItinerariesModule,
-      imports: [MediaModule.forRoot(), ...(process.env.MONGODB_URI
+      imports: [MediaModule.forRoot(), hotelsModule, ...(process.env.MONGODB_URI
         ? [
             MongooseModule.forFeature([
               { name: Itinerary.name, schema: ItinerarySchema },
@@ -40,8 +43,8 @@ export class ItinerariesModule {
             ]),
           ]
         : [])],
-      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController],
-      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService],
+      controllers: [PublicItinerariesController, ItinerariesController, ItineraryActivitiesController, ItineraryActivityImagesController, TransportCostsController, BudgetEntriesController, BudgetConversionController, ItineraryHotelSearchController],
+      providers: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService, ItineraryHotelSearchService],
       exports: [ItinerariesService, ItineraryCityGroupingService, ItineraryActivitiesService, TransportCostsService, BudgetEntriesService, BudgetCalculatorService, ExchangeRatesService, BudgetConversionService],
     };
   }

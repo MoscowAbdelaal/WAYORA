@@ -918,3 +918,60 @@ Used to:
 - Add isolated HTTP/MongoDB regression tests for discovery, validation, privacy, clone independence, source-reference checks, media exclusion and OpenAPI. Verify 950 tests across 73 Jest suites and 71 existing itinerary/visibility HTTP tests passed; backend build and lint passed.
 - Update API contracts, integration guidance, a testing report and pending Swagger scenarios. Preserve existing data and leave all changes uncommitted and unpushed for the user's manual acceptance.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: ITN-25, ITN-09, HTL-11, ACC-11
+Prompt:
+## Overview
+Allow a user to search for available hotels based on a city group in their itinerary.
+
+## Functional Requirements
+- Allow a user to select a city group from their itinerary.
+- Derive the check-in date from the first day in the selected city group.
+- Derive the check-out date as the day after the group's last day.
+- Allow the user to specify the number of guests and rooms.
+- Reuse the existing hotel search functionality.
+- Return hotels that meet the existing hotel-search availability rules.
+- Validate that the selected group belongs to an itinerary the user is allowed to access.
+
+## Acceptance Criteria
+- A user can select a valid itinerary city group.
+- Check-in and check-out dates are derived correctly.
+- The user can provide guest and room counts.
+- Hotel results use the existing hotel availability rules.
+- The system does not implement a separate, inconsistent hotel-search algorithm.
+- Invalid group selections and invalid guest or room counts are rejected.
+
+## Dependencies
+- #50 — Hotel Search API
+- #62 — Itinerary City Grouping and Day Subtotals
+
+## Implementation Notes
+- Reuse the hotel search service rather than duplicating its query logic.
+- Handle consecutive days in the same city as one group.
+- Ensure the check-out date is exclusive and falls after the final itinerary day.
+
+## Definition of Done
+- Itinerary-based hotel search is implemented.
+- Date derivation and search reuse are tested.
+- API documentation is updated.
+## Reference Data
+- Match itinerary city groups to canonical `city_id` records from `Cities.csv` when querying hotel inventory.
+- Hotel search location must use the same city reference IDs as itinerary days and hotel profiles.
+- Reject or handle unresolved city references explicitly rather than silently searching by a duplicated free-form city name.
+
+## Official Reference Data Integration
+- Resolve itinerary city groups using canonical `city_id` values from `Cities.csv` (#39/#59); group by stable city identifiers rather than city-name strings.
+- Reuse the hotel search API with the resolved city reference and derived dates; do not create a separate city lookup or matching scheme.
+
+How the output was used:
+Used to:
+- Inspect issue #78, canonical itinerary city grouping, existing access rules and HTL-11 hotel/room/reservation availability services.
+- Add an authenticated itinerary hotel-search endpoint selecting a current group by its first day ID; derive check-in and exclusive checkout using UTC calendar dates.
+- Reuse HotelSearchService directly with the group's canonical city/country identifiers and inherited guest/room/pagination validation. Preserve owner-only Private access and existing authenticated Public read access.
+- Add 11 unit/module-composition tests and 30 isolated HTTP/database/OpenAPI tests covering date boundaries, separate city visits, invalid selectors/counts, ownership, canonical references, full-stay availability, blocked nights and actual reservation-guard overlap rules.
+- Verify all 41 focused tests and 1,034 tests across 82 Jest suites passed; backend build and lint passed with one existing unrelated unused-import warning.
+- Update API contracts, integration guidance, the testing report and pending manual Swagger scenarios. Leave work unstaged, uncommitted and unpushed for manual acceptance.
+================================================

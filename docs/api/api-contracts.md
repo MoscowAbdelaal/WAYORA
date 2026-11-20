@@ -462,7 +462,7 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: page/limit, literal keyword over title/canonical country/city names, inclusive minDuration/maxDuration, canonical country/cityId filters; excludes Private/deleted/unavailable authors |
 | `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Implemented: read-only author ID/name, days, activities, budget entries, transport and exact source-currency budget summary; no profile FX conversion |
 | `POST` | `/api/itineraries/:id/clone` | ITN-21 | Authenticated account (all itinerary roles) | Implemented: 201 Private independent snapshot with new day/activity/budget/transport IDs, remapped transport days and source-author attribution; GEN-08 image associations are not copied |
-| `GET` | `/api/itineraries/:id/hotels` | ITN-09, ITN-25 | Registered User | Reuses hotel search for itinerary city group dates |
+| `GET` | `/api/itineraries/:id/hotels` | ITN-09, ITN-25 | Authenticated owner or available Public reader | Implemented: groupStartDayId=cityGroups[].dayIds[0], guests, optional rooms/page/limit; derives canonical city/country and inclusive check-in/exclusive checkout; delegates unchanged to HTL-11 hotel search |
 | `GET` | `/api/itineraries/:id/flights` | ITN-26 | Registered User | Reuses flight search for trip start/end dates |
 | `POST` | `/api/itineraries/:id/bookings` | ITN-27 (Bonus) | Owner | Links booked flights/hotels to itinerary days |
 | `GET` | `/api/itineraries/:id/pdf` | ITN-28 (Bonus) | Owner | Exports itinerary as PDF |
