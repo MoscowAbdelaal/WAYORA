@@ -25,13 +25,18 @@ import { BlogModule } from './modules/blog/blog.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
 import { PlatformCurrencyModule } from './common/currency/platform-currency.module';
 
+// Load environment settings before factories decide whether to register database models.
+const configModule = ConfigModule.forRoot({
+  isGlobal: true,
+  load: [configuration],
+  envFilePath: ['.env.local', '.env', 'backend/.env'],
+});
+// Reuse one dynamic module instance so itinerary searches share the booking guard.
+const hotelsModule = HotelsModule.forRoot();
+
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      load: [configuration],
-      envFilePath: ['.env.local', '.env', 'backend/.env'],
-    }),
+    configModule,
     DatabaseModule.forRoot(),
     // Periodic jobs, e.g. the FLT-30 flight departure job.
     ScheduleModule.forRoot(),
@@ -58,10 +63,10 @@ import { PlatformCurrencyModule } from './common/currency/platform-currency.modu
       ],
     }),
     AirlinesModule.forRoot(),
-    HotelsModule.forRoot(),
+    hotelsModule,
     NotificationModule.forRoot(),
     BlogModule.forRoot(),
-    ItinerariesModule.forRoot(),
+    ItinerariesModule.forRoot(hotelsModule),
   ],
   controllers: [AppController],
   providers: [AppService],
