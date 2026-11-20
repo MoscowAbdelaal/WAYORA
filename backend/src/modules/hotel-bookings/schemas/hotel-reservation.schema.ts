@@ -116,11 +116,16 @@ export class HotelReservation {
   /** Set after the confirmation notification is sent, so a webhook retry does not send another. */
   @Prop({ type: Date, default: null })
   confirmationNotifiedAt!: Date | null;
+
+  /** Set when a confirmed stay moves to Completed after its check-out date. */
+  @Prop({ type: Date, default: null })
+  completedAt!: Date | null;
 }
 
 export const HotelReservationSchema = SchemaFactory.createForClass(HotelReservation);
 HotelReservationSchema.index({ bookingReference: 1 }, { unique: true });
 HotelReservationSchema.index({ paymentId: 1 }, { unique: true, partialFilterExpression: { paymentId: { $type: 'string' } } });
 HotelReservationSchema.index({ status: 1, holdExpiresAt: 1 });
+HotelReservationSchema.index({ status: 1, checkOut: 1 });
 HotelReservationSchema.index({ 'rooms.roomId': 1, status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ userId: 1, createdAt: -1 });
