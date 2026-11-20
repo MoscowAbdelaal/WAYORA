@@ -90,6 +90,8 @@ export class Hotel {
 }
 
 export const HotelSchema = SchemaFactory.createForClass(Hotel);
+HotelSchema.index({ status: 1, cityId: 1 });
+HotelSchema.index({ status: 1, countryCode: 1 });
 
 function optionalClockTime(value: unknown): boolean {
   return value == null || (typeof value === 'string' && HOTEL_CLOCK_TIME.test(value));

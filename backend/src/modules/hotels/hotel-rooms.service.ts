@@ -20,6 +20,7 @@ import { HOTEL_ROOM_STATUS_RESERVATIONS } from './hotel-room-status';
 import type { HotelRoomStatusReservations } from './hotel-room-status';
 import { HOTEL_ROOM_RESERVATION_GUARD, type HotelRoomReservationGuard } from './hotel-room-reservation-guard';
 import type { AvailableHotelRoom, HotelRoomAvailability } from './hotel-room-availability';
+import { stayCoveredByPeriods } from './hotel-stay-availability';
 
 @Injectable()
 export class HotelRoomsService implements HotelRoomAvailability {
@@ -208,23 +209,46 @@ export class HotelRoomsService implements HotelRoomAvailability {
   }
 
   async roomsForStay(hotelId: string, checkIn: string, checkOut: string): Promise<AvailableHotelRoom[]> {
+    if (!Types.ObjectId.isValid(hotelId)) throw new NotFoundException('Hotel not found');
+    const grouped = await this.freeRoomsForHotels([hotelId], checkIn, checkOut);
+    return grouped.get(hotelId) ?? [];
+  }
+
+  /** Rooms free for every night of the stay, grouped by hotel. Search and hotel details share this check. */
+  async freeRoomsForHotels(hotelIds: readonly string[], checkIn: string, checkOut: string): Promise<Map<string, AvailableHotelRoom[]>> {
     const startDate = normalizeDate(checkIn, 'checkIn');
     const endDate = normalizeDate(checkOut, 'checkOut');
     if (startDate >= endDate) throw new BadRequestException('checkOut must be after checkIn');
+    const ids = hotelIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
+    const grouped = new Map<string, AvailableHotelRoom[]>();
+    if (ids.length === 0) return grouped;
     const candidates = await this.requireRooms().find({
-      hotelId: new Types.ObjectId(hotelId),
+      hotelId: { $in: ids },
       status: { $ne: ProviderStatus.Deactivated },
-      availabilityPeriods: { $elemMatch: { startDate: { $lte: startDate }, endDate: { $gte: endDate } } },
+      availabilityPeriods: { $elemMatch: { startDate: { $lt: endDate }, endDate: { $gt: startDate } } },
       $nor: [{ blockedPeriods: { $elemMatch: { startDate: { $lt: endDate }, endDate: { $gt: startDate } } } }],
     }).sort({ name: 1, _id: 1 }).lean().exec();
+    const covered = candidates.filter((room) => stayCoveredByPeriods(room.availabilityPeriods ?? [], startDate, endDate));
     const guard = this.reservationGuard;
     const free = guard
-      ? await Promise.all(candidates.map(async room => !await guard.activeOverlapStatus(room._id.toString(), startDate, endDate)))
-      : candidates.map(() => true);
-    return candidates.filter((_, index) => free[index]).map(room => ({
-      id: room._id.toString(), name: room.name, type: room.type, beds: room.beds,
-      maxOccupancy: room.maxOccupancy, price: room.pricePerNight, currency: room.currency,
-    }));
+      ? await Promise.all(covered.map(async (room) => !(await guard.activeOverlapStatus(room._id.toString(), startDate, endDate))))
+      : covered.map(() => true);
+    covered.forEach((room, index) => {
+      if (!free[index]) return;
+      const hotelKey = room.hotelId.toString();
+      const list = grouped.get(hotelKey) ?? [];
+      list.push({
+        id: room._id.toString(),
+        name: room.name,
+        type: room.type,
+        beds: room.beds,
+        maxOccupancy: room.maxOccupancy,
+        price: room.pricePerNight,
+        currency: room.currency,
+      });
+      grouped.set(hotelKey, list);
+    });
+    return grouped;
   }
 
   private async authorizedRoom(actor: AuthenticatedUser, hotelId: string, roomId: string) {

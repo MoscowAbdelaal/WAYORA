@@ -253,6 +253,15 @@ describe('HotelRoomsService (HTL-03)', () => {
     });
   });
 
+  it('accepts a stay only when bookable periods cover every night', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-12-01', endDate: '2026-12-03' });
+    await service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-12-03', endDate: '2026-12-05' });
+    await expect(service.roomsForStay(hotelId.toString(), '2026-12-01', '2026-12-02')).resolves.toMatchObject([{ id: room.id }]);
+    await expect(service.roomsForStay(hotelId.toString(), '2026-12-01', '2026-12-05')).resolves.toMatchObject([{ id: room.id }]);
+    await expect(service.roomsForStay(hotelId.toString(), '2026-12-01', '2026-12-06')).resolves.toEqual([]);
+  });
+
   it('overlays a booking reference when the booking integration reports a reservation', async () => {
     const room = await service.create(moderator, hotelId.toString(), input());
     const reservations: HotelRoomStatusReservations = {
