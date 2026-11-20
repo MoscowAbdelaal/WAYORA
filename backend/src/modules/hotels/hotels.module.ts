@@ -11,6 +11,7 @@ import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
 import { HotelReview, HotelReviewSchema } from './schemas/hotel-review.schema';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
+import { HOTEL_ROOM_AVAILABILITY } from './hotel-room-availability';
 
 @Module({})
 export class HotelsModule {
@@ -33,7 +34,12 @@ export class HotelsModule {
           : []),
       ],
       controllers: [HotelsController],
-      providers: [HotelsService, HotelRoomsService, HotelCancellationPolicyService],
+      providers: [
+        HotelsService,
+        HotelRoomsService,
+        HotelCancellationPolicyService,
+        { provide: HOTEL_ROOM_AVAILABILITY, useExisting: HotelRoomsService },
+      ],
       exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService],
     };
   }

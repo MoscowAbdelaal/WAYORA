@@ -28,6 +28,7 @@ describe('HotelRoomsService (HTL-03)', () => {
   let service: HotelRoomsService;
   let hotelId: Types.ObjectId;
   let moderator: AuthenticatedUser;
+  let reservationGuard: { withInventoryLock: jest.Mock; activeOverlapStatus: jest.Mock; hasActiveReservation: jest.Mock; hasReservationHistory: jest.Mock };
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
@@ -49,12 +50,20 @@ describe('HotelRoomsService (HTL-03)', () => {
       role: UserRole.HotelModerator, assignedProviderId: hotelId, termsAndPrivacyConsent: true,
     });
     moderator = { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: false };
+    reservationGuard = {
+      withInventoryLock: jest.fn(async (_roomId: string, operation: () => Promise<unknown>) => operation()),
+      activeOverlapStatus: jest.fn().mockResolvedValue(undefined),
+      hasActiveReservation: jest.fn().mockResolvedValue(false),
+      hasReservationHistory: jest.fn().mockResolvedValue(false),
+    };
     service = new HotelRoomsService(
       new ResourceAccessPolicy(),
       { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService,
       rooms,
       hotels,
       users,
+      undefined,
+      reservationGuard,
     );
   });
 
@@ -107,7 +116,78 @@ describe('HotelRoomsService (HTL-03)', () => {
     await expect(service.availability(moderator, hotelId.toString(), room.id)).resolves.toEqual({
       roomId: room.id,
       periods: [first, second],
+      blockedPeriods: [],
     });
+  });
+
+  it('blocks a valid date range and rejects invalid, repeated, and reserved blocks', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const block = { startDate: '2026-06-01', endDate: '2026-06-05' };
+    await expect(service.blockDates(moderator, hotelId.toString(), room.id, block)).resolves.toMatchObject({
+      roomId: room.id, blockedPeriods: [block],
+    });
+    await expect(service.blockDates(moderator, hotelId.toString(), room.id, block)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.blockDates(moderator, hotelId.toString(), room.id, { startDate: '2026-02-30', endDate: '2026-03-01' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    for (const status of ['Confirmed', 'Pending Payment']) {
+      reservationGuard.activeOverlapStatus.mockResolvedValue(status);
+      await expect(service.blockDates(moderator, hotelId.toString(), room.id, { startDate: '2026-07-01', endDate: '2026-07-05' }))
+        .rejects.toThrow(`overlap a ${status} reservation`);
+    }
+  });
+
+  it('deactivates rooms only when no active reservation exists and excludes inactive rooms from stay results', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-06-01', endDate: '2026-07-01' });
+    reservationGuard.hasActiveReservation.mockResolvedValue(true);
+    await expect(service.deactivate(moderator, hotelId.toString(), room.id)).rejects.toBeInstanceOf(ConflictException);
+    reservationGuard.hasActiveReservation.mockResolvedValue(false);
+    await expect(service.deactivate(moderator, hotelId.toString(), room.id)).resolves.toMatchObject({ status: ProviderStatus.Deactivated });
+    await expect(service.roomsForStay(hotelId.toString(), '2026-06-10', '2026-06-12')).resolves.toEqual([]);
+  });
+
+  it('excludes blocked and reserved dates from stay availability and prevents reopening blocked dates', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-06-01', endDate: '2026-07-01' });
+    await service.blockDates(moderator, hotelId.toString(), room.id, { startDate: '2026-06-10', endDate: '2026-06-12' });
+    await expect(service.roomsForStay(hotelId.toString(), '2026-06-10', '2026-06-11')).resolves.toEqual([]);
+    await expect(service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-06-11', endDate: '2026-06-15' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    reservationGuard.activeOverlapStatus.mockResolvedValue('Pending Payment');
+    await expect(service.roomsForStay(hotelId.toString(), '2026-06-15', '2026-06-16')).resolves.toEqual([]);
+    reservationGuard.activeOverlapStatus.mockResolvedValue('Confirmed');
+    await expect(service.roomsForStay(hotelId.toString(), '2026-06-15', '2026-06-16')).resolves.toEqual([]);
+  });
+
+  it('deletes only rooms with no reservation history', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    reservationGuard.hasReservationHistory.mockResolvedValue(true);
+    await expect(service.delete(moderator, hotelId.toString(), room.id)).rejects.toBeInstanceOf(ConflictException);
+    reservationGuard.hasReservationHistory.mockResolvedValue(false);
+    await expect(service.delete(moderator, hotelId.toString(), room.id)).resolves.toBeUndefined();
+    await expect(service.delete(moderator, hotelId.toString(), room.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rejects cross-hotel blocking, deactivation, and deletion', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const other = await hotels.create({
+      name: 'Other', address: 'Elsewhere', cityId: 'cairo', countryCode: 'EG', description: 'Hotel', photos: [],
+      starClassification: 3, amenities: [], status: ProviderStatus.Active,
+    });
+    await expect(service.blockDates(moderator, other.id, room.id, { startDate: '2026-06-01', endDate: '2026-06-02' }))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.deactivate(moderator, other.id, room.id)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.delete(moderator, other.id, room.id)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('fails closed for room mutations when reservation checks are not connected', async () => {
+    service = new HotelRoomsService(
+      new ResourceAccessPolicy(), { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService,
+      rooms, hotels, users,
+    );
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await expect(service.blockDates(moderator, hotelId.toString(), room.id, { startDate: '2026-06-01', endDate: '2026-06-02' }))
+      .rejects.toMatchObject({ status: 503 });
   });
 
   it('rejects invalid and overlapping availability periods', async () => {
@@ -153,6 +233,7 @@ describe('HotelRoomsService (HTL-03)', () => {
     await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, replacement)).resolves.toEqual({
       roomId: room.id,
       periods: [replacement.periods[1], replacement.periods[0]],
+      blockedPeriods: [],
     });
     await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, {
       periods: [{ startDate: '2026-06-01', endDate: '2026-07-01' }, { startDate: '2026-06-15', endDate: '2026-08-01' }],

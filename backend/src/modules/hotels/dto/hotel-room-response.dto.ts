@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ProviderStatus } from '../../../common/provider-status';
 
 export class HotelRoomResponseDto {
   @ApiProperty() id!: string;
@@ -9,4 +10,5 @@ export class HotelRoomResponseDto {
   @ApiProperty() maxOccupancy!: number;
   @ApiProperty({ description: 'Nightly price in minor units.' }) pricePerNight!: number;
   @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ enum: ProviderStatus, example: ProviderStatus.Active }) status!: ProviderStatus;
 }
