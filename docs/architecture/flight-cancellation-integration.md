@@ -73,5 +73,5 @@ If the booking transaction fails, the flight, bookings and refund requests roll 
 - **Pending Payment on a cancelled flight → `Expired`.** GEN-11 allows only `Pending Payment → Expired` for unpaid bookings, so this is the closest permitted transition. `closeReason: 'flight_cancelled'` distinguishes it from a timed-out hold.
 - **Notification recipients:** the booking owner, as in FLT-05, because passengers are not accounts. Owners of pending bookings are also notified that their reservation was released.
 - **Refund amount** = 100% of the booking's stored `totalAmount`.
-- **NEW-02** (listed as a prerequisite) still has no GitHub issue.
+- **NEW-02** (listed as a prerequisite in issues #18 and #19) is the draft ID of **FLT-30**, the flight status lifecycle (issue #43). The official workbook lists FLT-30 as the FLT-05 and FLT-06 dependency where the issues list NEW-02. FLT-30 is implemented.
 - Transactions require a replica set. MongoDB Atlas provides one; tests use `MongoMemoryReplSet`.
