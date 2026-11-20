@@ -209,3 +209,24 @@ How the output was used:
 Reservation creation was added on feature/HTL-16-hotel-reservation, branched from the HTL-15 available-room work. POST /api/hotel-bookings stores a Pending Payment hold for the authenticated user, prices it on the server, and claims the selected rooms together for 10 minutes through HotelReservationGuard. Payment confirmation was not added. Assumptions are written in docs/architecture/hotel-reservation-integration.md.
 ================================================
 
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-18
+Prompt:
+create and implement this branch Reserve all selected rooms together for a limited payment window and prevent overlapping reservations or holds.
+
+Functional Requirements
+When a user proceeds to payment, create one Pending Payment reservation covering all selected rooms.
+Hold all selected rooms together for 10 minutes.
+Reject the entire request if any selected room overlaps a confirmed reservation, an unexpired hold, or a blocked date range.
+Ensure a rejected request leaves no partial holds.
+Expire unpaid reservations after the hold period and release their rooms.
+Reject check-out dates that are not after check-in and check-in dates in the past.
+Handle concurrent requests without allowing overlapping room allocations.
+
+How the output was used:
+Room-hold expiration was added on feature/HTL-18-hotel-room-holds, branched from develop after HTL-16 was merged. A minute job moves a due Pending Payment reservation to Expired and removes every room claim in one transaction. Repeating the job does not release a confirmed stay. Payment confirmation was left for PAY-01. The expiration strategy is written in docs/architecture/hotel-room-holds.md.
+================================================
+

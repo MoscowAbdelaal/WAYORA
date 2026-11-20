@@ -53,6 +53,7 @@ if (!flight) {
 - A hotel reservation can include multiple rooms across a date range.
 - All selected rooms must be held together atomically for 10 minutes.
 - If any room overlaps an existing Confirmed reservation, an unexpired hold, or a blocked range for any date in the stay, the entire transaction is aborted and rejected.
+- A minute job moves a due `Pending Payment` reservation to `Expired` and removes its room claims in one transaction. Repeating the job is safe. A hold whose deadline has passed no longer claims a room, even before that job runs.
 
 ## 4. Status Enums & Lifecycles (GEN-11, FLT-30)
 - **Flight Booking & Hotel Reservation Lifecycle**:

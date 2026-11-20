@@ -11,6 +11,7 @@ import { HOTEL_SEARCH_CLOCK, HotelSearchService } from './hotel-search.service';
 import { HotelAvailableRoomsService } from './hotel-available-rooms.service';
 import { HotelReservationController } from '../hotel-bookings/hotel-reservation.controller';
 import { HotelReservationGuard, hotelReservationGuardProvider } from '../hotel-bookings/hotel-reservation.guard';
+import { HotelReservationHoldService } from '../hotel-bookings/hotel-reservation-hold.service';
 import { HotelReservationService } from '../hotel-bookings/hotel-reservation.service';
 import { HotelReservation, HotelReservationSchema } from '../hotel-bookings/schemas/hotel-reservation.schema';
 import { HotelsService } from './hotels.service';
@@ -51,10 +52,11 @@ export class HotelsModule {
         HotelSearchService,
         HotelAvailableRoomsService,
         HotelReservationService,
+        HotelReservationHoldService,
         { provide: HOTEL_ROOM_AVAILABILITY, useExisting: HotelRoomsService },
         { provide: HOTEL_SEARCH_CLOCK, useValue: () => new Date() },
       ],
-      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService, HotelReservationService, HotelReservationGuard],
+      exports: [HotelsService, HotelRoomsService, HotelCancellationPolicyService, HotelSearchService, HotelAvailableRoomsService, HotelReservationService, HotelReservationGuard, HotelReservationHoldService],
     };
   }
 }
