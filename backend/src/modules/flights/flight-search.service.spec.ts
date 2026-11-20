@@ -116,7 +116,7 @@ describe('FlightSearchService (FLT-11)', () => {
       expect(result).toEqual({
         items: [expect.any(Object)], total: 1, page: 1, limit: 10, totalPages: 1,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 1 },
-        filters: { minPrice: null, maxPrice: null, sort: null, order: null },
+        filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
       });
       expect(result.items[0]).toEqual({
         flightId: created.id,
@@ -162,7 +162,7 @@ describe('FlightSearchService (FLT-11)', () => {
       await expect(search()).resolves.toEqual({
         items: [], total: 0, page: 1, limit: 10, totalPages: 0,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 1 },
-        filters: { minPrice: null, maxPrice: null, sort: null, order: null },
+        filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
       });
     });
 

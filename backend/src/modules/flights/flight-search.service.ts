@@ -44,8 +44,9 @@ interface SegmentQuery {
   refinements: Refinements;
 }
 
-/** FLT-15 price filter and sort for one segment. */
+/** FLT-15 price filter and sort, and the FLT-12(c) cabin-class filter, for one segment. */
 interface Refinements {
+  cabinType?: CabinType;
   minPrice?: number;
   maxPrice?: number;
   sort?: FlightSortField;
@@ -321,11 +322,12 @@ function searchPipeline(input: {
           $filter: {
             input: '$cabins',
             as: 'cabin',
-            // A cabin is listed only if it can seat every passenger and (FLT-15) its per-passenger fare is
-            // inside the inclusive [minPrice, maxPrice] range.
+            // A cabin is listed only if it can seat every passenger, (FLT-12(c)) matches the requested cabin class,
+            // and (FLT-15) its per-passenger fare is inside the inclusive [minPrice, maxPrice] range.
             cond: {
               $and: [
                 { $gte: ['$$cabin.availableSeats', input.passengers] },
+                ...(input.cabinType !== undefined ? [{ $eq: ['$$cabin.type', input.cabinType] }] : []),
                 ...(input.minPrice !== undefined ? [{ $gte: ['$$cabin.price', input.minPrice] }] : []),
                 ...(input.maxPrice !== undefined ? [{ $lte: ['$$cabin.price', input.maxPrice] }] : []),
               ],
@@ -373,7 +375,13 @@ function sortStage(sort: FlightSortField | undefined, order: SortOrder): Record<
 }
 
 function toRefinements(query: SearchFlightsQueryDto): Refinements {
-  return { minPrice: query.minPrice, maxPrice: query.maxPrice, sort: query.sort, order: query.order ?? SortOrder.Asc };
+  return {
+    cabinType: query.cabinType,
+    minPrice: query.minPrice,
+    maxPrice: query.maxPrice,
+    sort: query.sort,
+    order: query.order ?? SortOrder.Asc,
+  };
 }
 
 function toAppliedFilters(query: SearchFlightsQueryDto): SearchFiltersDto {
@@ -382,6 +390,7 @@ function toAppliedFilters(query: SearchFlightsQueryDto): SearchFiltersDto {
     maxPrice: query.maxPrice ?? null,
     sort: query.sort ?? null,
     order: query.sort ? query.order ?? SortOrder.Asc : null,
+    cabinType: query.cabinType ?? null,
   };
 }
 

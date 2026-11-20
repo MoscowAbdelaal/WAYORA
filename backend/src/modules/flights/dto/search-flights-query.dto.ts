@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { CabinType } from '../cabin-type';
 import { TripType } from '../round-trip';
 import { IsAirportCode } from '../validators/is-airport-code.decorator';
 
@@ -68,6 +69,18 @@ export class SearchFlightsQueryDto {
   @IsInt({ message: 'passengers must be a whole number' })
   @Min(1, { message: 'passengers must be at least 1' })
   passengers!: number;
+
+  @ApiPropertyOptional({
+    enum: CabinType,
+    example: CabinType.Business,
+    description:
+      'FLT-12(c): optional cabin-class filter. Only that cabin is listed for each flight, and flights without it ' +
+      '(with enough seats and inside any price range) are left out. On a round trip it applies to the outbound and ' +
+      'return segments. Omit to list every eligible cabin.',
+  })
+  @IsOptional()
+  @IsEnum(CabinType, { message: `cabinType must be one of: ${Object.values(CabinType).join(', ')}` })
+  cabinType?: CabinType;
 
   @ApiPropertyOptional({ type: 'integer', default: 1, minimum: 1, description: 'Page of (outbound) results.' })
   @IsOptional()

@@ -49,6 +49,9 @@ export class FlightSearchController {
       'field and requires sort. Ties are always broken by earlier departureTime, then flight ID. Filtering and ' +
       'sorting run in the database before pagination and never change the search criteria or the eligibility ' +
       'rules above. For a round trip they apply to the outbound and return segments independently, before pairing.\n\n' +
+      '**Cabin-class filter (FLT-12(c)):** optional cabinType (Economy, Premium Economy, Business or First) lists only ' +
+      'that cabin; flights without it (with enough seats and inside any price range) are left out. On a round trip it ' +
+      'applies to both segments, before pairing. It is echoed as filters.cabinType (null when omitted).\n\n' +
       '**Round trip (FLT-12):** tripType=round-trip with returnDate. The outbound segment is departureAirport -> ' +
       'arrivalAirport on departureDate; the return segment is arrivalAirport -> departureAirport on returnDate, ' +
       "interpreted in the arrival (destination) airport's time zone. returnDate may equal departureDate but not be " +

@@ -114,6 +114,9 @@ export class SearchFiltersDto {
 
   @ApiProperty({ enum: SortOrder, nullable: true, example: SortOrder.Asc, description: 'null when sort is null.' })
   order!: SortOrder | null;
+
+  @ApiProperty({ enum: CabinType, nullable: true, example: null, description: 'FLT-12(c) cabin-class filter; null = every cabin.' })
+  cabinType!: CabinType | null;
 }
 
 /** The criteria a one-way search applied, after normalization. */
