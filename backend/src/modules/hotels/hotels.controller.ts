@@ -43,6 +43,8 @@ import { CreateHotelRoomDto } from './dto/create-hotel-room.dto';
 import { HotelRoomResponseDto } from './dto/hotel-room-response.dto';
 import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
 import { HotelRoomAvailabilityResponseDto } from './dto/hotel-room-availability-response.dto';
+import { UpdateHotelRoomDto } from './dto/update-hotel-room.dto';
+import { UpdateHotelRoomAvailabilityDto } from './dto/update-hotel-room-availability.dto';
 import { UpdateHotelDto } from './dto/update-hotel.dto';
 import { HotelRoomsService } from './hotel-rooms.service';
 import { HotelsService } from './hotels.service';
@@ -227,6 +229,27 @@ export class HotelsController {
     return this.rooms.list(request.authUser, id);
   }
 
+  @Patch(':id/rooms/:roomId')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Edit room beds, occupancy, or future price (HTL-05)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiParam({ name: 'roomId', description: 'Room ID.' })
+  @ApiBody({ type: UpdateHotelRoomDto })
+  @ApiOkResponse({ type: HotelRoomResponseDto })
+  @ApiBadRequestResponse({ description: 'At least one valid room field is required.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may edit rooms.' })
+  @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  updateRoom(
+    @Param('id') hotelId: string,
+    @Param('roomId') roomId: string,
+    @Body() input: UpdateHotelRoomDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomResponseDto> {
+    return this.rooms.update(request.authUser, hotelId, roomId, input);
+  }
+
   @Post(':id/rooms/:roomId/availability')
   @Authorize(UserRole.HotelModerator)
   @ApiCookieAuth('accessCookie')
@@ -265,5 +288,27 @@ export class HotelsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<HotelRoomAvailabilityResponseDto> {
     return this.rooms.availability(request.authUser, hotelId, roomId);
+  }
+
+  @Patch(':id/rooms/:roomId/availability')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Replace a room availability-period set (HTL-05)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiParam({ name: 'roomId', description: 'Room ID.' })
+  @ApiBody({ type: UpdateHotelRoomAvailabilityDto })
+  @ApiOkResponse({ type: HotelRoomAvailabilityResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid or reversed availability period.' })
+  @ApiConflictResponse({ description: 'Submitted availability periods overlap.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may edit availability.' })
+  @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  updateRoomAvailability(
+    @Param('id') hotelId: string,
+    @Param('roomId') roomId: string,
+    @Body() input: UpdateHotelRoomAvailabilityDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomAvailabilityResponseDto> {
+    return this.rooms.replaceAvailability(request.authUser, hotelId, roomId, input);
   }
 }

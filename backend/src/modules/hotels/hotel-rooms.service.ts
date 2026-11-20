@@ -12,6 +12,8 @@ import { Hotel } from './schemas/hotel.schema';
 import { HotelRoomResponseDto } from './dto/hotel-room-response.dto';
 import { CreateHotelRoomAvailabilityDto } from './dto/create-hotel-room-availability.dto';
 import { HotelRoomAvailabilityResponseDto } from './dto/hotel-room-availability-response.dto';
+import { UpdateHotelRoomDto } from './dto/update-hotel-room.dto';
+import { UpdateHotelRoomAvailabilityDto } from './dto/update-hotel-room-availability.dto';
 
 @Injectable()
 export class HotelRoomsService {
@@ -66,6 +68,25 @@ export class HotelRoomsService {
     return (await rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).exec()).map(toResponse);
   }
 
+  async update(actor: AuthenticatedUser, hotelId: string, roomId: string, input: UpdateHotelRoomDto): Promise<HotelRoomResponseDto> {
+    const rooms = this.requireRooms();
+    if (!Types.ObjectId.isValid(hotelId) || !Types.ObjectId.isValid(roomId)) throw new NotFoundException('Room not found');
+    this.resourceAccess.assertHotelModeratorProfileAccess(
+      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
+      hotelId,
+    );
+    await this.requireHotel(hotelId);
+    const updates = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+    if (Object.keys(updates).length === 0) throw new BadRequestException('At least one room field is required');
+    const room = await rooms.findOneAndUpdate(
+      { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) },
+      { $set: updates },
+      { new: true, runValidators: true },
+    ).exec();
+    if (!room) throw new NotFoundException('Room not found');
+    return toResponse(room);
+  }
+
   async addAvailability(
     actor: AuthenticatedUser,
     hotelId: string,
@@ -113,6 +134,40 @@ export class HotelRoomsService {
     if (!room) throw new NotFoundException('Room not found');
     if (room.hotelId.toString() !== hotelId) throw new NotFoundException('Room not found');
     return { roomId, periods: [...(room.availabilityPeriods ?? [])].sort((a, b) => a.startDate.localeCompare(b.startDate)) };
+  }
+
+  async replaceAvailability(
+    actor: AuthenticatedUser,
+    hotelId: string,
+    roomId: string,
+    input: UpdateHotelRoomAvailabilityDto,
+  ): Promise<HotelRoomAvailabilityResponseDto> {
+    const rooms = this.requireRooms();
+    if (!Types.ObjectId.isValid(hotelId) || !Types.ObjectId.isValid(roomId)) throw new NotFoundException('Room not found');
+    this.resourceAccess.assertHotelModeratorProfileAccess(
+      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
+      hotelId,
+    );
+    await this.requireHotel(hotelId);
+    const periods = input.periods.map((period) => ({
+      startDate: normalizeDate(period.startDate, 'startDate'),
+      endDate: normalizeDate(period.endDate, 'endDate'),
+    }));
+    periods.forEach((period) => {
+      if (period.startDate >= period.endDate) throw new BadRequestException('endDate must be after startDate');
+    });
+    const sorted = [...periods].sort((a, b) => a.startDate.localeCompare(b.startDate));
+    for (let index = 1; index < sorted.length; index += 1) {
+      if (sorted[index].startDate < sorted[index - 1].endDate) {
+        throw new ConflictException('Availability periods overlap');
+      }
+    }
+    const result = await rooms.updateOne(
+      { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) },
+      { $set: { availabilityPeriods: sorted } },
+    ).exec();
+    if (result.matchedCount === 0) throw new NotFoundException('Room not found');
+    return { roomId, periods: sorted };
   }
 
   private async requireHotel(hotelId: string): Promise<Hotel & { _id: Types.ObjectId }> {
