@@ -1,4 +1,18 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -293,6 +307,69 @@ export class HotelsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<HotelRoomResponseDto> {
     return this.rooms.update(request.authUser, hotelId, roomId, input);
+  }
+
+  @Post(':id/rooms/:roomId/blocks')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Block a room date range (HTL-06)', description: 'Uses half-open [startDate, endDate) dates. Confirmed reservations and active Pending Payment holds cannot be blocked.' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiParam({ name: 'roomId', description: 'Room ID.' })
+  @ApiBody({ type: CreateHotelRoomAvailabilityDto })
+  @ApiCreatedResponse({ type: HotelRoomAvailabilityResponseDto })
+  @ApiBadRequestResponse({ description: 'Dates must be valid YYYY-MM-DD values and endDate must be after startDate.' })
+  @ApiConflictResponse({ description: 'Dates overlap a Confirmed reservation, active Pending Payment hold, or existing block.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may manage this room.' })
+  @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reservation checks are unavailable.' })
+  blockRoomDates(
+    @Param('id') hotelId: string,
+    @Param('roomId') roomId: string,
+    @Body() input: CreateHotelRoomAvailabilityDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomAvailabilityResponseDto> {
+    return this.rooms.blockDates(request.authUser, hotelId, roomId, input);
+  }
+
+  @Patch(':id/rooms/:roomId/deactivate')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Deactivate a room (HTL-06)', description: 'A room with a Confirmed reservation or active Pending Payment hold cannot be deactivated. Deactivated rooms are excluded from stay availability.' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiParam({ name: 'roomId', description: 'Room ID.' })
+  @ApiOkResponse({ type: HotelRoomResponseDto })
+  @ApiConflictResponse({ description: 'The room has an active reservation or changed state during the request.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may manage this room.' })
+  @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reservation checks are unavailable.' })
+  deactivateRoom(
+    @Param('id') hotelId: string,
+    @Param('roomId') roomId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<HotelRoomResponseDto> {
+    return this.rooms.deactivate(request.authUser, hotelId, roomId);
+  }
+
+  @Delete(':id/rooms/:roomId')
+  @Authorize(UserRole.HotelModerator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Delete a room with no reservation history (HTL-06)' })
+  @ApiParam({ name: 'id', description: 'Hotel ID.' })
+  @ApiParam({ name: 'roomId', description: 'Room ID.' })
+  @ApiOkResponse({ description: 'Room deleted.' })
+  @ApiConflictResponse({ description: 'The room has reservation history or an active reservation.' })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may manage this room.' })
+  @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  @ApiServiceUnavailableResponse({ description: 'Hotel reservation checks are unavailable.' })
+  async deleteRoom(
+    @Param('id') hotelId: string,
+    @Param('roomId') roomId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<void> {
+    await this.rooms.delete(request.authUser, hotelId, roomId);
   }
 
   @Post(':id/rooms/:roomId/availability')

@@ -14,4 +14,7 @@ export class HotelRoomAvailabilityResponseDto {
 
   @ApiProperty({ type: [HotelRoomAvailabilityPeriodResponseDto] })
   periods!: HotelRoomAvailabilityPeriodResponseDto[];
+
+  @ApiProperty({ type: [HotelRoomAvailabilityPeriodResponseDto] })
+  blockedPeriods!: HotelRoomAvailabilityPeriodResponseDto[];
 }

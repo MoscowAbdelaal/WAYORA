@@ -1247,3 +1247,20 @@ Used to:
 ================================================
 ================================================
 ================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-06
+Prompt:
+Implement the backend functionality that allows hotel moderators to block room date ranges, deactivate rooms, or delete eligible rooms. Protect existing reservations and prevent room inventory from becoming inconsistent. Allow authorized moderators to block a valid date range, deactivate a room, and delete a room only if it has never been reserved. Reject blocking, deactivation, or deletion when it overlaps a Confirmed or Pending Payment reservation. Validate dates on the backend, enforce hotel ownership, exclude deactivated rooms from future availability and search results, return clear errors, document the endpoints and errors in Swagger, and add automated tests covering blocking, conflicting reservations, deactivation, deletion restrictions, and authorization.
+
+Reuse the existing room model and half-open availability-period representation. The refreshed repository still has no hotel reservation model, so define a fail-closed integration contract for the future hotel booking module to provide active reservation overlap checks, reservation history checks, and serialization with reservation writes. Do not invent a hotel reservation schema.
+
+How the output was used:
+Used to:
+- Add room block, deactivate, and delete endpoints with stored block periods and room status.
+- Add a reservation guard contract that serializes inventory mutations and fails closed when it is not connected.
+- Exclude inactive and blocked rooms from stay availability results.
+- Add focused service tests and document the current integration dependency.
+================================================

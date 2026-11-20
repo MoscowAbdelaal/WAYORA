@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import { ProviderStatus } from '../../../common/provider-status';
 
 export type HotelRoomDocument = HydratedDocument<HotelRoom>;
 
@@ -43,6 +44,13 @@ export class HotelRoom {
   /** Half-open [startDate, endDate) bookable periods, stored as ISO calendar dates. */
   @Prop({ type: [HotelRoomAvailabilityPeriodSchema], default: [] })
   availabilityPeriods!: HotelRoomAvailabilityPeriod[];
+
+  /** Moderator blocks use the same half-open date representation as bookable periods. */
+  @Prop({ type: [HotelRoomAvailabilityPeriodSchema], default: [] })
+  blockedPeriods!: HotelRoomAvailabilityPeriod[];
+
+  @Prop({ type: String, enum: Object.values(ProviderStatus), default: ProviderStatus.Active, index: true })
+  status!: ProviderStatus;
 }
 
 export const HotelRoomSchema = SchemaFactory.createForClass(HotelRoom);
