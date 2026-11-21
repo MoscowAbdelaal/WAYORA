@@ -24,6 +24,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { PolicyBookingType } from '../payments/dto/booking-policies.dto';
 import { PolicyAcceptance } from '../payments/schemas/policy-acceptance.schema';
 import { HotelReservationResponseDto } from './dto/hotel-reservation-response.dto';
+import { assertHotelReservationTransition } from './hotel-reservation-lifecycle';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { toHotelReservationResponse } from './hotel-reservation.service';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
@@ -136,11 +137,15 @@ export class HotelReservationConfirmationService {
       (!expected || reservation.paymentId === paymentId)
     )
       return reservation;
-    if (reservation.status !== HotelReservationStatus.PendingPayment) {
+    if (reservation.status === HotelReservationStatus.Confirmed) {
       throw new ConflictException(
-        `A reservation that is ${reservation.status} cannot be confirmed`,
+        'A reservation that is Confirmed cannot be confirmed',
       );
     }
+    assertHotelReservationTransition(
+      reservation.status,
+      HotelReservationStatus.Confirmed,
+    );
     if (reservation.holdExpiresAt <= this.now()) {
       throw new ConflictException('The payment hold has expired');
     }

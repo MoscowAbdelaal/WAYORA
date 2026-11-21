@@ -149,6 +149,24 @@ describe('HotelReservationHoldService (HTL-18)', () => {
     })).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('keeps the hold when one room in a multi-room reservation cannot be released', async () => {
+    const record = await hotel();
+    const first = await room(record._id, '201');
+    const second = await room(record._id, '202');
+    const created = await service.create(new Types.ObjectId().toString(), {
+      hotelId: record.id, checkIn: '2026-12-01', checkOut: '2026-12-04',
+      rooms: [
+        { roomId: first.id, adults: 1, children: [] },
+        { roomId: second.id, adults: 1, children: [] },
+      ],
+    });
+    await rooms.deleteOne({ _id: second.id });
+    clockState.now = new Date(clockState.now.getTime() + HOTEL_HOLD_MS);
+    await expect(holds.expireReservation(new Types.ObjectId(created.id))).rejects.toThrow('could not all be released');
+    expect((await reservations.findById(created.id).lean())?.status).toBe(HotelReservationStatus.PendingPayment);
+    expect((await rooms.findById(first.id).lean())?.heldStays).toHaveLength(1);
+  });
+
   it('rejects a blocked room and a past check-in without leaving a hold', async () => {
     const record = await hotel();
     const blocked = await room(record._id, '201', [{ startDate: '2026-12-02', endDate: '2026-12-03' }]);

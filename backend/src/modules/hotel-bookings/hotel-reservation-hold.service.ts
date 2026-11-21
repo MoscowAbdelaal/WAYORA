@@ -10,6 +10,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { HOTEL_SEARCH_CLOCK, type HotelSearchClock } from '../hotels/hotel-search.service';
 import { HotelRoom } from '../hotels/schemas/hotel-room.schema';
+import { assertHotelReservationTransition } from './hotel-reservation-lifecycle';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
 
@@ -59,6 +60,7 @@ export class HotelReservationHoldService {
       await session.withTransaction(async () => {
         expired = false;
         const now = this.now();
+        assertHotelReservationTransition(HotelReservationStatus.PendingPayment, HotelReservationStatus.Expired);
         const reservation = await reservations.findOneAndUpdate(
           {
             _id: reservationId,
@@ -69,11 +71,15 @@ export class HotelReservationHoldService {
           { session, returnDocument: 'before' },
         );
         if (!reservation) return;
-        await this.requireRooms().updateMany(
-          { _id: { $in: reservation.rooms.map((room) => room.roomId) } },
+        const roomIds = reservation.rooms.map((room) => room.roomId);
+        const released = await this.requireRooms().updateMany(
+          { _id: { $in: roomIds } },
           { $pull: { heldStays: { reservationId } } },
           { session },
         ).exec();
+        if (!roomIds.length || released.modifiedCount !== roomIds.length) {
+          throw new Error('The held rooms could not all be released');
+        }
         expired = true;
       });
       return expired;
