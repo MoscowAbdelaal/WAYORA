@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Headers,
+  Patch,
   Param,
   Post,
   Req,
@@ -35,6 +36,8 @@ import {
   FlightBookingReadResponseDto,
 } from './dto/flight-booking-read-response.dto';
 import { FlightBookingReadService } from './flight-booking-read.service';
+import { FlightBookingChangeService } from '../payments/flight-booking-change.service';
+import { ChangeFlightBookingDto } from './dto/change-flight-booking.dto';
 
 @ApiTags('Flight Bookings')
 @Controller('flight-bookings')
@@ -43,7 +46,27 @@ export class FlightBookingsController {
     private readonly bookings: FlightBookingService,
     private readonly summaries: FlightBookingSummaryService,
     private readonly bookingReads: FlightBookingReadService,
+    private readonly changes: FlightBookingChangeService,
   ) {}
+
+  @Patch(':id/change-flight')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Change a Confirmed flight booking with fare adjustment (FLT-27)' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Printable retry key for the change request.' })
+  @ApiOkResponse({ description: 'Change accepted, applied, or awaiting Stripe fare-difference payment.' })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  changeFlight(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() input: ChangeFlightBookingDto,
+  ) {
+    return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '');
+  }
 
   @Get()
   @Authorize(UserRole.RegisteredUser)

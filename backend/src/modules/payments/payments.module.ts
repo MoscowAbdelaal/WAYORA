@@ -41,6 +41,8 @@ import {
   PolicyAcceptanceSchema,
 } from './schemas/policy-acceptance.schema';
 import { Refund, RefundSchema } from './schemas/refund.schema';
+import { FlightBookingChange, FlightBookingChangeSchema } from './schemas/flight-booking-change.schema';
+import { FlightBookingChangeService } from './flight-booking-change.service';
 
 @Module({})
 export class PaymentsModule {
@@ -66,6 +68,7 @@ export class PaymentsModule {
                 { name: HotelRoom.name, schema: HotelRoomSchema },
                 { name: Payment.name, schema: PaymentSchema },
                 { name: PolicyAcceptance.name, schema: PolicyAcceptanceSchema },
+                { name: FlightBookingChange.name, schema: FlightBookingChangeSchema },
               ]),
             ]
           : []),
@@ -88,8 +91,9 @@ export class PaymentsModule {
         PaymentBookingService,
         PaymentService,
         RefundExecutionService,
+        FlightBookingChangeService,
       ],
-      exports: [RefundService, BookingPolicyService],
+      exports: [RefundService, BookingPolicyService, FlightBookingChangeService],
     };
   }
 }

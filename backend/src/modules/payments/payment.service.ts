@@ -34,6 +34,7 @@ import {
   PaymentStatus,
 } from './schemas/payment.schema';
 import { StripeTestGateway } from './stripe-test-gateway';
+import { FlightBookingChangeService } from './flight-booking-change.service';
 
 const PAYABLE = [PaymentStatus.Pending, PaymentStatus.Failed];
 const INTENT_REPLAY_MS = 23 * 60 * 60 * 1000;
@@ -48,6 +49,7 @@ export class PaymentService {
     private readonly policies: BookingPolicyService,
     private readonly currency: PlatformCurrencyService,
     private readonly refunds: RefundService,
+    private readonly changes: FlightBookingChangeService,
     @Optional()
     @InjectModel(Payment.name)
     private readonly payments?: Model<Payment>,
@@ -156,6 +158,10 @@ export class PaymentService {
     intent: Stripe.PaymentIntent,
     type: Stripe.Event.Type,
   ): Promise<void> {
+    if (intent.metadata?.wayora_change_id) {
+      await this.changes.handleIntent(intent, type);
+      return;
+    }
     const id = intent.metadata?.wayora_payment_id;
     if (!id || !Types.ObjectId.isValid(id)) return;
     const payment = await this.model().findById(id).exec();
