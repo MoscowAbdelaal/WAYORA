@@ -32,7 +32,7 @@ import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogLike } from './schemas/blog-like.schema';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
-import { User } from '../auth/schemas/user.schema';
+import { AccountStatus, User } from '../auth/schemas/user.schema';
 import {
   Itinerary,
   ItineraryDocument,
@@ -41,7 +41,16 @@ import {
   AttachBlogItineraryDto,
   BlogPostItinerarySummaryDto,
 } from './dto/attach-blog-itinerary.dto';
-import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
+import {
+  AuthorProfileQueryDto,
+  AuthorProfileResponseDto,
+  PublicAuthorItinerarySummaryDto,
+} from './dto/author-profile.dto';
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  paginationMetadata,
+} from '../../common/pagination/pagination';
 
 @Injectable()
 export class BlogService {
@@ -796,6 +805,204 @@ export class BlogService {
       .exec();
     if (!updated) throw new NotFoundException('Post not found');
     return this.toResponse(updated);
+  }
+
+  /**
+   * Retrieves a public author profile containing display name, join date,
+   * paginated published blog posts, and paginated Public itineraries (BLG-12).
+   * Excludes drafts, deleted/hidden posts, private/hidden itineraries, and private account fields.
+   */
+  async getAuthorProfile(
+    authorId: string,
+    query: AuthorProfileQueryDto = {},
+  ): Promise<AuthorProfileResponseDto> {
+    if (!Types.ObjectId.isValid(authorId)) {
+      throw new NotFoundException('Author not found');
+    }
+
+    const users = this.requireUsers();
+    const posts = this.requirePosts();
+    const itineraries = this.requireItineraries();
+
+    const objectId = new Types.ObjectId(authorId);
+    const author = await this.findPublicAuthorById(users, objectId);
+    if (!author || author.status === AccountStatus.Deactivated) {
+      throw new NotFoundException('Author not found');
+    }
+
+    const normalizedAuthorId = String(author._id);
+    const postsPage = Math.max(1, query.postsPage ?? query.page ?? 1);
+    const postsLimit = Math.min(
+      MAX_PAGE_SIZE,
+      Math.max(1, query.postsLimit ?? query.limit ?? DEFAULT_PAGE_SIZE),
+    );
+    const itinerariesPage = Math.max(
+      1,
+      query.itinerariesPage ?? query.page ?? 1,
+    );
+    const itinerariesLimit = Math.min(
+      MAX_PAGE_SIZE,
+      Math.max(1, query.itinerariesLimit ?? query.limit ?? DEFAULT_PAGE_SIZE),
+    );
+
+    const postFilter = {
+      authorId: normalizedAuthorId,
+      status: BlogPostStatus.Published,
+      deletedAt: null,
+      isHidden: { $ne: true },
+    };
+
+    const itineraryFilter = {
+      ownerId: objectId,
+      visibility: 'Public' as const,
+      isHidden: { $ne: true },
+    };
+
+    const [postRecords, postsTotal, itineraryRecords, itinerariesTotal] =
+      await Promise.all([
+        posts
+          .find(postFilter)
+          .sort({ createdAt: -1, _id: -1 })
+          .skip((postsPage - 1) * postsLimit)
+          .limit(postsLimit)
+          .exec(),
+        posts.countDocuments(postFilter).exec(),
+        itineraries
+          .find(itineraryFilter)
+          .sort({ updatedAt: -1, _id: -1 })
+          .skip((itinerariesPage - 1) * itinerariesLimit)
+          .limit(itinerariesLimit)
+          .exec(),
+        itineraries.countDocuments(itineraryFilter).exec(),
+      ]);
+
+    const attachedItineraryMap =
+      await this.resolvePublicItineraries(postRecords);
+    const postsPagination = paginationMetadata(
+      postsPage,
+      postsLimit,
+      postsTotal,
+    );
+    const itinerariesPagination = paginationMetadata(
+      itinerariesPage,
+      itinerariesLimit,
+      itinerariesTotal,
+    );
+
+    return {
+      author: {
+        id: normalizedAuthorId,
+        name: author.name,
+        joinedAt: author.createdAt,
+      },
+      posts: {
+        items: postRecords.map((post) =>
+          this.toResponse(
+            post,
+            author.name,
+            post.itineraryId
+              ? (attachedItineraryMap.get(post.itineraryId) ?? null)
+              : undefined,
+          ),
+        ),
+        pagination: postsPagination,
+        ...postsPagination,
+      },
+      itineraries: {
+        items: itineraryRecords.map((itinerary) =>
+          this.toPublicAuthorItinerarySummary(itinerary),
+        ),
+        pagination: itinerariesPagination,
+        ...itinerariesPagination,
+      },
+    };
+  }
+
+  private requireUsers(): Model<User> {
+    if (!this.users)
+      throw new ServiceUnavailableException('The database is not configured');
+    return this.users;
+  }
+
+  private async findPublicAuthorById(
+    users: Model<User>,
+    authorId: Types.ObjectId,
+  ): Promise<{
+    _id: Types.ObjectId | string;
+    name: string;
+    createdAt: Date;
+    status?: AccountStatus;
+  } | null> {
+    const query = users.findOne({
+      _id: authorId,
+      status: { $ne: AccountStatus.Deactivated },
+    }) as unknown as {
+      select?: (fields: string) => unknown;
+      lean?: () => unknown;
+      exec?: () => Promise<{
+        _id: Types.ObjectId | string;
+        name: string;
+        createdAt: Date;
+        status?: AccountStatus;
+      } | null>;
+    };
+    const selected =
+      typeof query?.select === 'function'
+        ? query.select('_id name createdAt status')
+        : query;
+    const leaned =
+      typeof (selected as { lean?: () => unknown })?.lean === 'function'
+        ? (selected as { lean: () => unknown }).lean()
+        : selected;
+    if (
+      typeof (leaned as { exec?: () => Promise<unknown> })?.exec === 'function'
+    ) {
+      return await (
+        leaned as {
+          exec: () => Promise<{
+            _id: Types.ObjectId | string;
+            name: string;
+            createdAt: Date;
+            status?: AccountStatus;
+          } | null>;
+        }
+      ).exec();
+    }
+    return (
+      (await (leaned as Promise<{
+        _id: Types.ObjectId | string;
+        name: string;
+        createdAt: Date;
+        status?: AccountStatus;
+      } | null>)) ?? null
+    );
+  }
+
+  private toPublicAuthorItinerarySummary(
+    itinerary: {
+      _id: Types.ObjectId | string;
+      title: string;
+      countries?: string[];
+      startDate: Date;
+      days?: unknown[];
+      numberOfDays?: number;
+      createdAt?: Date;
+      updatedAt?: Date;
+    },
+  ): PublicAuthorItinerarySummaryDto {
+    const numberOfDays = Array.isArray(itinerary.days)
+      ? itinerary.days.length
+      : (itinerary.numberOfDays ?? 0);
+    return {
+      id: String(itinerary._id),
+      title: itinerary.title,
+      countries: itinerary.countries ?? [],
+      startDate: itinerary.startDate,
+      numberOfDays,
+      visibility: 'Public',
+      ...(itinerary.createdAt ? { createdAt: itinerary.createdAt } : {}),
+      ...(itinerary.updatedAt ? { updatedAt: itinerary.updatedAt } : {}),
+    };
   }
 
   private requirePosts(): Model<BlogPost> {

@@ -1,6 +1,7 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
+  BlogAuthorsController,
   BlogCommentsController,
   BlogController,
   BlogTagsController,
@@ -39,6 +40,7 @@ export class BlogModule {
         BlogController,
         BlogTagsController,
         BlogCommentsController,
+        BlogAuthorsController,
       ],
       providers: [BlogService],
       exports: [BlogService],
