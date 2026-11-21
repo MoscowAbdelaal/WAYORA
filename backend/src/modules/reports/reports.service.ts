@@ -18,6 +18,10 @@ import { Itinerary } from '../../itineraries/schemas/itinerary.schema';
 import { ContentReport, ContentReportDocument, ReportStatus } from './schemas/content-report.schema';
 import { ContentReportResponseDto } from './dto/content-report-response.dto';
 import { ListReportsQueryDto } from './dto/list-reports-query.dto';
+import { REPORT_RESOLUTION_ACTIONS, ResolveContentReportDto } from './dto/resolve-content-report.dto';
+import { AdminContentModerationService } from '../admin/admin-content-moderation.service';
+import { AdminAuditLogService } from '../admin/admin-audit-log.service';
+import { AdminAuditAction, AdminAuditTargetType } from '../admin/schemas/admin-audit-log.schema';
 
 export interface SubmitReportInput {
   contentType?: ModeratableContentType;
@@ -35,6 +39,8 @@ export class ReportsService {
     @Optional() @InjectModel(BlogComment.name) private readonly comments?: Model<BlogComment>,
     @Optional() @InjectModel(HotelReview.name) private readonly reviews?: Model<HotelReview>,
     @Optional() @InjectModel(Itinerary.name) private readonly itineraries?: Model<Itinerary>,
+    @Optional() private readonly moderation?: AdminContentModerationService,
+    @Optional() private readonly auditLog?: AdminAuditLogService,
   ) {}
 
   /**
@@ -145,13 +151,58 @@ export class ReportsService {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('A valid 24-character hexadecimal report ID is required');
     }
-
     const report = await reportModel.findById(id).exec();
     if (!report) {
       throw new NotFoundException('Report not found');
     }
 
     return this.mapReport(report);
+  }
+
+  async resolveReport(
+    actorId: string,
+    id: string,
+    input: ResolveContentReportDto,
+  ): Promise<ContentReportResponseDto> {
+    const reportModel = this.requireReportsModel();
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('A valid 24-character hexadecimal report ID is required');
+    }
+    if (!REPORT_RESOLUTION_ACTIONS.includes(input?.action)) {
+      throw new BadRequestException('Resolution action must be dismiss, hide, or delete');
+    }
+    const report = await reportModel.findById(id).exec();
+    if (!report) throw new NotFoundException('Report not found');
+    if (report.status !== ReportStatus.Open) {
+      throw new ConflictException('This report has already been resolved');
+    }
+
+    const status = input.action === 'dismiss'
+      ? ReportStatus.Dismissed
+      : input.action === 'hide'
+        ? ReportStatus.Hidden
+        : ReportStatus.Deleted;
+
+    if (input.action === 'dismiss') {
+      await this.recordDismissalAudit(actorId, id);
+    } else {
+      if (!this.moderation) {
+        throw new ServiceUnavailableException('Content moderation is unavailable because the database is not configured');
+      }
+      if (input.action === 'hide') {
+        await this.moderation.hide(actorId, report.contentType, report.contentId);
+      } else {
+        await this.moderation.remove(actorId, report.contentType, report.contentId);
+      }
+    }
+
+    const updated = await reportModel.findOneAndUpdate(
+      { _id: report._id, status: ReportStatus.Open },
+      { $set: { status, resolvedAt: new Date(), resolvedBy: actorId, resolutionAction: input.action } },
+      { returnDocument: 'after' },
+    ).exec();
+    if (!updated) throw new ConflictException('This report was resolved by another administrator');
+    return this.mapReport(updated);
   }
 
   /**
@@ -240,6 +291,13 @@ export class ReportsService {
       resolvedBy: doc.resolvedBy ?? null,
       resolutionAction: doc.resolutionAction ?? null,
     };
+  }
+
+  private async recordDismissalAudit(actorId: string, reportId: string) {
+    if (!this.auditLog) {
+      throw new ServiceUnavailableException('Administrative audit logging is unavailable because the database is not configured');
+    }
+    await this.auditLog.record(actorId, AdminAuditAction.ContentReportDismissed, AdminAuditTargetType.ContentReport, reportId);
   }
 
   private requireReportsModel(): Model<ContentReportDocument> {

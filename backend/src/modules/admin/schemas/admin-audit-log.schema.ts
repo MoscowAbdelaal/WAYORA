@@ -10,6 +10,7 @@ export enum AdminAuditAction {
   ProviderReactivated = 'provider_reactivated',
   ContentHidden = 'content_hidden',
   ContentDeleted = 'content_deleted',
+  ContentReportDismissed = 'content_report_dismissed',
 }
 
 export enum AdminAuditTargetType {
@@ -20,6 +21,7 @@ export enum AdminAuditTargetType {
   BlogComment = 'blog_comment',
   HotelReview = 'hotel_review',
   Itinerary = 'itinerary',
+  ContentReport = 'content_report',
 }
 
 /** Append-only record of administrator controls; no update or delete route is exposed. */

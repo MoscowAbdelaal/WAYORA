@@ -1,10 +1,11 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiConflictResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -15,6 +16,8 @@ import { Authorize } from '../authorization/authorize.decorator';
 import { ReportsService } from './reports.service';
 import { ListReportsQueryDto } from './dto/list-reports-query.dto';
 import { ContentReportResponseDto } from './dto/content-report-response.dto';
+import { ResolveContentReportDto } from './dto/resolve-content-report.dto';
+import type { AuthenticatedRequest } from '../auth/access-token.guard';
 
 @ApiTags('Admin Content Reports')
 @ApiCookieAuth('accessCookie')
@@ -43,5 +46,20 @@ export class AdminReportsController {
   @ApiForbiddenResponse({ description: 'Only administrators may access report details.' })
   async getReport(@Param('id') id: string): Promise<ContentReportResponseDto> {
     return this.reportsService.getReport(id);
+  }
+
+  @Patch(':id')
+  @Authorize(UserRole.Administrator)
+  @ApiOperation({ summary: 'Resolve a content report by dismissing, hiding, or deleting it (GEN-10)' })
+  @ApiParam({ name: 'id', description: '24-character hexadecimal ObjectId of the report' })
+  @ApiOkResponse({ description: 'Report resolved successfully.', type: ContentReportResponseDto })
+  @ApiConflictResponse({ description: 'The report has already been resolved or the content changed concurrently.' })
+  @ApiBadRequestResponse({ description: 'Invalid report ID or resolution action.' })
+  async resolveReport(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: ResolveContentReportDto,
+  ): Promise<ContentReportResponseDto> {
+    return this.reportsService.resolveReport(request.authUser.id, id, body);
   }
 }

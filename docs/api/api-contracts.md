@@ -626,6 +626,10 @@ Tag values are normalized to lowercase and duplicates are rejected after normali
   - Reports are stored with `status: 'Open'` and timestamps.
   - `GET /api/admin/reports` (Administrator-only) provides paginated access to open and historical reports with standard pagination metadata (`page`, `limit`, `total`, `totalPages`, `hasNextPage`, `hasPreviousPage`) and optional filtering by `status` and `contentType`.
 
+### GEN-10 administrative report resolution
+
+`PATCH /api/admin/reports/:id` is restricted to administrators and accepts `{ action: 'dismiss' | 'hide' | 'delete' }`. Dismissal changes an open report to `Dismissed` without changing the reported content. `hide` delegates to the shared content-moderation service and changes the report to `Hidden`; `delete` delegates to the same service and changes the report to `Deleted`. Each resolution stores `resolvedAt`, `resolvedBy`, and `resolutionAction`; dismissal also creates an append-only audit record, while hide/delete create the corresponding content-moderation audit record. Only `Open` reports can be resolved; repeated resolution attempts return `409 Conflict`, and failed content operations leave the report open.
+
 ## 10. Shared Data Contracts & Cross-Module Interfaces
 
 ### A. Standard Booking Status Values (GEN-11)
