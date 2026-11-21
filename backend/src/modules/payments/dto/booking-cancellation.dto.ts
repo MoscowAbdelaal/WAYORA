@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { BookingRefundDto } from './booking-refund.dto';
 
+/** Hotel cancellation accepts no fields. A room id would imply a partial cancel, which is not supported. */
+export class CancelHotelReservationDto {}
+
 export class BookingCancellationQuoteDto {
   @ApiProperty({ minimum: 0, maximum: 100 })
   refundPercentage!: number;
