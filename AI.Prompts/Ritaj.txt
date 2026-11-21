@@ -294,3 +294,15 @@ two tasks opened 93 and 98 can you do 93 with the same process we've been doing 
 How the output was used:
 Synced develop after PR #222 merged, created feature/GEN-09-user-content-reporting, and implemented GEN-09 (#93) user content reporting (POST /api/reports and POST /api/reports/:type/:id) for authenticated registered users across posts, comments, hotel reviews, and public itineraries with required reason, uniqueness enforcement via compound index { reporterId, contentType, contentId } and 409 Conflict handling, target existence and reportability validation, administrative report listing (GET /api/admin/reports), Swagger/API contract documentation, and comprehensive automated unit tests.
 ================================================
+
+================================================
+Date: 2026-11-21
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-12
+Prompt:
+okay now same process exactly for our final task for this milestone! #98 , [BLG-12] Implement Public Blog Author Profile API , first sync branch and continue how we did for all the other tasks
+
+How the output was used:
+Synced develop after GEN-09 merged, created feature/BLG-12-public-author-profile, and implemented BLG-12 (#98) public blog author profile endpoint (GET /api/authors/:id) in BlogModule exposing only public author info (id, name, joinedAt), paginated published blog posts, and paginated Public itineraries with backend visibility/privacy filtering, shared GEN-05 pagination metadata (default 10, max 100), Swagger and API contract documentation, and automated unit tests covering privacy, visibility, empty lists, pagination, and invalid/deactivated author IDs.
+================================================

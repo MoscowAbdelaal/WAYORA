@@ -51,6 +51,10 @@ import { UpdateBlogCommentDto } from './dto/update-blog-comment.dto';
 import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
 import { AttachBlogItineraryDto } from './dto/attach-blog-itinerary.dto';
+import {
+  AuthorProfileQueryDto,
+  AuthorProfileResponseDto,
+} from './dto/author-profile.dto';
 
 @ApiTags('Blog posts')
 @Controller('posts')
@@ -569,5 +573,66 @@ export class BlogCommentsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<void> {
     await this.blog.deleteComment(id, request.authUser);
+  }
+}
+
+@ApiTags('Blog authors')
+@Controller('authors')
+export class BlogAuthorsController {
+  constructor(private readonly blog: BlogService) {}
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'View public blog author profile (BLG-12)',
+    description:
+      "Public endpoint returning an author's display name, join date, paginated published blog posts, and paginated Public itineraries. Excludes drafts, deleted/hidden posts, private/hidden itineraries, and private account fields.",
+  })
+  @ApiOkResponse({
+    type: AuthorProfileResponseDto,
+    description: 'Public author profile with paginated posts and public itineraries.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid pagination query parameters.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Author not found, invalid author ID, or author account is deactivated.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The database is not configured.',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 10,
+    description: 'Default 10, maximum 100.',
+  })
+  @ApiQuery({ name: 'postsPage', required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: 'postsLimit',
+    required: false,
+    type: Number,
+    example: 10,
+    description: 'Default 10, maximum 100.',
+  })
+  @ApiQuery({
+    name: 'itinerariesPage',
+    required: false,
+    type: Number,
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'itinerariesLimit',
+    required: false,
+    type: Number,
+    example: 10,
+    description: 'Default 10, maximum 100.',
+  })
+  getAuthorProfile(
+    @Param('id') id: string,
+    @Query() query: AuthorProfileQueryDto,
+  ): Promise<AuthorProfileResponseDto> {
+    return this.blog.getAuthorProfile(id, query);
   }
 }
