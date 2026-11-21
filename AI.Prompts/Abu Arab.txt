@@ -405,3 +405,27 @@ How the output was used:
 Hotel cancellation was completed on feature/HTL-21-hotel-reservation-cancellation. The owner previews the accepted tier against the full reservation total, then cancels the whole stay. Every claimed room is released in the same transaction, and a positive refund goes through the existing refund service. The rules are written in docs/architecture/hotel-reservation-cancellation.md.
 ================================================
 
+================================================
+Date: 2026-11-21
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: GEN-11
+Prompt:
+Create and implement this branch havingb recent branch i did before doing this one then I want to commit these change and push and do a pull request
+Enforce the required lifecycle transitions for hotel reservations and maintain room availability as reservation states change.
+
+Functional Requirements
+Support Pending Payment, Confirmed, Completed, Expired and Cancelled reservation states where applicable.
+Confirm a reservation only after successful payment verification.
+Expire Pending Payment reservations when the 10-minute hold period ends without successful payment.
+Release held rooms when a reservation expires.
+Complete Confirmed reservations after the checkout date has passed.
+Allow Confirmed reservations to become Cancelled through an authorized cancellation workflow.
+Reject unsupported status transitions.
+Ensure all rooms in a multi-room reservation transition consistently.
+Prevent late payment events from reviving expired reservations.
+
+How the output was used:
+The lifecycle check was added on feature/GEN-11-hotel-reservation-lifecycle, branched from the open HTL-21 branch. Confirmation, expiry, completion, and cancellation use the same allowed transitions. An expired, completed, or cancelled stay cannot be confirmed, and a multi-room expiry releases every room or leaves the hold unchanged. The rules are written in docs/architecture/hotel-reservation-lifecycle.md.
+================================================
+

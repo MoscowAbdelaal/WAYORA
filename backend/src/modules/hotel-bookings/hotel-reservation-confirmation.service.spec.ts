@@ -190,6 +190,32 @@ describe('HotelReservationConfirmationService (HTL-17)', () => {
     expect(await reservations.countDocuments({ status: HotelReservationStatus.Confirmed })).toBe(1);
     expect(notifications.createNotification).toHaveBeenCalledTimes(1);
   });
+
+  it('does not confirm an expired, completed, or cancelled reservation, or a stay missing one room', async () => {
+    const { owner, created, first, second } = await reserved();
+    await accept(created.id, owner);
+    const payment = { reservationId: created.id, paymentId: 'pi_late', outcome: 'succeeded' as const };
+
+    await reservations.updateOne({ _id: created.id }, { $set: { status: HotelReservationStatus.Expired } });
+    await expect(confirmation.confirmVerifiedPayment(payment)).rejects.toThrow('cannot become Confirmed');
+    expect((await reservations.findById(created.id).lean())?.status).toBe(HotelReservationStatus.Expired);
+    expect((await rooms.findById(first.id).lean())?.heldStays[0].holdExpiresAt).toEqual(new Date('2026-11-20T12:10:00.000Z'));
+
+    await reservations.updateOne({ _id: created.id }, { $set: { status: HotelReservationStatus.Completed } });
+    await expect(confirmation.confirmVerifiedPayment(payment)).rejects.toThrow('cannot become Confirmed');
+    expect((await reservations.findById(created.id).lean())?.status).toBe(HotelReservationStatus.Completed);
+
+    await reservations.updateOne({ _id: created.id }, { $set: { status: HotelReservationStatus.Cancelled } });
+    await expect(confirmation.confirmVerifiedPayment(payment)).rejects.toThrow('cannot become Confirmed');
+
+    await reservations.updateOne({ _id: created.id }, { $set: { status: HotelReservationStatus.PendingPayment } });
+    await rooms.updateOne({ _id: second.id }, { $set: { heldStays: [] } });
+    await expect(confirmation.confirmVerifiedPayment(payment)).rejects.toBeInstanceOf(ConflictException);
+    expect((await reservations.findById(created.id).lean())?.status).toBe(HotelReservationStatus.PendingPayment);
+    expect((await rooms.findById(first.id).lean())?.heldStays[0].holdExpiresAt).toEqual(new Date('2026-11-20T12:10:00.000Z'));
+    expect((await rooms.findById(second.id).lean())?.heldStays).toEqual([]);
+    expect(notifications.createNotification).not.toHaveBeenCalled();
+  });
 });
 
 function room(hotelId: Types.ObjectId, name: string) {

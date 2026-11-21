@@ -18,6 +18,7 @@ import { FlightCancellationPolicyService } from '../flights/flight-cancellation-
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { TripType } from '../flights/round-trip';
 import { FlightSeatAssignment } from '../flights/schemas/flight-seat-assignment.schema';
+import { assertHotelReservationTransition } from '../hotel-bookings/hotel-reservation-lifecycle';
 import { HotelReservationStatus } from '../hotel-bookings/hotel-reservation-status';
 import { HotelReservation } from '../hotel-bookings/schemas/hotel-reservation.schema';
 import { evaluateHotelCancellationRefund } from '../hotels/hotel-cancellation-refund';
@@ -312,6 +313,7 @@ export class PaidBookingCancellationService {
     }
 
     const record = booking.record;
+    assertHotelReservationTransition(record.status, HotelReservationStatus.Cancelled);
     const result = await requireModel(this.hotels)
       .updateOne(
         { _id: record._id, status: HotelReservationStatus.Confirmed },

@@ -4,6 +4,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { HOTEL_SEARCH_CLOCK, type HotelSearchClock } from '../hotels/hotel-search.service';
 import { utcCalendarDate } from '../hotels/hotel-stay-availability';
+import { assertHotelReservationTransition } from './hotel-reservation-lifecycle';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
 
@@ -47,6 +48,7 @@ export class HotelReservationCompletionService {
    */
   async completeReservation(reservationId: Types.ObjectId | string, today = this.today()): Promise<boolean> {
     if (!Types.ObjectId.isValid(reservationId)) return false;
+    assertHotelReservationTransition(HotelReservationStatus.Confirmed, HotelReservationStatus.Completed);
     const updated = await this.requireReservations().updateOne(
       {
         _id: new Types.ObjectId(reservationId),
