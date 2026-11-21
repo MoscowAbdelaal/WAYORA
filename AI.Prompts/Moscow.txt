@@ -1341,3 +1341,18 @@ Used to:
 - Add tests for one-way completion, round-trip arrival gating, and terminal-state protection.
 - Document the complete flight-booking lifecycle in the API contract.
 ================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-27 (GitHub Issue #107)
+Prompt:
+Implement confirmed flight-booking changes using the existing booking, inventory, payment, Stripe webhook, and refund services. Add an owner-only PATCH endpoint with validated replacement flight and cabin IDs plus an Idempotency-Key. Enforce Confirmed one-way status, same route, same cabin category and currency, future Scheduled replacement, and atomic replacement-seat inventory updates. Apply equal fares immediately, create an idempotent refund for lower fares, and require a verified Stripe test-mode payment intent for higher fares. Persist a dedicated change record, reject invalid or repeated transitions, preserve the original booking until payment succeeds, document the contract, and test the financial and availability outcomes without bypassing webhook verification.
+
+How the output was used:
+Used to:
+- Add the validated `PATCH /api/flight-bookings/:id/change-flight` workflow and dedicated change schema.
+- Enforce owner, route, cabin, booking-status, departure, currency, and availability rules on the backend.
+- Apply equal/lower fare changes transactionally and route higher fares through Stripe test-mode webhook verification.
+- Add idempotency, refund, and lifecycle documentation while preserving existing cancellation/payment behavior.
+================================================

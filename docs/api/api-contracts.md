@@ -352,6 +352,8 @@ Both booking-creation routes require a stable `Idempotency-Key` header (1–128 
 
 **`GET /api/flight-bookings/:id` (FLT-25, ACC-11)** returns the same persisted booking and related flight/cabin details. A Registered User can retrieve only their own record; an Administrator may inspect any record. Missing, malformed, and non-owned booking IDs all return `404`, so another account's booking existence is not revealed. The booking reference is an opaque 16-character uppercase hexadecimal value generated from secure random bytes and protected by a unique sparse index. Older records without a reference receive one stable reference on their first read; this backfill does not change booking status or inventory.
 
+**Flight booking changes (FLT-27).** `PATCH /api/flight-bookings/:id/change-flight` requires the owning Registered User and an `Idempotency-Key` header. The body is `{ replacementFlightId, replacementCabinId }`. The original booking must be `Confirmed`, one-way, and the replacement must be a future `Scheduled` flight on the same route with the same cabin category and currency. Replacement seats are reserved and confirmed atomically with the booking update. An equal fare applies immediately; a lower fare applies immediately and creates an idempotent PAY-03 fare-adjustment refund; a higher fare returns a Stripe test-mode client secret and remains pending until a verified `payment_intent.succeeded` webhook applies the change. Failed or cancelled payment intents do not alter the booking. Repeating the same idempotency key replays the existing change, and a change cannot be applied twice.
+
 ---
 
 ## 5. Hotel Management & Search (Owner: Abu Arab)
