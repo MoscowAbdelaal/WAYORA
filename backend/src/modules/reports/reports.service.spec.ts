@@ -11,8 +11,9 @@ import { REQUIRED_ROLES_METADATA } from '../authorization/roles.decorator';
 import { BlogPostStatus } from '../blog/schemas/blog-post.schema';
 import { ReportsService } from './reports.service';
 import { ReportsController } from './reports.controller';
-import { AdminReportsController } from './admin-reports.controller';
 import { ContentReportSchema, ReportStatus } from './schemas/content-report.schema';
+import { AdminAuditAction, AdminAuditTargetType } from '../admin/schemas/admin-audit-log.schema';
+import { AdminReportsController } from './admin-reports.controller';
 
 describe('User Content Reporting (GEN-09)', () => {
   const reporterId = '607f1f77bcf86cd799439001';
@@ -405,9 +406,11 @@ describe('User Content Reporting (GEN-09)', () => {
       const reflector = new Reflector();
       const rolesList = reflector.get<UserRole[]>(REQUIRED_ROLES_METADATA, AdminReportsController.prototype.listReports);
       const rolesGet = reflector.get<UserRole[]>(REQUIRED_ROLES_METADATA, AdminReportsController.prototype.getReport);
+      const rolesResolve = reflector.get<UserRole[]>(REQUIRED_ROLES_METADATA, AdminReportsController.prototype.resolveReport);
 
       expect(rolesList).toContain(UserRole.Administrator);
       expect(rolesGet).toContain(UserRole.Administrator);
+      expect(rolesResolve).toContain(UserRole.Administrator);
     });
 
     it('forwards createReport request to ReportsService', async () => {
@@ -453,6 +456,83 @@ describe('User Content Reporting (GEN-09)', () => {
 
       expect(res).toEqual({ reports: [], total: 0 });
       expect(mockService.listReports).toHaveBeenCalledWith(query);
+    });
+
+    it('forwards report resolution with the authenticated administrator identity', async () => {
+      const mockService = {
+        resolveReport: jest.fn().mockResolvedValue({ id: validObjectId, status: ReportStatus.Dismissed }),
+      };
+      const controller = new AdminReportsController(mockService as any);
+      const request: any = { authUser: { id: 'admin-1', role: UserRole.Administrator } };
+      const body = { action: 'dismiss' as const };
+      await expect(controller.resolveReport(request, validObjectId, body)).resolves.toEqual({ id: validObjectId, status: ReportStatus.Dismissed });
+      expect(mockService.resolveReport).toHaveBeenCalledWith('admin-1', validObjectId, body);
+    });
+  });
+
+  describe('ReportsService - resolveReport (GEN-10)', () => {
+    const reportId = new Types.ObjectId();
+    const contentId = new Types.ObjectId().toString();
+    const openReport = {
+      _id: reportId,
+      reporterId,
+      contentType: 'post',
+      contentId,
+      reason: 'Spam',
+      status: ReportStatus.Open,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    function fixture() {
+      const updated = { ...openReport, status: ReportStatus.Dismissed, resolvedBy: 'admin-1', resolutionAction: 'dismiss' };
+      const reports = {
+        findById: jest.fn().mockReturnValue(result(openReport)),
+        findOneAndUpdate: jest.fn().mockReturnValue(result(updated)),
+      };
+      const moderation = { hide: jest.fn().mockResolvedValue({}), remove: jest.fn().mockResolvedValue({}) };
+      const audit = { record: jest.fn().mockResolvedValue(undefined) };
+      const service = new ReportsService(reports as any, undefined, undefined, undefined, undefined, moderation as any, audit as any);
+      return { reports, moderation, audit, service, updated };
+    }
+
+    it.each([
+      ['dismiss', ReportStatus.Dismissed],
+      ['hide', ReportStatus.Hidden],
+      ['delete', ReportStatus.Deleted],
+    ] as const)('resolves an open report with %s', async (action, status) => {
+      const { reports, moderation, audit, service, updated } = fixture();
+      updated.status = status;
+      updated.resolutionAction = action;
+      await expect(service.resolveReport('admin-1', reportId.toString(), { action })).resolves.toMatchObject({ status, resolutionAction: action });
+      if (action === 'dismiss') {
+        expect(audit.record).toHaveBeenCalledWith('admin-1', AdminAuditAction.ContentReportDismissed, AdminAuditTargetType.ContentReport, reportId.toString());
+      } else if (action === 'hide') {
+        expect(moderation.hide).toHaveBeenCalledWith('admin-1', 'post', contentId);
+      } else {
+        expect(moderation.remove).toHaveBeenCalledWith('admin-1', 'post', contentId);
+      }
+      expect(reports.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: reportId, status: ReportStatus.Open },
+        expect.objectContaining({ $set: expect.objectContaining({ status, resolvedBy: 'admin-1', resolutionAction: action }) }),
+        { returnDocument: 'after' },
+      );
+    });
+
+    it('rejects an already resolved report without reapplying moderation', async () => {
+      const reports = { findById: jest.fn().mockReturnValue(result({ ...openReport, status: ReportStatus.Hidden })) };
+      const moderation = { hide: jest.fn(), remove: jest.fn() };
+      const service = new ReportsService(reports as any, undefined, undefined, undefined, undefined, moderation as any, undefined);
+      await expect(service.resolveReport('admin-1', reportId.toString(), { action: 'hide' })).rejects.toBeInstanceOf(ConflictException);
+      expect(moderation.hide).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unsupported resolution action before changing the report', async () => {
+      const { reports, moderation, service } = fixture();
+      await expect(service.resolveReport('admin-1', reportId.toString(), { action: 'restore' as never })).rejects.toBeInstanceOf(BadRequestException);
+      expect(moderation.hide).not.toHaveBeenCalled();
+      expect(moderation.remove).not.toHaveBeenCalled();
+      expect(reports.findOneAndUpdate).not.toHaveBeenCalled();
     });
   });
 });

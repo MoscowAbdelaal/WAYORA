@@ -8,6 +8,9 @@ import { Itinerary, ItinerarySchema } from '../../itineraries/schemas/itinerary.
 import { ReportsController } from './reports.controller';
 import { AdminReportsController } from './admin-reports.controller';
 import { ReportsService } from './reports.service';
+import { AdminAuditLog, AdminAuditLogSchema } from '../admin/schemas/admin-audit-log.schema';
+import { AdminAuditLogService } from '../admin/admin-audit-log.service';
+import { AdminContentModerationService } from '../admin/admin-content-moderation.service';
 
 @Module({})
 export class ReportsModule {
@@ -22,11 +25,12 @@ export class ReportsModule {
               { name: BlogComment.name, schema: BlogCommentSchema },
               { name: HotelReview.name, schema: HotelReviewSchema },
               { name: Itinerary.name, schema: ItinerarySchema },
+              { name: AdminAuditLog.name, schema: AdminAuditLogSchema },
             ]),
           ]
         : [],
       controllers: [ReportsController, AdminReportsController],
-      providers: [ReportsService],
+      providers: [AdminAuditLogService, AdminContentModerationService, ReportsService],
       exports: [ReportsService],
     };
   }

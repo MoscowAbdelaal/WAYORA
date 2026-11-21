@@ -9,6 +9,8 @@ export enum ReportStatus {
   Open = 'Open',
   Resolved = 'Resolved',
   Dismissed = 'Dismissed',
+  Hidden = 'Hidden',
+  Deleted = 'Deleted',
 }
 
 @Schema({ collection: 'content_reports', timestamps: true, versionKey: false })

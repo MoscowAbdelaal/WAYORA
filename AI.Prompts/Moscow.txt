@@ -1295,3 +1295,19 @@ Used to:
 - Add regression coverage for hidden parent posts and hidden attached itineraries.
 - Update the API contract to describe direct and nested visibility enforcement.
 ================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-10 (GitHub Issue #94)
+Prompt:
+Implement the administrator report queue resolution workflow. Extend the existing content-report model with explicit dismissal, hide, and delete outcomes; add an administrator-only PATCH resolution endpoint; delegate content changes to the shared moderation service; persist the responsible administrator, action, and resolution timestamp; reject repeated resolutions safely; add authorization and state-transition tests; and document the API contract. Do not duplicate public reporting or direct moderation endpoints.
+
+How the output was used:
+Used to:
+- Add `PATCH /api/admin/reports/:id` with validated `dismiss`, `hide`, and `delete` actions.
+- Add explicit `Hidden` and `Deleted` report statuses while preserving existing report records and metadata.
+- Reuse the shared moderation service for content changes and append-only audit logging for administrative outcomes.
+- Add tests for all resolution actions, repeated-resolution rejection, and administrator authorization.
+- Update the API documentation with resolution behavior and failure semantics.
+================================================
