@@ -1311,3 +1311,19 @@ Used to:
 - Add tests for all resolution actions, repeated-resolution rejection, and administrator authorization.
 - Update the API documentation with resolution behavior and failure semantics.
 ================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-11 (GitHub Issue #96)
+Prompt:
+Implement the missing flight-booking lifecycle completion behavior without duplicating the existing payment confirmation, hold-expiry, inventory, or cancellation services. Preserve the shared statuses Pending Payment, Confirmed, Completed, Expired, and Cancelled. Complete a Confirmed booking only after the latest flight segment has arrived in UTC, including the return segment of a round trip. Make the transition idempotent and safe against concurrent cancellation or completion workers through a conditional backend update. Persist the completion timestamp, register a minute-based completion job, add automated tests for one-way, round-trip, future, terminal, and repeated-transition cases, and document the lifecycle contract. Keep late-payment and inventory behavior unchanged.
+
+How the output was used:
+Used to:
+- Add `FlightBookingCompletionService` with an idempotent confirmed-to-completed transition and scheduled processing.
+- Add persisted `completedAt` metadata to flight bookings.
+- Register the completion service in the flight-bookings module.
+- Add tests for one-way completion, round-trip arrival gating, and terminal-state protection.
+- Document the complete flight-booking lifecycle in the API contract.
+================================================

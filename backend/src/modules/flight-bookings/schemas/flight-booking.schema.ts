@@ -111,6 +111,10 @@ export class FlightBooking {
   @Prop({ type: Date, default: null })
   expiredAt!: Date | null;
 
+  /** When a confirmed booking was completed after the latest flight segment arrived. */
+  @Prop({ type: Date, default: null })
+  completedAt!: Date | null;
+
   @Prop({
     type: String,
     enum: [...Object.values(FlightBookingCloseReason), null],
