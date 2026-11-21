@@ -375,6 +375,66 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     return { bookingId, inventoryId: roomId, collection: 'hotel_reservations' };
   }
 
+  async function heldHotelStay(tiers: Array<{ daysBeforeCheckIn: number; refundPercentage: number }>) {
+    const bookingId = new Types.ObjectId();
+    const hotelId = new Types.ObjectId();
+    const firstRoomId = new Types.ObjectId();
+    const secondRoomId = new Types.ObjectId();
+    const unrelatedStayId = new Types.ObjectId();
+    const holdExpiresAt = new Date(Date.now() + 600_000);
+    const checkIn = '2030-12-01';
+    const checkOut = '2030-12-03';
+    const stay = { startDate: checkIn, endDate: checkOut, holdExpiresAt };
+    await database.collection('hotels').insertOne({
+      _id: hotelId,
+      name: 'WAYORA Hotel',
+      checkInTime: '15:00',
+      checkOutTime: '11:00',
+      cancellationPolicy: { version: 1, tiers },
+    });
+    await database.collection('hotel_rooms').insertMany([
+      {
+        _id: firstRoomId,
+        hotelId,
+        status: 'Active',
+        name: '101',
+        heldStays: [{ reservationId: bookingId, ...stay }],
+      },
+      {
+        _id: secondRoomId,
+        hotelId,
+        status: 'Active',
+        name: '102',
+        heldStays: [
+          { reservationId: bookingId, ...stay },
+          {
+            reservationId: unrelatedStayId,
+            startDate: '2031-01-01',
+            endDate: '2031-01-03',
+            holdExpiresAt,
+          },
+        ],
+      },
+    ]);
+    await database.collection('hotel_reservations').insertOne({
+      _id: bookingId,
+      userId,
+      status: 'Pending Payment',
+      createdAt: new Date(),
+      holdExpiresAt,
+      totalAmount: { value: amount, currency: 'EGP' },
+      bookingReference: `H${String(bookingId).slice(-7)}`,
+      hotelId,
+      checkIn,
+      checkOut,
+      rooms: [
+        { roomId: firstRoomId, name: '101', adults: 1, children: [] },
+        { roomId: secondRoomId, name: '102', adults: 1, children: [] },
+      ],
+    });
+    return { bookingId, hotelId, firstRoomId, secondRoomId, unrelatedStayId };
+  }
+
   async function accept(type: string, bookingId: Types.ObjectId) {
     const path = `/api/bookings/${type}/${bookingId}`;
     const review = await server()
@@ -814,6 +874,81 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         ([params]) => params.payment_intent === intent.id,
       ),
     ).toHaveLength(1);
+  });
+
+  it('cancels every room on an owned confirmed stay and refunds the accepted tier once', async () => {
+    const stay = await heldHotelStay([
+      { daysBeforeCheckIn: 14, refundPercentage: 80 },
+      { daysBeforeCheckIn: 1, refundPercentage: 20 },
+    ]);
+    const path = `/api/hotel-bookings/${stay.bookingId}`;
+    await confirmHeldBooking('hotel', stay.bookingId);
+    await database.collection('hotels').updateOne(
+      { _id: stay.hotelId },
+      { $set: { 'cancellationPolicy.tiers': [{ daysBeforeCheckIn: 0, refundPercentage: 0 }] } },
+    );
+
+    await server().get(`${path}/cancellation-quote`).set('Cookie', 'access_token=other').expect(404);
+    await server().post(`${path}/cancel`).set('Cookie', 'access_token=other').expect(404);
+    const farQuote = await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(200);
+    expect(farQuote.body).toEqual({ refundPercentage: 80, refundAmount: { value: 12_000, currency: 'EGP' } });
+
+    const today = new Date().toISOString().slice(0, 10);
+    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { checkIn: today } });
+    await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(409);
+    await server().post(`${path}/cancel`).set('Cookie', owner).expect(409);
+
+    const soon = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { checkIn: soon } });
+    const quote = await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(200);
+    expect(quote.body).toEqual({ refundPercentage: 20, refundAmount: { value: 3_000, currency: 'EGP' } });
+
+    await server().post(`${path}/cancel`).set('Cookie', owner).send({ roomIds: [String(stay.firstRoomId)] }).expect(400);
+    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { status: 'Completed' } });
+    await server().post(`${path}/cancel`).set('Cookie', owner).expect(409);
+    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { status: 'Confirmed' } });
+
+    const pendingId = new Types.ObjectId();
+    await database.collection('hotel_reservations').insertOne({
+      _id: pendingId,
+      userId,
+      hotelId: stay.hotelId,
+      status: 'Pending Payment',
+      bookingReference: `P${String(pendingId).slice(-7)}`,
+      checkIn: '2030-12-01',
+      checkOut: '2030-12-03',
+      totalAmount: { value: amount, currency: 'EGP' },
+      holdExpiresAt: new Date(Date.now() + 600_000),
+      rooms: [],
+    });
+    await server().post(`/api/hotel-bookings/${pendingId}/cancel`).set('Cookie', owner).expect(409);
+
+    const cancel = () => server().post(`${path}/cancel`).set('Cookie', owner).expect(200);
+    const [first, repeated] = await Promise.all([cancel(), cancel()]);
+    expect(first.body).toMatchObject({
+      ...quote.body,
+      bookingId: String(stay.bookingId),
+      status: 'Cancelled',
+      refund: { amount: quote.body.refundAmount, status: 'Pending' },
+    });
+    expect(repeated.body).toEqual(first.body);
+    expect(await database.collection('refunds').countDocuments({ bookingId: stay.bookingId })).toBe(1);
+    expect(await database.collection('refunds').findOne({ bookingId: stay.bookingId })).toMatchObject({
+      reason: 'user_cancellation',
+      percentage: 20,
+      amount: { value: 3_000, currency: 'EGP' },
+    });
+
+    const firstRoom = await database.collection('hotel_rooms').findOne({ _id: stay.firstRoomId });
+    const secondRoom = await database.collection('hotel_rooms').findOne({ _id: stay.secondRoomId });
+    expect(firstRoom?.heldStays).toEqual([]);
+    expect(secondRoom?.heldStays).toEqual([
+      expect.objectContaining({ reservationId: stay.unrelatedStayId }),
+    ]);
+    expect((await database.collection('hotel_reservations').findOne({ _id: stay.bookingId }))?.status).toBe('Cancelled');
+    const replay = await server().post(`${path}/cancel`).set('Cookie', owner).expect(200);
+    expect(replay.body).toEqual(first.body);
+    expect(await database.collection('refunds').countDocuments({ bookingId: stay.bookingId })).toBe(1);
   });
 
   it.each([0, 0.001])(

@@ -379,3 +379,29 @@ How the output was used:
 Moderator replies were added on feature/HTL-26-hotel-review-replies, branched from develop after HTL-12 was merged. POST /api/reviews/:id/reply stores one reply on the review after checking the moderator's assigned hotel in the database. The public review list and hotel details return that reply beside the review. The rules are written in docs/architecture/hotel-moderator-review-replies.md.
 ================================================
 
+================================================
+Date: 2026-11-21
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-21
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request
+
+implement cancellation of a user's entire confirmed hotel reservation, including refund calculation and initiation.
+
+Functional Requirements
+Allow a registered user to cancel their own Confirmed hotel reservation.
+Permit cancellation only before the check-in date.
+Calculate the refund using the hotel's configured cancellation tiers.
+Apply the selected refund percentage to the full reservation total.
+Present the calculated refund amount before cancellation is confirmed.
+Do not support partial cancellation of rooms within a reservation.
+After confirmed cancellation, change the reservation status to Cancelled.
+Release all rooms associated with the reservation for the relevant dates.
+Create a refund through the payment/refund service when the refund amount is positive.
+Prevent cancellation after check-in or of reservations that are not Confirmed.
+
+How the output was used:
+Hotel cancellation was completed on feature/HTL-21-hotel-reservation-cancellation. The owner previews the accepted tier against the full reservation total, then cancels the whole stay. Every claimed room is released in the same transaction, and a positive refund goes through the existing refund service. The rules are written in docs/architecture/hotel-reservation-cancellation.md.
+================================================
+

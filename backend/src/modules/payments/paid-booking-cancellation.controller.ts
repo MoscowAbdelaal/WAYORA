@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -8,6 +9,8 @@ import {
   Req,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
+  ApiBody,
   ApiConflictResponse,
   ApiCookieAuth,
   ApiForbiddenResponse,
@@ -24,6 +27,7 @@ import { Authorize } from '../authorization/authorize.decorator';
 import {
   BookingCancellationQuoteDto,
   BookingCancellationResultDto,
+  CancelHotelReservationDto,
 } from './dto/booking-cancellation.dto';
 import { PolicyBookingType } from './dto/booking-policies.dto';
 import { PaidBookingCancellationService } from './paid-booking-cancellation.service';
@@ -80,6 +84,10 @@ export class PaidBookingCancellationController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'Preview an owned hotel cancellation refund (HTL-21, PAY-03)',
+    description:
+      'Returns the refund percentage and amount for the whole confirmed reservation before the owner cancels it. ' +
+      'The percentage is the hotel cancellation tier accepted at payment, applied to the full reservation total. ' +
+      'The reservation can be quoted only before its UTC check-in date. This request does not change the reservation or release rooms.',
   })
   @ApiOkResponse({ type: BookingCancellationQuoteDto })
   quoteHotel(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
@@ -95,9 +103,23 @@ export class PaidBookingCancellationController {
   @ApiOperation({
     summary:
       'Cancel a confirmed reservation before its check-in date (HTL-21, PAY-03)',
+    description:
+      'Cancels the owner\'s whole confirmed reservation. The body is empty because individual rooms cannot be cancelled. ' +
+      'The reservation becomes Cancelled and every room it claimed is released in the same transaction. ' +
+      'A positive refund is requested through the refund service. A zero refund creates no refund record. ' +
+      'Repeating the request returns the original cancellation and does not create another refund.',
   })
+  @ApiBody({ type: CancelHotelReservationDto, required: false })
   @ApiOkResponse({ type: BookingCancellationResultDto })
-  cancelHotel(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+  @ApiBadRequestResponse({
+    description:
+      'The body contains a room id or another unknown field. The reservation is cancelled only as a whole.',
+  })
+  cancelHotel(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() _body: CancelHotelReservationDto,
+  ) {
     return this.cancellations.cancel(
       request.authUser,
       PolicyBookingType.Hotel,
