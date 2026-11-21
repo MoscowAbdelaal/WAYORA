@@ -1315,6 +1315,20 @@ Used to:
 Date: 2026-11-21
 Student: Moscow
 Tool: Codex
+Related Requirement: GEN-13 (GitHub Issue #103)
+Prompt:
+Complete the cross-module backend authorization and business-rule verification review. Inspect the existing authentication/session guard, role decorators, ownership policies, provider moderator restrictions, booking/payment lifecycle checks, atomic room/seat inventory operations, hidden-content filtering, password hashing, and secure cookie contracts. Do not duplicate already implemented module behavior. Document verified controls, regression evidence, and any remaining implementation boundaries in a professional testing report, adding code only for concrete gaps discovered.
+
+How the output was used:
+Used to:
+- Review the synchronized backend baseline across authentication, authorization, bookings, payments, inventory, content visibility, and credential storage.
+- Confirm that the existing shared guards and business-rule enforcement cover GEN-13 acceptance criteria.
+- Add `docs/testing/gen13-authorization-review.md` with the verification matrix, test evidence, and integration boundaries.
+================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
 Related Requirement: GEN-11 (GitHub Issue #96)
 Prompt:
 Implement the missing flight-booking lifecycle completion behavior without duplicating the existing payment confirmation, hold-expiry, inventory, or cancellation services. Preserve the shared statuses Pending Payment, Confirmed, Completed, Expired, and Cancelled. Complete a Confirmed booking only after the latest flight segment has arrived in UTC, including the return segment of a round trip. Make the transition idempotent and safe against concurrent cancellation or completion workers through a conditional backend update. Persist the completion timestamp, register a minute-based completion job, add automated tests for one-way, round-trip, future, terminal, and repeated-transition cases, and document the lifecycle contract. Keep late-payment and inventory behavior unchanged.
