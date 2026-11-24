@@ -21,6 +21,7 @@ import { AuthSessionService } from '../src/modules/auth/auth-session.service';
 import { UserRole } from '../src/modules/auth/schemas/user.schema';
 import { AuthorizationModule } from '../src/modules/authorization/authorization.module';
 import { FlightBookingReadService } from '../src/modules/flight-bookings/flight-booking-read.service';
+import { FlightBookingChangeService } from '../src/modules/payments/flight-booking-change.service';
 import { FlightBookingSummaryService } from '../src/modules/flight-bookings/flight-booking-summary.service';
 import { FlightBookingService } from '../src/modules/flight-bookings/flight-booking.service';
 import { FlightBookingsController } from '../src/modules/flight-bookings/flight-bookings.controller';
@@ -197,6 +198,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         AirportReferenceService,
         PaidBookingCancellationService,
         FlightBookingReadService,
+        { provide: FlightBookingChangeService, useValue: { request: jest.fn(), handleIntent: jest.fn() } },
         HotelReservationReadService,
         { provide: FlightBookingService, useValue: {} },
         { provide: FlightBookingSummaryService, useValue: {} },

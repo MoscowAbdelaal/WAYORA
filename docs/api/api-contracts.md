@@ -527,6 +527,11 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `GET` | `/api/itineraries/public/search` | ITN-20, ITN-21 | Public | Implemented: page/limit, literal keyword over title/canonical country/city names, inclusive minDuration/maxDuration, canonical country/cityId filters; excludes Private/deleted/unavailable authors |
 | `GET` | `/api/itineraries/public/:id` | ITN-21 | Public | Implemented: read-only author ID/name, days, activities, budget entries, transport and exact source-currency budget summary; no profile FX conversion |
 | `POST` | `/api/itineraries/:id/clone` | ITN-21 | Authenticated account (all itinerary roles) | Implemented: 201 Private independent snapshot with new day/activity/budget/transport IDs, remapped transport days and source-author attribution; GEN-08 image associations are not copied |
+| `POST` | `/api/favourites/hotels/:hotelId` | BON-02 | Registered User | Saves an existing active hotel idempotently |
+| `POST` | `/api/favourites/itineraries/:itineraryId` | BON-02 | Registered User | Saves an itinerary only through the existing public itinerary visibility check |
+| `GET` | `/api/favourites` | BON-02 | Registered User | Lists the caller’s saved hotel and public itinerary details; unavailable references are omitted |
+| `DELETE` | `/api/favourites/hotels/:hotelId` | BON-02 | Registered User | Removes only the caller’s hotel favourite; repeat removal is safe |
+| `DELETE` | `/api/favourites/itineraries/:itineraryId` | BON-02 | Registered User | Removes only the caller’s itinerary favourite; repeat removal is safe |
 | `GET` | `/api/itineraries/:id/hotels` | ITN-09, ITN-25 | Authenticated owner or available Public reader | Implemented: groupStartDayId=cityGroups[].dayIds[0], guests, optional rooms/page/limit; derives canonical city/country and inclusive check-in/exclusive checkout; delegates unchanged to HTL-11 hotel search |
 | `GET` | `/api/itineraries/:id/flights` | ITN-26 | Authenticated owner or available Public reader | Implemented: departureAirport/passengers, optional tripType/date overrides and shared refinements; exact first-day city_id to airport mapping; start/last-day defaults; unchanged FLT-11/12 pages per airport; explicit unsupported destination when none |
 | `POST` | `/api/itineraries/:id/bookings` | ITN-27 (Bonus) | Owner | Implemented: {dayId,bookingType,bookingId}; 201 reference to an owned Confirmed/Completed flight/hotel booking; one contribution per itinerary; duplicate/ineligible/concurrent day change 409 |
@@ -535,6 +540,8 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `GET` | `/api/itineraries/:id/pdf` | ITN-28 (Bonus) | Authenticated owner or available Public reader | Implemented: binary application/pdf; optional disposition=attachment (default) or inline for browser printing; current saved days/activities/canonical names and original-currency budgets including eligible linked costs; no-store; 400 invalid query, 401 unauthenticated, 403 forced password change, 404 missing/inaccessible, 503 unavailable source/generation limit |
 
 ---
+
+**Favourites (BON-02).** The API stores only relationships in the `favourites` collection, with a unique owner/type/item key. Hotel references must identify an existing non-deactivated hotel. Itinerary saves and reads delegate to the public itinerary detail service, which excludes private, hidden, deleted, and unavailable-author itineraries. Lists are scoped by the authenticated account and omit references that become unavailable later. Removing a favourite never deletes the referenced hotel or itinerary.
 
 ## 9. Blog, Community & Reporting (Owner: Ritaj)
 
