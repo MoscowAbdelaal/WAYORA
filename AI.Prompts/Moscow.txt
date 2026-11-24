@@ -1356,3 +1356,19 @@ Used to:
 - Apply equal/lower fare changes transactionally and route higher fares through Stripe test-mode webhook verification.
 - Add idempotency, refund, and lifecycle documentation while preserving existing cancellation/payment behavior.
 ================================================
+
+Date: 2026-11-24
+Student: Moscow
+Tool: Codex
+Related Requirement: BON-02 (GitHub Issue #114)
+Prompt:
+Implement saved hotels and public itineraries for registered users. Use a dedicated favourites relationship collection with a unique owner, item type, and item identifier; add authenticated endpoints to save, list, and remove favourites; enforce per-user ownership; validate hotel references and reject deactivated hotels; reuse the existing public itinerary detail visibility rules so private, hidden, deleted, and unavailable-author itineraries cannot be saved or returned; omit referenced items that later become unavailable; document the API; and add tests for saving, listing, removal, idempotency, authorization, and visibility. Do not duplicate hotel or itinerary records or delete referenced resources when removing a favourite.
+
+How the output was used:
+Used to:
+- Add a dedicated favourites collection with a unique owner/type/item index.
+- Add registered-user endpoints for saving and listing hotel and itinerary favourites and removing either relationship.
+- Validate hotels against provider status and delegate itinerary visibility to the existing public detail service.
+- Omit unavailable references safely and add automated tests for persistence, scoping, visibility, removal, and authorization.
+- Document the routes and data behavior in the API contracts.
+================================================

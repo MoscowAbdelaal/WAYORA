@@ -27,6 +27,7 @@ import { FlightBookingSummaryService } from '../src/modules/flight-bookings/flig
 import { FlightBookingService } from '../src/modules/flight-bookings/flight-booking.service';
 import { FlightBookingStatus } from '../src/modules/flight-bookings/flight-booking-status';
 import { FlightBookingReadService } from '../src/modules/flight-bookings/flight-booking-read.service';
+import { FlightBookingChangeService } from '../src/modules/payments/flight-booking-change.service';
 import { FlightBookingsController } from '../src/modules/flight-bookings/flight-bookings.controller';
 import {
   FlightBooking,
@@ -90,6 +91,10 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
         RoleGuard,
         Reflector,
         { provide: FlightBookingService, useValue: { create: jest.fn() } },
+        {
+          provide: FlightBookingChangeService,
+          useValue: { request: jest.fn(), handleIntent: jest.fn() },
+        },
         {
           provide: FlightBookingSummaryService,
           useValue: { createSummary: jest.fn() },
@@ -236,9 +241,9 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
       .query({ userId: other.id })
       .expect(200);
     expect(response.body.upcoming).toHaveLength(1);
+    const returnedBooking = response.body.upcoming[0];
     expect(response.body.upcoming[0]).toMatchObject({
       id: ownBooking._id.toString(),
-      bookingReference: ownBooking.bookingReference,
       status: FlightBookingStatus.Confirmed,
       passengers: [{ firstName: 'Amira' }],
       segments: [
@@ -248,6 +253,10 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
         },
       ],
     });
+    expect(returnedBooking.bookingReference).toEqual(expect.any(String));
+    expect(
+      (await bookings.findById(ownBooking._id).lean())?.bookingReference,
+    ).toBe(returnedBooking.bookingReference);
     expect(JSON.stringify(response.body)).not.toContain(other.id);
   });
 
