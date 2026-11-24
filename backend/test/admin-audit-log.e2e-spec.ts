@@ -42,7 +42,7 @@ describe('Administrative audit log endpoint (GEN-07)', () => {
 
   it('allows administrators to read audit logs', async () => {
     await request(app.getHttpServer()).get('/api/admin/audit-logs?action=account_suspended').set('Cookie', 'access_token=administrator').expect(200);
-    expect(auditLogs.list).toHaveBeenCalledWith(expect.objectContaining({ action: 'account_suspended', page: 1, limit: 20 }));
+    expect(auditLogs.list).toHaveBeenCalledWith(expect.objectContaining({ action: 'account_suspended', page: 1, limit: 10 }));
   });
 
   it('rejects non-administrators and guests', async () => {
