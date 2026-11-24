@@ -30,7 +30,7 @@ export class AdminAuditLogController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 20, description: 'Maximum 100.' })
   @ApiOkResponse({
-    description: 'Read-only audit records. Secrets and mutable resource snapshots are never stored.',
+    description: 'Read-only audit records; no matches return auditLogs: [] and zero pagination totals. Secrets and mutable resource snapshots are never stored.',
     schema: {
       example: {
         auditLogs: [{

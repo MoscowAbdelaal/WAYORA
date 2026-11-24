@@ -90,7 +90,9 @@ describe('ITN-21 public discovery, detail and independent cloning', () => {
     { country: 'XX' }, { country: 'Egypt' }, { cityId: 'missing' }, { cityId: 'Cairo' }, { page: 0 }, { limit: 51 }, { keyword: 'x'.repeat(101) }, { unknown: 'value' }])(
     'rejects invalid filters %j', async (query) => { await get('/itineraries/public/search').query(query).expect(400); });
   it('paginates deterministically and returns valid empty results', async () => {
-    expect((await get('/itineraries/public/search').expect(200)).body.items).toEqual([]);
+    expect((await get('/itineraries/public/search').expect(200)).body).toEqual({
+      items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+    });
     await source(); await source('Public', 'Second');
     const first = (await get('/itineraries/public/search').query({ limit: 1 }).expect(200)).body;
     const second = (await get('/itineraries/public/search').query({ limit: 1, page: 2 }).expect(200)).body;

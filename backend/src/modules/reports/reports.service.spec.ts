@@ -376,6 +376,37 @@ describe('User Content Reporting (GEN-09)', () => {
       expect(mockReportModel.find).toHaveBeenCalledWith({ status: ReportStatus.Open });
     });
 
+    it('returns an empty report collection with zero-page metadata when filters match nothing', async () => {
+      const chain = {
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      };
+      mockReportModel.find.mockReturnValue(chain);
+      mockReportModel.countDocuments.mockReturnValue(result(0));
+
+      await expect(service.listReports({ page: 1, limit: 10, status: ReportStatus.Resolved }))
+        .resolves.toEqual({
+          reports: [],
+          pagination: {
+            page: 1,
+            limit: 10,
+            total: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+          total: 0,
+          page: 1,
+          limit: 10,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        });
+      expect(mockReportModel.find).toHaveBeenCalledWith({ status: ReportStatus.Resolved });
+    });
+
     it('retrieves single report by ID', async () => {
       const report = await service.getReport(validObjectId);
       expect(report.id).toBe(validObjectId);

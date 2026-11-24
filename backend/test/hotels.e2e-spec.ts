@@ -603,7 +603,21 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         .query({ countryCode: 'eg', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, rooms: 1 })
         .expect(200);
 
-      expect(result.body).toMatchObject({ items: [], total: 0, totalPages: 0, criteria: { country: { code: 'EG', name: 'Egypt' }, rooms: 1 } });
+      expect(result.body).toEqual({
+        items: [],
+        total: 0,
+        page: 1,
+        limit: 10,
+        totalPages: 0,
+        criteria: {
+          country: { code: 'EG', name: 'Egypt' },
+          checkIn: '2026-12-01',
+          checkOut: '2026-12-04',
+          guests: 2,
+          rooms: 1,
+        },
+        filters: { minPrice: null, maxPrice: null, minRating: null, sort: null, order: null },
+      });
     });
 
     it('filters by price and rating and rejects an invalid filter', async () => {

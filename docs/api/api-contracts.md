@@ -1,5 +1,11 @@
 # WAYORA Preliminary API Contracts
 
+## Empty list and search results (GEN-04)
+
+A valid list or search with no matching records returns HTTP `200` and an empty array using the endpoint's established response shape. Paginated responses retain their usual metadata with `total: 0` and `totalPages: 0` (and `hasNextPage`/`hasPreviousPage` set to `false` when that endpoint exposes those fields). Search endpoints also retain their requested `criteria` and applied `filters`. For example, a no-match flight search returns `items: []` with its criteria and filters, and an empty admin account page returns `accounts: []` with zeroed nested pagination metadata. See `api-conventions.md` §3 for complete JSON examples.
+
+Authorization and ownership checks still run for empty results. Invalid queries, unavailable database/reference data, and missing individual resources continue to return their documented errors; they are not treated as empty collections.
+
 This document maps the official endpoints specified in Section 8 of the Project Description to requirement IDs in `Final_ SP1_Reviewed_Requirements.xlsx`.
 
 > [!NOTE]

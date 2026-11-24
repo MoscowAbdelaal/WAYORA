@@ -28,7 +28,7 @@ export class AdminReportsController {
   @Get()
   @Authorize(UserRole.Administrator)
   @ApiOperation({ summary: 'Paginated list of content reports for administrative moderation (GEN-09, GEN-10)' })
-  @ApiOkResponse({ description: 'Paginated reports retrieved successfully.' })
+  @ApiOkResponse({ description: 'Paginated reports retrieved successfully; no matches return reports: [] with total: 0, totalPages: 0, and false page-navigation flags.' })
   @ApiUnauthorizedResponse({ description: 'Authentication required.' })
   @ApiForbiddenResponse({ description: 'Only administrators may access the moderation queue.' })
   async listReports(@Query() query: ListReportsQueryDto) {

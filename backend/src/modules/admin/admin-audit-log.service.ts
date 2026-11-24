@@ -7,7 +7,7 @@ import {
   AdminAuditTargetType,
 } from './schemas/admin-audit-log.schema';
 import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto';
-import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
+import { DEFAULT_PAGE_SIZE, paginationMetadata } from '../../common/pagination/pagination';
 
 @Injectable()
 export class AdminAuditLogService {
@@ -40,7 +40,6 @@ export class AdminAuditLogService {
         .lean(),
       this.logs.countDocuments(filter),
     ]);
-    const totalPages = Math.ceil(total / limit);
     return {
       auditLogs: records.map((record) => ({
         id: record._id.toString(),
@@ -50,14 +49,7 @@ export class AdminAuditLogService {
         targetId: record.targetId,
         occurredAt: record.occurredAt,
       })),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && totalPages > 0,
-      },
+      pagination: paginationMetadata(page, limit, total),
     };
   }
 }

@@ -106,6 +106,26 @@ describe('Admin booking list (e2e)', () => {
     }));
   });
 
+  it('returns an empty successful page with pagination metadata for an administrator', async () => {
+    const emptyPage = {
+      bookings: [],
+      pagination: {
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    };
+    bookings.listBookings.mockResolvedValueOnce(emptyPage);
+
+    await request(app.getHttpServer())
+      .get('/api/admin/bookings?status=NotFound')
+      .set('Cookie', 'access_token=administrator')
+      .expect(200, emptyPage);
+  });
+
   it('exposes no write routes for bookings', async () => {
     await request(app.getHttpServer())
       .post('/api/admin/bookings')

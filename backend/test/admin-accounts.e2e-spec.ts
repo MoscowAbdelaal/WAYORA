@@ -115,6 +115,26 @@ describe('Admin account listing (e2e)', () => {
     expect(JSON.stringify(response.body)).not.toMatch(/passwordHash|token|temporaryPassword/);
   });
 
+  it('returns a successful empty page with pagination metadata for an administrator', async () => {
+    const emptyPage = {
+      accounts: [],
+      pagination: {
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    };
+    accounts.listAccounts.mockResolvedValueOnce(emptyPage);
+
+    await request(app.getHttpServer())
+      .get('/api/admin/accounts?search=missing@example.com')
+      .set('Cookie', 'access_token=administrator')
+      .expect(200, emptyPage);
+  });
+
   it('rejects invalid filters and out-of-range pagination', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/admin/accounts?role=Guest&status=Deleted&page=0&limit=101')

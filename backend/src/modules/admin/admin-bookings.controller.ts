@@ -33,7 +33,7 @@ export class AdminBookingsController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 20, description: 'Maximum 100.' })
   @ApiOkResponse({
     description:
-      'Read-only booking page. Each amount contains value and the configured platform currency code; status values are supplied unchanged by the flight and hotel modules.',
+      'Read-only booking page; no matches return bookings: [] with zero pagination totals. Each amount contains value and the configured platform currency code; status values are supplied unchanged by the flight and hotel modules.',
     schema: {
       type: 'object',
       properties: {

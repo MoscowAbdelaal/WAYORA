@@ -80,6 +80,24 @@ describe('AdminAccountsService', () => {
     expect(JSON.stringify(result)).not.toMatch(/passwordHash|failedLoginAttempts|token|temporaryPassword/);
   });
 
+  it('returns an empty account collection with zero-page metadata when filters match nothing', async () => {
+    queryBuilder.lean.mockResolvedValueOnce([]);
+    users.countDocuments.mockResolvedValueOnce(0);
+
+    await expect(service.listAccounts(Object.assign(new ListAccountsQueryDto(), { search: 'missing@example.com' })))
+      .resolves.toEqual({
+        accounts: [],
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      });
+  });
+
   it('applies a case-insensitive search across name or email and combines filters', async () => {
     const query = Object.assign(new ListAccountsQueryDto(), {
       search: '  AMINA@Example.com  ',
