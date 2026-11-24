@@ -479,6 +479,8 @@ describe('BlogService (BLG-01)', () => {
     const exec = jest.fn().mockResolvedValue([older, newer]);
     const sort = jest.fn().mockReturnValue({ exec });
     comments.find.mockReturnValue({ sort });
+    exec.mockResolvedValueOnce([]);
+    await expect(service.findComments(id.toString())).resolves.toEqual([]);
     await expect(service.findComments(id.toString())).resolves.toMatchObject([
       { content: 'first' }, { content: 'second' },
     ]);

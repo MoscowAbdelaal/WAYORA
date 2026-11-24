@@ -129,7 +129,7 @@ export class BlogController {
   @ApiOperation({
     summary: 'List or search published blog posts (BLG-02, BLG-09)',
     description:
-      'Public paginated results. Draft and soft-deleted posts are excluded; an optional tag filters exact case-insensitive matches, and an optional keyword (search/q) matches title, tags, and author name ranked by interaction score (likes + comments) descending with newer posts first on ties.',
+      'Public paginated results. A query with no matches returns 200 with items: [], total: 0 and totalPages: 0. Draft and soft-deleted posts are excluded; an optional tag filters exact case-insensitive matches, and an optional keyword (search/q) matches title, tags, and author name ranked by interaction score (likes + comments) descending with newer posts first on ties.',
   })
   @ApiOkResponse({ type: PublishedBlogPostPageResponseDto })
   @ApiBadRequestResponse({
@@ -178,7 +178,7 @@ export class BlogController {
   @ApiOperation({
     summary: 'Search and rank published blog posts (BLG-09)',
     description:
-      'Searches published, non-deleted posts by keyword across title, tags, and author name, ranked by interaction score (likes + comments) descending with newer posts first on ties.',
+      'Searches published, non-deleted posts by keyword across title, tags, and author name, ranked by interaction score (likes + comments) descending with newer posts first on ties. A query with no matches returns 200 with items: [], total: 0 and totalPages: 0.',
   })
   @ApiOkResponse({ type: PublishedBlogPostPageResponseDto })
   @ApiBadRequestResponse({
@@ -270,7 +270,7 @@ export class BlogController {
 
   @Get(':id/comments')
   @ApiOperation({ summary: 'List comments on a published post (BLG-05)' })
-  @ApiOkResponse({ type: BlogCommentResponseDto, isArray: true })
+  @ApiOkResponse({ type: BlogCommentResponseDto, isArray: true, description: 'Comments in chronological order; a published post with no comments returns an empty array.' })
   @ApiNotFoundResponse({ description: 'Published post not found.' })
   findComments(@Param('id') id: string) {
     return this.blog.findComments(id);

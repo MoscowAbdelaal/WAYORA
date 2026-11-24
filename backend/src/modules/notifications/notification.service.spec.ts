@@ -93,6 +93,17 @@ describe('NotificationService', () => {
     expect(await service.getUnreadCount('user-1')).toEqual({ count: 1 });
   });
 
+  it('returns an empty list when the requested user has no notifications', async () => {
+    await service.createNotification('another-user', {
+      type: NotificationType.AccountSuspension,
+      category: NotificationCategory.Account,
+      title: 'Account suspended',
+      message: 'Suspended.',
+    });
+
+    await expect(service.listForUser('user-with-no-notifications')).resolves.toEqual([]);
+  });
+
   it('marks a notification as read only when it belongs to the user', async () => {
     const notification = await service.createNotification('user-1', {
       type: NotificationType.FlightScheduleChange,

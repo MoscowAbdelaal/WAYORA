@@ -16,6 +16,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { AdminAuditLogService } from './admin-audit-log.service';
 import { AdminAuditAction, AdminAuditTargetType } from './schemas/admin-audit-log.schema';
 import { ListAccountsQueryDto } from './dto/list-accounts-query.dto';
+import { paginationMetadata } from '../../common/pagination/pagination';
 
 interface AccountListRecord {
   name: string;
@@ -60,7 +61,6 @@ export class AdminAccountsService {
       users.countDocuments(filter),
     ]);
 
-    const totalPages = Math.ceil(total / limit);
     return {
       accounts: records.map((account) => ({
         name: account.name,
@@ -69,14 +69,7 @@ export class AdminAccountsService {
         status: account.status,
         registrationDate: account.createdAt,
       })),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && totalPages > 0,
-      },
+      pagination: paginationMetadata(page, limit, total),
     };
   }
 

@@ -34,6 +34,37 @@ Every list endpoint longer than 10 items must be paginated with a default page s
 }
 ```
 
+### Empty collections and searches (GEN-04)
+A valid list or search query with no matches returns `200` and an empty array in the endpoint's collection field. Keep the endpoint's ordinary response shape and any criteria, filters, or pagination metadata; report zero pages and no next or previous page when pagination metadata is present. For example, a search response is:
+
+```json
+{
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "limit": 10,
+  "totalPages": 0
+}
+```
+
+An endpoint with a named collection and nested pagination keeps that shape:
+
+```json
+{
+  "accounts": [],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 0,
+    "totalPages": 0,
+    "hasNextPage": false,
+    "hasPreviousPage": false
+  }
+}
+```
+
+Search responses retain endpoint-specific `criteria` and `filters` alongside the empty page. Empty data does not bypass authentication, role, or ownership checks. Invalid input, unavailable persistence/reference data, and requests for a missing individual resource keep their normal error responses.
+
 ## 4. Standard Error Response Shape
 All error responses from the backend follow a deterministic JSON format:
 ```json
