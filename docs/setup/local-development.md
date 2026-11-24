@@ -61,6 +61,11 @@ ADMIN_PASSWORD=choose-a-secure-password-with-8-plus-characters-and-a-letter-and-
 ```
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` are required by `npm run seed`; `ADMIN_NAME` defaults to `WAYORA Administrator`. The seed creates an active administrator, stores only a salted `scrypt` hash, and safely leaves an existing administrator unchanged when rerun. If the configured email already belongs to a non-administrator, the seed stops instead of changing that account's role.
 
+### SMTP test inbox (GEN-01-B)
+Email delivery is optional for local development. To exercise it safely, configure the SMTP host and credentials in the uncommitted `backend/.env` file and set `SMTP_TEST_INBOX` to the test mailbox supplied by the SMTP provider. All notification and moderator invitation messages are redirected to that inbox while it is set; the temporary moderator password is included only in the invitation email and is never returned by the API. Leave `SMTP_HOST` empty to keep email disabled while in-app notifications continue to work.
+
+Required settings are documented in `backend/.env.example`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_TEST_INBOX`. SMTP credentials and inbox addresses must not be committed.
+
 ### Step C: Seed Reference Data
 Create the initial administrator and load the official Countries, Cities, Airports, and Attractions reference datasets (ACC-18, GEN-12, FLT-02):
 ```bash

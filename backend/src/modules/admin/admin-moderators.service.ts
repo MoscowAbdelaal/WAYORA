@@ -11,6 +11,7 @@ import { hashPassword } from '../auth/password-hasher';
 import { AccountStatus, User, UserRole } from '../auth/schemas/user.schema';
 import { Airline } from '../airlines/schemas/airline.schema';
 import { CreateModeratorDto } from './dto/create-moderator.dto';
+import { EmailDeliveryService } from '../notifications/email-delivery.service';
 
 @Injectable()
 export class AdminModeratorsService {
@@ -18,6 +19,7 @@ export class AdminModeratorsService {
     @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
     @Optional() @InjectModel(Airline.name) private readonly airlines?: Model<Airline>,
     @Optional() @InjectConnection() private readonly connection?: Connection,
+    @Optional() private readonly emailDelivery?: EmailDeliveryService,
   ) {}
 
   async createModerator(input: CreateModeratorDto) {
@@ -44,7 +46,7 @@ export class AdminModeratorsService {
         termsAndPrivacyConsent: false,
       });
 
-      return {
+      const response = {
         id: moderator._id.toString(),
         name: moderator.name,
         email: moderator.email,
@@ -53,6 +55,14 @@ export class AdminModeratorsService {
         assignedProviderId: moderator.assignedProviderId?.toString(),
         mustChangePassword: moderator.mustChangePassword,
       };
+      if (this.emailDelivery) {
+        await this.emailDelivery.sendModeratorInvitation({
+          to: moderator.email,
+          name: moderator.name,
+          temporaryPassword: input.temporaryPassword,
+        });
+      }
+      return response;
     } catch (error) {
       if (isDuplicateKeyError(error)) throw emailConflict();
       throw error;

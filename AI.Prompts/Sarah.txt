@@ -33,5 +33,19 @@ Used to:
 - Reuse the common pagination metadata helper for admin account, audit-log, and booking list responses.
 - Add or strengthen empty-result tests for admin lists, reports, notifications, blog comments, hotel search, and public itinerary search.
 - Document empty list/search response shapes and zero-result behavior in API conventions, API contracts, and affected Swagger endpoints.
+
+Date: 2026-11-25
+Student: Sarah
+Tool: Codex
+Related Requirement: GEN-01-B (GitHub Issue #106)
+Prompt:
+Later on, make changes in my sarah.txt prompts file, inspect and implement issue #106, Implement Email Notifications Using SMTP. Extend the existing in-app notification system, support all existing GEN-01 notification types and moderator invitations, keep SMTP settings outside committed source, route development mail to a test inbox, handle failures without breaking in-app behavior, add tests and documentation, and follow the repository Git workflow.
+
+How the output was used:
+Used to:
+- Add optional SMTP delivery through the existing notification module and send moderator invitation messages after account creation.
+- Keep in-app notification and account creation success independent from SMTP availability or failures.
+- Add environment examples, local test-inbox guidance, API contract documentation, and automated delivery/failure coverage.
+================================================
 ================================================
 
