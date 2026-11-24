@@ -1371,3 +1371,4 @@ Used to:
 - Validate hotels against provider status and delegate itinerary visibility to the existing public detail service.
 - Omit unavailable references safely and add automated tests for persistence, scoping, visibility, removal, and authorization.
 - Document the routes and data behavior in the API contracts.
+================================================

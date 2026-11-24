@@ -33,4 +33,5 @@ Used to:
 - Reuse the common pagination metadata helper for admin account, audit-log, and booking list responses.
 - Add or strengthen empty-result tests for admin lists, reports, notifications, blog comments, hotel search, and public itinerary search.
 - Document empty list/search response shapes and zero-result behavior in API conventions, API contracts, and affected Swagger endpoints.
+================================================
 
