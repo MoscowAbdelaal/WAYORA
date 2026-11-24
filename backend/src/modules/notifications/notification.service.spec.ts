@@ -104,6 +104,36 @@ describe('NotificationService', () => {
     await expect(service.listForUser('user-with-no-notifications')).resolves.toEqual([]);
   });
 
+  it('delivers an email after persisting an in-app notification', async () => {
+    const users = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({ email: 'user@example.test' }),
+          }),
+        }),
+      }),
+    };
+    const emailDelivery = { sendNotification: jest.fn().mockResolvedValue(true) };
+    service = new NotificationService(
+      notifications as unknown as Model<Notification>,
+      users as any,
+      emailDelivery as any,
+    );
+
+    await service.createNotification('user-1', {
+      type: NotificationType.BookingConfirmation,
+      category: NotificationCategory.Booking,
+      title: 'Booking confirmed',
+      message: 'Confirmed.',
+    });
+
+    expect(emailDelivery.sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1', title: 'Booking confirmed' }),
+      'user@example.test',
+    );
+  });
+
   it('marks a notification as read only when it belongs to the user', async () => {
     const notification = await service.createNotification('user-1', {
       type: NotificationType.FlightScheduleChange,

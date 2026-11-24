@@ -17,6 +17,7 @@ describe('AdminModeratorsService', () => {
   let airlines: Record<string, jest.Mock>;
   let hotels: { findOne: jest.Mock };
   let connection: { collection: jest.Mock };
+  let emailDelivery: { sendModeratorInvitation: jest.Mock };
   let createdAccount: Record<string, any>;
 
   beforeEach(() => {
@@ -35,11 +36,24 @@ describe('AdminModeratorsService', () => {
     airlines = { exists: jest.fn().mockResolvedValue({ _id: airlineId }) };
     hotels = { findOne: jest.fn().mockResolvedValue({ _id: new Types.ObjectId(airlineId) }) };
     connection = { collection: jest.fn().mockReturnValue(hotels) };
+    emailDelivery = { sendModeratorInvitation: jest.fn().mockResolvedValue(true) };
     service = new AdminModeratorsService(
       users as unknown as Model<User>,
       airlines as unknown as Model<Airline>,
       connection as unknown as Connection,
+      emailDelivery as any,
     );
+  });
+
+  it('sends an invitation email without exposing the temporary password in the API response', async () => {
+    const result = await service.createModerator(input());
+
+    expect(emailDelivery.sendModeratorInvitation).toHaveBeenCalledWith({
+      to: 'amina.moderator@example.com',
+      name: 'Amina Hassan',
+      temporaryPassword: 'TempPass2026',
+    });
+    expect(JSON.stringify(result)).not.toContain('TempPass2026');
   });
 
   const moderatorCases: Array<[CreateModeratorDto['role'], 'airline' | 'hotel']> = [

@@ -21,7 +21,7 @@ export class NotificationController {
 
   @Get()
   @ApiOperation({ summary: "Get the authenticated user's notifications" })
-  @ApiOkResponse({ description: 'Notifications ordered from newest to oldest.' })
+  @ApiOkResponse({ description: 'Notifications ordered from newest to oldest. SMTP delivery, when configured, does not change this in-app response or fail the request.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   list(@Req() request: AuthenticatedRequest) {
     return this.notifications.listForUser(request.authUser.id);

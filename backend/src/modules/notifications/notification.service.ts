@@ -8,6 +8,8 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'node:crypto';
 import { Model, Types } from 'mongoose';
+import { User } from '../auth/schemas/user.schema';
+import { EmailDeliveryService } from './email-delivery.service';
 import {
   NOTIFICATION_CATEGORY_BY_TYPE,
   NotificationCategory,
@@ -33,6 +35,8 @@ export interface NotificationListItem {
 export class NotificationService {
   constructor(
     @Optional() @InjectModel(Notification.name) private readonly notifications?: Model<Notification>,
+    @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
+    @Optional() private readonly emailDelivery?: EmailDeliveryService,
   ) {}
 
   async createNotification(userId: string, input: CreateNotificationDto): Promise<NotificationListItem> {
@@ -46,7 +50,9 @@ export class NotificationService {
       userId,
       readAt: null,
     });
-    return this.toResponse(notification);
+    const response = this.toResponse(notification);
+    await this.deliverEmail(userId, response);
+    return response;
   }
 
   /** Stable event identity for a worker that can be retried after making the notification visible. */
@@ -55,11 +61,24 @@ export class NotificationService {
       throw new BadRequestException('Notification category does not match its type');
     }
     const digest = createHash('sha256').update(JSON.stringify([userId, input.type, input.eventId])).digest('hex');
-    await this.requirePersistence().updateOne(
+    const result = await this.requirePersistence().updateOne(
       { _id: new Types.ObjectId(digest.slice(0, 24)) },
       { $setOnInsert: { ...input, userId, readAt: null } },
       { upsert: true, timestamps: { updatedAt: false } },
     ).exec();
+    if (result.upsertedCount > 0) {
+      await this.deliverEmail(userId, {
+        id: '',
+        userId,
+        type: input.type,
+        category: input.category,
+        title: input.title,
+        message: input.message,
+        ...(input.eventId ? { eventId: input.eventId } : {}),
+        ...(input.bookingId ? { bookingId: input.bookingId } : {}),
+        readAt: null,
+      });
+    }
   }
 
   async listForUser(userId: string): Promise<NotificationListItem[]> {
@@ -96,6 +115,12 @@ export class NotificationService {
       );
     }
     return this.notifications;
+  }
+
+  private async deliverEmail(userId: string, notification: NotificationListItem): Promise<void> {
+    if (!this.emailDelivery || !this.users) return;
+    const recipient = await this.users.findById(userId).select('email').lean().exec();
+    if (recipient?.email) await this.emailDelivery.sendNotification(notification, recipient.email);
   }
 
   private toResponse(notification: NotificationDocument): NotificationListItem {

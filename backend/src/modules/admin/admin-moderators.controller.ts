@@ -27,7 +27,7 @@ export class AdminModeratorsController {
   @ApiOperation({ summary: 'Create a hotel or airline moderator (ACC-13)' })
   @ApiBody({ type: CreateModeratorDto })
   @ApiCreatedResponse({
-    description: 'Moderator created with a temporary password; the account holder must change it after login.',
+    description: 'Moderator created with a temporary password; when SMTP is configured, an invitation email is sent to the account address. The account holder must change the temporary password after login.',
     schema: {
       example: {
         id: '6712f8a64ed426807929a123',
