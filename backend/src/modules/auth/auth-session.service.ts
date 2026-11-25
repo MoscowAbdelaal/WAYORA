@@ -35,6 +35,7 @@ export interface AuthenticatedUser {
   email: string;
   role: UserRole;
   mustChangePassword: boolean;
+  emailVerified?: boolean;
 }
 
 export interface IssuedTokens {
@@ -360,5 +361,6 @@ function toPublicUser(user: UserDocument): AuthenticatedUser {
     email: user.email,
     role: user.role ?? UserRole.RegisteredUser,
     mustChangePassword: Boolean(user.mustChangePassword),
+    ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
   };
 }

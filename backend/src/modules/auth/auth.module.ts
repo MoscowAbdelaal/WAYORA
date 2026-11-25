@@ -10,6 +10,7 @@ import { UserProfileController } from '../users/user-profile.controller';
 import { UserProfileService } from '../users/user-profile.service';
 import { AccountDeactivationService } from '../users/account-deactivation.service';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
+import { NotificationModule } from '../notifications/notification.module';
 
 @Module({})
 export class AuthModule {
@@ -27,7 +28,7 @@ export class AuthModule {
     return {
       module: AuthModule,
       global: true,
-      imports,
+      imports: [...imports, NotificationModule.forRoot()],
       controllers: [AuthController, UserProfileController],
       providers: [
         AuthService,
