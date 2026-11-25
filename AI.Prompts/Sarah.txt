@@ -48,6 +48,23 @@ Used to:
 - Add optional SMTP delivery through the existing notification module and send moderator invitation messages after account creation.
 - Keep in-app notification and account creation success independent from SMTP availability or failures.
 - Add environment examples, local test-inbox guidance, API contract documentation, and automated delivery/failure coverage.
+
+================================================
+
+Date: 2026-11-25
+Student: Sarah
+Tool: Codex
+Related Requirement: ACC-07 (GitHub Issue #105)
+Prompt:
+Implement issue #105, Secure Forgot-Password Email Reset, after the shared SMTP notification work. Add non-enumerating request and reset endpoints, cryptographically random hashed tokens with 30-minute expiry, single-use and newer-request invalidation, existing password validation and hashing, session revocation, failure tests, API documentation, and the Sarah AI prompt entry. Keep reset secrets out of logs and responses.
+
+How the output was used:
+Used to:
+- Add password-reset token fields, DTOs, endpoints, and shared SMTP reset emails.
+- Enforce generic request responses and atomic token consumption with session revocation.
+- Add tests for unknown accounts, successful reset, token replacement, and invalid/used tokens.
+- Document the reset contract and security behavior.
+================================================
 ================================================
 ================================================
 

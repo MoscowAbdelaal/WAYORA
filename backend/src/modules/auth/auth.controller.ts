@@ -33,6 +33,8 @@ import { readAuthCookie } from './auth-cookie.util';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { AllowForcedPasswordChange } from './allow-forced-password-change.decorator';
 
@@ -84,6 +86,24 @@ export class AuthController {
   })
   register(@Body() input: RegisterDto) {
     return this.authService.register(input);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request a password reset link (ACC-07)' })
+  @ApiOkResponse({ description: 'Always returns the same response to prevent account enumeration.' })
+  @ApiBadRequestResponse({ description: 'The email field is invalid.' })
+  forgotPassword(@Body() input: ForgotPasswordDto) {
+    return this.authService.requestPasswordReset(input);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Set a new password using a reset token (ACC-07)' })
+  @ApiOkResponse({ description: 'Password changed and existing sessions revoked.' })
+  @ApiBadRequestResponse({ description: 'The token is invalid, expired, already used, or the password is invalid.' })
+  resetPassword(@Body() input: ResetPasswordDto) {
+    return this.authService.resetPassword(input);
   }
 
   @Post('login')

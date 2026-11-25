@@ -1,19 +1,29 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { createHash, randomBytes } from 'node:crypto';
 import { Model } from 'mongoose';
 import { RegisterDto } from './dto/register.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { hashPassword } from './password-hasher';
 import { User } from './schemas/user.schema';
+import { AuthSession } from './schemas/auth-session.schema';
+import { EmailDeliveryService } from '../notifications/email-delivery.service';
+
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
   constructor(
     @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
+    @Optional() @InjectModel(AuthSession.name) private readonly sessions?: Model<AuthSession>,
+    @Optional() private readonly emailDelivery?: EmailDeliveryService,
   ) {}
 
   async register(input: RegisterDto) {
@@ -58,10 +68,47 @@ export class AuthService {
     }
   }
 
+  async requestPasswordReset(input: ForgotPasswordDto): Promise<{ message: string }> {
+    const message = 'If an account exists for that email, a password reset link has been sent';
+    if (!this.users) return { message };
+    const user = await this.users.findOne({ email: input.email.trim().toLowerCase() }).select('name email status');
+    if (!user || user.status === 'Deactivated') return { message };
+    const token = randomBytes(32).toString('base64url');
+    await this.users.updateOne(
+      { _id: user._id },
+      { $set: { passwordResetTokenHash: hashToken(token), passwordResetExpiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS) } },
+    );
+    await this.emailDelivery?.sendPasswordReset(
+      user.email,
+      user.name,
+      `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${encodeURIComponent(token)}`,
+    );
+    return { message };
+  }
+
+  async resetPassword(input: ResetPasswordDto): Promise<{ message: string }> {
+    if (!this.users) throw new BadRequestException('Invalid or expired password reset link');
+    const digest = hashToken(input.token);
+    const user = await this.users.findOne({ passwordResetTokenHash: digest, passwordResetExpiresAt: { $gt: new Date() } }).select('+passwordResetTokenHash +passwordResetExpiresAt');
+    if (!user) throw new BadRequestException('Invalid or expired password reset link');
+    const passwordHash = await hashPassword(input.newPassword);
+    const result = await this.users.updateOne(
+      { _id: user._id, passwordResetTokenHash: digest, passwordResetExpiresAt: { $gt: new Date() } },
+      { $set: { passwordHash, mustChangePassword: false }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } },
+    );
+    if (result.modifiedCount !== 1) throw new BadRequestException('Invalid or expired password reset link');
+    await this.sessions?.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+    return { message: 'Password reset successfully. Please log in again.' };
+  }
+
   private duplicateEmailException() {
     return new ConflictException({
       message: 'Email is already registered',
       errors: [{ field: 'email', messages: ['email must be unique'] }],
     });
   }
+}
+
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
