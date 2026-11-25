@@ -1,6 +1,7 @@
 import { Card } from '../components/ui/card';
 import { StatusBadge } from '../components/ui/status-badge';
 import { env } from '../lib/config/env';
+import { Container } from '../components/layout/container';
 
 export default function Home() {
   const apiOrigin = env.apiUrl.replace(/\/api\/?$/, '');
@@ -67,21 +68,9 @@ export default function Home() {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-      {/* Header */}
-      <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-xl font-bold tracking-tight text-blue-600 dark:text-blue-400">WAYORA</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-medium">
-              Software Project I · Winter 2026
-            </span>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero */}
-      <main className="max-w-6xl mx-auto px-6 py-12">
+      <main>
+      <Container className="py-12">
+        {/* Hero */}
         <section className="mb-12">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 mb-4">
             ● Foundation Ready
@@ -161,12 +150,7 @@ export default function Home() {
             ))}
           </div>
         </section>
+      </Container>
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 mt-16 py-8 text-center text-xs text-zinc-500">
-        WAYORA Travel Platform · German International University · Software Project I (Winter 2026)
-      </footer>
-    </div>
   );
 }
