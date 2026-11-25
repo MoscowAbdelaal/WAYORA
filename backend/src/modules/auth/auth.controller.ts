@@ -86,6 +86,15 @@ export class AuthController {
     return this.authService.register(input);
   }
 
+  @Get('verify-email')
+  @ApiOperation({ summary: 'Verify a registered email address (ACC-02)' })
+  @ApiOkResponse({ description: 'The verification token was accepted.' })
+  @ApiBadRequestResponse({ description: 'The verification token is invalid or expired.' })
+  verifyEmail(@Req() request: Request) {
+    const token = typeof request.query.token === 'string' ? request.query.token : '';
+    return this.authService.verifyEmail(token);
+  }
+
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Log in, set secure cookies, and safely resume an application route (ACC-04, ACC-05, ACC-10)' })

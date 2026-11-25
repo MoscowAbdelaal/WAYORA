@@ -15,6 +15,7 @@ import {
 } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
+import { assertEmailVerified } from '../auth/email-verification.util';
 import { Authorize } from '../authorization/authorize.decorator';
 import { CreateHotelReservationDto } from './dto/create-hotel-reservation.dto';
 import { CreateHotelReviewDto, HotelReviewResponseDto } from './dto/hotel-review.dto';
@@ -132,6 +133,7 @@ export class HotelReservationController {
     @Req() request: AuthenticatedRequest,
     @Body() input: CreateHotelReservationDto,
   ): Promise<HotelReservationResponseDto> {
+    assertEmailVerified(request.authUser);
     return this.reservations.create(request.authUser.id, input);
   }
 }
