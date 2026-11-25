@@ -17,6 +17,7 @@ import { AuthSession } from './schemas/auth-session.schema';
 import { EmailDeliveryService } from '../notifications/email-delivery.service';
 
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -40,13 +41,23 @@ export class AuthService {
 
     const passwordHash = await hashPassword(input.password);
 
+    const verificationToken = randomBytes(32).toString('base64url');
     try {
       const user = await this.users.create({
         name: input.name.trim(),
         email,
         passwordHash,
+        emailVerified: false,
+        emailVerificationTokenHash: hashToken(verificationToken),
+        emailVerificationExpiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
         termsAndPrivacyConsent: input.termsAndPrivacyConsent,
       });
+
+      await this.emailDelivery?.sendEmailVerification(
+        user.email,
+        user.name,
+        `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${encodeURIComponent(verificationToken)}`,
+      );
 
       return {
         id: user.id,
@@ -99,6 +110,25 @@ export class AuthService {
     if (result.modifiedCount !== 1) throw new BadRequestException('Invalid or expired password reset link');
     await this.sessions?.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
     return { message: 'Password reset successfully. Please log in again.' };
+  }
+
+  async verifyEmail(token: string): Promise<{ message: string }> {
+    if (!token || token.length < 20 || !this.users) {
+      throw new BadRequestException('Invalid or expired verification link');
+    }
+    const result = await this.users.updateOne(
+      {
+        emailVerificationTokenHash: hashToken(token),
+        emailVerificationExpiresAt: { $gt: new Date() },
+        emailVerified: false,
+      },
+      {
+        $set: { emailVerified: true },
+        $unset: { emailVerificationTokenHash: 1, emailVerificationExpiresAt: 1 },
+      },
+    );
+    if (result.modifiedCount !== 1) throw new BadRequestException('Invalid or expired verification link');
+    return { message: 'Email address verified successfully' };
   }
 
   private duplicateEmailException() {

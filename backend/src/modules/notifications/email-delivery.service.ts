@@ -49,6 +49,14 @@ export class EmailDeliveryService {
     });
   }
 
+  async sendEmailVerification(to: string, name: string, link: string): Promise<boolean> {
+    return this.send({
+      to,
+      subject: 'Verify your WAYORA email address',
+      text: [`Hello ${name},`, '', 'Verify your WAYORA email address by opening this link:', link, '', 'This link expires in 24 hours.'].join('\n'),
+    });
+  }
+
   private async send(message: { to: string; subject: string; text: string }): Promise<boolean> {
     if (!this.transport) {
       this.logger.debug('SMTP is not configured; email delivery is disabled');

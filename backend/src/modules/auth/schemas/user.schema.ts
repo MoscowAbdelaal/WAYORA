@@ -36,6 +36,15 @@ export class User {
   @Prop({ type: Date, select: false, default: null })
   passwordResetExpiresAt?: Date | null;
 
+  @Prop({ type: Boolean, default: true })
+  emailVerified!: boolean;
+
+  @Prop({ type: String, select: false, default: null })
+  emailVerificationTokenHash?: string | null;
+
+  @Prop({ type: Date, select: false, default: null })
+  emailVerificationExpiresAt?: Date | null;
+
   @Prop({ required: true, select: false })
   passwordHash!: string;
 

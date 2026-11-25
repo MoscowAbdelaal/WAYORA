@@ -27,6 +27,7 @@ import {
 import { Authorize } from '../authorization/authorize.decorator';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
+import { assertEmailVerified } from '../auth/email-verification.util';
 import { CreateFlightBookingDto } from './dto/create-flight-booking.dto';
 import { FlightBookingService } from './flight-booking.service';
 import { FlightBookingSummaryService } from './flight-booking-summary.service';
@@ -65,6 +66,7 @@ export class FlightBookingsController {
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body() input: ChangeFlightBookingDto,
   ) {
+    assertEmailVerified(request.authUser);
     return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '');
   }
 
@@ -187,6 +189,7 @@ export class FlightBookingsController {
     @Body() input: CreateFlightBookingDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
+    assertEmailVerified(request.authUser);
     if (!idempotencyKey)
       throw new BadRequestException(
         'A valid Idempotency-Key header is required',

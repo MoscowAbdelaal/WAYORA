@@ -54,6 +54,22 @@ Used to:
 Date: 2026-11-25
 Student: Sarah
 Tool: Codex
+Related Requirement: ACC-02 (GitHub Issue #104)
+Prompt:
+Inspect and implement issues #104 then #105. For issue #104, implement secure email verification after registration using the merged SMTP notification infrastructure, persist verification state, expose safe verification handling, and enforce backend booking restrictions for unverified registered users. Preserve existing authentication and booking behavior, add tests and documentation, and follow the repository Git workflow.
+
+How the output was used:
+Used to:
+- Add hashed, expiring verification tokens to registered users and a one-time verification endpoint.
+- Send verification links through the shared SMTP email delivery service.
+- Enforce verification on flight and hotel booking creation while preserving legacy accounts and non-booking roles.
+- Add focused verification/authorization tests and API contract documentation.
+
+================================================
+
+Date: 2026-11-25
+Student: Sarah
+Tool: Codex
 Related Requirement: ACC-07 (GitHub Issue #105)
 Prompt:
 Implement issue #105, Secure Forgot-Password Email Reset, after the shared SMTP notification work. Add non-enumerating request and reset endpoints, cryptographically random hashed tokens with 30-minute expiry, single-use and newer-request invalidation, existing password validation and hashing, session revocation, failure tests, API documentation, and the Sarah AI prompt entry. Keep reset secrets out of logs and responses.
@@ -64,7 +80,5 @@ Used to:
 - Enforce generic request responses and atomic token consumption with session revocation.
 - Add tests for unknown accounts, successful reset, token replacement, and invalid/used tokens.
 - Document the reset contract and security behavior.
-================================================
-================================================
-================================================
 
+================================================
