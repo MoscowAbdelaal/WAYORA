@@ -66,6 +66,7 @@ export class FlightBookingsController {
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body() input: ChangeFlightBookingDto,
   ) {
+    assertEmailVerified(request.authUser);
     return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '');
   }
 
