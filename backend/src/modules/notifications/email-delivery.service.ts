@@ -41,6 +41,14 @@ export class EmailDeliveryService {
     });
   }
 
+  async sendPasswordReset(to: string, name: string, link: string): Promise<boolean> {
+    return this.send({
+      to,
+      subject: 'Reset your WAYORA password',
+      text: [`Hello ${name},`, '', 'Reset your WAYORA password by opening this link:', link, '', 'This link expires in 30 minutes. If you did not request this, you can ignore this email.'].join('\n'),
+    });
+  }
+
   async sendEmailVerification(to: string, name: string, link: string): Promise<boolean> {
     return this.send({
       to,
