@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -10,11 +11,28 @@ import { User } from './schemas/user.schema';
 
 describe('AuthService registration', () => {
   let service: AuthService;
-  let users: { exists: jest.Mock; create: jest.Mock };
+  let users: { exists: jest.Mock; create: jest.Mock; updateOne: jest.Mock };
 
   beforeEach(() => {
-    users = { exists: jest.fn().mockResolvedValue(null), create: jest.fn() };
+    users = { exists: jest.fn().mockResolvedValue(null), create: jest.fn(), updateOne: jest.fn() };
     service = new AuthService(users as unknown as Model<User>);
+  });
+
+  it('marks a valid, single-use verification token as verified', async () => {
+    users.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    await expect(service.verifyEmail('a-valid-verification-token-123456')).resolves.toEqual({
+      message: 'Email address verified successfully',
+    });
+    expect(users.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ emailVerified: false, emailVerificationExpiresAt: expect.any(Object) }),
+      expect.objectContaining({ $set: { emailVerified: true } }),
+    );
+  });
+
+  it('rejects invalid, expired, or already-used verification tokens', async () => {
+    users.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    await expect(service.verifyEmail('a-valid-verification-token-123456')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.verifyEmail('')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('creates an account with a salted hash and returns only safe fields', async () => {

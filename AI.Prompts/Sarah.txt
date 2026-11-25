@@ -48,6 +48,23 @@ Used to:
 - Add optional SMTP delivery through the existing notification module and send moderator invitation messages after account creation.
 - Keep in-app notification and account creation success independent from SMTP availability or failures.
 - Add environment examples, local test-inbox guidance, API contract documentation, and automated delivery/failure coverage.
+
+================================================
+
+Date: 2026-11-25
+Student: Sarah
+Tool: Codex
+Related Requirement: ACC-02 (GitHub Issue #104)
+Prompt:
+Inspect and implement issues #104 then #105. For issue #104, implement secure email verification after registration using the merged SMTP notification infrastructure, persist verification state, expose safe verification handling, and enforce backend booking restrictions for unverified registered users. Preserve existing authentication and booking behavior, add tests and documentation, and follow the repository Git workflow.
+
+How the output was used:
+Used to:
+- Add hashed, expiring verification tokens to registered users and a one-time verification endpoint.
+- Send verification links through the shared SMTP email delivery service.
+- Enforce verification on flight and hotel booking creation while preserving legacy accounts and non-booking roles.
+- Add focused verification/authorization tests and API contract documentation.
+================================================
 ================================================
 ================================================
 
