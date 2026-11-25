@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Spinner } from "../../components/ui/spinner";
 import {
   acceptBookingPolicies,
@@ -118,17 +119,14 @@ export function ProviderPolicyReview({
         <Spinner label="Loading provider policies…" />
       )}
       {state.status === "error" && (
-        <>
-          <p role="alert" className="text-red-700 dark:text-red-300">
-            {state.message}
-          </p>
-          <Button onClick={reload}>Try again</Button>
-        </>
+        <FeedbackMessage tone="error" title="Policies could not be loaded" action={<Button onClick={reload}>Try again</Button>}>
+          {state.message}
+        </FeedbackMessage>
       )}
       {notice && (
-        <p role="alert" className="text-red-700 dark:text-red-300">
+        <FeedbackMessage tone="error" title="Policy acceptance was not saved">
           {notice}
-        </p>
+        </FeedbackMessage>
       )}
       {state.status === "review" && (
         <>
@@ -156,7 +154,9 @@ export function ProviderPolicyReview({
         </>
       )}
       {state.status === "accepted" && (
-        <p role="status">Your policy acceptance has been recorded.</p>
+        <FeedbackMessage tone="success" title="Policies accepted">
+          Your policy acceptance has been recorded.
+        </FeedbackMessage>
       )}
       {onBack && (
         <div>

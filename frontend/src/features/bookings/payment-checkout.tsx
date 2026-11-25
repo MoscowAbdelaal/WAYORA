@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../components/ui/button";
+import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Spinner } from "../../components/ui/spinner";
 import { getPayment, retryPayment, startPayment } from "../../lib/api/payments";
 import type {
@@ -167,9 +168,9 @@ export function PaymentCheckout({
         <Spinner label="Opening Stripe test checkout…" />
       )}
       {failure && (
-        <p role="alert" className="text-red-700 dark:text-red-300">
+        <FeedbackMessage tone="error" title="Payment could not be opened">
           {failure}
-        </p>
+        </FeedbackMessage>
       )}
       {checkout?.secret && stripeClient && !expired && (
         <Elements
@@ -180,24 +181,28 @@ export function PaymentCheckout({
         </Elements>
       )}
       {payment?.status === "Succeeded" && (
-        <p role="status">
-          {payment.refundStatus
-            ? `Payment verified. Refund status ${payment.refundStatus}.`
-            : "Payment verified. Your booking is confirmed."}
-        </p>
+        <FeedbackMessage
+          tone="success"
+          title={
+            payment.refundStatus
+              ? `Payment verified. Refund status ${payment.refundStatus}.`
+              : "Payment verified. Your booking is confirmed."
+          }
+        />
       )}
       {payment?.status === "Refund Required" && (
-        <p role="status">
-          Your hold could not be confirmed. Refund status{" "}
-          {payment.refundStatus ?? "Pending"}.
-        </p>
+        <FeedbackMessage tone="error" title="Booking confirmation needs attention">
+          Your hold could not be confirmed. Refund status {payment.refundStatus ?? "Pending"}.
+        </FeedbackMessage>
       )}
       {verifying && <Spinner label="Waiting for payment verification…" />}
       {(payment?.status === "Cancelled" ||
         (expired &&
           !verifying &&
           (payment?.status === "Pending" || payment?.status === "Failed"))) && (
-        <p role="status">This payment hold has closed.</p>
+        <FeedbackMessage tone="info" title="This payment hold has closed">
+          Start again from the booking policy review while the booking is still available.
+        </FeedbackMessage>
       )}
       {payment?.status === "Failed" &&
         !expired &&
@@ -253,7 +258,7 @@ function CardForm({ onResult }: { onResult: (error?: string) => void }) {
   return (
     <form onSubmit={submit} className="space-y-4">
       <PaymentElement />
-      {validation && <p role="alert">{validation}</p>}
+      {validation && <FeedbackMessage tone="error" title="Check your card details">{validation}</FeedbackMessage>}
       <Button type="submit" disabled={!stripe || !elements} isLoading={sending}>
         Pay with test card
       </Button>
