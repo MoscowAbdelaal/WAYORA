@@ -1,0 +1,26 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from './client';
+import { login, messageFor, register } from './auth';
+
+vi.mock('./client', () => ({
+  apiClient: { post: vi.fn(), get: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+}));
+
+describe('auth API helpers', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('sends registration data to the backend contract without storing credentials', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ id: '1', name: 'Amina', email: 'amina@example.com' });
+    await register({ name: 'Amina', email: 'amina@example.com', password: 'Travel2026', termsAndPrivacyConsent: true });
+    expect(apiClient.post).toHaveBeenCalledWith('/auth/register', expect.objectContaining({ termsAndPrivacyConsent: true }));
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('uses the login endpoint and preserves backend error messages', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ id: '1', name: 'Amina', email: 'amina@example.com', role: 'Registered User' });
+    await login({ email: 'amina@example.com', password: 'Travel2026' });
+    expect(apiClient.post).toHaveBeenCalledWith('/auth/login', { email: 'amina@example.com', password: 'Travel2026' });
+    expect(messageFor({ message: ['Invalid email or password'] }, 'fallback')).toBe('Invalid email or password');
+  });
+});
