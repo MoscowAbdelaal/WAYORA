@@ -2,10 +2,10 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hotelDetailsFixture } from '../../../features/hotels/hotel-details.fixture';
-import { getHotelDetails } from '../../../lib/api/hotels';
+import { getAvailableRooms, getHotelDetails } from '../../../lib/api/hotels';
 import HotelDetailsPage from './page';
 
-vi.mock('../../../lib/api/hotels', () => ({ getHotelDetails: vi.fn() }));
+vi.mock('../../../lib/api/hotels', () => ({ getHotelDetails: vi.fn(), getAvailableRooms: vi.fn() }));
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -17,20 +17,74 @@ vi.mock('next/link', () => ({
 }));
 
 const loadHotel = vi.mocked(getHotelDetails);
+const loadRooms = vi.mocked(getAvailableRooms);
 const renderPage = async (
   id = '6712f8a64ed426807929a321',
-  search: { checkIn?: string; checkOut?: string } = {},
+  search: Record<string, string> = {},
 ) => render(await HotelDetailsPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) }));
 
 describe('Hotel details page (HTL-02)', () => {
   beforeEach(() => {
     loadHotel.mockReset();
+    loadRooms.mockReset();
+    loadRooms.mockResolvedValue({ checkIn: '2026-12-01', checkOut: '2026-12-04', nights: 3, rooms: [] });
   });
 
   it('loads the hotel and optional stay dates from the route', async () => {
     loadHotel.mockResolvedValue({ status: 'found', hotel: hotelDetailsFixture() });
     await renderPage('hotel 1', { checkIn: '2026-12-01', checkOut: '2026-12-04' });
     expect(loadHotel).toHaveBeenCalledWith('hotel 1', { checkIn: '2026-12-01', checkOut: '2026-12-04' });
+    expect(loadRooms).toHaveBeenCalledWith('hotel 1', { checkIn: '2026-12-01', checkOut: '2026-12-04' });
+  });
+
+  it('keeps the search criteria and offers reservation only for rooms free on those dates', async () => {
+    loadHotel.mockResolvedValue({ status: 'found', hotel: hotelDetailsFixture() });
+    loadRooms.mockResolvedValue({
+      checkIn: '2026-12-01',
+      checkOut: '2026-12-04',
+      nights: 3,
+      rooms: [{ id: 'room-9', name: 'Garden Room', type: 'Double', beds: 1, maxOccupancy: 2, pricePerNight: 18000, currency: 'EGP', totalStayPrice: 54000 }],
+    });
+    await renderPage('hotel 1', {
+      checkIn: '2026-12-01',
+      checkOut: '2026-12-04',
+      guests: '2',
+      rooms: '1',
+      cityId: 'cairo',
+      minPrice: '10000',
+      sort: 'price',
+      order: 'asc',
+    });
+
+    expect(screen.getByRole('link', { name: '← Back to search results' })).toHaveAttribute(
+      'href',
+      '/hotels/search?cityId=cairo&checkIn=2026-12-01&checkOut=2026-12-04&guests=2&rooms=1&minPrice=10000&sort=price&order=asc',
+    );
+    expect(screen.getByText('18000 EGP per night')).toBeInTheDocument();
+    expect(screen.getByText('54000 EGP for the stay')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue to reservation' })).toHaveAttribute(
+      'href',
+      '/hotel-bookings/new?hotelId=6712f8a64ed426807929a321&checkIn=2026-12-01&checkOut=2026-12-04&guests=2&rooms=1&roomId=room-9',
+    );
+    expect(screen.queryByText('Nile Suite')).not.toBeInTheDocument();
+  });
+
+  it('does not list rooms as available when the dated availability check fails', async () => {
+    loadHotel.mockResolvedValue({
+      status: 'found',
+      hotel: hotelDetailsFixture({
+        roomAvailability: {
+          status: 'ready',
+          checkIn: '2026-12-01',
+          checkOut: '2026-12-04',
+          rooms: [{ id: 'room-1', name: 'Nile Suite', type: 'Suite', beds: 1, maxOccupancy: 2 }],
+        },
+      }),
+    });
+    loadRooms.mockRejectedValue({ statusCode: 400, message: 'checkOut must be after checkIn' });
+    await renderPage('hotel 1', { checkIn: '2026-12-01', checkOut: '2026-12-04' });
+    expect(screen.getByRole('alert')).toHaveTextContent('checkOut must be after checkIn');
+    expect(screen.queryByText('Nile Suite')).not.toBeInTheDocument();
   });
 
   it('shows the profile, photos, stars, amenities, times, policy and reviews', async () => {

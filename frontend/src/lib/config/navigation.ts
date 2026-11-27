@@ -12,6 +12,8 @@ export const primaryNavigation: NavigationItem[] = [
     href: '/flight-bookings/summary',
     description: 'Review saved passenger and baggage details',
   },
+  { label: 'Hotels', href: '/hotels/search', description: 'Search stays by destination and dates' },
+  { label: 'My hotel', href: '/hotels/manage', description: 'Manage the hotel assigned to your account' },
 ];
 
 export function isNavigationItemActive(pathname: string, item: NavigationItem) {
