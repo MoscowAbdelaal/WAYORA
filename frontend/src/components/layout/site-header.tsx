@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Container } from './container';
 import { isNavigationItemActive, primaryNavigation } from '../../lib/config/navigation';
+import { DashboardLink } from '../../features/dashboard/dashboard-link';
 import { useAuth } from '../auth/auth-provider';
 
 export function SiteHeader() {
@@ -31,6 +32,7 @@ export function SiteHeader() {
           })}
           {!loading && (user ? <><Link href="/account" className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">Account</Link><button type="button" onClick={() => void signOut()} className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">Log out</button></> : <><Link href="/login" className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">Log in</Link><Link href="/register" className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Create account</Link></>)}
         </nav>
+        <DashboardLink />
         <button type="button" aria-label={open ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setOpen((value) => !value)} className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-blue-500 md:hidden dark:text-zinc-300 dark:hover:bg-zinc-800">
           <span aria-hidden="true" className="text-xl">{open ? '×' : '☰'}</span>
         </button>
