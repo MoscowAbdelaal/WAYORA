@@ -1,6 +1,7 @@
+import type { HotelSearchQuery } from '../hotels/search-query';
 import { apiClient } from './client';
 import type { ApiError } from '../../types/api';
-import type { HotelDetails } from '../../types/hotels';
+import type { DatedStayRooms, HotelDetails, HotelSearchResponse } from '../../types/hotels';
 
 export function hotelDetailsPath(hotelId: string, stay?: { checkIn?: string; checkOut?: string }): string {
   const path = `/hotels/${encodeURIComponent(hotelId)}`;
@@ -56,4 +57,18 @@ function stayParams(stay: HotelStayQuery): Record<string, string> | undefined {
 
 function errorText(error: ApiError): string {
   return Array.isArray(error.message) ? error.message.join(' ') : error.message;
+}
+
+/** Public search. Prices and availability are whatever the API calculated for these exact dates. */
+export function searchHotels(query: HotelSearchQuery): Promise<HotelSearchResponse> {
+  return apiClient.get<HotelSearchResponse>('/hotels/search', { ...query }, { cache: 'no-store' });
+}
+
+/** Rooms that are free for every night of this stay. An empty list means none qualify. */
+export function getAvailableRooms(hotelId: string, stay: { checkIn: string; checkOut: string }): Promise<DatedStayRooms> {
+  return apiClient.get<DatedStayRooms>(
+    `/hotels/${encodeURIComponent(hotelId)}/rooms/available`,
+    { checkIn: stay.checkIn, checkOut: stay.checkOut },
+    { cache: 'no-store' },
+  );
 }

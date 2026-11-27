@@ -429,3 +429,20 @@ How the output was used:
 The lifecycle check was added on feature/GEN-11-hotel-reservation-lifecycle, branched from the open HTL-21 branch. Confirmation, expiry, completion, and cancellation use the same allowed transitions. An expired, completed, or cancelled stay cannot be confirmed, and a multi-room expiry releases every room or leaves the hold unchanged. The rules are written in docs/architecture/hotel-reservation-lifecycle.md.
 ================================================
 
+================================================
+Date: 2026-11-27
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: Hotel discovery and assigned-hotel management
+Prompt:
+Issue metadata
+Milestone: M2 — Frontend & Integration (due 11 Dec 2026)
+Workstream / module: Frontend · Hotel Discovery & Hotel/Room Management
+Task type: Feature
+Priority: P1 — Core discovery
+i want to create a branch and Implement the traveler-facing hotel search and details screens and the hotel moderator's assigned-property/room management UI. Hotel reservations and checkout are implemented separately in #243; flight booking is #238.
+
+How the output was used:
+Traveler search, dated room details, and the assigned-hotel editor were added on feature/M2-UI-hotel-discovery. Search criteria stay in the address. Rooms for a stay come from the dated availability API, and reservation is only a link to /hotel-bookings/new. The moderator screen opens the hotel id stored on the account. The notes are in docs/architecture/hotel-discovery-ui.md.
+================================================
+

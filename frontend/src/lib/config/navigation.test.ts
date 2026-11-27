@@ -9,7 +9,13 @@ describe('primary navigation', () => {
 
   it('keeps nested booking steps in the booking section', () => {
     const booking = primaryNavigation[1];
+    expect(booking.href).toBe('/flight-bookings/summary');
     expect(isNavigationItemActive('/flight-bookings/summary', booking)).toBe(true);
     expect(isNavigationItemActive('/flight-bookings/summary/payment', booking)).toBe(true);
+  });
+
+  it('points hotel discovery and the assigned hotel at their own routes', () => {
+    expect(primaryNavigation.find((item) => item.label === 'Hotels')?.href).toBe('/hotels/search');
+    expect(primaryNavigation.find((item) => item.label === 'My hotel')?.href).toBe('/hotels/manage');
   });
 });

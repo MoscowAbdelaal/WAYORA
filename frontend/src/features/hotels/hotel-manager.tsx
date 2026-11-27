@@ -1,0 +1,357 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { Container } from '../../components/layout/container';
+import { PageHeader } from '../../components/layout/page-header';
+import { Button } from '../../components/ui/button';
+import { Card } from '../../components/ui/card';
+import { FeedbackMessage } from '../../components/ui/feedback-message';
+import { Spinner } from '../../components/ui/spinner';
+import { StatusBadge } from '../../components/ui/status-badge';
+import { TextField } from '../../components/ui/text-field';
+import { apiErrorText } from '../../lib/api/errors';
+import {
+  addRoomPeriod,
+  blockRoomDates,
+  createManagedRoom,
+  deactivateManagedRoom,
+  deleteManagedRoom,
+  getManagedHotel,
+  getRoomDateStatus,
+  getRoomPlan,
+  listManagedRooms,
+  setHotelTimes,
+  updateHotelProfile,
+  updateManagedRoom,
+} from '../../lib/api/hotel-management';
+import { describeCancellationTiers } from '../../lib/utils/hotel-format';
+import type { HotelDetails, ManagedHotelRoom, RoomAvailabilityPlan, RoomDateStatus } from '../../types/hotels';
+
+/** Assigned-hotel editor. The hotel id comes from the signed-in account, never from the address. */
+export function HotelManager({ hotelId }: { hotelId: string }) {
+  const [hotel, setHotel] = useState<HotelDetails | null>(null);
+  const [rooms, setRooms] = useState<ManagedHotelRoom[]>([]);
+  const [plans, setPlans] = useState<Record<string, RoomAvailabilityPlan>>({});
+  const [dateStatus, setDateStatus] = useState<RoomDateStatus[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; title: string; body: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    const [nextHotel, nextRooms] = await Promise.all([getManagedHotel(hotelId), listManagedRooms(hotelId)]);
+    setHotel(nextHotel);
+    setRooms(nextRooms);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [nextHotel, nextRooms] = await Promise.all([getManagedHotel(hotelId), listManagedRooms(hotelId)]);
+        if (!cancelled) {
+          setHotel(nextHotel);
+          setRooms(nextRooms);
+        }
+      } catch (error) {
+        if (!cancelled) setLoadError(apiErrorText(error));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hotelId]);
+
+  async function run(action: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await action();
+      await refresh();
+      setNotice({ tone: 'success', title: success, body: 'The hotel service accepted the change.' });
+    } catch (error) {
+      setNotice({ tone: 'error', title: 'The hotel service rejected this change', body: apiErrorText(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <Spinner size="lg" label="Loading your hotel…" />;
+  if (loadError || !hotel) {
+    return (
+      <Container className="py-8">
+        <FeedbackMessage tone="error" title="This hotel cannot be managed from this account">
+          {loadError ?? 'The assigned hotel could not be loaded.'} The hotel id is taken from your account, and the hotel service decides whether this account may change it.
+        </FeedbackMessage>
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="space-y-6 py-8">
+      <PageHeader
+        title={hotel.name}
+        description={`${hotel.city.name}, ${hotel.country.name}. You can change only the hotel assigned to your account.`}
+      />
+      {notice && <FeedbackMessage tone={notice.tone} title={notice.title}>{notice.body}</FeedbackMessage>}
+
+      <Card title="Property profile" subtitle="Leave a field blank to keep its current value. A new photo set replaces the current photos.">
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>
+          <TextField id="profile-name" name="name" label="Name" placeholder={hotel.name} />
+          <TextField id="profile-address" name="address" label="Address" placeholder={hotel.address} />
+          <TextField id="profile-city" name="cityId" label="City id" placeholder={hotel.city.city_id} hint="Canonical city id." />
+          <TextField id="profile-country" name="countryCode" label="Country code" placeholder={hotel.country.code} />
+          <TextField id="profile-stars" name="starClassification" label="Star classification" type="number" min={1} max={5} placeholder={String(hotel.starClassification)} />
+          <TextField id="profile-amenities" name="amenities" label="Amenities" placeholder={hotel.amenities.join(', ')} hint="Comma-separated. Sending a list replaces the current amenities." />
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200 sm:col-span-2">
+            Description
+            <textarea name="description" rows={3} placeholder={hotel.description} className="rounded-lg border border-zinc-300 bg-white px-3 py-2 font-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200 sm:col-span-2">
+            Photos
+            <input name="files" type="file" accept="image/jpeg,image/png,image/webp" multiple className="text-sm font-normal" />
+          </label>
+          <Button type="submit" isLoading={busy}>Save profile</Button>
+        </form>
+      </Card>
+
+      <Card title="Check-in and check-out" subtitle="Local clock times. Both times are saved together.">
+        <dl className="mb-4 grid gap-4 sm:grid-cols-2">
+          <div><dt className="text-xs uppercase tracking-wide text-zinc-500">Current check-in</dt><dd className="text-lg font-medium">{hotel.checkInTime ?? 'Not set yet'}</dd></div>
+          <div><dt className="text-xs uppercase tracking-wide text-zinc-500">Current check-out</dt><dd className="text-lg font-medium">{hotel.checkOutTime ?? 'Not set yet'}</dd></div>
+        </dl>
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveTimes(event)}>
+          <TextField id="check-in-time" name="checkInTime" label="Check-in time" type="time" defaultValue={hotel.checkInTime ?? ''} required />
+          <TextField id="check-out-time" name="checkOutTime" label="Check-out time" type="time" defaultValue={hotel.checkOutTime ?? ''} required />
+          <Button type="submit" isLoading={busy}>Save times</Button>
+        </form>
+        <div className="mt-4 text-sm text-zinc-600 dark:text-zinc-300">
+          {hotel.cancellationPolicy.configured && hotel.cancellationPolicy.tiers.length > 0 ? (
+            <ul className="list-disc space-y-1 pl-5">
+              {describeCancellationTiers(hotel.cancellationPolicy.tiers).map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          ) : (
+            <p>This hotel has not set a cancellation policy yet.</p>
+          )}
+        </div>
+      </Card>
+
+      <Card title="Rooms" subtitle="New rooms start without bookable dates until you add an availability period.">
+        <form className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(event) => void saveRoom(event)}>
+          <TextField id="room-name" name="name" label="Room name" required />
+          <TextField id="room-type" name="type" label="Type" required />
+          <TextField id="room-beds" name="beds" label="Beds" type="number" min={1} required />
+          <TextField id="room-occupancy" name="maxOccupancy" label="Maximum guests" type="number" min={1} required />
+          <TextField id="room-price" name="pricePerNight" label="Nightly price" type="number" min={1} required hint="Minor units." />
+          <div className="flex items-end"><Button type="submit" isLoading={busy}>Add room</Button></div>
+        </form>
+        {rooms.length === 0 ? (
+          <p className="text-sm text-zinc-500">No rooms have been created yet.</p>
+        ) : (
+          <ul className="space-y-6">
+            {rooms.map((room) => (
+              <li key={room.id} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{room.name}</p>
+                    <p className="text-sm text-zinc-500">{room.type} · {room.beds} beds · up to {room.maxOccupancy} guests · {room.pricePerNight} {room.currency} per night</p>
+                  </div>
+                  <StatusBadge status={room.status} />
+                </div>
+                <form className="grid gap-3 sm:grid-cols-4 sm:items-end" onSubmit={(event) => void saveRoomEdit(event, room.id)}>
+                  <TextField id={`beds-${room.id}`} name="beds" label="Beds" type="number" min={1} />
+                  <TextField id={`occupancy-${room.id}`} name="maxOccupancy" label="Maximum guests" type="number" min={1} />
+                  <TextField id={`price-${room.id}`} name="pricePerNight" label="Nightly price" type="number" min={1} />
+                  <Button type="submit" variant="outline" isLoading={busy}>Save room</Button>
+                </form>
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void savePeriod(event, room.id, 'available')}>
+                    <p className="sm:col-span-2 text-sm font-medium">Bookable period</p>
+                    <TextField id={`avail-start-${room.id}`} name="startDate" label="Start" type="date" required />
+                    <TextField id={`avail-end-${room.id}`} name="endDate" label="End" type="date" required hint="End date is not included." />
+                    <Button type="submit" variant="secondary" isLoading={busy}>Add period</Button>
+                  </form>
+                  <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void savePeriod(event, room.id, 'blocked')}>
+                    <p className="sm:col-span-2 text-sm font-medium">Blocked dates</p>
+                    <TextField id={`block-start-${room.id}`} name="startDate" label="Start" type="date" required />
+                    <TextField id={`block-end-${room.id}`} name="endDate" label="End" type="date" required hint="End date is not included." />
+                    <Button type="submit" variant="secondary" isLoading={busy}>Block dates</Button>
+                  </form>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={() => void showPlan(room.id)}>Show periods</Button>
+                  <Button type="button" variant="outline" onClick={() => void deactivate(room)}>Deactivate</Button>
+                  <Button type="button" variant="danger" onClick={() => void remove(room)}>Delete</Button>
+                </div>
+                {plans[room.id] && <PeriodList plan={plans[room.id]} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title="Room status by date" subtitle="The end date is not included. Status is Available, Booked, or Blocked for that range.">
+        <form className="grid gap-4 sm:grid-cols-3 sm:items-end" onSubmit={(event) => void lookupStatus(event)}>
+          <TextField id="status-start" name="startDate" label="Start" type="date" required />
+          <TextField id="status-end" name="endDate" label="End" type="date" required />
+          <Button type="submit" isLoading={busy}>Show status</Button>
+        </form>
+        {dateStatus && (
+          <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+            {dateStatus.length === 0 && <li className="py-3 text-sm text-zinc-500">No rooms were returned for this range.</li>}
+            {dateStatus.map((row) => (
+              <li key={row.roomId} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <span>{row.roomName}</span>
+                <span>{row.status}{row.reservationReference ? ` · ${row.reservationReference}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </Container>
+  );
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = new FormData();
+    ['name', 'address', 'cityId', 'countryCode', 'description', 'starClassification'].forEach((key) => {
+      const value = String(form.get(key) ?? '').trim();
+      if (value) body.append(key, value);
+    });
+    const amenities = String(form.get('amenities') ?? '').trim();
+    if (amenities) {
+      body.append('amenities', JSON.stringify(amenities.split(',').map((item) => item.trim()).filter(Boolean)));
+    }
+    form.getAll('files').forEach((file) => {
+      if (file instanceof File && file.size > 0) body.append('files', file);
+    });
+    if ([...body.keys()].length === 0) {
+      setNotice({ tone: 'error', title: 'Add a change', body: 'Enter at least one profile field or choose a photo.' });
+      return;
+    }
+    await run(() => updateHotelProfile(hotelId, body), 'Hotel profile saved.');
+  }
+
+  async function saveTimes(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    await run(
+      () => setHotelTimes(hotelId, { checkInTime: String(form.get('checkInTime')), checkOutTime: String(form.get('checkOutTime')) }),
+      'Check-in and check-out times saved.',
+    );
+  }
+
+  async function saveRoom(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const room = {
+      name: String(form.get('name') ?? '').trim(),
+      type: String(form.get('type') ?? '').trim(),
+      beds: Number(form.get('beds')),
+      maxOccupancy: Number(form.get('maxOccupancy')),
+      pricePerNight: Number(form.get('pricePerNight')),
+    };
+    if (!room.name || !room.type || !Number.isInteger(room.beds) || !Number.isInteger(room.maxOccupancy) || !Number.isInteger(room.pricePerNight)) {
+      setNotice({ tone: 'error', title: 'Check the room', body: 'Name, type, and whole-number beds, guests, and price are required.' });
+      return;
+    }
+    await run(async () => {
+      await createManagedRoom(hotelId, room);
+      formElement.reset();
+    }, 'Room created.');
+  }
+
+  async function saveRoomEdit(event: FormEvent<HTMLFormElement>, roomId: string) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const changes: { beds?: number; maxOccupancy?: number; pricePerNight?: number } = {};
+    (['beds', 'maxOccupancy', 'pricePerNight'] as const).forEach((key) => {
+      const raw = String(form.get(key) ?? '').trim();
+      if (!raw) return;
+      const value = Number(raw);
+      if (!Number.isInteger(value) || value < 1) return;
+      changes[key] = value;
+    });
+    if (Object.keys(changes).length === 0) {
+      setNotice({ tone: 'error', title: 'Add a room change', body: 'Enter a whole number of at least 1 for beds, guests, or price.' });
+      return;
+    }
+    await run(() => updateManagedRoom(hotelId, roomId, changes), 'Room updated.');
+  }
+
+  async function savePeriod(event: FormEvent<HTMLFormElement>, roomId: string, kind: 'available' | 'blocked') {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const period = { startDate: String(form.get('startDate') ?? ''), endDate: String(form.get('endDate') ?? '') };
+    if (!period.startDate || !period.endDate || period.endDate <= period.startDate) {
+      setNotice({ tone: 'error', title: 'Check the dates', body: 'The end date must be after the start date. The end date is not included.' });
+      return;
+    }
+    await run(async () => {
+      const plan = kind === 'available' ? await addRoomPeriod(hotelId, roomId, period) : await blockRoomDates(hotelId, roomId, period);
+      setPlans((current) => ({ ...current, [roomId]: plan }));
+    }, kind === 'available' ? 'Bookable period added.' : 'Dates blocked.');
+  }
+
+  async function showPlan(roomId: string) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const plan = await getRoomPlan(hotelId, roomId);
+      setPlans((current) => ({ ...current, [roomId]: plan }));
+    } catch (error) {
+      setNotice({ tone: 'error', title: 'Periods could not be loaded', body: apiErrorText(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deactivate(room: ManagedHotelRoom) {
+    if (!window.confirm(`Deactivate ${room.name}? Guests will no longer see it as available.`)) return;
+    await run(() => deactivateManagedRoom(hotelId, room.id), 'Room deactivated.');
+  }
+
+  async function remove(room: ManagedHotelRoom) {
+    if (!window.confirm(`Delete ${room.name}? This cannot be undone. A room with reservation history cannot be deleted.`)) return;
+    await run(() => deleteManagedRoom(hotelId, room.id), 'Room deleted.');
+  }
+
+  async function lookupStatus(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const range = { startDate: String(form.get('startDate') ?? ''), endDate: String(form.get('endDate') ?? '') };
+    if (!range.startDate || !range.endDate || range.endDate <= range.startDate) {
+      setNotice({ tone: 'error', title: 'Check the dates', body: 'The end date must be after the start date. The end date is not included.' });
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const status = await getRoomDateStatus(hotelId, range);
+      setDateStatus(status.rooms);
+    } catch (error) {
+      setNotice({ tone: 'error', title: 'Room status could not be loaded', body: apiErrorText(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+}
+
+function PeriodList({ plan }: { plan: RoomAvailabilityPlan }) {
+  return (
+    <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+      <div>
+        <p className="font-medium">Bookable</p>
+        {plan.periods.length === 0 ? <p className="text-zinc-500">None</p> : plan.periods.map((period) => <p key={`${period.startDate}-${period.endDate}`}>{period.startDate} to {period.endDate}</p>)}
+      </div>
+      <div>
+        <p className="font-medium">Blocked</p>
+        {plan.blockedPeriods.length === 0 ? <p className="text-zinc-500">None</p> : plan.blockedPeriods.map((period) => <p key={`${period.startDate}-${period.endDate}`}>{period.startDate} to {period.endDate}</p>)}
+      </div>
+    </div>
+  );
+}
