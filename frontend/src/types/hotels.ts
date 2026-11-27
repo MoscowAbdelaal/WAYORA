@@ -8,11 +8,17 @@ export interface HotelCancellationTier {
   refundPercentage: number;
 }
 
+export interface HotelReviewReply {
+  text: string;
+  createdAt: string;
+}
+
 export interface HotelReview {
   id: string;
   rating: number;
   text: string;
   createdAt: string;
+  reply?: HotelReviewReply | null;
 }
 
 export interface AvailableHotelRoom {
@@ -30,6 +36,91 @@ export interface RoomAvailability {
   checkIn?: string;
   checkOut?: string;
   rooms?: AvailableHotelRoom[];
+}
+
+/** One room free for every night of the requested stay (HTL-15). */
+export interface StayRoomOffer {
+  id: string;
+  name: string;
+  type: string;
+  beds: number;
+  maxOccupancy: number;
+  pricePerNight: number;
+  currency: string;
+  totalStayPrice: number;
+}
+
+export interface DatedStayRooms {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  rooms: StayRoomOffer[];
+}
+
+export interface HotelSearchResult {
+  id: string;
+  name: string;
+  address: string;
+  city: { city_id: string; name: string };
+  country: { code: string; name: string };
+  description: string;
+  photos: HotelPhoto[];
+  starClassification: number;
+  amenities: string[];
+  availableRoomCount: number;
+}
+
+export interface HotelSearchResponse {
+  items: HotelSearchResult[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  criteria: {
+    city?: { city_id: string; name: string };
+    country?: { code: string; name: string };
+    checkIn: string;
+    checkOut: string;
+    guests: number;
+    rooms: number;
+  };
+  filters: {
+    minPrice: number | null;
+    maxPrice: number | null;
+    minRating: number | null;
+    sort: 'price' | 'rating' | null;
+    order: 'asc' | 'desc' | null;
+  };
+}
+
+export interface ManagedHotelRoom {
+  id: string;
+  hotelId: string;
+  name: string;
+  type: string;
+  beds: number;
+  maxOccupancy: number;
+  pricePerNight: number;
+  currency: string;
+  status: string;
+}
+
+export interface RoomDatePeriod {
+  startDate: string;
+  endDate: string;
+}
+
+export interface RoomAvailabilityPlan {
+  roomId: string;
+  periods: RoomDatePeriod[];
+  blockedPeriods: RoomDatePeriod[];
+}
+
+export interface RoomDateStatus {
+  roomId: string;
+  roomName: string;
+  status: 'Available' | 'Booked' | 'Blocked';
+  reservationReference?: string;
 }
 
 /** Public hotel details from GET /api/hotels/:id (HTL-02). */

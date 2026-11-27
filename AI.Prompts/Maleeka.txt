@@ -1162,3 +1162,294 @@ Used to:
 - Verify all 1,194 tests across 95 Jest suites passed, including 27 ITN-28 cases, with backend build and lint passing; visually inspect representative and long-content PDF pages.
 - Update API contracts, integration guidance, testing evidence and pending manual Swagger scenarios. Leave changes unstaged, uncommitted and unpushed for manual acceptance and later submission authorization.
 ================================================
+================================================
+Date: 2026-11-27
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: M2-UI-07, ACC-11, ACC-13, ACC-14, ACC-15, ACC-16, ACC-17, GEN-07, GEN-09, GEN-10, FLT-29, HTL-22
+Prompt:
+## Issue metadata
+- **Milestone:** M2 — Frontend & Integration (due 11 Dec 2026)
+- **Workstream / module:** Frontend · Role Dashboards, Admin Operations and Moderation
+- **Task type:** Feature
+- **Priority:** P2 — Administrative controls
+- **Assignee:** Maleeka (@maleekasabek7)
+- **Suggested effort:** 30–38 hours
+- **Dependencies:** Admin/moderation #8, #10, #14–#16, #82, #87, #92, #94, #95; shared UI #115, #117, #118
+
+## Objective
+Implement role-specific dashboard shells, navigation, administrative account/provider controls, moderation/reporting and audit-log views. Module-specific flight CRUD is owned by #236 and hotel/room CRUD by #237; this issue links to/reuses those screens instead of duplicating them.
+
+## Role-specific dashboard and navigation
+- Admin dashboard entry point and navigation for all admin-only features.
+- Airline moderator dashboard with summary/links to assigned airline flights and flight bookings/passenger list.
+- Hotel moderator dashboard with summary/links to assigned hotel, rooms and hotel reservations.
+- Guest and registered-user roles must not see moderator/admin controls; direct-route access is still checked by backend.
+- Use role-aware navigation, loading and denied-access states; never rely only on client-side role claims.
+
+## Administrative operations
+- Moderator creation/invitation and role/provider assignment where supported (#8).
+- User/account listing, relevant details and permitted suspend/reactivate/delete actions (#14–#16).
+- Provider (airline/hotel) deactivation/reactivation where supported; distinguish provider status from user account status and explain impact.
+- Administrative booking overview and links to booking details; provider moderator booking lists (#82/#87) where available.
+- Open report queue, report details and resolution actions (dismiss/hide/delete) from #94/#95. Confirm irreversible actions and show outcome.
+- Audit log listing/filtering/details from #92; do not expose sensitive values.
+- Dashboard summaries/counts only when backed by actual API data; no fabricated stats.
+
+## Boundaries and safeguards
+- This issue owns dashboard layout, admin-only controls, report resolution and audit viewing; #236/#237 own flight and hotel/room CRUD pages.
+- Airline moderator must be limited to their assigned airline; hotel moderator to assigned hotel. Admin actions require explicit confirmation.
+- Use backend permission errors as expected UI states; do not bypass authorization or call APIs for unpermitted roles.
+- Implement pagination and filters only as supported by APIs; shared states/styles/navigation (#115/#117/#118).
+
+## Dependencies
+- #8 moderator creation/role assignment; #10 authorization/ownership; #14–#16 admin account/provider APIs; #18/#19 flight APIs (dashboard links only); #30–#36 hotel/room APIs (links only); #82 hotel moderator reservations; #87 airline booking/passenger list; #92 audit logging; #94 report queue/resolution; #95 direct content moderation; #115/#117/#118 foundation. Coordinate with #243 for the traveler hotel-reservation screens and the hotel moderator reservation-related entry points; do not duplicate the reservation transaction UI.
+
+## Suggested sequence
+1. Dashboard routes, role navigation and denied states.
+2. Admin account/provider operations.
+3. Moderator creation/assignment.
+4. Admin booking overview and provider reservation/booking views.
+5. Report queue and resolution.
+6. Audit-log UI.
+7. Authorization/destructive-action tests and regression.
+
+## Acceptance criteria
+Each role sees only permitted dashboard features; admin account/provider/report/audit operations use real APIs; moderator ownership boundaries are verified; flight/hotel management screens are not duplicated; destructive actions are confirmed; responsive checks and lint/build pass.
+
+## Definition of Done
+Dashboards and mandatory admin/moderator operations are integrated, tested, reviewed and merged with documented API gaps and PR evidence.
+
+## Dependency relationships
+
+**Blocked by (hard dependencies):** #8, #10, #14, #15, #16, #82, #87, #92, #94, #95, #115, #117, #118.
+
+**Related / coordination:** #236 (airline moderator screens), #237 (hotel moderator screens), #243 (hotel reservation-related entry points), #242 (continuous integration).
+
+Do not duplicate flight/hotel CRUD or hotel reservation transaction flows owned by those issues.
+
+How the output was used:
+Used to:
+- Inspect the clean feature branch, shared frontend components/API client and actual admin, report, audit and provider booking contracts.
+- Implement role-specific dashboard navigation, server-session checks, account/provider controls, moderator creation, booking overview, report resolution, direct moderation and safe audit views using existing APIs.
+- Recheck the current account before confirmed writes, refresh identity on browser focus, preserve backend provider ownership checks and avoid duplicated flight/hotel CRUD or reservation transactions.
+- Document confirmed API gaps, including missing account IDs, assignment discovery, account deletion/reassignment, admin booking detail routing and pending parallel management screens, instead of inventing endpoints.
+- Add 48 frontend cases and verify 106 frontend tests, lint and build; rerun 79 existing backend service and 44 HTTP regression tests using isolated test data.
+- Add integration notes, a testing report, a pending manual checklist and a read-only fixture preview. Browser access was blocked, so responsive/live manual acceptance remains pending.
+- Preserve existing prompt history and leave changes unstaged, uncommitted and unpushed for review and separate submission authorization.
+================================================
+================================================
+Date: 2026-11-27
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: M2-UI-07, GEN-02, GEN-03, ACC-11, ACC-17
+Prompt:
+I approve the frontend repair phase based on your completed audit of M2-UI-07 (#241).
+
+Implement the following fixes carefully.
+
+### 1. Fix Tailwind CSS
+
+- Configure the existing installed Tailwind CSS v4 Turbopack loader correctly.
+- Verify the configuration against the installed package's documentation and supported loader options.
+- Restore all Tailwind utility classes.
+- Preserve the existing WAYORA blue/zinc design.
+- Do not unnecessarily redesign the application.
+- Verify that the generated production CSS actually contains the required utilities.
+- Verify desktop and mobile styling in a real browser if available.
+- Do not install additional dependencies unless the existing integration cannot work. Ask for approval first.
+
+### 2. Improve field validation
+
+- Reuse or extend existing shared field components.
+- Support accessible field-level backend validation messages.
+- Add appropriate aria-invalid and aria-describedby attributes.
+- Preserve existing native validation and general error handling.
+- Add regression tests.
+
+### 3. Fix provider loading states
+
+- Correct the repeated-query loading-state defect.
+- Ensure submitting identical parameters triggers the correct loading state.
+- Prevent stale results from appearing as current results.
+- Disable duplicate submissions while appropriate.
+- Add regression tests using delayed API responses.
+
+### 4. Improve confirmation dialogs
+
+- Ensure background content cannot receive focus while the modal is open.
+- Implement reliable keyboard focus containment.
+- Preserve Escape cancellation before submission.
+- Prevent duplicate mutations.
+- Handle focus correctly during pending requests.
+- Restore focus when the dialog closes.
+- Add accessibility and regression tests.
+
+### 5. Investigate booking date filtering
+
+- Inspect the existing backend date-filter contract.
+- Correct the frontend date boundary only if this can be done without changing backend semantics or guessing the intended timezone.
+- Otherwise document the required backend coordination.
+- Add regression tests for the selected final day.
+
+### 6. Respect backend ownership and dependencies
+
+Do not modify backend code during this phase.
+
+For the following gaps, prepare a separate technical coordination report:
+
+- Missing FLIGHT_BOOKING_READ_REPOSITORY registration.
+- Missing HOTEL_RESERVATION_READ_REPOSITORY registration.
+- Account IDs and account details/deletion.
+- Provider discovery.
+- Moderator reassignment.
+- Assigned-provider discovery.
+- Admin booking detail navigation.
+- Integration with issues #236, #237 and #243.
+
+Do not invent endpoints, fabricate data, bypass authorization, or hide integration failures.
+
+### 7. Verification
+
+After implementing the approved frontend fixes, run:
+
+- Frontend lint.
+- All frontend tests.
+- Frontend production build.
+- TypeScript validation.
+- Generated CSS verification.
+- Git whitespace checks.
+- Relevant backend regression checks using isolated test data.
+
+Preserve all existing passing tests and add regression tests for every repaired defect.
+
+### 8. Documentation
+
+Update the M2-UI-07 testing report with actual verification results.
+
+Update the manual acceptance checklist only for scenarios genuinely tested.
+
+Append this prompt and implementation summary to AI.Prompts/Maleeka.txt, preserving all previous entries.
+
+### Restrictions
+
+- Do not modify backend source code.
+- Do not modify development database records.
+- Do not expose credentials.
+- Do not reset or reseed the database.
+- Preserve existing dependency changes.
+- Do not commit, push, merge, or stage files.
+- Do not mark unverified or blocked requirements as PASS.
+
+### Final report
+
+Provide:
+
+1. All problems fixed.
+2. Exact files modified.
+3. Before-and-after behavior.
+4. New regression tests.
+5. Total passing and failing tests.
+6. CSS generation verification.
+7. Remaining backend blockers.
+8. Remaining manual acceptance scenarios.
+9. Submission readiness assessment.
+
+Stop after completing this repair phase and wait for my approval.
+
+How the output was used:
+Used to:
+- Configure the already-installed Tailwind v4 Turbopack loader from its package documentation and verify compiled production utilities without adding dependencies or redesigning WAYORA.
+- Reuse TextField and expose structured backend field errors with accessible text/select labels, IDs and descriptions while retaining native validation and general errors.
+- Fix identical provider query loading with distinct request identities, stale-row suppression and duplicate-submission guards.
+- Move confirmation dialogs into a body portal, make background content inert, contain keyboard/programmatic focus while pending, preserve pre-submit cancellation and restore focus after closing.
+- Replace ambiguous date-only bounds with explicitly offset inclusive ISO8601 instants, preserving backend semantics; document automatic calendar-timezone selection as pending coordination.
+- Add 23 regression cases and verify 129 frontend tests, lint, build, TypeScript and generated CSS checks; rerun 79 existing backend service and 44 HTTP regressions with isolated test data.
+- Update the testing report/manual checklist and create a separate coordination report for missing booking repositories, account/provider discovery, reassignment, booking details and #236/#237/#243 integration. Leave live browser checks pending because browser access remained unavailable.
+- Preserve backend files, existing dependency changes, prior prompt entries and development records; leave all work unstaged, uncommitted and unpushed for review.
+================================================
+================================================
+Date: 2026-11-27
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: M2-UI-07, ACC-08, ACC-11, ACC-19
+Prompt:
+I approve the targeted frontend and documentation corrections identified in the final independent audit of M2-UI-07 (#241).
+
+
+
+Work on the existing branch:\
+feature/M2-UI-07-role-dashboards-admin-moderation
+
+
+
+Current commit:\
+3cc38a11ba20e3f8393c72c2c54d32ea365b11b6
+
+
+
+Implement only the following approved corrections:
+
+1. Mandatory password-change handling
+
+- Correct the frontend handling of the actual backend 403 response requiring a temporary password change.
+- Display appropriate password-change instructions instead of the generic permission-denied message.
+- Preserve all existing authentication, authorization and ownership restrictions.
+- Ensure ordinary 403 responses still display the correct access-denied state.
+- Add realistic regression tests using the actual backend response shape.
+- Ensure no privileged API requests occur while a password change is required.
+
+2. Documentation corrections
+
+- Correct the booking-detail coordination report to acknowledge the existing flight booking and hotel reservation detail endpoints.
+- Explain that the actual blocker is the missing source booking IDs in administrative overview responses.
+- Correct outdated statements about uncommitted changes, staging, commits and pushes.
+- Correct corrupted formatting characters, including literal question marks replacing separators.
+- Preserve historical testing evidence and accurately distinguish PASS, PARTIAL, FAIL, BLOCKED and NOT TESTED.
+- Update the proposed PR description accordingly.
+
+3. Verification
+
+- Run all frontend tests.
+- Run frontend lint, TypeScript, production build and Tailwind CSS verification.
+- Run relevant authentication and authorization regression tests.
+- Run Git whitespace checks.
+- Verify that the corrections introduce no new defects.
+- Verify that the implementation works with the committed dependency versions.
+- Append this interaction to AI.Prompts/Maleeka.txt without modifying previous entries.
+
+4. Scope restrictions
+
+- Do not modify backend implementation.
+- Do not fix FLT-29 or administrative booking adapters.
+- Do not modify the four existing uncommitted dependency files.
+- Do not install dependencies.
+- Do not modify development database records.
+- Do not implement functionality belonging to other team members.
+- Do not claim unperformed manual tests passed.
+- Do not stage, commit, push, merge or create a PR yet.
+
+5. Final report\
+   Provide:
+
+- Exact files modified.
+- Explanation of the frontend fix.
+- Before-and-after behavior.
+- New regression test results.
+- Updated total test counts.
+- Remaining frontend defects, if any.
+- Remaining external blockers.
+- Updated acceptance criteria status.
+- Recommended commit message.
+- Final readiness verdict.
+
+Stop after verification and wait for my approval.
+
+How the output was used:
+Used to:
+- Recognize the exact backend password-change 403, display recovery instructions and retain denied-access behavior without granting an identity or bypassing guards.
+- Add 16 frontend regressions covering all dashboard sections, ordinary denial, retry transitions, mutation blocking, provider denial and API response preservation.
+- Verify 145 frontend tests, 18 authentication/authorization tests, frontend lint, TypeScript, build and generated CSS using existing committed-version dependencies without installation.
+- Correct booking-detail coordination, submission chronology, corrupted separators and the proposed PR description while preserving historical test evidence and manual-test limitations.
+- Preserve backend implementation, dependency files, existing prompt history and development data; leave corrections unstaged, uncommitted and unpushed. Keep FLT-29, administrative adapters/source IDs, hotel test data and other team integration gaps open.
+================================================

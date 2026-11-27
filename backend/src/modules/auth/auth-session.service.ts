@@ -36,6 +36,8 @@ export interface AuthenticatedUser {
   role: UserRole;
   mustChangePassword: boolean;
   emailVerified?: boolean;
+  /** Hotel or airline id stored on the account. Authorization still reloads this on each change. */
+  assignedProviderId?: string | null;
 }
 
 export interface IssuedTokens {
@@ -362,5 +364,6 @@ function toPublicUser(user: UserDocument): AuthenticatedUser {
     role: user.role ?? UserRole.RegisteredUser,
     mustChangePassword: Boolean(user.mustChangePassword),
     ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
+    ...(user.assignedProviderId ? { assignedProviderId: user.assignedProviderId.toString() } : {}),
   };
 }

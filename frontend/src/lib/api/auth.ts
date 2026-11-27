@@ -1,6 +1,40 @@
-import type { ApiError } from '../../types/api';
-import type { AuthUser } from '../../types/blog';
 import { apiClient } from './client';
+import type { ApiError } from '../../types/api';
+
+export type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  mustChangePassword?: boolean;
+  emailVerified?: boolean;
+};
+
+export type Profile = AuthUser & {
+  phoneNumber: string | null;
+  preferredCurrency: string | null;
+};
+
+export type RegisterInput = {
+  name: string;
+  email: string;
+  password: string;
+  termsAndPrivacyConsent: true;
+};
+
+export type LoginInput = { email: string; password: string; returnTo?: string };
+
+export async function register(input: RegisterInput) {
+  return apiClient.post<{ id: string; name: string; email: string }>('/auth/register', input);
+}
+
+export function login(input: LoginInput) {
+  return apiClient.post<AuthUser>('/auth/login', input);
+}
+
+export function logout() {
+  return apiClient.post<{ message: string }>('/auth/logout');
+}
 
 /**
  * Returns the authenticated user from the HTTP-only session cookie,
@@ -16,4 +50,27 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     }
     return null;
   }
+}
+
+export function getProfile() {
+  return apiClient.get<Profile>('/users/me');
+}
+
+export function updateProfile(input: { name?: string; phoneNumber?: string; preferredCurrency?: string }) {
+  return apiClient.patch<Profile>('/users/me', input);
+}
+
+export function changePassword(input: { currentPassword: string; newPassword: string }) {
+  return apiClient.patch<{ message: string }>('/auth/change-password', input);
+}
+
+export function deactivateAccount() {
+  return apiClient.delete<{ message: string }>('/users/me', {
+    body: JSON.stringify({ confirmDeactivation: true }),
+  });
+}
+
+export function messageFor(error: unknown, fallback: string) {
+  const message = (error as Partial<ApiError> | null)?.message;
+  return Array.isArray(message) ? message.join(' ') : message || fallback;
 }

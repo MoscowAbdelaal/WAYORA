@@ -38,8 +38,8 @@ export default function Home() {
     {
       title: 'Hotels & Rooms',
       owner: 'Abu Arab',
-      description: 'Manage hotel properties, room availability intervals, stay pricing, and eligible guest reviews.',
-      status: 'Scheduled',
+      description: 'Search hotels for a stay, then manage the assigned property, room availability, and guest reviews.',
+      status: 'Active',
     },
     {
       title: 'Payments & Refunds',
