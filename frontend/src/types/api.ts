@@ -9,7 +9,7 @@ export interface ApiError {
   timestamp: string;
   path: string;
   message: string | string[];
-  error?: string;
+  error?: string | { field: string; messages: string[] }[];
 }
 
 export interface PaginatedResponse<T> {

@@ -1,0 +1,615 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "../../lib/api/dashboard";
+import { Dashboard } from "./dashboard";
+import type {
+  DashboardUser,
+  ReportRow,
+  FlightManifest,
+  HotelReservations,
+} from "../../types/dashboard";
+
+vi.mock("../../lib/api/dashboard", async (original) => ({
+  ...(await original<typeof import("../../lib/api/dashboard")>()),
+  getDashboardUser: vi.fn(),
+  listAccounts: vi.fn(),
+  listAdminBookings: vi.fn(),
+  listReports: vi.fn(),
+  getReport: vi.fn(),
+  listAuditLogs: vi.fn(),
+  changeAccountStatus: vi.fn(),
+  changeProviderStatus: vi.fn(),
+  createModerator: vi.fn(),
+  resolveReport: vi.fn(),
+  moderateContent: vi.fn(),
+  listFlightBookings: vi.fn(),
+  listHotelReservations: vi.fn(),
+}));
+const owner = "6712f8a64ed426807929a123",
+  target = "6712f8a64ed426807929a456";
+const admin: DashboardUser = {
+  id: owner,
+  name: "Admin test",
+  role: "Administrator",
+  mustChangePassword: false,
+};
+const pagination = { page: 1, limit: 10, total: 0, totalPages: 0 };
+const report: ReportRow = {
+  id: target,
+  reporterId: owner,
+  contentType: "post",
+  contentId: owner,
+  reason: "Reported test content",
+  status: "Open",
+  createdAt: "2026-11-27T10:00:00Z",
+  updatedAt: "2026-11-27T10:00:00Z",
+};
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(api.getDashboardUser).mockResolvedValue(admin);
+  vi.mocked(api.listAccounts).mockResolvedValue({ accounts: [], pagination });
+  vi.mocked(api.listAdminBookings).mockResolvedValue({
+    bookings: [],
+    pagination,
+  });
+  vi.mocked(api.listReports).mockResolvedValue({
+    reports: [report],
+    pagination: { ...pagination, total: 1, totalPages: 1 },
+  });
+  vi.mocked(api.getReport).mockResolvedValue(report);
+  vi.mocked(api.listAuditLogs).mockResolvedValue({ auditLogs: [], pagination });
+});
+async function open(section: string) {
+  render(<Dashboard section={section} />);
+  await screen.findByRole("navigation", { name: "Dashboard navigation" });
+}
+function fill(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+function review() {
+  fireEvent.click(screen.getByRole("button", { name: "Review action" }));
+}
+function confirm() {
+  fireEvent.click(screen.getByRole("button", { name: "Confirm action" }));
+}
+
+describe("Server-session dashboard boundaries", () => {
+  it.each(["Registered User", "Guest", "Unknown"])(
+    "does not request privileged data or show controls for %s",
+    async (role) => {
+      vi.mocked(api.getDashboardUser).mockResolvedValue({ ...admin, role });
+      render(<Dashboard section="accounts" />);
+      await screen.findByText("Dashboard access unavailable");
+      expect(api.listAccounts).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole("navigation", { name: "Dashboard navigation" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+  it.each(["Airline Moderator", "Hotel Moderator"])(
+    "blocks direct admin routes for %s",
+    async (role) => {
+      vi.mocked(api.getDashboardUser).mockResolvedValue({ ...admin, role });
+      render(<Dashboard section="reports" />);
+      await screen.findByText("Dashboard access unavailable");
+      expect(api.listReports).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
+    ["Airline Moderator", "Flight bookings & passengers", "Hotel reservations"],
+    ["Hotel Moderator", "Hotel reservations", "Flight bookings & passengers"],
+  ])("shows only %s navigation", async (role, permitted, denied) => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({ ...admin, role });
+    await open("overview");
+    const nav = screen.getByRole("navigation", {
+      name: "Dashboard navigation",
+    });
+    expect(
+      within(nav).getByRole("link", { name: permitted }),
+    ).toBeInTheDocument();
+    expect(within(nav).queryByText(denied)).not.toBeInTheDocument();
+    expect(within(nav).queryByText("Accounts")).not.toBeInTheDocument();
+    expect(api.listAccounts).not.toHaveBeenCalled();
+  });
+  it("shows no staff content before the real session response resolves", async () => {
+    let resolve!: (user: DashboardUser) => void;
+    vi.mocked(api.getDashboardUser).mockReturnValue(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    render(<Dashboard section="accounts" />);
+    expect(
+      screen.getByText("Checking your dashboard access…"),
+    ).toBeInTheDocument();
+    expect(api.listAccounts).not.toHaveBeenCalled();
+    resolve(admin);
+    await screen.findByRole("navigation", { name: "Dashboard navigation" });
+  });
+  it("handles an expired session without privileged API calls", async () => {
+    vi.mocked(api.getDashboardUser).mockRejectedValue({ statusCode: 401 });
+    render(<Dashboard section="accounts" />);
+    await screen.findByText(/Your session has ended/);
+    expect(api.listAccounts).not.toHaveBeenCalled();
+  });
+  it("keeps forced-password-change restrictions", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      mustChangePassword: true,
+    });
+    render(<Dashboard section="accounts" />);
+    await screen.findByText("Password change required");
+    expect(api.listAccounts).not.toHaveBeenCalled();
+  });
+  it("fails closed for unknown nested routes", async () => {
+    render(<Dashboard section="accounts/other" />);
+    await screen.findByText("Dashboard access unavailable");
+    expect(api.listAccounts).not.toHaveBeenCalled();
+  });
+});
+
+describe("Administrative operations and confirmation", () => {
+  it("shows authoritative booking details and uses the shared minor-unit formatter", async () => {
+    vi.mocked(api.listAdminBookings).mockResolvedValue({
+      bookings: [
+        {
+          bookingType: "flight",
+          bookingReference: "BOOK1",
+          user: { id: owner, name: "Traveler" },
+          provider: { id: target, name: "Airline" },
+          dates: { startDate: "2026-12-01", endDate: "2026-12-02" },
+          amount: { value: 12345, currency: "USD" },
+          status: "Confirmed",
+        },
+      ],
+      pagination: { ...pagination, total: 1, totalPages: 1 },
+    });
+    await open("bookings");
+    await screen.findByText(/123\.45/);
+    expect(screen.getByText("BOOK1 (flight)")).toBeInTheDocument();
+    expect(screen.getByText(`Traveler (${owner})`)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Review action" }),
+    ).not.toBeInTheDocument();
+  });
+  it("revalidates the server identity when returning to the browser tab", async () => {
+    await open("accounts");
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Registered User",
+    });
+    fireEvent(window, new Event("focus"));
+    await screen.findByText("Dashboard access unavailable");
+    expect(screen.queryByText("Change account status")).not.toBeInTheDocument();
+  });
+  it("lists account details with API-supported filters and pagination", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue({
+      accounts: [
+        {
+          name: "Traveler",
+          email: "traveler@example.com",
+          role: "Registered User",
+          status: "Active",
+          registrationDate: "2026-11-20",
+        },
+      ],
+      pagination: { ...pagination, total: 11, totalPages: 2 },
+    });
+    await open("accounts");
+    await screen.findByText(/traveler@example.com/);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(api.listAccounts).toHaveBeenLastCalledWith(
+        { page: 2, limit: 10 },
+        expect.any(AbortSignal),
+      ),
+    );
+    fill("Name or email", "Traveler");
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await waitFor(() =>
+      expect(api.listAccounts).toHaveBeenLastCalledWith(
+        { search: "Traveler", page: 1, limit: 10 },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(
+      screen.getByText(/Account deletion is not supported/),
+    ).toBeInTheDocument();
+  });
+  it("never mutates an account before explicit confirmation, and cancellation preserves data", async () => {
+    await open("accounts");
+    fill("Verified account ID", target);
+    review();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(target);
+    expect(api.changeAccountStatus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.changeAccountStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+  it("confirms suspension against a freshly verified identity and shows the outcome", async () => {
+    vi.mocked(api.changeAccountStatus).mockResolvedValue({
+      id: target,
+      status: "Suspended",
+    });
+    await open("accounts");
+    fill("Verified account ID", target);
+    review();
+    confirm();
+    await screen.findByText(`Account ${target}: Suspended.`);
+    expect(api.getDashboardUser).toHaveBeenCalledTimes(2);
+    expect(api.changeAccountStatus).toHaveBeenCalledExactlyOnceWith(
+      target,
+      "suspend",
+    );
+  });
+  it("stops an action when the cookie account changes after review", async () => {
+    await open("accounts");
+    fill("Verified account ID", target);
+    review();
+    vi.mocked(api.getDashboardUser).mockResolvedValue({ ...admin, id: target });
+    confirm();
+    await screen.findByText("Dashboard access unavailable");
+    expect(api.changeAccountStatus).not.toHaveBeenCalled();
+  });
+  it("clears privileged screens after a backend permission denial", async () => {
+    vi.mocked(api.listAccounts).mockRejectedValue({ statusCode: 403 });
+    await open("accounts");
+    await screen.findByText("Dashboard access unavailable");
+    expect(screen.queryByText("Change account status")).not.toBeInTheDocument();
+  });
+  it("keeps provider actions separate from accounts and confirms their impact", async () => {
+    vi.mocked(api.changeProviderStatus).mockResolvedValue({
+      id: target,
+      status: "Deactivated",
+    });
+    await open("providers");
+    fill("Verified provider ID", target);
+    fill("Provider type", "hotel");
+    review();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "separate from account suspension",
+    );
+    confirm();
+    await screen.findByText(`hotel ${target}: Deactivated.`);
+    expect(api.changeProviderStatus).toHaveBeenCalledExactlyOnceWith(
+      "hotel",
+      target,
+      "deactivate",
+    );
+    expect(api.changeAccountStatus).not.toHaveBeenCalled();
+  });
+  it("creates an assigned moderator without displaying or retaining the temporary password", async () => {
+    vi.mocked(api.createModerator).mockResolvedValue({
+      id: target,
+      name: "Moderator",
+      role: "Hotel Moderator",
+      assignedProviderId: owner,
+      mustChangePassword: true,
+    });
+    await open("moderators");
+    fill("Moderator name", "Moderator");
+    fill("Moderator email", "mod@example.com");
+    fill("Moderator role", "Hotel Moderator");
+    fill("Assigned provider ID", owner);
+    fill("Temporary password", " SafePass123 ");
+    review();
+    expect(screen.getByRole("alertdialog")).not.toHaveTextContent(
+      "SafePass123",
+    );
+    confirm();
+    await screen.findByText(/Moderator created as Hotel Moderator/);
+    expect(api.createModerator).toHaveBeenCalledWith({
+      name: "Moderator",
+      email: "mod@example.com",
+      role: "Hotel Moderator",
+      providerId: owner,
+      temporaryPassword: " SafePass123 ",
+    });
+    expect(screen.getByLabelText("Temporary password")).toHaveValue("");
+  });
+  it("requires confirmation for direct content deletion and never creates booking mutations", async () => {
+    vi.mocked(api.moderateContent).mockResolvedValue({});
+    await open("moderation");
+    fill("Content ID", target);
+    fill("Moderation action", "delete");
+    review();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("irreversible");
+    expect(api.moderateContent).not.toHaveBeenCalled();
+    confirm();
+    await screen.findByText(`post ${target}: deleted.`);
+    expect(api.moderateContent).toHaveBeenCalledExactlyOnceWith(
+      "post",
+      target,
+      "delete",
+    );
+  });
+  it.each(["dismiss", "hide", "delete"])(
+    "reviews and confirms report %s, then refreshes the queue with a visible result",
+    async (action) => {
+      vi.mocked(api.resolveReport).mockResolvedValue({
+        ...report,
+        status: "Resolved",
+      });
+      await open("reports");
+      await screen.findByText("Reported test content");
+      fireEvent.click(
+        screen.getByRole("button", { name: "View report 29a456" }),
+      );
+      await screen.findByRole("heading", { name: "Report details" });
+      expect(api.getReport).toHaveBeenCalledWith(
+        target,
+        expect.any(AbortSignal),
+      );
+      fill("Report resolution", action);
+      review();
+      expect(api.resolveReport).not.toHaveBeenCalled();
+      confirm();
+      await screen.findByText(`Report ${target}: Resolved.`);
+      expect(api.resolveReport).toHaveBeenCalledExactlyOnceWith(target, action);
+      await waitFor(() => expect(api.listReports).toHaveBeenCalledTimes(2));
+    },
+  );
+  it("renders only allowlisted audit fields, never unknown sensitive values", async () => {
+    const record = {
+      id: owner,
+      actorId: target,
+      action: "account_suspended",
+      targetType: "account",
+      targetId: owner,
+      occurredAt: "2026-11-27",
+      password: "DoNotShow",
+      token: "HiddenSecret",
+    };
+    vi.mocked(api.listAuditLogs).mockResolvedValue({
+      auditLogs: [record],
+      pagination: { ...pagination, total: 1, totalPages: 1 },
+    });
+    await open("audit");
+    await screen.findByRole("cell", { name: "account_suspended" });
+    expect(screen.queryByText("DoNotShow")).not.toBeInTheDocument();
+    expect(screen.queryByText("HiddenSecret")).not.toBeInTheDocument();
+  });
+  it("shows empty results and retries network failures", async () => {
+    vi.mocked(api.listAuditLogs)
+      .mockRejectedValueOnce({ statusCode: 0, message: "Network unavailable" })
+      .mockResolvedValue({ auditLogs: [], pagination });
+    await open("audit");
+    await screen.findByText("Network unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("No matching records");
+  });
+});
+
+describe("Repaired dashboard filters and loading", () => {
+  it("sends the selected final-day inclusive instant unchanged, with its explicit offset", async () => {
+    await open("bookings");
+    await screen.findByText("No matching records");
+    fill("Service start bound (ISO8601 instant)", "2026-12-01T00:00:00+02:00");
+    fill(
+      "Service end bound (inclusive instant)",
+      "2026-12-01T23:59:59.999+02:00",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await waitFor(() =>
+      expect(api.listAdminBookings).toHaveBeenLastCalledWith(
+        {
+          page: 1,
+          limit: 10,
+          dateFrom: "2026-12-01T00:00:00+02:00",
+          dateTo: "2026-12-01T23:59:59.999+02:00",
+        },
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+  it("rejects date-only booking filters accessibly without issuing another API request", async () => {
+    await open("bookings");
+    await screen.findByText("No matching records");
+    fill("Service end bound (inclusive instant)", "2026-12-01");
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(
+      screen.getByLabelText("Service end bound (inclusive instant)"),
+    ).toHaveAttribute("aria-invalid", "true");
+    expect(api.listAdminBookings).toHaveBeenCalledTimes(1);
+  });
+  it("shows backend filter validation on the matching field and keeps the general failure", async () => {
+    vi.mocked(api.listAccounts).mockRejectedValue({
+      statusCode: 400,
+      message: "Invalid role filter",
+      error: [{ field: "role", messages: ["Choose a supported role"] }],
+    });
+    await open("accounts");
+    await screen.findByText("Choose a supported role");
+    expect(screen.getByLabelText("Role")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByText("Invalid role filter")).toBeInTheDocument();
+  });
+  it("reloading identical airline parameters hides stale rows and blocks duplicate requests until completion", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Airline Moderator",
+    });
+    const first: FlightManifest = {
+      flight: {
+        flightId: target,
+        flightNumber: "OLD1",
+        departureAirport: "CAI",
+        arrivalAirport: "LHR",
+        status: "Scheduled",
+      },
+      cabins: [],
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    };
+    let finish!: (value: FlightManifest) => void;
+    vi.mocked(api.listFlightBookings)
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    await open("flight-bookings");
+    fill("Assigned-airline flight ID", target);
+    const load = screen.getByRole("button", { name: "Load flight bookings" });
+    fireEvent.click(load);
+    await screen.findByText(/OLD1/);
+    fireEvent.click(load);
+    await screen.findByText("Loading provider records…");
+    expect(load).toBeDisabled();
+    expect(screen.queryByText(/OLD1/)).not.toBeInTheDocument();
+    fireEvent.submit(load.closest("form")!);
+    expect(api.listFlightBookings).toHaveBeenCalledTimes(2);
+    finish({ ...first, flight: { ...first.flight, flightNumber: "NEW1" } });
+    await screen.findByText(/NEW1/);
+    expect(load).toBeEnabled();
+  });
+  it("reloading identical hotel parameters hides stale reservations during a delayed response", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Hotel Moderator",
+    });
+    const first: HotelReservations = {
+      items: [
+        {
+          id: owner,
+          bookingReference: "OLD-HOTEL",
+          status: "Confirmed",
+          checkIn: "2026-12-01",
+          checkOut: "2026-12-02",
+          rooms: [],
+        },
+      ],
+    };
+    let finish!: (value: HotelReservations) => void;
+    vi.mocked(api.listHotelReservations)
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    await open("hotel-reservations");
+    fill("Assigned hotel ID", target);
+    const load = screen.getByRole("button", {
+      name: "Load hotel reservations",
+    });
+    fireEvent.click(load);
+    await screen.findByText("OLD-HOTEL");
+    fireEvent.click(load);
+    await screen.findByText("Loading provider records…");
+    expect(load).toBeDisabled();
+    expect(screen.queryByText("OLD-HOTEL")).not.toBeInTheDocument();
+    fireEvent.submit(load.closest("form")!);
+    expect(api.listHotelReservations).toHaveBeenCalledTimes(2);
+    finish({ items: [] });
+    await screen.findByText("No hotel reservations");
+    expect(load).toBeEnabled();
+  });
+});
+
+describe("Provider-scoped views", () => {
+  it("loads only the selected airline flight and renders server-provided cabin/passenger data", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Airline Moderator",
+    });
+    vi.mocked(api.listFlightBookings).mockResolvedValue({
+      flight: {
+        flightId: target,
+        flightNumber: "MS1",
+        departureAirport: "CAI",
+        arrivalAirport: "LHR",
+        status: "Scheduled",
+      },
+      cabins: [{ cabinId: owner, type: "Economy", seatsRemaining: 2 }],
+      items: [
+        {
+          bookingId: owner,
+          bookingReference: "REF1",
+          status: "Confirmed",
+          seats: 1,
+          segment: "Outbound",
+          cabin: { type: "Economy" },
+          passengers: [
+            {
+              passengerId: owner,
+              firstName: "Test",
+              lastName: "Passenger",
+              seatId: "12A",
+            },
+          ],
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+    });
+    await open("flight-bookings");
+    expect(api.listFlightBookings).not.toHaveBeenCalled();
+    fill("Assigned-airline flight ID", target);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Load flight bookings" }),
+    );
+    await screen.findByText(/Test Passenger/);
+    expect(api.listFlightBookings).toHaveBeenCalledWith(
+      target,
+      { page: 1, limit: 10, status: undefined },
+      expect.any(AbortSignal),
+    );
+    expect(api.listHotelReservations).not.toHaveBeenCalled();
+    expect(api.listAccounts).not.toHaveBeenCalled();
+  });
+  it("honors backend assignment denial without retrying through admin or public endpoints", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Hotel Moderator",
+    });
+    vi.mocked(api.listHotelReservations).mockRejectedValue({ statusCode: 403 });
+    await open("hotel-reservations");
+    fill("Assigned hotel ID", target);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Load hotel reservations" }),
+    );
+    await screen.findByText("Dashboard access unavailable");
+    expect(api.listHotelReservations).toHaveBeenCalledTimes(1);
+    expect(api.listAdminBookings).not.toHaveBeenCalled();
+  });
+  it("uses the existing unpaginated hotel contract without inventing filters or transactions", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Hotel Moderator",
+    });
+    vi.mocked(api.listHotelReservations).mockResolvedValue({ items: [] });
+    await open("hotel-reservations");
+    fill("Assigned hotel ID", target);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Load hotel reservations" }),
+    );
+    await screen.findByText("No hotel reservations");
+    expect(api.listHotelReservations).toHaveBeenCalledWith(
+      target,
+      expect.any(AbortSignal),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Next" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View existing hotel details" }),
+    ).toHaveAttribute("href", `/hotels/${target}`);
+  });
+});
