@@ -1,0 +1,161 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useAuth } from "../../components/auth/auth-provider";
+import { getAvailableRooms } from "../../lib/api/hotels";
+import {
+  cancelHotelReservation, createHotelReservation, getHotelReservation, listHotelReservations,
+  quoteHotelCancellation, submitHotelReview, type HotelReservation,
+} from "../../lib/api/hotel-reservations";
+import { ReserveHotel } from "./reserve-hotel";
+import { HotelReservationDetails, MyHotelReservations } from "./reservation-records";
+
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }), usePathname: () => "/hotel-bookings" }));
+vi.mock("../../components/auth/auth-provider", () => ({ useAuth: vi.fn() }));
+vi.mock("../../lib/api/hotels", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../lib/api/hotels")>(),
+  getAvailableRooms: vi.fn(),
+}));
+vi.mock("../../lib/api/hotel-reservations", () => ({
+  cancelHotelReservation: vi.fn(), createHotelReservation: vi.fn(), getHotelReservation: vi.fn(),
+  listHotelReservations: vi.fn(), quoteHotelCancellation: vi.fn(), submitHotelReview: vi.fn(),
+}));
+
+const hotelId = "65b01d0a7e1a1f3059c809a0";
+const id = "65b01d0a7e1a1f3059c809a1";
+const stay = { checkIn: "2099-12-01", checkOut: "2099-12-03", nights: 2 };
+const offer = { id: "room-a", name: "Room A", type: "Double", beds: 1, maxOccupancy: 2, pricePerNight: 10000, totalStayPrice: 20000, currency: "EGP" };
+const secondOffer = { ...offer, id: "room-b", name: "Room B", maxOccupancy: 3 };
+
+function record(overrides: Partial<HotelReservation> = {}): HotelReservation {
+  return {
+    ...stay, id, hotelId, bookingReference: "ABCD2345", hotelName: "Nile View",
+    status: "Confirmed", holdExpiresAt: new Date(Date.now() + 600_000).toISOString(),
+    city: { name: "Cairo" }, country: { name: "Egypt" },
+    rooms: [{ ...offer, roomId: "room-a", adults: 1, children: [] }],
+    totalAmount: { value: 20000, currency: "EGP" },
+    payment: { id: "payment-a", status: "Succeeded" }, ...overrides,
+  };
+}
+
+const user = { id: "traveler", name: "Traveler", email: "traveler@example.com", role: "Registered User", emailVerified: true };
+function authAs(account: typeof user | null) {
+  vi.mocked(useAuth).mockReturnValue({ user: account, loading: false, refresh: vi.fn(), login: vi.fn(), logout: vi.fn() });
+}
+
+describe("hotel reservation workflow", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    sessionStorage.clear();
+    authAs(user);
+    vi.mocked(getAvailableRooms).mockResolvedValue({ ...stay, rooms: [offer, secondOffer] });
+  });
+
+  it("preserves the hotel handoff for login before reading availability", async () => {
+    authAs(null);
+    render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={stay} preferredRoom="room-a" />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(
+      `/login?returnTo=${encodeURIComponent(`/hotel-bookings/new?hotelId=${hotelId}&checkIn=2099-12-01&checkOut=2099-12-03&roomId=room-a`)}`,
+    ));
+    expect(getAvailableRooms).not.toHaveBeenCalled();
+  });
+
+  it("preselects a discovery room and reuses its hold key after an interrupted response", async () => {
+    vi.mocked(createHotelReservation).mockRejectedValueOnce({ statusCode: 0 }).mockResolvedValueOnce(record({ status: "Pending Payment" }));
+    const props = { hotelId, hotelName: "Nile View", initialDates: stay, preferredRoom: "room-a" };
+    const first = render(<ReserveHotel {...props} />);
+    expect(await screen.findByRole("checkbox", { name: "Select Room A" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Review stay" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hold selected rooms" }));
+    expect(await screen.findByText(/Retry the same request/)).toBeInTheDocument();
+    first.unmount();
+
+    render(<ReserveHotel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Recover room hold" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/hotel-bookings/${id}`));
+    expect(vi.mocked(createHotelReservation).mock.calls[1]).toEqual(vi.mocked(createHotelReservation).mock.calls[0]);
+    expect(createHotelReservation).toHaveBeenCalledWith({
+      hotelId, checkIn: stay.checkIn, checkOut: stay.checkOut, rooms: [{ roomId: "room-a", adults: 1, children: [] }],
+    }, expect.any(String));
+  });
+
+  it("validates ages and per-room occupancy before sending one multi-room hold", async () => {
+    vi.mocked(createHotelReservation).mockRejectedValue({ statusCode: 409, message: "A selected room overlaps a Confirmed reservation" });
+    render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={stay} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select Room A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Room B" }));
+    fireEvent.change(screen.getByLabelText("Children in Room A"), { target: { value: "1" } });
+    const review = screen.getByRole("button", { name: "Review stay" });
+    const age = screen.getByLabelText("Child 1 age in Room A");
+    fireEvent.change(age, { target: { value: "18" } });
+    fireEvent.click(review);
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter an age from 0 to 17");
+    fireEvent.change(age, { target: { value: "0" } });
+    const adults = screen.getByLabelText("Adults in Room A");
+    fireEvent.change(adults, { target: { value: "2" } });
+    fireEvent.click(review);
+    expect(screen.getByRole("alert")).toHaveTextContent("no more than 2 guests");
+    fireEvent.change(adults, { target: { value: "1" } });
+    fireEvent.click(review);
+    expect(screen.getByText(/Estimated total/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hold selected rooms" }));
+    expect(await screen.findByText(/overlaps a Confirmed reservation/)).toBeInTheDocument();
+    expect(createHotelReservation).toHaveBeenCalledExactlyOnceWith({
+      hotelId, checkIn: stay.checkIn, checkOut: stay.checkOut,
+      rooms: [{ roomId: "room-a", adults: 1, children: [0] }, { roomId: "room-b", adults: 1, children: [] }],
+    }, expect.any(String));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("rejects reversed dates without checking availability", () => {
+    render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={{ checkIn: stay.checkIn, checkOut: stay.checkIn }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check availability" }));
+    expect(screen.getByText("Check-out must be after check-in.")).toBeInTheDocument();
+    expect(getAvailableRooms).not.toHaveBeenCalled();
+  });
+
+  it("shows server groups and hides unavailable or foreign reservation details", async () => {
+    vi.mocked(listHotelReservations).mockResolvedValue({ upcoming: [record()], past: [], cancelled: [] });
+    vi.mocked(getHotelReservation).mockRejectedValue({ statusCode: 404 });
+    const list = render(<MyHotelReservations />);
+    expect(await screen.findByRole("link", { name: /Nile View/ })).toHaveAttribute("href", `/hotel-bookings/${id}`);
+    expect(screen.getByRole("heading", { name: "Past" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cancelled" })).toBeInTheDocument();
+    list.unmount();
+
+    render(<HotelReservationDetails id={id} />);
+    expect(await screen.findByText("Reservation not found.")).toBeInTheDocument();
+    expect(screen.queryByText("ABCD2345")).not.toBeInTheDocument();
+  });
+
+  it("requires confirmation after a quote and displays the actual pending refund", async () => {
+    vi.mocked(getHotelReservation).mockResolvedValueOnce(record());
+    const quote = { refundAmount: { currency: "EGP", value: 10000 }, refundPercentage: 50 };
+    const refund = { id: "refund-a", amount: quote.refundAmount, status: "Pending" as const };
+    vi.mocked(quoteHotelCancellation).mockResolvedValue(quote);
+    vi.mocked(cancelHotelReservation).mockResolvedValue({ ...quote, status: "Cancelled", refund });
+    vi.mocked(getHotelReservation).mockResolvedValue(record({ status: "Cancelled", refund }));
+    render(<HotelReservationDetails id={id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check cancellation refund" }));
+    expect(await screen.findByText(/Estimated refund.*50%/)).toBeInTheDocument();
+    expect(cancelHotelReservation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel entire reservation" }));
+    expect(await screen.findByText(/Refund of .* is pending/)).toBeInTheDocument();
+    expect(screen.getByText("Succeeded")).toBeInTheDocument();
+    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+  });
+
+  it("offers a review only when the reservation API marks it eligible", async () => {
+    vi.mocked(getHotelReservation).mockResolvedValueOnce(record({ status: "Completed" }))
+      .mockResolvedValueOnce(record({ status: "Completed", reviewStatus: "eligible" }));
+    vi.mocked(submitHotelReview).mockResolvedValue({ id: "review-a", rating: 5, text: "", createdAt: "" });
+    render(<HotelReservationDetails id={id} />);
+    const refresh = await screen.findByRole("button", { name: "Refresh status" });
+    expect(screen.queryByRole("button", { name: "Submit review" })).not.toBeInTheDocument();
+    fireEvent.click(refresh);
+    fireEvent.change(await screen.findByLabelText("Rating"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit review" }));
+    expect(await screen.findByText("Your review has been submitted.")).toBeInTheDocument();
+    expect(submitHotelReview).toHaveBeenCalledWith(id, { rating: 5 });
+  });
+});

@@ -1,7 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingRefundDto } from '../../payments/dto/booking-refund.dto';
+import { PaymentStatus } from '../../payments/schemas/payment.schema';
+import { HotelPoliciesResponseDto } from '../../hotels/dto/hotel-cancellation-policy.dto';
 import { HotelReservationStatus } from '../hotel-reservation-status';
 import { HotelReservationAmountDto, HotelReservationRoomResponseDto } from './hotel-reservation-response.dto';
+
+class ReservationPaymentDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: PaymentStatus })
+  status!: PaymentStatus;
+}
 
 /** One persisted reservation as returned by the list and detail reads (HTL-20). */
 export class HotelReservationDetailDto {
@@ -49,6 +59,15 @@ export class HotelReservationDetailDto {
 
   @ApiPropertyOptional({ type: BookingRefundDto })
   refund?: BookingRefundDto;
+
+  @ApiPropertyOptional({ type: ReservationPaymentDto })
+  payment?: ReservationPaymentDto;
+
+  @ApiPropertyOptional({ type: HotelPoliciesResponseDto })
+  acceptedPolicies?: HotelPoliciesResponseDto;
+
+  @ApiPropertyOptional({ enum: ['eligible', 'submitted'] })
+  reviewStatus?: 'eligible' | 'submitted';
 
   @ApiProperty()
   createdAt!: string;

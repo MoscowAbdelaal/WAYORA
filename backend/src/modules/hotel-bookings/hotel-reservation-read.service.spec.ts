@@ -7,12 +7,19 @@ import { HotelReservationReadService } from './hotel-reservation-read.service';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { HotelReservation, HotelReservationSchema } from './schemas/hotel-reservation.schema';
 import { Hotel, HotelSchema } from '../hotels/schemas/hotel.schema';
+import { HotelReview, HotelReviewSchema } from '../hotels/schemas/hotel-review.schema';
+import { PolicyBookingType } from '../payments/dto/booking-policies.dto';
+import { Payment, PaymentSchema, PaymentStatus } from '../payments/schemas/payment.schema';
+import { PolicyAcceptance, PolicyAcceptanceSchema } from '../payments/schemas/policy-acceptance.schema';
 
 describe('HotelReservationReadService (HTL-20)', () => {
   let mongo: MongoMemoryServer;
   let connection: Connection;
   let hotels: Model<Hotel>;
   let reservations: Model<HotelReservation>;
+  let payments: Model<Payment>;
+  let acceptances: Model<PolicyAcceptance>;
+  let reviews: Model<HotelReview>;
   let service: HotelReservationReadService;
   const clock = () => new Date('2026-11-20T12:00:00.000Z');
 
@@ -21,11 +28,14 @@ describe('HotelReservationReadService (HTL-20)', () => {
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotel-reads' }).asPromise();
     hotels = connection.model(Hotel.name, HotelSchema) as Model<Hotel>;
     reservations = connection.model(HotelReservation.name, HotelReservationSchema) as Model<HotelReservation>;
-    service = new HotelReservationReadService(reservations, hotels, clock);
+    payments = connection.model(Payment.name, PaymentSchema);
+    acceptances = connection.model(PolicyAcceptance.name, PolicyAcceptanceSchema);
+    reviews = connection.model(HotelReview.name, HotelReviewSchema);
+    service = new HotelReservationReadService(reservations, hotels, clock, undefined, payments, acceptances, reviews);
   });
 
   beforeEach(async () => {
-    await Promise.all([hotels.deleteMany({}), reservations.deleteMany({})]);
+    await Promise.all([hotels, reservations, payments, acceptances, reviews].map((model) => model.deleteMany({})));
   });
 
   afterAll(async () => {
@@ -91,6 +101,31 @@ describe('HotelReservationReadService (HTL-20)', () => {
     const admin = await service.getOne(user(new Types.ObjectId(), UserRole.Administrator), saved.id);
     expect(admin.bookingReference).toBe('JKLM6789');
     expect(admin.status).toBe(HotelReservationStatus.Confirmed);
+  });
+
+  it('exposes the payment policy snapshot and gates reviews on the owner’s completed stay', async () => {
+    const hotel = await hotels.create(hotelRecord('Nile View'));
+    const saved = await reservations.create(
+      stored(owner, hotel._id, 'PQRS6789', HotelReservationStatus.Completed, '2026-11-17', '2026-11-20'),
+    );
+    const booking = { bookingId: saved._id, userId: owner, bookingType: PolicyBookingType.Hotel };
+    const policies = { checkInTime: '15:00', checkOutTime: '11:00', cancellationPolicy: { configured: true, version: 1, tiers: [{ daysBeforeCheckIn: 7, refundPercentage: 100 }] } };
+    const receipt = await acceptances.create({
+      ...booking, revision: 'revision-one', acceptedAt: clock(),
+      snapshot: { bookingType: booking.bookingType, hotelId: hotel.id, hotelName: hotel.name, policies },
+    });
+    const payment = await payments.create({
+      ...booking, acceptanceId: receipt._id, status: PaymentStatus.Succeeded,
+      holdExpiresAt: saved.holdExpiresAt, amount: saved.totalAmount.value, currency: saved.totalAmount.currency,
+    });
+    expect(await service.getOne(actor, saved.id)).toMatchObject({
+      payment: { id: payment.id, status: PaymentStatus.Succeeded },
+      acceptedPolicies: policies,
+      reviewStatus: 'eligible',
+    });
+    await reviews.create({ hotelId: hotel._id, userId: owner, reservationId: saved._id, rating: 5 });
+    expect(await service.getOne(actor, saved.id)).toMatchObject({ reviewStatus: 'submitted' });
+    expect(await service.getOne(user(new Types.ObjectId(), UserRole.Administrator), saved.id)).not.toHaveProperty('reviewStatus');
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -31,12 +31,14 @@ export function ProviderPolicyReview({
   total,
   onBack,
   onAccepted,
+  context,
 }: {
   bookingType: PolicyBookingType;
   bookingId: string;
   total?: BookingMoney;
   onBack?: () => void;
   onAccepted?: (receipt: PolicyAcceptanceReceipt) => void;
+  context?: ReactNode;
 }) {
   const [state, setState] = useState<ReviewState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -115,6 +117,7 @@ export function ProviderPolicyReview({
   return (
     <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-10 sm:px-6">
       <h1 className="text-3xl font-bold">Review provider policies</h1>
+      {context}
       {state.status === "loading" && (
         <Spinner label="Loading provider policies…" />
       )}
@@ -172,15 +175,21 @@ export function ProviderPolicyReview({
 export function BookingPaymentPolicyReview({
   bookingType,
   bookingId,
+  total,
+  context,
 }: {
   bookingType: PolicyBookingType;
   bookingId: string;
+  total?: BookingMoney;
+  context?: ReactNode;
 }) {
   const router = useRouter();
   return (
     <ProviderPolicyReview
       bookingType={bookingType}
       bookingId={bookingId}
+      total={total}
+      context={context}
       onAccepted={() =>
         router.push(`/bookings/${bookingType}/${bookingId}/payment`)
       }

@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -111,6 +112,7 @@ export class HotelReservationController {
   @Post()
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')
+  @ApiHeader({ name: 'Idempotency-Key', required: false, description: 'Reuse this key when retrying the same reservation request.' })
   @ApiOperation({
     summary: 'Hold one or more rooms in one hotel (HTL-16, HTL-18)',
     description:
@@ -132,8 +134,9 @@ export class HotelReservationController {
   create(
     @Req() request: AuthenticatedRequest,
     @Body() input: CreateHotelReservationDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<HotelReservationResponseDto> {
     assertEmailVerified(request.authUser);
-    return this.reservations.create(request.authUser.id, input);
+    return this.reservations.create(request.authUser.id, input, idempotencyKey);
   }
 }

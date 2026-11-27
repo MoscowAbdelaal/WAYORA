@@ -18,6 +18,7 @@ export const primaryNavigation: NavigationItem[] = [
     description: 'Browse travel stories, tags, and public author profiles',
   },
   { label: 'Hotels', href: '/hotels/search', description: 'Search stays by destination and dates' },
+  { label: 'My reservations', href: '/hotel-bookings', description: 'Manage your hotel stays' },
   { label: 'My hotel', href: '/hotels/manage', description: 'Manage the hotel assigned to your account' },
 ];
 

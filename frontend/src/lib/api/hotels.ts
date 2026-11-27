@@ -65,10 +65,10 @@ export function searchHotels(query: HotelSearchQuery): Promise<HotelSearchRespon
 }
 
 /** Rooms that are free for every night of this stay. An empty list means none qualify. */
-export function getAvailableRooms(hotelId: string, stay: { checkIn: string; checkOut: string }): Promise<DatedStayRooms> {
+export function getAvailableRooms(hotelId: string, stay: { checkIn: string; checkOut: string }, signal?: AbortSignal): Promise<DatedStayRooms> {
   return apiClient.get<DatedStayRooms>(
     `/hotels/${encodeURIComponent(hotelId)}/rooms/available`,
     { checkIn: stay.checkIn, checkOut: stay.checkOut },
-    { cache: 'no-store' },
+    signal ? { cache: 'no-store', signal } : { cache: 'no-store' },
   );
 }

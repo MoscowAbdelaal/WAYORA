@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPayment, retryPayment, startPayment } from "../../lib/api/payments";
 import type {
@@ -62,16 +62,17 @@ describe("Stripe payment checkout", () => {
       await screen.findByText("Waiting for payment verification…"),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText("Payment verified. Your booking is confirmed."),
+      screen.queryByText("Payment verified."),
     ).not.toBeInTheDocument();
-    expect(getPayment).toHaveBeenCalledWith(paymentId, expect.any(AbortSignal));
+    await waitFor(() => expect(getPayment).toHaveBeenCalledWith(paymentId, expect.any(AbortSignal)));
 
     await act(async () =>
       verified.resolve({ ...checkout, status: "Succeeded" }),
     );
     expect(
-      await screen.findByText("Payment verified. Your booking is confirmed."),
+      await screen.findByText("Payment verified."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View your reservation" })).toHaveAttribute("href", `/hotel-bookings/${bookingId}`);
   });
 
   it("checks the backend on a Stripe return and retries the same payment after failure", async () => {
@@ -102,6 +103,30 @@ describe("Stripe payment checkout", () => {
     });
     render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
     expect(await screen.findByText("Payment verified. Refund status Pending.")).toBeInTheDocument();
-    expect(screen.queryByText("Payment verified. Your booking is confirmed.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Payment verified.")).not.toBeInTheDocument();
+  });
+
+  it("closes payment at expiration and lets the traveler recheck a late webhook", async () => {
+    vi.useFakeTimers();
+    try {
+      const checkout = { ...payment(), holdExpiresAt: new Date(Date.now() + 1000).toISOString() };
+      vi.mocked(startPayment).mockResolvedValue(checkout);
+      vi.mocked(getPayment).mockResolvedValue(checkout);
+      confirmPayment.mockResolvedValue({ paymentIntent: { status: "succeeded" } });
+      render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
+      await act(async () => { await Promise.resolve(); });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pay with test card" })); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_001); });
+
+      expect(screen.getByText("Your room hold has expired.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Resume checkout" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Payment verified.")).not.toBeInTheDocument();
+      vi.mocked(getPayment).mockResolvedValue({ ...checkout, status: "Refund Required", refundStatus: "Pending" });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check payment status" })); });
+      expect(screen.getByText("Refund status Pending.")).toBeInTheDocument();
+      expect(screen.queryByText("Payment verified.")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
