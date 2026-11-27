@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Card } from '../../components/ui/card';
+import { TextField } from '../../components/ui/text-field';
 import { describeCancellationTiers, formatRating, formatStayDate } from '../../lib/utils/hotel-format';
 import type { HotelDetails } from '../../types/hotels';
 
@@ -96,24 +97,22 @@ export function HotelDetailsView({
 
       <Card title="Available rooms" subtitle="Rooms are listed only when they are free for every night of the stay.">
         <form method="get" className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex flex-1 flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-            Check-in date
-            <input
-              type="date"
-              name="checkIn"
-              defaultValue={stay.checkIn ?? ''}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-          </label>
-          <label className="flex flex-1 flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-            Check-out date
-            <input
-              type="date"
-              name="checkOut"
-              defaultValue={stay.checkOut ?? ''}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-          </label>
+          <TextField
+            id="hotel-check-in"
+            label="Check-in date"
+            type="date"
+            name="checkIn"
+            defaultValue={stay.checkIn ?? ''}
+            required
+          />
+          <TextField
+            id="hotel-check-out"
+            label="Check-out date"
+            type="date"
+            name="checkOut"
+            defaultValue={stay.checkOut ?? ''}
+            required
+          />
           <button
             type="submit"
             className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"

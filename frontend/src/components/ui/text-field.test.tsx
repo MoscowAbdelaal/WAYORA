@@ -4,8 +4,10 @@ import { TextField } from './text-field';
 
 describe('TextField', () => {
   it('associates labels, hints, and validation errors with the input', () => {
-    render(<TextField id="field" label="Field" hint="Hint" error="Invalid" />);
-    expect(screen.getByLabelText('Field')).toHaveAttribute('aria-describedby', 'field-hint field-error');
-    expect(screen.getByRole('alert')).toHaveTextContent('Invalid');
+    render(<TextField id="check-in" label="Check-in date" hint="Use the hotel local date" error="Enter a valid date" />);
+    const input = screen.getByLabelText('Check-in date');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'check-in-hint check-in-error');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid date');
   });
 });

@@ -111,3 +111,34 @@ Used to:
 - Add navigation tests and document the information-architecture decisions.
 
 ================================================
+
+Date: 2026-11-25
+Student: Sarah
+Tool: Codex
+Related Requirement: GEN-16 (GitHub Issue #117)
+Prompt:
+Inspect and implement issue #117, Implement Loading, Success, Error and Recovery States. Reuse the existing shared frontend loading and backend error conventions, consolidate accessible success/error feedback with retry or recovery actions across flight, hotel, policy, booking and payment workflows, preserve user data, add focused tests and documentation, and keep responsive behavior without inventing new domain flows.
+
+How the output was used:
+Used to:
+- Add the shared FeedbackMessage component with accessible alert/status semantics and responsive recovery actions.
+- Apply consistent feedback to flight/hotel loading failures, policy acceptance, and payment verification/refund/retry outcomes.
+- Add component tests and document the feedback-state behavior.
+
+================================================
+
+Date: 2026-11-25
+Student: Sarah
+Tool: Codex
+Related Requirement: GEN-17 (GitHub Issue #118)
+Prompt:
+Inspect and implement issue #118, Implement Consistent Visual Styling and Shared UI Components. Establish shared visual tokens and reusable button, card, status-badge, and labeled form-field conventions, migrate the affected module form without changing domain behavior, add focused tests and documentation, and preserve responsive layouts.
+
+How the output was used:
+Used to:
+- Add global visual tokens for brand color, surfaces, borders, muted text, typography, and control/card radii.
+- Standardize shared Button, Card, and StatusBadge focus, spacing, and semantic styling.
+- Add and adopt the TextField component for hotel date inputs with accessible labels, hints, and validation wiring.
+- Add TextField coverage and document the GEN-17 visual conventions.
+
+================================================

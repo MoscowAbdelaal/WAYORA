@@ -48,6 +48,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
 
   return (
     <span
+      aria-label={`Status: ${status}`}
       className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${getStyle(
         status,
       )} ${className}`}
