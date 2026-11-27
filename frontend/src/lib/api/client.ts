@@ -66,6 +66,7 @@ class ApiClient {
           path: errorData.path || path,
           message: errorData.message || 'An error occurred during request',
           error: errorData.error,
+          errors: errorData.errors,
         };
 
         throw error;
@@ -120,6 +121,30 @@ class ApiClient {
 
   public delete<T>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>(path, { ...options, method: 'DELETE' });
+  }
+
+  /** Multipart upload. The browser sets the boundary; a JSON content type would drop the file. */
+  public async sendForm<T>(path: string, method: 'POST' | 'PATCH', body: FormData): Promise<T> {
+    const url = this.buildUrl(path);
+    const response = await fetch(url, { method, body, credentials: 'include', headers: { Accept: 'application/json' } });
+    if (!response.ok) {
+      let errorData: Partial<ApiError> = {};
+      try {
+        errorData = await response.json();
+      } catch {
+        errorData = { message: response.statusText || 'API request failed' };
+      }
+      throw {
+        statusCode: errorData.statusCode || response.status,
+        timestamp: errorData.timestamp || new Date().toISOString(),
+        path: errorData.path || path,
+        message: errorData.message || 'An error occurred during request',
+        error: errorData.error,
+        errors: errorData.errors,
+      } satisfies ApiError;
+    }
+    if (response.status === 204) return {} as T;
+    return (await response.json()) as T;
   }
 }
 
