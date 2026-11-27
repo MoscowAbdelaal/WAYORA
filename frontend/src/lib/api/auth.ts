@@ -36,8 +36,20 @@ export function logout() {
   return apiClient.post<{ message: string }>('/auth/logout');
 }
 
-export function getCurrentUser() {
-  return apiClient.get<AuthUser>('/auth/me');
+/**
+ * Returns the authenticated user from the HTTP-only session cookie,
+ * or null when the viewer is an unauthenticated guest.
+ */
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  try {
+    return await apiClient.get<AuthUser>('/auth/me');
+  } catch (error) {
+    const status = (error as ApiError)?.statusCode;
+    if (status === 401 || status === 403 || status === 0) {
+      return null;
+    }
+    return null;
+  }
 }
 
 export function getProfile() {

@@ -306,3 +306,15 @@ okay now same process exactly for our final task for this milestone! #98 , [BLG-
 How the output was used:
 Synced develop after GEN-09 merged, created feature/BLG-12-public-author-profile, and implemented BLG-12 (#98) public blog author profile endpoint (GET /api/authors/:id) in BlogModule exposing only public author info (id, name, joinedAt), paginated published blog posts, and paginated Public itineraries with backend visibility/privacy filtering, shared GEN-05 pagination metadata (default 10, max 100), Swagger and API contract documentation, and automated unit tests covering privacy, visibility, empty lists, pagination, and invalid/deactivated author IDs.
 ================================================
+
+================================================
+Date: 2026-11-27
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: M2-UI-06 (BLG-01..BLG-13, GEN-09, GEN-14, GEN-16, GEN-17)
+Prompt:
+well , now the first milestone is finished which was the backend and we are starting the frontend , from my tasks i only see one , [P2][M2-UI-06] Blog, Community, Tags, Profiles and Reporting Frontend (https://github.com/MoscowAbdelaal/WAYORA/issues/240)
+
+How the output was used:
+Synced develop after M1 completion, created feature/M2-UI-06-blog-community-frontend, and implemented the complete Blog, Community, Tags, Author Profiles, and Content Reporting frontend in Next.js App Router: public blog feed with search/ranking/tag filtering and pagination (/blog), dedicated tag pages (/blog/tags/[tag]), published post detail with optimistic like/unlike + rollback, comments CRUD, and GEN-09 content reporting with duplicate-report protection (/blog/[id]), public author profiles with paginated published posts and public itineraries (/authors/[id]), authenticated author My Posts management (/blog/mine), create/edit post composer with draft/published visibility, tag normalization, JPG/PNG image upload/removal, optional gated BLG-13 itinerary attachment, unsaved-change protection, and delete confirmations (/blog/new, /blog/[id]/edit), primary navigation integration, and 15 new Vitest/RTL automated tests (73 total passing).
+================================================
