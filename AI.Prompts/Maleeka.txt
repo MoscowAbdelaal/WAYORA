@@ -1368,3 +1368,88 @@ Used to:
 - Update the testing report/manual checklist and create a separate coordination report for missing booking repositories, account/provider discovery, reassignment, booking details and #236/#237/#243 integration. Leave live browser checks pending because browser access remained unavailable.
 - Preserve backend files, existing dependency changes, prior prompt entries and development records; leave all work unstaged, uncommitted and unpushed for review.
 ================================================
+================================================
+Date: 2026-11-27
+Student: Maleeka
+Tool: ChatGPT (Codex)
+Related Requirement: M2-UI-07, ACC-08, ACC-11, ACC-19
+Prompt:
+I approve the targeted frontend and documentation corrections identified in the final independent audit of M2-UI-07 (#241).
+
+
+
+Work on the existing branch:\
+feature/M2-UI-07-role-dashboards-admin-moderation
+
+
+
+Current commit:\
+3cc38a11ba20e3f8393c72c2c54d32ea365b11b6
+
+
+
+Implement only the following approved corrections:
+
+1. Mandatory password-change handling
+
+- Correct the frontend handling of the actual backend 403 response requiring a temporary password change.
+- Display appropriate password-change instructions instead of the generic permission-denied message.
+- Preserve all existing authentication, authorization and ownership restrictions.
+- Ensure ordinary 403 responses still display the correct access-denied state.
+- Add realistic regression tests using the actual backend response shape.
+- Ensure no privileged API requests occur while a password change is required.
+
+2. Documentation corrections
+
+- Correct the booking-detail coordination report to acknowledge the existing flight booking and hotel reservation detail endpoints.
+- Explain that the actual blocker is the missing source booking IDs in administrative overview responses.
+- Correct outdated statements about uncommitted changes, staging, commits and pushes.
+- Correct corrupted formatting characters, including literal question marks replacing separators.
+- Preserve historical testing evidence and accurately distinguish PASS, PARTIAL, FAIL, BLOCKED and NOT TESTED.
+- Update the proposed PR description accordingly.
+
+3. Verification
+
+- Run all frontend tests.
+- Run frontend lint, TypeScript, production build and Tailwind CSS verification.
+- Run relevant authentication and authorization regression tests.
+- Run Git whitespace checks.
+- Verify that the corrections introduce no new defects.
+- Verify that the implementation works with the committed dependency versions.
+- Append this interaction to AI.Prompts/Maleeka.txt without modifying previous entries.
+
+4. Scope restrictions
+
+- Do not modify backend implementation.
+- Do not fix FLT-29 or administrative booking adapters.
+- Do not modify the four existing uncommitted dependency files.
+- Do not install dependencies.
+- Do not modify development database records.
+- Do not implement functionality belonging to other team members.
+- Do not claim unperformed manual tests passed.
+- Do not stage, commit, push, merge or create a PR yet.
+
+5. Final report\
+   Provide:
+
+- Exact files modified.
+- Explanation of the frontend fix.
+- Before-and-after behavior.
+- New regression test results.
+- Updated total test counts.
+- Remaining frontend defects, if any.
+- Remaining external blockers.
+- Updated acceptance criteria status.
+- Recommended commit message.
+- Final readiness verdict.
+
+Stop after verification and wait for my approval.
+
+How the output was used:
+Used to:
+- Recognize the exact backend password-change 403, display recovery instructions and retain denied-access behavior without granting an identity or bypassing guards.
+- Add 16 frontend regressions covering all dashboard sections, ordinary denial, retry transitions, mutation blocking, provider denial and API response preservation.
+- Verify 145 frontend tests, 18 authentication/authorization tests, frontend lint, TypeScript, build and generated CSS using existing committed-version dependencies without installation.
+- Correct booking-detail coordination, submission chronology, corrupted separators and the proposed PR description while preserving historical test evidence and manual-test limitations.
+- Preserve backend implementation, dependency files, existing prompt history and development data; leave corrections unstaged, uncommitted and unpushed. Keep FLT-29, administrative adapters/source IDs, hotel test data and other team integration gaps open.
+================================================

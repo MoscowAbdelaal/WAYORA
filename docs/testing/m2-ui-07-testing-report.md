@@ -18,7 +18,7 @@ Date: 2026-11-27. Branch: `feature/M2-UI-07-role-dashboards-admin-moderation`.
 | No duplicated module CRUD/transactions | No flight/hotel/room editing or reservation payment forms added; existing flight/hotel detail routes reused after authorized reads | Code review PASS; #236/#237 management-route integration pending their screens |
 | Actual statistics only | Counts from returned total/items only, no overview metrics fabricated | Code review PASS |
 | Responsive and keyboard browser acceptance | User-reported mobile overview, navigation, card stacking and Accounts table checks below | Mobile scope PASS; other viewports/orientations and full keyboard acceptance unverified |
-| Lint/build/tests and agreed submission | See checks below; no staging, commit, push or PR | Automated checks PASS; manual review/submission pending |
+| Lint/build/tests and agreed submission | Historical checks below; original implementation committed/pushed as 3cc38a1; post-audit corrections await approval | Frontend checks PASS; mandatory integration/review/merge incomplete |
 
 ## Automated evidence
 
@@ -107,7 +107,7 @@ Synthetic fixtures are test-only. The earlier automated repair verification did 
 
 **Implemented for review, not complete for merge.** Resolve or explicitly accept the account/provider discovery, account deletion/detail, moderator reassignment, assigned-provider/session, admin booking-detail and parallel management-screen gaps listed in `docs/architecture/role-dashboards-admin-moderation.md`. Complete responsive/manual acceptance before claiming full Definition of Done. Flight/hotel CRUD and hotel reservation transactions remain with #236/#237/#243.
 
-## Final submission-readiness audit ? 2026-11-27
+## Final submission-readiness audit - 2026-11-27
 
 ### Additional completed manual responsive evidence
 
@@ -116,7 +116,7 @@ User-reported browser checks; no additional screenshots or browser runs by the a
 | Scenario | Actual result | Result |
 | --- | --- | --- |
 | Airline Moderator mobile overview | Overview displayed correctly | PASS |
-| Administrator overview at 390 ? 844 | Overview displayed correctly | PASS |
+| Administrator overview at 390 × 844 | Overview displayed correctly | PASS |
 | Mobile navigation wrapping | Navigation wrapped correctly | PASS |
 | Dashboard card stacking | Cards stacked correctly | PASS |
 | Responsive Accounts table | Horizontal scrolling worked; all columns accessible | PASS |
@@ -127,17 +127,17 @@ Compared against the #241 issue wording preserved in AI.Prompts/Maleeka.txt and 
 
 | Criterion | Evidence / limitation | Status |
 | --- | --- | --- |
-| Each role sees permitted features | Server-session role checks, automated role matrix; Admin/Airline Moderator manual checks PASS | PARTIAL ? Hotel Moderator live acceptance blocked by missing suitable hotel data; complete guest/role permutations unverified manually |
-| Admin account/provider/report/audit operations use real APIs | Existing API wrappers and automated regressions; manual listing/interface/empty states PASS | PARTIAL ? account IDs/details/deletion and discovery gaps; populated report resolution and provider/account mutation matrix unverified manually |
-| Moderator ownership boundaries verified | Existing isolated airline/hotel ownership regressions PASS | PARTIAL ? assigned flight read FAIL due to FLT-29; live foreign-provider checks unverified; hotel test data unavailable |
+| Each role sees permitted features | Server-session role checks, automated role matrix; Admin/Airline Moderator manual checks PASS | PARTIAL - Hotel Moderator live acceptance blocked by missing suitable hotel data; complete guest/role permutations unverified manually |
+| Admin account/provider/report/audit operations use real APIs | Existing API wrappers and automated regressions; manual listing/interface/empty states PASS | PARTIAL - account IDs/details/deletion and discovery gaps; populated report resolution and provider/account mutation matrix unverified manually |
+| Moderator ownership boundaries verified | Existing isolated airline/hotel ownership regressions PASS | PARTIAL - assigned flight read FAIL due to FLT-29; live foreign-provider checks unverified; hotel test data unavailable |
 | Flight/hotel management screens not duplicated | Existing detail links and read-only views; no transaction/CRUD duplication found | PASS for boundary; #236/#237/#243 management navigation integration remains pending |
 | Destructive actions confirmed | Shared confirmation, fresh identity and duplicate-write protection; automated tests and manual dialog PASS | PASS for implemented confirmation; full keyboard/pending and real destructive outcomes unverified manually |
 | Responsive checks and lint/build pass | Five completed mobile checks PASS; fresh automated checks recorded below | PASS for reported responsive scope; other widths/orientations unverified |
-| Mandatory dashboards/operations integrated, tested, reviewed and merged with API gaps/PR evidence | Implementation and documentation prepared; mandatory blockers remain; no review/merge performed | INCOMPLETE ? not fully Done; recommend draft/blocked review only |
+| Mandatory dashboards/operations integrated, tested, reviewed and merged with API gaps/PR evidence | Implementation and documentation prepared; mandatory blockers remain; no review/merge performed | INCOMPLETE - not fully Done; recommend draft/blocked review only |
 
 The FLT-29 missing-cabins failure, both missing admin booking read adapters, account/provider and assignment discovery, account details/deletion, reassignment, admin booking details and parallel-screen contracts remain open. No suitable development hotel records were available for live hotel moderator acceptance. No database records were created or changed for this audit.
 
-### Fresh verification results
+### Pre-correction verification results (historical)
 
 | Check | Actual result | Status |
 | --- | --- | --- |
@@ -151,8 +151,8 @@ The FLT-29 missing-cabins failure, both missing admin booking read adapters, acc
 | Frontend production build | Next.js 16.4.6 production build completed | PASS |
 | Backend production build | nest build completed | PASS |
 | Generated production CSS | 32,766 bytes; all 11 selector checks plus responsive/grid checks passed | PASS |
-| Backend full TypeScript --noEmit | 109 diagnostics across 11 unchanged test files, including favourites, itinerary bookings/PDF, blog, flight booking and hotel/visibility tests; baseline develop was not rerun | FAIL ? separate shared test-typing issue; not repaired |
-| Assigned-flight live booking retrieval | Reproduced backend HTTP 500 (missing cabins) | FAIL ? FLT-29 |
+| Backend full TypeScript --noEmit | 109 diagnostics across 11 unchanged test files, including favourites, itinerary bookings/PDF, blog, flight booking and hotel/visibility tests; baseline develop was not rerun | FAIL - separate shared test-typing issue; not repaired |
+| Assigned-flight live booking retrieval | Reproduced backend HTTP 500 (missing cabins) | FAIL - FLT-29 |
 | Passenger export | Shared failure path found by inspection | UNVERIFIED manually |
 | Hotel Moderator live acceptance | No suitable development hotel test data | BLOCKED |
 
@@ -164,9 +164,9 @@ Reviewed the tracked diff and all new dashboard source, tests, scripts and docum
 
 Existing unrelated dependency changes are preserved and recommended for exclusion from the dashboard commit: backend/package.json and backend/package-lock.json change the Nodemailer root range from ^7.0.11 to ^7.0.13; frontend/package.json and frontend/package-lock.json change Next from 16.4.1 to ^16.4.6 with corresponding Next/env/SWC lock entries. Their prior intent is not inferred. Initial verification used the current installed dependency state; the subsequent clean committed-dependency verification below confirms these four files can be excluded. No dependency file was edited or restored during this audit.
 
-AI.Prompts/Maleeka.txt remains byte-for-byte unchanged during this audit; its existing M2-UI-07 entries are recommended for inclusion. Existing older prompt history is preserved. No new production defect was confirmed in the dashboard source during this review; mandatory integration gaps prevent a complete acceptance claim.
+During the pre-submission audit, AI.Prompts/Maleeka.txt remained byte-for-byte unchanged and its existing M2-UI-07 entries were included in 3cc38a1. The subsequent approved correction interaction is appended separately without rewriting those entries. Existing older prompt history is preserved. No new production defect was confirmed in the dashboard source during this review; mandatory integration gaps prevent a complete acceptance claim.
 
-### Recommended selective commit scope (26 files; nothing staged)
+### Original reviewed commit scope (26 files, committed in 3cc38a1)
 
 - `AI.Prompts/Maleeka.txt`
 - `docs/architecture/m2-ui-07-backend-coordination.md`
@@ -197,20 +197,20 @@ AI.Prompts/Maleeka.txt remains byte-for-byte unchanged during this audit; its ex
 
 Exclude the four dependency files listed above pending separate approval/scope review; preserve their working-tree changes. No temporary logs, screenshots, .env files or build artifacts belong in the commit. The preview and CSS verifier are deliberate QA tools, not application backends.
 
-### Recommended commit message
+### Original implementation commit message
 
 ```text
 feat(dashboard): add role dashboards and admin moderation controls
 ```
 
-### Proposed PR description (develop template; draft/blocked review)
+### Proposed PR description (develop template; draft/blocked review, corrected after audit)
 
 #### 1. Related Requirement & Issue
 - Requirement: M2-UI-07. Related issue #241; do not auto-close while mandatory blockers remain.
 - Author: Maleeka. Target: develop. Request MoscowAbdelaal review when submission is authorized.
 
 #### 2. Summary of Changes
-Implement staff dashboards using backend-session identity and existing account/provider/moderator/report/audit APIs. Preserve ownership enforcement and visible API failures. Repair Tailwind utility generation, accessible field errors, repeated-query loading and modal focus containment.
+Implement staff dashboards using backend-session identity and existing account/provider/moderator/report/audit APIs. Preserve ownership enforcement and visible API failures. Repair Tailwind utility generation, accessible field errors, repeated-query loading and modal focus containment. Handle the actual password-change 403 with clear recovery instructions while preserving all denied-access restrictions. Existing administrator booking-detail endpoints are available; overview source IDs and adapters still block safe navigation.
 
 #### 3. Changes Introduced
 - [ ] Backend API / Service / Schema
@@ -219,9 +219,9 @@ Implement staff dashboards using backend-session identity and existing account/p
 - [x] Configuration / Tests
 
 #### 4. Verification & Testing Evidence
-- [x] Focused backend service tests: 79 passed; focused HTTP tests: 44 passed (isolated data). Full suite not claimed.
+- [x] Historical independent-audit backend service tests: 79 passed; HTTP tests: 44 passed (isolated data). Current targeted correction phase: 18 authentication/role/ownership tests passed; full backend suite not claimed.
 - [x] Backend lint/build passed; full backend TypeScript check reports 109 diagnostics in 11 unchanged test files; not attributed to dashboard code.
-- [x] Frontend 129 tests, lint, TypeScript, build and 32,766-byte CSS verification passed.
+- [x] Current corrected frontend: 145 tests across 21 files, lint, TypeScript, build and 32,766-byte CSS verification passed using committed Next.js 16.4.1 and Tailwind loader 4.3.3; no dependency installation.
 - [x] Completed UI/Swagger scope recorded below; blocked/unverified scenarios remain explicit.
 
 #### 5. Test Scenarios & Results
@@ -230,8 +230,9 @@ Implement staff dashboards using backend-session identity and existing account/p
 | Admin dashboard/accounts, provider interface, report/audit empty states | User-performed authorized manual acceptance | Correct screens/states | Reported successful | PASS for stated scope |
 | Moderator creation/login/password change/navigation | Airline Moderator assigned to EgyptAir | Own-role controls; admin access denied | Reported successful | PASS |
 | Confirmation dialog | User-performed manual check and automated mutation/focus guards | Explicit confirmation | Dialog PASS; full manual keyboard/pending matrix unverified | PARTIAL |
-| Mobile overviews/navigation/cards/Accounts scroll | Admin 390 ? 844 and Airline Moderator mobile | Responsive layout and accessible columns | All five reported checks successful | PASS |
-| Assigned-flight bookings | Authorized Swagger GET | Successful booking list | HTTP 500 from legacy missing cabins | FAIL ? backend FLT-29 |
+| Mobile overviews/navigation/cards/Accounts scroll | Admin 390 × 844 and Airline Moderator mobile | Responsive layout and accessible columns | All five reported checks successful | PASS |
+| Assigned-flight bookings | Authorized Swagger GET | Successful booking list | HTTP 500 from legacy missing cabins | FAIL - backend FLT-29 |
+| Password-change recovery | Actual AccessTokenGuard 403 payload | Password-change instructions, no staff reads/writes; ordinary 403 stays denied | 16 new automated frontend cases PASS; corrected UI not manually retested | PASS automated / NOT TESTED manual |
 | Hotel Moderator | Suitable development hotel fixtures unavailable | Own-provider reads/foreign-provider denial | Not executed | BLOCKED |
 | Admin booking overview | Missing production read adapters | Real booking data | Integration unavailable | BLOCKED |
 | Passenger export | Shared service code inspection | CSV export | Affected path identified; request not manually tested | UNVERIFIED |
@@ -247,11 +248,11 @@ Implement staff dashboards using backend-session identity and existing account/p
 #### 7. Reviewer Sign-off
 - [ ] Team Leader (Moscow) Review & Approval
 
-**Verdict: suitable for transparent draft/blocked review after approval, not ready to claim full completion or merge.** No commit, PR, staging, push or merge was performed.
+**Verdict: suitable for transparent draft/blocked review after approval, not ready to claim full completion or merge.** The initial implementation is committed and pushed as 3cc38a1; targeted post-audit corrections await separate approval. No PR or merge has been performed.
 
-Full backend TypeScript diagnostic distribution: favourites.service.spec.ts (18), itinerary-bookings.integration.spec.ts (34), itinerary-pdf.integration.spec.ts (2), itinerary-pdf.renderer.spec.ts (1), blog.service.spec.ts (2), flight-booking-read.service.spec.ts (12), flight-booking-summary.service.spec.ts (2), flight-booking.service.spec.ts (18), flight-booking-retrieval.e2e-spec.ts (3), hotels.e2e-spec.ts (16), itinerary-visibility.e2e-spec.ts (1). These files are unchanged; no clean-develop comparison was executed, so the audit does not claim a proven historical root cause.
+Full backend TypeScript diagnostic distribution: favourites.service.spec.ts (18), itinerary-bookings.integration.spec.ts (34), itinerary-pdf.integration.spec.ts (2), itinerary-pdf.renderer.spec.ts (1), blog.service.spec.ts (2), flight-booking-read.service.spec.ts (12), flight-booking-summary.service.spec.ts (2), flight-booking.service.spec.ts (18), flight-booking-retrieval.e2e-spec.ts (3), hotels.e2e-spec.ts (16), itinerary-visibility.e2e-spec.ts (1). These test files are unchanged. The independent audit subsequently confirmed identical backend Git trees for this branch and latest origin/develop, establishing that the backend typing failures are not introduced by the frontend commit.
 
-Final whitespace verification: git diff --check PASS; explicit trailing-whitespace scan of changed/new non-lock files PASS (including untracked documentation and source). Git emitted only an LF-to-CRLF advisory for frontend/next.config.ts. Final index remained empty. AI prompt SHA-256 remained efa513162f7e0ca056069352bf4512d689ac3b28f77e7db7ad19ce02d7024784.
+Historical pre-submission whitespace verification: git diff --check PASS; explicit trailing-whitespace scan of changed/new non-lock files PASS (including untracked documentation and source). Git emitted only an LF-to-CRLF advisory for frontend/next.config.ts. Final index remained empty. AI prompt SHA-256 remained efa513162f7e0ca056069352bf4512d689ac3b28f77e7db7ad19ce02d7024784.
 
 ### Approved submission: committed dependency baseline verification
 
@@ -259,4 +260,51 @@ Before selective staging, a separate temporary frontend copy was installed with 
 
 The committed backend manifest and lockfile are consistent and already resolve Nodemailer 7.0.13. Comparing HEAD and working-tree backend lockfile package entries found no resolved-package changes; excluding its root version-range edits preserves the tested backend dependency graph. The focused backend regressions/build/lint evidence above therefore remains applicable. The separate full-backend TypeScript failure and every integration blocker remain disclosed.
 
-The user authorized selective commit and push only, with the four dependency files excluded and preserved locally. No merge, issue closure or Done claim is authorized. The proposed PR remains draft/blocked with the limitations above.
+The user authorized and completed selective commit/push of the initial implementation only, with the four dependency files excluded and preserved locally. No merge, issue closure or Done claim is authorized. The proposed PR remains draft/blocked with the limitations above.
+
+## Approved targeted corrections - 2026-11-27
+
+Base implementation commit: `3cc38a11ba20e3f8393c72c2c54d32ea365b11b6` (already committed/pushed). These corrections are unstaged, uncommitted and unpushed.
+
+### Before and after
+
+The actual AccessTokenGuard response to GET /api/auth/me is HTTP 403 with `message: "Change your temporary password before accessing this resource"`. Previously the frontend replaced it with generic access denial, while the dedicated password-change state depended on an unrealistic successful profile response. The frontend now recognizes only that exact message with status 403, clears privileged identity/data and displays password-change and re-login instructions. It does not turn a denial into an authenticated profile or call a privileged endpoint to recover. Ordinary 403 responses remain permission denials. Retrying clears the prior recovery state and still requires a fresh permitted server identity. The same handling applies when fresh identity verification blocks a confirmed mutation or a provider read returns the guard response.
+
+Existing backend booking detail endpoints GET /api/flight-bookings/:id and GET /api/hotel-bookings/:id already permit Administrator access. The actual navigation blocker is the absence of source booking IDs in administrative overview responses, plus the missing adapters and frontend screen coordination. No new detail API is required by this correction. Documentation now distinguishes this gap, fixes literal question-mark separators and the 390 × 844 notation, and labels pre-commit evidence as historical. Original AI prompts and previous test results are preserved.
+
+### New regression coverage and fresh results
+
+| Check / case | Actual result | Status |
+| --- | --- | --- |
+| Exact password-change 403 on all 10 dashboard sections | Correct recovery message; no privileged reads or mutations | PASS - 10 cases |
+| Ordinary 403 identity rejection | Generic access denied, no password-change state or privileged requests | PASS - 1 case |
+| Retry after password-change denial | Ordinary denial resets guidance; permitted identity enables the first staff read | PASS - 2 cases |
+| Confirmation identity recheck requires password change | No mutation; privileged controls removed | PASS - 1 case |
+| Provider read returns password-change denial | Provider controls removed; no fallback booking call | PASS - 1 case |
+| API-client response contract | Actual 403 payload retained with exactly one identity request | PASS - 1 case |
+| All frontend tests | 145 passed, 0 failed across 21 files (129 prior + 16 new) | PASS |
+| Authentication/authorization regressions | 18 passed, 0 failed across access-token.guard, role.guard and resource-access.policy suites | PASS |
+| Fresh combined executed tests | 163 passed, 0 failed; historical 79 service and 44 HTTP results are not claimed as freshly rerun here | PASS for stated scope |
+| Frontend lint / TypeScript / production build | Each exited 0 on committed Next.js 16.4.1 | PASS |
+| Production Tailwind CSS | 32,766 bytes; all 11 selector checks and responsive/grid assertions passed | PASS |
+| Corrected UI recovery in a real browser | No new manual acceptance run | NOT TESTED |
+
+Verification reused an existing isolated export of the committed source and its existing committed-version dependencies, replacing only the four changed frontend source/test files. No dependencies were installed. No backend implementation, development records or existing dependency files were modified. Full-backend TypeScript remains a separately documented FAIL (109 diagnostics in unchanged tests); it was not repaired or presented as passing.
+
+### Current acceptance status and readiness
+
+| Area | Status after corrections |
+| --- | --- |
+| Password-change instructions and denied-access restrictions | PASS implementation and automated checks; NOT TESTED corrected UI manually |
+| Ordinary role/ownership enforcement and no duplicate module CRUD | PASS for inspected/automated scope |
+| Completed user-reported mobile and Admin/Airline Moderator checks | Historical PASS retained; other manual coverage PARTIAL / NOT TESTED |
+| FLT-29 assigned-flight retrieval | FAIL - missing-cabins backend defect unchanged |
+| Passenger export | Affected by code inspection; NOT TESTED manually |
+| Admin booking overview/detail navigation | BLOCKED - adapters/source IDs and frontend route coordination |
+| Hotel Moderator live acceptance | BLOCKED - suitable test data unavailable |
+| Account/provider discovery, permitted account details/deletion and parallel management integration | PARTIAL / BLOCKED pending team contracts; no new scope implemented |
+| Full #241 Definition of Done | BLOCKED - not ready to merge or mark Done |
+
+No remaining frontend runtime defect is confirmed within the approved correction scope after verification; unverified browser behavior is not certified. Recommended follow-up commit message: `fix(dashboard): handle password-change denials and correct review documentation`. Ready for review and a transparent Draft PR after approval; not ready for a regular PR, merge or issue closure.
+
+Final correction review: Git whitespace checks PASS; only the nine approved frontend/test/documentation/prompt-log files were edited by this task. SHA-256 checks confirm all four existing dependency files are unchanged. The prior AI prompt log is an unchanged prefix of the updated file (normalizing only Windows line endings), with this interaction appended. The index is empty, branch/HEAD remain unchanged, and no stage/commit/push/PR/merge was performed.

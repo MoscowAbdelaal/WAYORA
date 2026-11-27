@@ -40,6 +40,22 @@ const admin: DashboardUser = {
   mustChangePassword: false,
 };
 const pagination = { page: 1, limit: 10, total: 0, totalPages: 0 };
+// Exact HttpExceptionFilter response from AccessTokenGuard, including /auth/me.
+const passwordChangeResponse = {
+  statusCode: 403,
+  timestamp: "2026-11-27T10:00:00.000Z",
+  path: "/api/auth/me",
+  message: "Change your temporary password before accessing this resource",
+  error: "Forbidden",
+};
+function expectNoPrivilegedRequests() {
+  for (const operation of [
+    api.listAccounts, api.listAdminBookings, api.listReports, api.getReport,
+    api.listAuditLogs, api.listFlightBookings, api.listHotelReservations,
+    api.changeAccountStatus, api.changeProviderStatus, api.createModerator,
+    api.resolveReport, api.moderateContent,
+  ]) expect(operation).not.toHaveBeenCalled();
+}
 const report: ReportRow = {
   id: target,
   reporterId: owner,
@@ -138,7 +154,7 @@ describe("Server-session dashboard boundaries", () => {
     await screen.findByText(/Your session has ended/);
     expect(api.listAccounts).not.toHaveBeenCalled();
   });
-  it("keeps forced-password-change restrictions", async () => {
+  it("defensively rejects a profile flagged for password change", async () => {
     vi.mocked(api.getDashboardUser).mockResolvedValue({
       ...admin,
       mustChangePassword: true,
@@ -146,6 +162,49 @@ describe("Server-session dashboard boundaries", () => {
     render(<Dashboard section="accounts" />);
     await screen.findByText("Password change required");
     expect(api.listAccounts).not.toHaveBeenCalled();
+  });
+  it.each([
+    "overview", "accounts", "providers", "moderators", "bookings",
+    "reports", "moderation", "audit", "flight-bookings", "hotel-reservations",
+  ])("handles the actual password-change 403 on %s without privileged requests", async (section) => {
+    vi.mocked(api.getDashboardUser).mockRejectedValue(passwordChangeResponse);
+    render(<Dashboard section={section} />);
+    await screen.findByText("Password change required");
+    expect(screen.getByText(/then sign in again and check access/)).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Dashboard navigation" })).not.toBeInTheDocument();
+    expectNoPrivilegedRequests();
+  });
+  it("keeps ordinary 403 responses in the permission-denied state", async () => {
+    vi.mocked(api.getDashboardUser).mockRejectedValue({
+      ...passwordChangeResponse,
+      message: "You do not have permission to access this resource",
+    });
+    render(<Dashboard section="accounts" />);
+    await screen.findByText("Sign-in or permission required");
+    expect(screen.getByText(/Access denied/)).toBeInTheDocument();
+    expect(screen.queryByText("Password change required")).not.toBeInTheDocument();
+    expectNoPrivilegedRequests();
+  });
+  it("clears password-change guidance when a retry receives an ordinary denial", async () => {
+    vi.mocked(api.getDashboardUser).mockRejectedValueOnce(passwordChangeResponse)
+      .mockRejectedValueOnce({ statusCode: 403, message: "Provider assignment required" });
+    render(<Dashboard section="accounts" />);
+    await screen.findByText("Password change required");
+    fireEvent.click(screen.getByRole("button", { name: "Check access again" }));
+    await screen.findByText("Sign-in or permission required");
+    expect(screen.queryByText("Password change required")).not.toBeInTheDocument();
+    expectNoPrivilegedRequests();
+  });
+  it("loads staff data only after a retry receives a permitted server identity", async () => {
+    vi.mocked(api.getDashboardUser).mockRejectedValueOnce(passwordChangeResponse)
+      .mockResolvedValueOnce(admin);
+    render(<Dashboard section="accounts" />);
+    await screen.findByText("Password change required");
+    expectNoPrivilegedRequests();
+    fireEvent.click(screen.getByRole("button", { name: "Check access again" }));
+    await screen.findByRole("navigation", { name: "Dashboard navigation" });
+    await waitFor(() => expect(api.listAccounts).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Password change required")).not.toBeInTheDocument();
   });
   it("fails closed for unknown nested routes", async () => {
     render(<Dashboard section="accounts/other" />);
@@ -256,6 +315,27 @@ describe("Administrative operations and confirmation", () => {
     confirm();
     await screen.findByText("Dashboard access unavailable");
     expect(api.changeAccountStatus).not.toHaveBeenCalled();
+  });
+  it("blocks a confirmed write when fresh identity verification requires a password change", async () => {
+    await open("accounts");
+    fill("Verified account ID", target);
+    review();
+    vi.mocked(api.getDashboardUser).mockRejectedValueOnce(passwordChangeResponse);
+    confirm();
+    await screen.findByText("Password change required");
+    expect(api.changeAccountStatus).not.toHaveBeenCalled();
+    expect(screen.queryByText("Change account status")).not.toBeInTheDocument();
+  });
+  it("clears the provider view when a read returns the password-change guard response", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({ ...admin, role: "Airline Moderator" });
+    vi.mocked(api.listFlightBookings).mockRejectedValue({ ...passwordChangeResponse, path: `/api/flights/${target}/bookings` });
+    await open("flight-bookings");
+    fill("Assigned-airline flight ID", target);
+    fireEvent.click(screen.getByRole("button", { name: "Load flight bookings" }));
+    await screen.findByText("Password change required");
+    expect(api.listFlightBookings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Load flight bookings" })).not.toBeInTheDocument();
+    expect(api.listAdminBookings).not.toHaveBeenCalled();
   });
   it("clears privileged screens after a backend permission denial", async () => {
     vi.mocked(api.listAccounts).mockRejectedValue({ statusCode: 403 });

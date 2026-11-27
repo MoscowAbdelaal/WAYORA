@@ -119,4 +119,17 @@ describe("Dashboard API contracts", () => {
       statusCode: 403,
     });
   });
+  it("preserves the actual password-change 403 response from the identity endpoint", async () => {
+    const response = {
+      statusCode: 403,
+      timestamp: "2026-11-27T10:00:00.000Z",
+      path: "/api/auth/me",
+      message: "Change your temporary password before accessing this resource",
+      error: "Forbidden",
+    };
+    fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => response });
+    await expect(dashboard.getDashboardUser()).rejects.toEqual(response);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(lastRequest().url.pathname).toBe("/api/auth/me");
+  });
 });

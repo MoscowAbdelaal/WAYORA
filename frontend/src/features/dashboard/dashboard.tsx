@@ -11,6 +11,8 @@ import {
   canOpen,
   dashboardMessage,
   isStaff,
+  passwordChangeInstructions,
+  requiresPasswordChange,
   roleSections,
   sectionLabels,
 } from "./access";
@@ -25,10 +27,12 @@ export function Dashboard({ section }: { section: string }) {
   const [attempt, setAttempt] = useState(0),
     [revision, setRevision] = useState(0);
   const [verifiedSection, setVerifiedSection] = useState<string>();
+  const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
   const refresh = useCallback(() => {
     setBusy(true);
     setUser(undefined);
     setError("");
+    setPasswordChangeRequired(false);
     setAttempt((value) => value + 1);
   }, []);
   useEffect(() => {
@@ -42,12 +46,14 @@ export function Dashboard({ section }: { section: string }) {
         if (!controller.signal.aborted) {
           setUser(current);
           setError("");
+          setPasswordChangeRequired(false);
         }
       })
       .catch((failure) => {
         if (!controller.signal.aborted) {
           setUser(undefined);
           setError(dashboardMessage(failure));
+          setPasswordChangeRequired(requiresPasswordChange(failure));
         }
       })
       .finally(() => {
@@ -64,6 +70,7 @@ export function Dashboard({ section }: { section: string }) {
     ) {
       setUser(undefined);
       setError(dashboardMessage(cause));
+      setPasswordChangeRequired(requiresPasswordChange(cause));
     }
   }, []);
   const session = useMemo(
@@ -102,14 +109,14 @@ export function Dashboard({ section }: { section: string }) {
         <FeedbackMessage
           tone="error"
           title={
-            user?.mustChangePassword
+            passwordChangeRequired || user?.mustChangePassword
               ? "Password change required"
               : "Sign-in or permission required"
           }
         >
           {error ||
             (user?.mustChangePassword
-              ? "Change your temporary password through the account workflow before opening staff features."
+              ? passwordChangeInstructions
               : "Your account cannot open this dashboard section. No privileged records have been requested.")}
         </FeedbackMessage>
         <Button onClick={refresh}>Check access again</Button>
