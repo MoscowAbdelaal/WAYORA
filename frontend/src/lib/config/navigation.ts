@@ -12,6 +12,11 @@ export const primaryNavigation: NavigationItem[] = [
     href: '/flight-bookings/summary',
     description: 'Review saved passenger and baggage details',
   },
+  {
+    label: 'Blog & Community',
+    href: '/blog',
+    description: 'Browse travel stories, tags, and public author profiles',
+  },
 ];
 
 export function isNavigationItemActive(pathname: string, item: NavigationItem) {

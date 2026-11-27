@@ -31,8 +31,9 @@ class ApiClient {
     const { params, headers, ...rest } = options;
     const url = this.buildUrl(path, params);
 
+    const isFormData = typeof FormData !== 'undefined' && rest.body instanceof FormData;
     const defaultHeaders: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
     };
 
@@ -99,6 +100,14 @@ class ApiClient {
       ...options,
       method: 'POST',
       body: data ? JSON.stringify(data) : undefined,
+    });
+  }
+
+  public postFormData<T>(path: string, formData: FormData, options?: RequestOptions): Promise<T> {
+    return this.request<T>(path, {
+      ...options,
+      method: 'POST',
+      body: formData,
     });
   }
 

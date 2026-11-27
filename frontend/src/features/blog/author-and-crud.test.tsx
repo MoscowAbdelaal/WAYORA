@@ -1,0 +1,163 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthorProfileView } from './author-profile-view';
+import { BlogPostForm } from './blog-post-form';
+import { MyPostsView } from './my-posts-view';
+
+const mockPush = vi.fn();
+const mockGetAuthorProfile = vi.fn();
+const mockListMyPosts = vi.fn();
+const mockDeleteBlogPost = vi.fn();
+const mockCreateBlogPost = vi.fn();
+const mockListOwnedItineraries = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
+vi.mock('../../lib/api/blog', () => ({
+  getAuthorProfile: (...args: unknown[]) => mockGetAuthorProfile(...args),
+  listMyPosts: (...args: unknown[]) => mockListMyPosts(...args),
+  deleteBlogPost: (...args: unknown[]) => mockDeleteBlogPost(...args),
+  createBlogPost: (...args: unknown[]) => mockCreateBlogPost(...args),
+  updateBlogPost: vi.fn(),
+  attachPostImages: vi.fn(),
+  removePostImage: vi.fn(),
+  attachPostItinerary: vi.fn(),
+  listOwnedItinerariesForAttachment: () => mockListOwnedItineraries(),
+}));
+
+describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListOwnedItineraries.mockResolvedValue(null);
+  });
+
+  it('renders public author profile with published posts and public itineraries only', async () => {
+    mockGetAuthorProfile.mockResolvedValue({
+      author: {
+        id: 'author-1',
+        name: 'Ritaj Traveler',
+        joinedAt: '2026-01-15T10:00:00.000Z',
+      },
+      posts: {
+        items: [
+          {
+            id: 'post-1',
+            title: 'Red Sea Diving',
+            body: 'Clear waters in Dahab.',
+            tags: ['dahab'],
+            status: 'Published',
+            authorId: 'author-1',
+            authorName: 'Ritaj Traveler',
+            images: [],
+            createdAt: '2026-05-01T10:00:00.000Z',
+            likeCount: 5,
+            commentCount: 2,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      },
+      itineraries: {
+        items: [
+          {
+            id: 'itin-1',
+            title: '7 Days in Sinai',
+            countries: ['EG'],
+            startDate: '2026-06-01T00:00:00.000Z',
+            numberOfDays: 7,
+            visibility: 'Public',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      },
+    });
+
+    render(<AuthorProfileView authorId="author-1" />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Ritaj Traveler', level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Red Sea Diving')).toBeInTheDocument();
+    expect(screen.getByText('7 Days in Sinai')).toBeInTheDocument();
+    expect(screen.getByText('Public')).toBeInTheDocument();
+  });
+
+  it('handles author 404 gracefully', async () => {
+    mockGetAuthorProfile.mockRejectedValue({ statusCode: 404 });
+
+    render(<AuthorProfileView authorId="bad-id" />);
+
+    expect(
+      await screen.findByText('Author profile unavailable'),
+    ).toBeInTheDocument();
+  });
+
+  it('distinguishes drafts from published posts in MyPostsView and requires confirmation to delete', async () => {
+    mockListMyPosts.mockResolvedValue({
+      items: [
+        {
+          id: 'draft-1',
+          title: 'Unfinished Draft',
+          status: 'Draft',
+          createdAt: '2026-05-01T10:00:00.000Z',
+          likeCount: 0,
+          commentCount: 0,
+        },
+        {
+          id: 'pub-1',
+          title: 'Published Story',
+          status: 'Published',
+          createdAt: '2026-05-02T10:00:00.000Z',
+          likeCount: 4,
+          commentCount: 1,
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+    });
+    mockDeleteBlogPost.mockResolvedValue(undefined);
+
+    render(<MyPostsView />);
+
+    expect(await screen.findByText('Unfinished Draft')).toBeInTheDocument();
+    expect(screen.getByText(/Private draft \(not publicly visible\)/i)).toBeInTheDocument();
+    // Only Published post gets a "View public post" link
+    expect(screen.getAllByRole('link', { name: 'View public post' })).toHaveLength(1);
+
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
+    fireEvent.click(deleteButtons[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+
+    await waitFor(() => {
+      expect(mockDeleteBlogPost).toHaveBeenCalledWith('draft-1');
+    });
+  });
+
+  it('validates empty fields and protects unsaved changes in BlogPostForm', async () => {
+    mockCreateBlogPost.mockResolvedValue({
+      id: 'new-1',
+      status: 'Draft',
+    });
+
+    render(<BlogPostForm mode="create" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Title is required.')).toBeInTheDocument();
+    expect(screen.getByText('Post body cannot be empty.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'My New Draft' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument();
+  });
+});
