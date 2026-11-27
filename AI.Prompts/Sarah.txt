@@ -36,6 +36,20 @@ Used to:
 
 ================================================
 
+Date: 2026-11-27
+Student: Sarah
+Tool: Codex
+Related Requirement: M2-UI-01 (GitHub Issue #235)
+Prompt:
+Pull the latest develop branch and inspect and implement the P1 M2-UI-01 Authentication and Account Management Frontend feature. Use the existing NestJS auth, secure httpOnly cookie, current-user, profile, password-change, and account-deactivation contracts exactly; add registration, login, session restoration, protected account management, validation/error/loading/success/recovery states, accessible responsive forms, tests and documentation, never store credentials in browser storage, and explicitly omit optional verification/reset screens unless their backend contracts are used directly.
+
+How the output was used:
+Used to:
+- Add credentialed auth API helpers and an AuthProvider that restores `/auth/me` without exposing cookie tokens to JavaScript.
+- Add registration, login, protected account/profile editing, password change, logout, and confirmed account-deactivation screens.
+- Integrate authenticated navigation, session-expiry recovery, accessible validation, and focused API/security tests.
+- Document the M2 frontend auth contract and note the optional-flow limitation.
+
 Date: 2026-11-25
 Student: Sarah
 Tool: Codex
