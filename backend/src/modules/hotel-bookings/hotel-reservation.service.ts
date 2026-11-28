@@ -99,7 +99,7 @@ export class HotelReservationService {
 
   private async findReplay(userId: string, attempt: ReservationAttempt, session?: import('mongoose').ClientSession) {
     const reservation = await this.requireReservations()
-      .findOne({ userId, idempotencyKey: attempt.idempotencyKey }).session(session ?? null).exec();
+      .findOne({ userId: new Types.ObjectId(userId), idempotencyKey: attempt.idempotencyKey }).session(session ?? null).exec();
     if (reservation && reservation.requestDigest !== attempt.requestDigest) {
       throw new ConflictException('This Idempotency-Key was already used for a different reservation request');
     }
