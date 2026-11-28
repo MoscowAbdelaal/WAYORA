@@ -128,6 +128,7 @@ function ReservationDetails({ id }: { id: string }) {
     (!payment || payment.status === "Pending" || payment.status === "Failed");
   const canCancel = record.status === "Confirmed" && record.checkIn > utcToday();
   const policies = record.acceptedPolicies;
+  const { hotelId, checkIn, checkOut } = record;
 
   return (
     <ReservationPage title={record.status === "Confirmed" ? "Reservation confirmed" : "Hotel reservation"}>
@@ -156,7 +157,7 @@ function ReservationDetails({ id }: { id: string }) {
           {!canPay && payment && (expired || record.status === "Pending Payment") && (
             <Link href={paymentPath} className={textLink}>Check payment status</Link>
           )}
-          {expired && <Link href={hotelReservationHref(record)} className={textLink}>Check availability for a new hold</Link>}
+          {expired && <Link href={hotelReservationHref({ hotelId, checkIn, checkOut })} className={textLink}>Check availability for a new hold</Link>}
           <Button variant="outline" onClick={refresh} isLoading={refreshing}>Refresh status</Button>
         </div>
       </Card>

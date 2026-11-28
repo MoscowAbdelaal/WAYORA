@@ -128,6 +128,15 @@ describe("hotel reservation workflow", () => {
     expect(screen.queryByText("ABCD2345")).not.toBeInTheDocument();
   });
 
+  it("returns an expired reservation to availability with the original hotel and dates", async () => {
+    vi.mocked(getHotelReservation).mockResolvedValue(record({ status: "Expired", payment: undefined }));
+    render(<HotelReservationDetails id={id} />);
+    expect(await screen.findByRole("link", { name: "Check availability for a new hold" })).toHaveAttribute(
+      "href", `/hotel-bookings/new?hotelId=${hotelId}&checkIn=2099-12-01&checkOut=2099-12-03`,
+    );
+    expect(screen.queryByRole("link", { name: "Review policies and pay" })).not.toBeInTheDocument();
+  });
+
   it("requires confirmation after a quote and displays the actual pending refund", async () => {
     vi.mocked(getHotelReservation).mockResolvedValueOnce(record());
     const quote = { refundAmount: { currency: "EGP", value: 10000 }, refundPercentage: 50 };
