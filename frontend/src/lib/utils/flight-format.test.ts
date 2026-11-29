@@ -32,3 +32,33 @@ describe('flight formatting', () => {
     expect(describeCancellationTiers([])).toEqual([]);
   });
 });
+
+describe('search result time helpers (GEN-06)', () => {
+  it('shows the airport wall clock and date exactly as the API sent them', async () => {
+    const { formatClock, formatLocalDate, formatCalendarDate } = await import('./flight-format');
+    expect(formatClock('2030-12-05T22:30')).toBe('22:30');
+    expect(formatClock('2030-12-05T22:30:00+02:00')).toBe('22:30');
+    expect(formatLocalDate('2030-12-06T01:45')).toBe('Fri, 6 Dec 2030');
+    expect(formatCalendarDate('2030-12-05')).toBe('Thu, 5 Dec 2030');
+  });
+
+  it('computes the next-day indicator from the two local dates', async () => {
+    const { localDayOffset, describeDayOffset } = await import('./flight-format');
+    expect(localDayOffset('2030-12-05T22:30', '2030-12-06T01:45')).toBe(1);
+    expect(localDayOffset('2030-12-05T10:00', '2030-12-05T15:15')).toBe(0);
+    expect(localDayOffset('2030-12-31T23:00', '2031-01-02T06:00')).toBe(2);
+    expect(localDayOffset('2030-12-06T01:00', '2030-12-05T22:00')).toBe(-1);
+    expect(describeDayOffset(1)).toBe('+1 day');
+    expect(describeDayOffset(2)).toBe('+2 days');
+    expect(describeDayOffset(-1)).toBe('−1 day');
+    expect(describeDayOffset(0)).toBe('');
+  });
+
+  it('reads the UTC offset from the local ISO value', async () => {
+    const { utcOffsetOf } = await import('./flight-format');
+    expect(utcOffsetOf('2030-12-05T12:00:00+02:00')).toBe('+02:00');
+    expect(utcOffsetOf('2030-12-05T18:30:00-05:00')).toBe('-05:00');
+    expect(utcOffsetOf('2030-12-05T12:00:00Z')).toBe('+00:00');
+    expect(utcOffsetOf(null)).toBeNull();
+  });
+});

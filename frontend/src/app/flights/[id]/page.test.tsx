@@ -10,7 +10,9 @@ vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;404');
   }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
+vi.mock('../../../components/auth/auth-provider', () => ({ useAuth: () => ({ user: null, loading: false }) }));
 
 const loadFlight = vi.mocked(getFlightDetails);
 const renderPage = async (id = '6712f8a64ed426807929a789') =>
@@ -93,5 +95,38 @@ describe('Flight details page (FLT-17)', () => {
   it('lets other failures reach the error boundary', async () => {
     loadFlight.mockRejectedValue({ statusCode: 503, message: 'Service Unavailable' });
     await expect(renderPage()).rejects.toMatchObject({ statusCode: 503 });
+  });
+});
+
+describe('Flight details opened from search results (FLT-11, GEN-14)', () => {
+  beforeEach(() => {
+    loadFlight.mockReset();
+    loadFlight.mockResolvedValue({ status: 'found', flight: flightDetailsFixture() });
+  });
+  const context = { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '2', sort: 'price', page: '2' };
+  const renderWith = async (search: Record<string, string>) =>
+    render(await FlightDetailsPage({ params: Promise.resolve({ id: 'f1' }), searchParams: Promise.resolve(search) }));
+
+  it('returns to the exact results page with every criterion', async () => {
+    await renderWith(context);
+    const back = screen.getByRole('link', { name: '← Back to results' });
+    expect(Object.fromEntries(new URL(back.getAttribute('href') ?? '', 'http://x').searchParams)).toEqual(context);
+  });
+
+  it('lets the traveler select an available cabin for booking, but not a sold-out one', async () => {
+    await renderWith(context);
+    expect(screen.getAllByRole('button', { name: /^Select: .* on MS777$/ }).length).toBe(flightDetailsFixture().cabins.filter((cabin) => !cabin.soldOut).length);
+    expect(screen.getAllByRole('button')[0]).toHaveTextContent('Log in to select');
+  });
+
+  it('without search context links to a new search and offers no selection', async () => {
+    await renderWith({});
+    expect(screen.getByRole('link', { name: '← Search flights' })).toHaveAttribute('href', '/flights/search');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows the flight status as Scheduled, the only status this public page can return (FLT-30)', async () => {
+    await renderWith({});
+    expect(screen.getByLabelText('Status: Scheduled')).toBeInTheDocument();
   });
 });

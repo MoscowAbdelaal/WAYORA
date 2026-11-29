@@ -32,6 +32,6 @@ describe('Flight details route states (FLT-17)', () => {
     render(<FlightNotFound />);
     expect(screen.getByRole('heading', { name: 'Flight not found' })).toBeInTheDocument();
     expect(screen.getByText(/no longer available for booking/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Search flights' })).toHaveAttribute('href', '/flights/search');
   });
 });

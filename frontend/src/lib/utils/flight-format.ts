@@ -52,3 +52,53 @@ export function describeCancellationTiers(tiers: { daysBeforeDeparture: number; 
   if (lowest > 0) lines.push(`Less than ${lowest} ${lowest === 1 ? 'day' : 'days'} before departure: no refund`);
   return lines;
 }
+
+const LOCAL_WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
+
+/** `2030-12-05T12:00` or `2030-12-05T12:00:00+02:00` -> `12:00` (the airport's wall clock, unshifted). */
+export function formatClock(local: string): string {
+  const match = LOCAL_WALL_CLOCK.exec(local);
+  return match ? `${match[4]}:${match[5]}` : local;
+}
+
+/** Airport-local date-time -> `Thu, 5 Dec 2030`, without any time-zone shift. */
+export function formatLocalDate(local: string): string {
+  const match = LOCAL_WALL_CLOCK.exec(local);
+  if (!match) return local;
+  const [, year, month, day] = match.map(Number);
+  return new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    .format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+/** `YYYY-MM-DD` calendar date -> `Thu, 5 Dec 2030`. */
+export function formatCalendarDate(date: string): string {
+  return formatLocalDate(`${date}T00:00`);
+}
+
+/**
+ * Calendar days between the local departure date and the local arrival date, both as given by the API
+ * (GEN-06 next-day indicator: +1 when the flight lands on the next local day, -1 across the date line westbound).
+ */
+export function localDayOffset(departureLocal: string, arrivalLocal: string): number {
+  const departure = LOCAL_WALL_CLOCK.exec(departureLocal);
+  const arrival = LOCAL_WALL_CLOCK.exec(arrivalLocal);
+  if (!departure || !arrival) return 0;
+  const day = (match: RegExpExecArray) => Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Math.round((day(arrival) - day(departure)) / 86_400_000);
+}
+
+/** `+1 day`, `+2 days`, `-1 day`; empty for the same local day. */
+export function describeDayOffset(offset: number): string {
+  if (offset === 0) return '';
+  const sign = offset > 0 ? '+' : '−';
+  const days = Math.abs(offset);
+  return `${sign}${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/** The UTC offset at the end of an ISO local date-time (`...+02:00` -> `+02:00`, `...Z` -> `+00:00`). */
+export function utcOffsetOf(localIso: string | null): string | null {
+  if (!localIso) return null;
+  if (localIso.endsWith('Z')) return '+00:00';
+  const match = /([+-]\d{2}:\d{2})$/.exec(localIso);
+  return match ? match[1] : null;
+}
