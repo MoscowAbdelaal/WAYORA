@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -48,8 +49,23 @@ export class HotelReservationService {
     @Optional() @InjectModel(Country.name) private readonly countries?: Model<Country>,
   ) {}
 
-  async create(userId: string, input: CreateHotelReservationDto): Promise<HotelReservationResponseDto> {
+  async create(userId: string, input: CreateHotelReservationDto, idempotencyKey?: string): Promise<HotelReservationResponseDto> {
     if (!Types.ObjectId.isValid(userId)) invalid('userId', 'The authenticated user is not valid');
+    if (idempotencyKey !== undefined && !/^[A-Za-z0-9_-]{8,128}$/.test(idempotencyKey)) {
+      invalid('Idempotency-Key', 'Use 8 to 128 letters, digits, underscores or hyphens');
+    }
+    const attempt = idempotencyKey === undefined ? undefined : {
+      idempotencyKey,
+      requestDigest: createHash('sha256').update(JSON.stringify([
+        input.hotelId, input.checkIn, input.checkOut,
+        input.rooms.map(({ roomId, adults, children }) => [roomId, adults, children]),
+      ])).digest('hex'),
+    };
+    if (attempt) {
+      await this.requireReservations().init();
+      const replay = await this.findReplay(userId, attempt);
+      if (replay) return toHotelReservationResponse(replay);
+    }
     const dateProblems = stayDateProblems(input.checkIn, input.checkOut, utcCalendarDate(this.now()));
     if (dateProblems.length > 0) {
       throw new BadRequestException({
@@ -58,18 +74,36 @@ export class HotelReservationService {
       });
     }
     assertGuests(input);
-    const hotel = await this.loadHotel(input.hotelId);
-    const location = await this.locationOf(hotel);
-    const selected = await this.loadRooms(hotel._id, input);
-    const currency = await this.currency.getCurrency();
-    if (selected.some((room) => room.currency !== currency)) {
-      throw new ServiceUnavailableException('A room price does not use the platform currency');
+    let created: HotelReservationDocument;
+    try {
+      const hotel = await this.loadHotel(input.hotelId);
+      const location = await this.locationOf(hotel);
+      const selected = await this.loadRooms(hotel._id, input);
+      const currency = await this.currency.getCurrency();
+      if (selected.some((room) => room.currency !== currency)) {
+        throw new ServiceUnavailableException('A room price does not use the platform currency');
+      }
+      created = await this.guard.lockAll(
+        input.rooms.map((room) => room.roomId),
+        () => this.hold(userId, input, hotel, location, currency, attempt),
+      );
+    } catch (error) {
+      if (attempt && (error instanceof ConflictException || isDuplicateKeyOn(error, 'idempotencyKey'))) {
+        const replay = await this.findReplay(userId, attempt);
+        if (replay) return toHotelReservationResponse(replay);
+      }
+      throw error;
     }
-    const created = await this.guard.lockAll(
-      input.rooms.map((room) => room.roomId),
-      () => this.hold(userId, input, hotel, location, currency),
-    );
     return toHotelReservationResponse(created);
+  }
+
+  private async findReplay(userId: string, attempt: ReservationAttempt, session?: import('mongoose').ClientSession) {
+    const reservation = await this.requireReservations()
+      .findOne({ userId: new Types.ObjectId(userId), idempotencyKey: attempt.idempotencyKey }).session(session ?? null).exec();
+    if (reservation && reservation.requestDigest !== attempt.requestDigest) {
+      throw new ConflictException('This Idempotency-Key was already used for a different reservation request');
+    }
+    return reservation;
   }
 
   private async hold(
@@ -78,6 +112,7 @@ export class HotelReservationService {
     hotel: Hotel & { _id: Types.ObjectId },
     location: { cityId: string; cityName: string; countryCode: string; countryName: string },
     currency: string,
+    requestAttempt?: ReservationAttempt,
   ): Promise<HotelReservationDocument> {
     const reservations = this.requireReservations();
     const session = await reservations.db.startSession();
@@ -88,7 +123,8 @@ export class HotelReservationService {
         const bookingReference = generateBookingReference();
         try {
           await session.withTransaction(async () => {
-            created = await this.claim(reservationId, bookingReference, userId, input, hotel._id, location, currency, session);
+            const replay = requestAttempt && await this.findReplay(userId, requestAttempt, session);
+            created = replay || await this.claim(reservationId, bookingReference, userId, input, hotel._id, location, currency, session, requestAttempt);
           });
           break;
         } catch (error) {
@@ -112,6 +148,7 @@ export class HotelReservationService {
     location: { cityId: string; cityName: string; countryCode: string; countryName: string },
     currency: string,
     session: import('mongoose').ClientSession,
+    attempt?: ReservationAttempt,
   ): Promise<HotelReservationDocument> {
     const now = this.now();
     const holdExpiresAt = new Date(now.getTime() + HOTEL_HOLD_MS);
@@ -129,6 +166,9 @@ export class HotelReservationService {
     for (const [index, requested] of input.rooms.entries()) {
       const room = byId.get(requested.roomId);
       if (!room) invalid(`rooms.${index}.roomId`, 'Room was not found in this hotel');
+      if (requested.adults + requested.children.length > room.maxOccupancy) {
+        invalid(`rooms.${index}`, `This room holds at most ${room.maxOccupancy} guests`);
+      }
       if (!roomAvailable(room, input.checkIn, input.checkOut)) {
         throw new ConflictException('A selected room is no longer available for the entire stay');
       }
@@ -194,6 +234,7 @@ export class HotelReservationService {
     const [created] = await this.requireReservations().create([{
       _id: reservationId,
       bookingReference,
+      ...attempt,
       userId: new Types.ObjectId(userId),
       hotelId,
       ...location,
@@ -285,6 +326,7 @@ export class HotelReservationService {
 }
 
 type HotelReservationDocument = HydratedDocument<HotelReservation>;
+type ReservationAttempt = { idempotencyKey: string; requestDigest: string };
 
 function assertGuests(input: CreateHotelReservationDto): void {
   const errors: FieldValidationError[] = [];

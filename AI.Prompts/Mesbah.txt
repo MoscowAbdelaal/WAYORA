@@ -408,3 +408,21 @@ This is a Bonus requirement intended to provide administrators with an overview 
 How the output was used:
 Used to add and document an administrator-only report over existing flight bookings, hotel reservations, payments, and refunds. Added MongoDB aggregation and HTTP integration tests for UTC dates, grouping, revenue and currency handling, and authorization.
 ================================================
+
+================================================
+Date: 2026-11-28
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: M2-UI-09 (#243)
+Prompt:
+[P1][M2-UI-09] Implement Hotel Reservation, Payment, Confirmation, My Reservations and Cancellation Frontend
+https://github.com/MoscowAbdelaal/WAYORA/issues/243
+
+- Continue from hotel discovery with selected dates and room. Let travelers select one or more rooms and assign at least one adult per room and children aged 0–17 within backend occupancy limits.
+- Review server pricing, create one atomic ten-minute hold and integrate Stripe test checkout. Handle failed, delayed and expired payments, safe retries, and duplicate submissions. Confirm only after the backend verifies payment.
+- Show the reservation reference, dates, rooms, guests, policies and total. Group owned stays as Upcoming, Past and Cancelled. Preview the policy refund before confirming a full cancellation and distinguish payment, reservation and refund statuses.
+- Offer reviews when the backend verifies eligibility. Cover loading, authorization, validation and recovery states. Run regression tests and use the repository pull request template.
+
+How the output was used:
+Used to connect the hotel discovery handoff and shared sign-in to room selection, held pricing, policy acceptance, Stripe payment and reservation management. Added idempotent hold retries and extended the owner detail response with payment status, accepted policies and review eligibility. Added regression coverage for guest validation, interrupted holds, payment verification after expiration, ownership, refund confirmation and review eligibility.
+================================================

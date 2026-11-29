@@ -12,8 +12,12 @@ import { UserRole } from '../auth/schemas/user.schema';
 import { HOTEL_SEARCH_CLOCK, type HotelSearchClock } from '../hotels/hotel-search.service';
 import { utcCalendarDate } from '../hotels/hotel-stay-availability';
 import { Hotel } from '../hotels/schemas/hotel.schema';
+import { HotelReview } from '../hotels/schemas/hotel-review.schema';
+import { PolicyBookingType } from '../payments/dto/booking-policies.dto';
 import { RefundBookingType } from '../payments/refund-status';
 import { RefundService } from '../payments/refund.service';
+import { Payment } from '../payments/schemas/payment.schema';
+import { PolicyAcceptance } from '../payments/schemas/policy-acceptance.schema';
 import { HotelReservationDetailDto, HotelReservationGroupsDto } from './dto/hotel-reservation-detail.dto';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
@@ -42,6 +46,9 @@ export class HotelReservationReadService {
     @Optional() @InjectModel(Hotel.name) private readonly hotels?: Model<Hotel>,
     @Optional() @Inject(HOTEL_SEARCH_CLOCK) private readonly clock?: HotelSearchClock,
     @Optional() private readonly refunds?: RefundService,
+    @Optional() @InjectModel(Payment.name) private readonly payments?: Model<Payment>,
+    @Optional() @InjectModel(PolicyAcceptance.name) private readonly acceptances?: Model<PolicyAcceptance>,
+    @Optional() @InjectModel(HotelReview.name) private readonly reviews?: Model<HotelReview>,
   ) {}
 
   async listOwn(actor: AuthenticatedUser): Promise<HotelReservationGroupsDto> {
@@ -69,9 +76,30 @@ export class HotelReservationReadService {
       ...(ownedByCaller ? { userId: ownerId(actor.id) } : {}),
     }).lean<StoredReservation>().exec();
     if (!record) throw new NotFoundException('Reservation not found');
-    const [detail] = await this.toDetails([record]);
-    const refund = await this.refunds?.findForBooking(record._id, RefundBookingType.Hotel);
-    return refund ? { ...detail, refund } : detail;
+    const [[detail], refund, payment, reviewStatus] = await Promise.all([
+      this.toDetails([record]),
+      this.refunds?.findForBooking(record._id, RefundBookingType.Hotel),
+      this.payments?.findOne({ bookingId: record._id, bookingType: PolicyBookingType.Hotel, userId: record.userId })
+        .select('status acceptanceId').lean().exec(),
+      ownedByCaller ? this.reviewStatus(record) : undefined,
+    ]);
+    const receipt = payment && await this.acceptances?.findOne({
+      _id: payment.acceptanceId, bookingId: record._id, bookingType: PolicyBookingType.Hotel, userId: record.userId,
+    }).select('snapshot').lean().exec();
+    return {
+      ...detail,
+      ...(refund ? { refund } : {}),
+      ...(payment ? { payment: { id: String(payment._id), status: payment.status } } : {}),
+      ...(receipt?.snapshot.bookingType === PolicyBookingType.Hotel ? { acceptedPolicies: receipt.snapshot.policies } : {}),
+      ...(reviewStatus ? { reviewStatus } : {}),
+    };
+  }
+
+  private async reviewStatus(record: StoredReservation): Promise<HotelReservationDetailDto['reviewStatus']> {
+    if (!this.reviews) return;
+    if (record.status !== HotelReservationStatus.Completed &&
+      !(record.status === HotelReservationStatus.Confirmed && record.checkOut <= utcCalendarDate(this.now()))) return;
+    return await this.reviews.exists({ reservationId: record._id }) ? 'submitted' : 'eligible';
   }
 
   private async toDetails(records: StoredReservation[]): Promise<HotelReservationDetailDto[]> {

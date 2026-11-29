@@ -141,6 +141,34 @@ describe('HotelReservationService (HTL-16)', () => {
     expect(await reservations.countDocuments()).toBe(0);
   });
 
+  it('replays concurrent and late retries of a keyed hold without adding any room claims', async () => {
+    const record = await hotel();
+    const first = await room(record._id, '201', 2, 10000);
+    const second = await room(record._id, '202', 2, 10000);
+    const owner = new Types.ObjectId().toString();
+    const input = request(record.id, [
+      { roomId: first.id, adults: 1, children: [0] },
+      { roomId: second.id, adults: 1, children: [17] },
+    ]);
+
+    const [hold, retry] = await Promise.all([
+      service.create(owner, input, 'checkout-attempt-1'),
+      service.create(owner, input, 'checkout-attempt-1'),
+    ]);
+    expect(retry).toEqual(hold);
+    expect(await reservations.countDocuments()).toBe(1);
+    const inventory = await rooms.find({ hotelId: record._id }).lean();
+    expect(inventory.map((room) => room.heldStays.map((stay) => String(stay.reservationId)))).toEqual([[hold.id], [hold.id]]);
+    await expect(service.create(owner, { ...input, rooms: [input.rooms[0]] }, 'checkout-attempt-1'))
+      .rejects.toThrow('already used for a different reservation request');
+
+    clockState.now = new Date(clockState.now.getTime() + HOTEL_HOLD_MS);
+    await expect(service.create(owner, input, 'checkout-attempt-1')).resolves.toEqual(hold);
+    const fresh = await service.create(owner, input, 'checkout-attempt-2');
+    expect(fresh.id).not.toBe(hold.id);
+    expect(await reservations.countDocuments()).toBe(2);
+  });
+
   it('rejects the whole request when one room conflicts and releases the hold after it expires', async () => {
     const record = await hotel();
     const first = await room(record._id, '201', 2, 10000);

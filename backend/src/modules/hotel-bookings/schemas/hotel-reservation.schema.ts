@@ -65,6 +65,12 @@ export class HotelReservation {
   @Prop({ type: Types.ObjectId, required: true, index: true })
   userId!: Types.ObjectId;
 
+  @Prop({ type: String })
+  idempotencyKey?: string;
+
+  @Prop({ type: String })
+  requestDigest?: string;
+
   @Prop({ type: Types.ObjectId, required: true, index: true })
   hotelId!: Types.ObjectId;
 
@@ -130,6 +136,10 @@ export class HotelReservation {
 
 export const HotelReservationSchema = SchemaFactory.createForClass(HotelReservation);
 HotelReservationSchema.index({ bookingReference: 1 }, { unique: true });
+HotelReservationSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
+);
 HotelReservationSchema.index({ paymentId: 1 }, { unique: true, partialFilterExpression: { paymentId: { $type: 'string' } } });
 HotelReservationSchema.index({ status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ status: 1, checkOut: 1 });
