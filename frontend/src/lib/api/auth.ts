@@ -8,6 +8,8 @@ export type AuthUser = {
   role: string;
   mustChangePassword?: boolean;
   emailVerified?: boolean;
+  /** Airline or hotel id of a moderator's assignment, as returned by GET /auth/me. */
+  assignedProviderId?: string | null;
 };
 
 export type Profile = AuthUser & {
