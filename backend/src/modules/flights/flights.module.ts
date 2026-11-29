@@ -7,6 +7,8 @@ import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
+import { AirlineFlightsController } from './airline-flights.controller';
+import { AirlineFlightsService } from './airline-flights.service';
 import { AirportReferenceService } from './airport-reference.service';
 import { AirportTimeZoneCheck } from './airport-time-zone.check';
 import { AirportsController } from './airports.controller';
@@ -61,8 +63,8 @@ export class FlightsModule {
           : []),
         ...(options.imports ?? []),
       ],
-      // FlightSearchController precedes FlightsController so `search` is matched before any `:id` route.
-      controllers: [AirportsController, FlightSearchController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController, FlightSeatsController, FlightManifestController],
+      // FlightSearchController and AirlineFlightsController precede every `:id` route so `search` and `mine` are never read as IDs.
+      controllers: [AirportsController, FlightSearchController, AirlineFlightsController, FlightsController, FlightCabinsController, FlightBaggageController, FlightDetailsController, FlightSeatsController, FlightManifestController],
       providers: [
         AirportReferenceService,
         AirportTimeZoneCheck,
@@ -77,6 +79,7 @@ export class FlightsModule {
         FlightDetailsService,
         FlightSeatsService,
         FlightManifestService,
+        AirlineFlightsService,
         FlightDepartureJob,
         { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
         ...(options.providers ?? []),
