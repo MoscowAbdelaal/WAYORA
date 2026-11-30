@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { PageHeader } from "../../components/layout/page-header";
@@ -34,7 +35,7 @@ export default function ItinerariesPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function createItinerary(event: React.FormEvent<HTMLFormElement>) {
+  async function createItinerary(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCreating(true);
     setError("");
