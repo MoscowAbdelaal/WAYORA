@@ -24,7 +24,7 @@ describe('itinerary API (M2-UI-05)', () => {
   it('lists the authenticated user itineraries with pagination', async () => {
     get.mockResolvedValue({ items: [], total: 0, page: 2, limit: 10, totalPages: 0 });
     await itineraryApi.list(2, 10);
-    expect(get).toHaveBeenCalledWith('/itineraries', { page: 2, limit: 10 });
+    expect(get).toHaveBeenCalledWith('/itineraries', { page: 2, limit: 10 }, { cache: 'no-store' });
   });
 
   it('creates a private itinerary using the backend create contract', async () => {
@@ -53,7 +53,7 @@ describe('itinerary API (M2-UI-05)', () => {
     get.mockResolvedValue({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
     const params = { page: 1, limit: 10, keyword: 'Cairo', country: 'EG', minDuration: 2 };
     await itineraryApi.publicSearch(params);
-    expect(get).toHaveBeenCalledWith('/itineraries/public/search', params);
+    expect(get).toHaveBeenCalledWith('/itineraries/public/search', params, { cache: 'no-store' });
   });
 
   it('uses the public-only detail route and authenticated clone route', async () => {
@@ -61,7 +61,7 @@ describe('itinerary API (M2-UI-05)', () => {
     post.mockResolvedValue({});
     await itineraryApi.publicDetail('public-1');
     await itineraryApi.clone('public-1');
-    expect(get).toHaveBeenCalledWith('/itineraries/public/public-1');
+    expect(get).toHaveBeenCalledWith('/itineraries/public/public-1', undefined, { cache: 'no-store' });
     expect(post).toHaveBeenCalledWith('/itineraries/public-1/clone');
   });
 });
