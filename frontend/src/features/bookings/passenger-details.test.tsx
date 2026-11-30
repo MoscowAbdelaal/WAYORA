@@ -1,0 +1,25 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PassengerDetails } from "./passenger-details";
+import { saveFlightBookingDraft } from "../../lib/booking-draft";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("../../lib/booking-draft", () => ({ saveFlightBookingDraft: vi.fn() }));
+
+describe("PassengerDetails", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+  it("requires valid passenger data before saving and continues with a round-trip draft", () => {
+    render(<PassengerDetails selection={{ tripType: "round-trip", flightId: "f1", cabinId: "c1", returnFlightId: "f2", returnCabinId: "c2", passengers: 1 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Check passenger 1");
+    expect(saveFlightBookingDraft).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Sara" } });
+    fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Ali" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sara@example.com" } });
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
+    expect(saveFlightBookingDraft).toHaveBeenCalledWith(expect.objectContaining({ tripType: "round-trip", flightId: "f1", returnFlightId: "f2", passengers: [{ firstName: "Sara", lastName: "Ali", email: "sara@example.com", extraBags: 1 }] }));
+    expect(push).toHaveBeenCalledWith("/flight-bookings/summary");
+  });
+});

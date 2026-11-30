@@ -12,6 +12,7 @@ export const primaryNavigation: NavigationItem[] = [
     href: '/flight-bookings/summary',
     description: 'Review saved passenger and baggage details',
   },
+  { label: 'My flights', href: '/flight-bookings', description: 'View and manage your flight bookings' },
   {
     label: 'Blog & Community',
     href: '/blog',

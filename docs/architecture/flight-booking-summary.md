@@ -7,3 +7,13 @@ Booking creation and summary preview call the same `calculateBookingPrice()` hel
 The frontend draft is stored in `sessionStorage`, never in the URL. FLT-19 can populate it with `saveFlightBookingDraft()` before navigating to `/flight-bookings/summary`. Returning to the prior step leaves this draft intact. The summary route blocks payment handoff until its server preview succeeds and handles missing draft, loading, and API error states.
 
 “Review provider policies” creates the FLT-22 seat hold and loads PAY-02 terms for the booking ID. The policy screen shows the held total and requires the booking owner to check the acceptance box. After the acceptance endpoint returns a receipt, “Proceed to payment” opens `/bookings/flight/:id/payment` and dispatches `wayora:flight-payment-requested` with `{ bookingId, draft, summary }`. Stripe checkout uses the persisted booking ID and the server-side acceptance and hold checks.
+
+## Traveler frontend routes
+
+- `/flight-bookings/new` receives the selected one-way or round-trip flight and passenger count from flight search. It validates required passenger names, email, and non-negative whole-number baggage quantity, then saves the draft in session storage. The backend summary remains authoritative for field constraints, baggage policy, availability, and fees.
+- `/flight-bookings/summary` obtains the server-calculated summary and creates the idempotent hold before policy acceptance and Stripe checkout. The API response supplies the hold deadline and total.
+- `/flight-bookings` reads the authenticated owner's Upcoming, Past, and Cancelled groups. `/flight-bookings/:id` reads backend details, including both segments and the booking reference.
+- Confirmed booking details can fetch a cancellation quote and submit whole-booking cancellation. The UI displays the actual refund status returned by the API; Pending is never presented as money returned. The backend enforces ownership, cancellation eligibility, accepted policy, and idempotency.
+- `/bookings/flight/:id/payment` starts or resumes Stripe checkout. Redirect parameters only trigger a backend status check; they never confirm a booking in the browser.
+
+The current flight booking read API does not expose an e-ticket document or download endpoint. The frontend therefore displays the booking reference and persisted segment/passenger details without offering a ticket download.
