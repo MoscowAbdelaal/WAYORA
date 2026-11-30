@@ -1,0 +1,28 @@
+import type { BookingMoney, FlightBookingDraft } from "../../types/booking-summary";
+import { apiClient } from "./client";
+
+export interface FlightBookingRecord {
+  id: string;
+  bookingReference: string;
+  tripType: "one-way" | "round-trip";
+  status: "Pending Payment" | "Confirmed" | "Completed" | "Expired" | "Cancelled";
+  segments: Array<{ direction: "outbound" | "return"; flight: { id: string; flightNumber: string; airline: { name: string; code: string }; departureAirport: string; arrivalAirport: string; departureTime: string; arrivalTime: string }; cabin: { id: string; type: string } }>;
+  passengers: Array<{ id: string; firstName: string; lastName: string; email: string; extraBags: number }>;
+  totalAmount: BookingMoney;
+  createdAt: string;
+  holdExpiresAt: string | null;
+  refund?: { id: string; amount: BookingMoney; status: "Pending" | "Refunded" | "Failed" };
+}
+
+export type FlightBookingGroups = Record<"upcoming" | "past" | "cancelled", FlightBookingRecord[]>;
+export interface CancellationQuote { refundPercentage: number; refundAmount: BookingMoney }
+export interface CancellationResult extends CancellationQuote { bookingId: string; status: "Cancelled"; cancelledAt: string; refund: FlightBookingRecord["refund"] | null }
+
+export const listFlightBookings = (signal?: AbortSignal) => apiClient.get<FlightBookingGroups>("/flight-bookings", undefined, { cache: "no-store", signal });
+export const getFlightBooking = (id: string, signal?: AbortSignal) => apiClient.get<FlightBookingRecord>(`/flight-bookings/${encodeURIComponent(id)}`, undefined, { cache: "no-store", signal });
+export const quoteFlightCancellation = (id: string) => apiClient.get<CancellationQuote>(`/flight-bookings/${encodeURIComponent(id)}/cancellation-quote`, undefined, { cache: "no-store" });
+export const cancelFlightBooking = (id: string) => apiClient.post<CancellationResult>(`/flight-bookings/${encodeURIComponent(id)}/cancel`);
+
+export function createPassengerDraft(input: Omit<FlightBookingDraft, "passengers">, passengers: FlightBookingDraft["passengers"]): FlightBookingDraft {
+  return { ...input, passengers };
+}

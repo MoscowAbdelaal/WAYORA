@@ -1372,3 +1372,18 @@ Used to:
 - Omit unavailable references safely and add automated tests for persistence, scoping, visibility, removal, and authorization.
 - Document the routes and data behavior in the API contracts.
 ================================================
+
+Date: 2026-11-30
+Student: Hassan Azzazy
+Tool: Codex
+Related Requirement: M2 Flight Booking Frontend (FLT-19–FLT-26, PAY-01/PAY-03, GEN-16/GEN-17)
+Prompt:
+Complete the missing traveler-facing flight booking frontend paths using the existing backend APIs and project conventions. Add one-way and round-trip passenger and extra-baggage entry, preserve drafts in session storage, and continue through the server-calculated summary, idempotent hold, policy acceptance, and existing Stripe checkout. Add authenticated owner booking list and detail pages with whole-booking cancellation quote and confirmation, and display refund status exactly as returned by the API. Reuse shared UI and API clients, add focused tests and route documentation, do not invent an e-ticket download when no backend endpoint exists, and do not treat a browser payment redirect as proof of payment.
+
+How the output was used:
+Used to:
+- Add the missing passenger entry and flight booking list/detail routes.
+- Integrate owner booking reads and backend cancellation quote/submit endpoints.
+- Preserve server authority for pricing, holds, cancellation eligibility, payment verification, and refund state.
+- Add focused tests and document the traveler route flow and e-ticket API limitation.
+================================================
