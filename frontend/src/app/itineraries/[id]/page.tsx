@@ -63,6 +63,25 @@ export default function ItineraryPlannerPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const hasUnsavedChanges = Boolean(trip && (
+    title !== trip.title ||
+    countryInput !== trip.countries.map((country) => country.code).join(", ") ||
+    startDate !== trip.startDate.slice(0, 10) ||
+    dayCity.trim() || dayNotes.trim() || activityName.trim() || activityDescription.trim() ||
+    activityTime || activityCost || budgetAmount || transportMode.trim() || transportFrom.trim() ||
+    transportTo.trim() || transportAmount || transportCurrency.trim()
+  ));
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warnBeforeLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeave);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeave);
+  }, [hasUnsavedChanges]);
+
   async function mutate(action: () => Promise<unknown>, message: string) {
     setBusy(true); setError(""); setNotice("");
     try { await action(); await load(); setNotice(message); }
@@ -108,10 +127,11 @@ export default function ItineraryPlannerPage() {
   const fmt = (value: string) => new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
 
   return <div className="min-h-screen bg-surface-muted"><SiteHeader /><main className="py-10 sm:py-14"><Container>
-    <div className="mb-5"><Link href="/itineraries" className="text-sm font-medium text-brand hover:underline">← My itineraries</Link></div>
+    <div className="mb-5"><Link href="/itineraries" onClick={(event) => { if (hasUnsavedChanges && !window.confirm("You have unsaved changes. Leave this itinerary?")) event.preventDefault(); }} className="text-sm font-medium text-brand hover:underline">← My itineraries</Link></div>
     <PageHeader title={trip.title} eyebrow="Itinerary planner" description={`${trip.countries.map((country) => country.name).join(" · ")} · ${trip.numberOfDays} days · Starts ${new Date(trip.startDate).toLocaleDateString()}`} actions={<span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${trip.visibility === "Public" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>{trip.visibility}</span>} />
     {error && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}<button className="ml-3 underline" onClick={() => void load()}>Reload</button></div>}
     {notice && <div role="status" className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div>}
+    {hasUnsavedChanges && <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">You have unsaved changes in this planner. Save or submit the form before leaving.</p>}
 
     <section className="mb-8 rounded-2xl border border-line bg-surface p-5 shadow-sm">
       <h2 className="text-lg font-semibold">Trip settings</h2>
@@ -169,7 +189,7 @@ export default function ItineraryPlannerPage() {
         </form>
         {budget && <div className="mt-5 space-y-3"><h3 className="font-semibold">Saved totals by currency</h3>{budget.byCurrency.map((entry) => <div key={entry.currency} className="rounded-lg bg-surface-muted p-3"><div className="flex justify-between font-semibold"><span>{entry.currency}</span><span>{fmt(entry.total)} {entry.currency}</span></div><div className="mt-2 grid grid-cols-2 gap-1 text-xs text-muted">{Object.entries(entry.categories).map(([category, value]) => <span key={category}>{category}: {fmt(value)}</span>)}<span>Intercity transport: {fmt(entry.intercityTransport)}</span></div></div>)}{budget.unresolvedCosts.length > 0 && <p className="text-xs text-amber-700">{budget.unresolvedCosts.length} legacy activity cost(s) have no currency and are excluded from converted totals.</p>}<div className="mt-4 border-t border-line pt-3"><h4 className="text-sm font-semibold">Per-day totals</h4>{budget.days.map((dayTotal) => <div key={dayTotal.dayId} className="mt-2 rounded-lg border border-line p-3"><div className="flex justify-between text-sm font-medium"><span>Day {dayTotal.dayNumber}</span><span className={dayTotal.status === "incomplete" ? "text-amber-700" : "text-muted"}>{dayTotal.status}</span></div>{dayTotal.byCurrency.map((total) => <div key={total.currency} className="mt-1 flex justify-between text-sm"><span>{total.currency}</span><strong>{fmt(total.total)} {total.currency}</strong></div>)}{dayTotal.unresolvedCosts.length > 0 && <p className="mt-1 text-xs text-amber-700">{dayTotal.unresolvedCosts.length} unresolved activity cost(s)</p>}</div>)}</div></div>}
         <div className="mt-5 border-t border-line pt-4"><Button variant="outline" onClick={() => void convertBudget()} disabled={busy || !trip.days.length}>Convert to profile currency</Button>
-          {converted && <div className="mt-3 rounded-lg border border-line p-3"><div className="font-semibold">Converted total: {converted.conversion.total} {converted.conversion.targetCurrency}</div><p className="mt-1 text-xs text-muted">Rate date: {converted.conversion.rateDate ?? "Not applicable"} · {converted.conversion.cached ? "Cached snapshot" : "Fresh snapshot"}{converted.conversion.stale ? " · Stale fallback" : ""}</p><p className="mt-1 text-xs text-muted">Rounding: {converted.conversion.rounding}</p>{converted.conversion.fallbackReason && <p className="mt-1 text-xs text-amber-700">Rate fallback: {converted.conversion.fallbackReason}</p>{converted.conversion.appliedRates.map((rate) => <p key={rate.sourceCurrency} className="mt-1 text-xs text-muted">1 {rate.sourceCurrency} → {rate.targetCurrency}: {rate.numerator}/{rate.denominator} ({rate.kind})</p>)}{converted.conversion.status === "incomplete" && <p className="mt-1 text-xs text-amber-700">Some costs remain unresolved.</p>}</div>}
+          {converted && <div className="mt-3 rounded-lg border border-line p-3"><div className="font-semibold">Converted total: {converted.conversion.total} {converted.conversion.targetCurrency}</div><p className="mt-1 text-xs text-muted">Rate date: {converted.conversion.rateDate ?? "Not applicable"} · {converted.conversion.cached ? "Cached snapshot" : "Fresh snapshot"}{converted.conversion.stale ? " · Stale fallback" : ""}</p><p className="mt-1 text-xs text-muted">Provider: {converted.conversion.provider ?? "Not required"} · Snapshot fetched: {converted.conversion.fetchedAt ? new Date(converted.conversion.fetchedAt).toLocaleString() : "Not available"}</p><p className="mt-1 text-xs text-muted">Rounding: {converted.conversion.rounding}</p>{converted.conversion.fallbackReason && <p className="mt-1 text-xs text-amber-700">Rate fallback: {converted.conversion.fallbackReason}</p>{converted.conversion.appliedRates.map((rate) => <p key={rate.sourceCurrency} className="mt-1 text-xs text-muted">1 {rate.sourceCurrency} → {rate.targetCurrency}: {rate.numerator}/{rate.denominator} ({rate.kind})</p>)}{converted.conversion.status === "incomplete" && <p className="mt-1 text-xs text-amber-700">Some costs remain unresolved.</p>}</div>}
         </div>
       </section>
 
@@ -188,6 +208,6 @@ export default function ItineraryPlannerPage() {
       </section>
     </div>
 
-    <div className="mt-8 flex flex-wrap justify-between gap-3"><Link href="/itineraries/discover" className="text-sm font-semibold text-brand hover:underline">Browse public itineraries →</Link><Button variant="outline" onClick={() => void load()} isLoading={loading}>Reload saved data</Button></div>
+    <div className="mt-8 flex flex-wrap justify-between gap-3"><Link href="/itineraries/discover" onClick={(event) => { if (hasUnsavedChanges && !window.confirm("You have unsaved changes. Leave this itinerary?")) event.preventDefault(); }} className="text-sm font-semibold text-brand hover:underline">Browse public itineraries →</Link><Button variant="outline" onClick={() => void load()} isLoading={loading}>Reload saved data</Button></div>
   </Container></main></div>;
 }
