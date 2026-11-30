@@ -51,9 +51,9 @@ export default function ItineraryPlannerPage() {
       const data = await itineraryApi.get(id);
       setTrip(data); setTitle(data.title); setCountryInput(data.countries.map((country) => country.code).join(", "));
       setStartDate(data.startDate.slice(0, 10));
-      setBudgetDay((current) => current || data.days[0]?._id || "");
-      setActivityDay((current) => current || data.days[0]?._id || "");
-      setTransportDay((current) => current || data.days[0]?._id || "");
+      setBudgetDay((current) => data.days.some((day) => day._id === current) ? current : data.days[0]?._id || "");
+      setActivityDay((current) => data.days.some((day) => day._id === current) ? current : data.days[0]?._id || "");
+      setTransportDay((current) => data.days.some((day) => day._id === current) ? current : data.days[0]?._id || "");
       const summary = await itineraryApi.budgetSummary(id);
       setBudget(summary);
       setConverted(null);
