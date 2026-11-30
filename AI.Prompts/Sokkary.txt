@@ -2906,3 +2906,275 @@ Used to:
 - Combine every approved fix on the single `fixs` branch from develop, aligning the FLT-15 departure-time test with the FLT-12(c) cabinType echo.
 ================================================
 
+Date: 2026-11-29
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: M2-UI-02 (issue #236): FLT-03, FLT-05, FLT-06, FLT-11, FLT-12, FLT-15, FLT-17, FLT-30, GEN-02, GEN-03, GEN-04, GEN-05, GEN-06, GEN-13, GEN-14, GEN-16, GEN-17, ACC-10, ACC-19 (plus FLT-04, FLT-08, FLT-09 moderator screens by decision)
+Prompt:
+You are helping implement the frontend of the Flights module for WAYORA, a university Travel Planning and Booking Platform.
+
+Technology stack:
+
+* Frontend: Next.js (App Router), React, and TypeScript
+* Backend (already implemented): NestJS and TypeScript, documented with Swagger
+* Database: MongoDB Atlas
+* Authentication: httpOnly cookies, with the current user obtained from /api/auth/me
+
+Task: Build the traveler flight search and flight details experience, and the airline moderator flight-management screens, for Milestone 2 (due 11 Dec 2026). All search and management data must come from the backend.
+
+Out of scope for this issue:
+
+* Booking and payment screens: passenger details, holds, booking summary, payment, confirmation, and e-tickets. These belong to issue #238. This issue only hands the selected flight, cabin, and search context to #238.
+* The role dashboards (#241), which will link to and reuse the moderator screens built here instead of duplicating them.
+* Any backend changes, unless a required endpoint is missing (see step 4 below).
+
+Requirements this issue must satisfy (verbatim from the official workbook):
+
+FLT-03: The system shall allow an airline moderator to create a flight with flight number, departure and arrival airports, and departure and arrival date-times entered in each airport's local time and stored in UTC. It shall reject identical airports, an arrival not after departure (compared in UTC), a departure in the past, and a duplicate flight number for the same airline on the same departure date.
+
+FLT-05: The system shall allow an airline moderator to edit departure/arrival times, cabin prices and cabin seat counts of their own Scheduled flights. Airports cannot be changed once the flight has any booking. Seat counts cannot be reduced below seats already booked or held. Price changes do not affect existing bookings. Any time change sends an in-app notification to passengers with Confirmed bookings.
+
+FLT-06: The system shall allow an airline moderator to cancel a Scheduled flight after confirmation. The flight becomes Cancelled and is hidden from search; all its Confirmed bookings become Cancelled with a 100% refund (PAY-03); pending seat holds are released; passengers receive an in-app notification.
+
+FLT-11: The system shall allow a guest or registered user to search flights by selecting a departure airport, arrival airport, departure date (local date at the departure airport) and number of passengers; list Scheduled flights of active airlines on that date whose available seats (total - booked - held) are sufficient; allow the user to select a flight and cabin category to continue; or show "no flights found" when no match exists.
+
+FLT-12: The system shall support: (a) round-trip search returning outbound and return options, booked as one booking with two segments, one payment and one reference, and cancelled as a whole using the outbound segment's tier; (b) passenger types adult (12+), child (2-11) and infant (<2): adults and children pay the cabin fare and occupy a seat, infants pay 10% of the fare and occupy no seat, each booking needs at least one adult and no more infants than adults, and the type is validated against the date of birth (FLT-19); (c) an optional cabin-class filter in search.
+
+FLT-15: The system shall allow a guest or registered user to filter flight results by an inclusive minimum and maximum price while preserving the other search criteria, show an error if min > max, and sort results by price, duration or departure time.
+
+FLT-17: The system shall provide a flight details page showing airline, flight number, airports, local departure and arrival times, duration, each cabin category with price, seats remaining and baggage allowance, and the airline's cancellation policy.
+
+FLT-30: Flights shall have a status of Scheduled, Cancelled or Departed. A flight becomes Departed once its departure time has passed; only Scheduled flights are searchable, editable or bookable.
+
+ACC-10: The system shall send a guest who attempts a restricted action (book, review, post) to login and return them to that action afterwards.
+
+ACC-19: The system shall not store authentication tokens or user credentials in localStorage, sessionStorage or any other JavaScript-accessible storage. Access and refresh tokens shall be issued as httpOnly, Secure, SameSite cookies, and the frontend shall obtain the current user from an /auth/me endpoint.
+
+GEN-02: The system shall show field-level validation messages on all forms.
+GEN-03: The system shall ask for confirmation before destructive actions (delete, cancel).
+GEN-04: The system shall show friendly empty states when a list or search has no results.
+GEN-05: The system shall paginate every list longer than 10 rows (page size 10).
+GEN-06: The system shall show flight times in each airport's local time zone.
+GEN-13: All validation, business rules and authorisation shall be enforced by the backend regardless of frontend checks.
+GEN-14: The system shall provide a clear and organized information architecture, with logically grouped content, balanced spacing, correctly structured menus, and intuitive navigation. Users shall be able to return to previous pages or cancel actions where applicable without losing unrelated data.
+GEN-16: The system shall provide clear feedback for user actions, including loading, success, and error states. The interface shall be responsive across desktop, tablet, and mobile screen sizes, prevent common input errors, and provide understandable error messages and recovery options.
+GEN-17: The system shall maintain a consistent color palette, typography, spacing, alignment, and component styling across all pages.
+
+Before writing code:
+
+1. Inspect the repository, both the frontend and the backend, and understand the frontend architecture: route structure, layouts, the API client, how cookies are forwarded from Server Components, auth helpers, role guards, form and validation libraries, and the test setup.
+2. Confirm that the blocking issues are merged, and report any that are missing:
+   * backend: FLT-05 (#18), FLT-06 (#19), FLT-11 (#22), FLT-12 (#23), and FLT-15 (#24)
+   * frontend foundation: GEN-14 (#115) navigation, GEN-16 (#117) loading, error, and recovery states, and GEN-17 (#118) shared UI components and styling
+   Build on the shared navigation, state, and UI components from #115, #117, and #118. Do not create competing versions.
+3. Review the backend API contract in Swagger and the backend code for every endpoint this issue uses, including:
+   * GET /api/airports
+   * GET /api/flights/search (one-way, round-trip, filters, sorting, pagination)
+   * GET /api/flights/:id
+   * POST /api/flights, PATCH /api/flights/:id, POST /api/flights/:id/cancel
+   * POST /api/flights/:id/cabins and PATCH /api/flights/:id/cabins/:cabinId
+   * GET /api/auth/me
+   Write down the exact request parameters, response shapes, date-time fields, error format, and pagination format, and build the frontend against them exactly.
+4. Check whether the backend provides an endpoint for a moderator to list their own airline's flights. The project description's endpoint list does not include one. If it is missing, report it and propose the smallest backend addition (for example, GET /api/airlines/:id/flights or GET /api/flights/mine, scoped to the moderator's airline, paginated with page size 10). Wait for my decision before adding it.
+5. Check which parts of FLT-12(b) and FLT-12(c) and which FLT-15 sort options the backend supports (price, duration, and departure time). Build the UI only for what the backend supports. Report every workbook clause that the backend does not support yet, and do not fake it in the UI.
+6. Clarify the moderator screen scope. The workbook's FLT-04 (cabins), FLT-08 (extra baggage), and FLT-09 (cancellation policy) are moderator flight-management actions, but this issue only names flight create, edit, and cancel. Report whether cabin configuration, baggage policy, and cancellation policy screens belong to this issue or another one, and wait for my decision.
+7. Propose the rendering strategy for each page and justify it, since it must be justified during evaluation. The project description recommends Dynamic SSR for flight search and for moderator dashboards. Use Client Components only where interactivity is needed.
+8. Explain which files you intend to create or modify, then wait for my approval before implementing.
+
+Implement in this order, and stop for a review after each phase if I ask:
+
+1. API contract review and one-way search
+2. Search results and flight details
+3. Round-trip paired results
+4. Filters, sorting, and pagination
+5. Airline moderator flight list, create, and edit
+6. Flight cancellation UX and regression testing
+
+==================================================
+Traveler search
+==================================================
+
+Search form requirements:
+
+* Build a one-way search form with:
+  * departure airport and arrival airport, chosen from GET /api/airports, searchable by IATA code, airport name, and city
+  * departure date, labeled as the local date at the departure airport
+  * passenger counts, using the passenger types the backend supports (adults, children, and infants per FLT-12(b), if supported)
+  * an optional cabin-class filter, if the backend supports FLT-12(c)
+* Add a round-trip mode with a return date.
+* Validate on the client before submitting, to prevent common input errors (GEN-16):
+  * required fields
+  * different departure and arrival airports
+  * a return date not earlier than the departure date
+  * valid passenger counts, and the FLT-12(b) rules (at least one adult, no more infants than adults) if passenger types are supported
+* Always show the backend's validation errors too, mapped to the matching fields (GEN-02). The backend remains authoritative (GEN-13).
+* Store the search criteria in the URL query string, so that results can be shared, refreshed, and navigated back to without losing the criteria (GEN-14).
+
+Search results requirements:
+
+* For each flight, display the fields returned by the backend:
+  * airline name, logo, and flight number
+  * route, with airport codes and city names
+  * departure and arrival times in each airport's local time zone, clearly labeled, with a next-day indicator when the arrival is on a later local date (GEN-06)
+  * duration
+  * fare or price, in the platform currency
+  * cabin and baggage information
+  * seats remaining and bookability fields, when the API returns them
+* Use the backend's formatted local-time fields. Do not convert time zones or calculate durations, prices, or seats on the frontend.
+* Let the user select a flight and a cabin category to continue (FLT-11). Hand the selected flight, cabin, and search context to the booking flow from #238 in the form #238 expects, and coordinate this contract with the #238 owner. Do not implement any booking or payment logic.
+* If a guest selects a flight to book, follow ACC-10: send them to login and return them to the same selection afterwards.
+* When there are no matches, show the friendly "no flights found" state (FLT-11, GEN-04), with a way to change the search.
+
+Round-trip requirements:
+
+* Show the outbound and return results in a way that keeps their pairing clear, following the backend's FLT-12 response contract and compatibility rule.
+* Never sort, filter, or display the two legs as unrelated flights.
+* Keep the pair identity intact through display, filters, sorting, and pagination.
+* Pass both selected segments (flight and cabin for each) to the booking flow as one round trip.
+
+Flight details requirements:
+
+* Build a flight details page that shows (FLT-17):
+  * airline and flight number
+  * airports, with city and country names
+  * local departure and arrival times
+  * duration
+  * each cabin category with its price, seats remaining, and baggage allowance
+  * the airline's cancellation policy, in readable form (for example, "30 or more days before departure: 100% refund")
+  * the flight status
+* For a round trip, show both segments.
+* Handle loading, error, and not-found states. A 404 from the backend shows a friendly "flight not available" page.
+* Link to the details page from each search result.
+
+Filter, sorting, and pagination requirements:
+
+* Add the inclusive minimum and maximum price filter (FLT-15). Show an error when the minimum is greater than the maximum, before calling the backend.
+* Add sorting with every option the backend supports, out of price, duration, and departure time.
+* Keep all active search criteria intact when filters or sorting change (FLT-15), and keep them in the URL.
+* Paginate exactly according to the backend contract (GEN-05, page size 10). Do not paginate or sort on the client.
+
+Data integrity requirements:
+
+* Never show fabricated flights, prices, seat availability, timings, or placeholder results as real data. Use skeletons only while loading.
+* Handle stale data: when an action fails because availability or status changed since the results were loaded (for example, a 409 from the backend), explain this clearly and offer to refresh the results.
+
+==================================================
+Airline moderator flight management
+==================================================
+
+Access requirements:
+
+* Add a role-aware entry point that is visible only to airline moderators, based on the user from /api/auth/me.
+* Protect the moderator routes on the frontend, but treat the backend's ownership and role checks as authoritative. Handle 401 by sending the user to login, and 403 or 404 with a clear "access denied" or "not found" state.
+* Never send an airline ID that the backend should derive from the moderator's assignment.
+
+Flight list requirements:
+
+* List the flights of the moderator's assigned airline, using the endpoint confirmed in step 4, paginated with page size 10 (GEN-05).
+* Show each flight's number, route, local times, cabins, and status (Scheduled, Cancelled, or Departed, per FLT-30).
+* Show friendly empty states (GEN-04).
+
+Create flight requirements (FLT-03):
+
+* Build a create-flight form with flight number, departure and arrival airports (from GET /api/airports), and departure and arrival date-times.
+* Label each date-time clearly as local time at its airport, and show the airport's time zone next to the field.
+* Validate on the client what can be checked without the server (required fields, different airports), and show every backend error on the matching field (GEN-02), including a duplicate flight number, an arrival not after departure, and a departure in the past.
+
+Edit flight requirements (FLT-05):
+
+* Allow editing only of the fields the backend permits: departure and arrival times, cabin prices, and cabin seat counts.
+* Disable editing for flights that are not Scheduled (FLT-30), and explain why.
+* Show airports as read-only once the flight has a booking, if the backend exposes this. Otherwise, show the backend's error clearly.
+* Show the backend's error clearly when a seat count is reduced below booked plus held seats.
+* Tell the moderator, before saving, that changing the times will notify passengers with Confirmed bookings, and that price changes do not affect existing bookings.
+
+Cancel flight requirements (FLT-06):
+
+* Show the cancel action only for flights the backend permits to be cancelled (Scheduled flights).
+* Before submitting, show a confirmation dialog (GEN-03) that explains the impact: the flight will be hidden from search, all Confirmed bookings will be cancelled with a 100% refund, pending holds will be released, and passengers will be notified.
+* Send the confirmation in the form the backend expects.
+* After a successful cancellation, show a success message and update the flight's status. Handle a 409 (for example, a flight already cancelled or departed) with a clear message and a refresh.
+
+Reuse requirements:
+
+* Build the moderator screens as reusable components and routes, so that the role dashboards (#241) can link to and embed them instead of building duplicate CRUD interfaces.
+
+==================================================
+UX, accessibility, and states
+==================================================
+
+* Use the shared navigation (#115), state components (#117), and UI components and styling (#118) everywhere.
+* Make every page responsive across desktop, tablet, and mobile (GEN-16).
+* Make controls accessible: labels on every input, keyboard navigation, visible focus, and errors announced to screen readers.
+* Handle loading, empty, error, retry, stale-data, and success states on every page and action.
+* Let users go back or cancel without losing unrelated data (GEN-14), for example by keeping the search criteria when returning from flight details.
+* Add page metadata where the pages are public.
+* Clearly document any unsupported bonus behavior (for example, seat selection, FLT-28) as not implemented. Do not show it as complete.
+
+==================================================
+Testing and completion
+==================================================
+
+* Use the project's existing frontend test setup (for example, Jest with React Testing Library, and Playwright for end-to-end tests). If none exists, report it and propose one before adding dependencies.
+* Add tests covering:
+  * one-way search with valid input, and client-side and backend validation errors
+  * round-trip search keeping outbound and return results paired through filters, sorting, and pagination
+  * the price filter, including the min > max error, and every supported sort option, with search criteria kept in the URL
+  * pagination following the backend contract
+  * the "no flights found" state, error and retry states, and the stale-data message
+  * local times and next-day indicators rendered from the API fields
+  * the flight details page, including the not-found state
+  * selecting a flight and cabin handing the correct context to the booking flow, and the ACC-10 guest redirect
+  * the moderator entry point being hidden from other roles, and 401, 403, and 404 being handled
+  * moderator flight list, create, and edit, including backend validation errors on fields
+  * editing being disabled for non-Scheduled flights
+  * the cancellation confirmation dialog, the success state, and the 409 handling
+  * mobile and desktop layouts for the main pages
+* Run lint, the tests, tsc --noEmit, and the production build for the frontend, and confirm that all of them pass.
+* Explain how to run the frontend and the tests.
+* List the files created or modified, grouped by phase.
+* Explain any assumptions, backend gaps, or requirements that remain unclear.
+
+Git and pull request requirements:
+
+* Create a new branch from the latest develop branch (or the repository's equivalent integration branch, if it has a different name), following the team's naming convention for Milestone 2 frontend issues, for example feature/M2-flights-search-and-management.
+* Use Conventional Commit messages that reference the requirement IDs, for example: feat(flights-ui): add one-way flight search (FLT-11). Commit each phase separately.
+* Open the pull request against develop, never main.
+* Write the PR description using the pull request template in the repository (check the folder structure, e.g. .github/pull_request_template.md). Fill in every section of the template.
+* Reference the GitHub issue and every requirement ID covered (FLT-03, FLT-05, FLT-06, FLT-11, FLT-12, FLT-15, FLT-17, FLT-30, GEN-02 to GEN-06, GEN-14, GEN-16, GEN-17, ACC-10, ACC-19).
+* Attach PR evidence: screenshots or short recordings of each main flow on desktop and mobile, and the lint, test, and build results.
+* Include the rendering-strategy justification for each page, and list any unsupported workbook clauses or bonus behaviors.
+
+AI prompt log:
+
+* The repository contains AI prompt log files, one per team member. Use the file named after Moscow as the reference for format and structure.
+* Record this task in the Sokkary file, following exactly the same format as Moscow's file. If no Sokkary file exists, create it in the same location using the same structure.
+* Make sure the entry includes the fields required by the official AI usage policy: Date, Student, Tool, Related Requirement (the IDs listed above), Prompt, and How the output was used.
+
+Acceptance criteria:
+
+* Every mandatory flight-search and airline flight-management action in this scope works with the real APIs.
+* Role boundaries are verified.
+* Round-trip pairs remain correct through display, filters, sorting, and pagination.
+* No booking or payment logic is duplicated from #238.
+* No fabricated or placeholder data is shown as real.
+* Loading, empty, error, retry, stale-data, and success states are handled.
+* Pages are responsive and accessible.
+* Lint, tests, and the build pass, and PR evidence is attached.
+* Unsupported bonus behaviors are clearly documented and not shown as complete.
+
+Do not invent requirements. If a necessary detail is missing from the official specification or the backend contract, identify it before making a design decision.
+
+Follow-up prompts:
+- Selected options after the investigation report: moderator list endpoint "List + single (Recommended)"; moderator scope "All three" (FLT-04 cabins, FLT-08 extra baggage and FLT-09 cancellation policy screens included); round-trip pairing "Pick outbound, then return (Recommended)"; tests "Vitest only (Recommended)".
+- implement the parts that are still open its okay
+
+How the output was used:
+Used to:
+- Investigate the frontend and backend, confirm the blocking issues were merged, document the exact API contracts, and report the gaps: no moderator flight list, FLT-12(b) not supported end to end, no status field on flight details, airports never editable, no cookie forwarding from Server Components, and no Playwright.
+- Add GET /api/flights/mine and GET /api/flights/mine/:id (airline moderators only, airline from the assignment, every status, GEN-05 pagination, cabin inventory with active holds and the FLT-08 rules in force), with Swagger, api-contracts.md and e2e tests.
+- Build the traveler search (one-way and round trip, URL state, airport combobox, client and backend validation), result cards with local times and next-day indicators, the booking hand-off to #238 with the ACC-10 guest redirect, the details and round-trip details pages, outbound-then-return pairing, price/cabin/sort refinements and backend pagination.
+- Build the airline moderator screens: role-aware entry point, route guard, flight list, create form, flight editor (schedule, cabins, add cabin, per-cabin baggage override, cancellation with confirmation and 409 handling) and airline policies (FLT-09 tiers, FLT-08 default); link them from the #241 airline dashboard overview.
+- Move the hotel moderator page's session check to the browser so the httpOnly cookie is sent (coordinate with Abu Arab), and document the rendering strategy, the hand-off contract and the unsupported clauses in docs/architecture/m2-ui-02-flights-frontend.md.
+- Add Vitest and React Testing Library tests for every flow; run lint, tests, tsc --noEmit and the production build.
+================================================

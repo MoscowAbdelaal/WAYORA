@@ -1,26 +1,48 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Card } from '../../components/ui/card';
+import { StatusBadge } from '../../components/ui/status-badge';
 import {
   describeCancellationTiers,
   formatDuration,
   formatLocalDateTime,
   formatMinorUnits,
 } from '../../lib/utils/flight-format';
-import type { FlightDetails, FlightEndpoint } from '../../types/flights';
+import type { FlightCabin, FlightDetails, FlightEndpoint } from '../../types/flights';
 
-/** Presentational flight details (FLT-17). Renders only values provided by GET /api/flights/:id. */
-export function FlightDetailsView({ flight }: { flight: FlightDetails }) {
+/**
+ * Presentational flight details (FLT-17). Renders only values provided by GET /api/flights/:id.
+ *
+ * `back` returns to the search results the traveler came from (criteria kept, GEN-14). `cabinAction` adds a
+ * selection control per cabin when the page knows the search context. `segmentLabel` renders the view as one
+ * segment of a round trip (no page chrome, h2 heading).
+ */
+export function FlightDetailsView({
+  flight,
+  back = { href: '/flights/search', label: 'Search flights' },
+  cabinAction,
+  segmentLabel,
+}: {
+  flight: FlightDetails;
+  back?: { href: string; label: string };
+  cabinAction?: (cabin: FlightCabin) => ReactNode;
+  segmentLabel?: string;
+}) {
+  const Heading = segmentLabel ? 'h2' : 'h1';
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-      <nav aria-label="Breadcrumb">
-        <Link
-          href="/"
-          className="inline-flex items-center text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-        >
-          ← Back to home
-        </Link>
-      </nav>
-      <header className="flex items-center gap-4">
+    <div className={segmentLabel ? 'space-y-6' : 'mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6'}>
+      {!segmentLabel && (
+        <nav aria-label="Breadcrumb">
+          <Link
+            href={back.href}
+            className="inline-flex items-center text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+          >
+            ← {back.label}
+          </Link>
+        </nav>
+      )}
+      {segmentLabel && <p className="text-sm font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">{segmentLabel}</p>}
+      <header className="flex flex-wrap items-center gap-4">
         {flight.airline.logoUrl && (
           // Logos are served by the media service from configurable hosts, so a plain img is used instead of next/image.
           // eslint-disable-next-line @next/next/no-img-element
@@ -34,8 +56,13 @@ export function FlightDetailsView({ flight }: { flight: FlightDetails }) {
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
             {flight.airline.name} ({flight.airline.code})
           </p>
-          <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Flight {flight.flightNumber}</h1>
+          <Heading className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Flight {flight.flightNumber}</Heading>
         </div>
+        {/* GET /api/flights/:id only returns flights that are still bookable (FLT-30), so this page always shows Scheduled. */}
+        <p className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 sm:ml-auto">
+          <StatusBadge status="Scheduled" />
+          <span>Open for booking</span>
+        </p>
       </header>
 
       <Card>
@@ -60,13 +87,16 @@ export function FlightDetailsView({ flight }: { flight: FlightDetails }) {
                   {cabin.maxBaggageWeightKg} kg per bag
                 </p>
               </div>
-              <div className="text-left sm:text-right">
-                <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{formatMinorUnits(cabin.price, cabin.currency)}</p>
-                <p className={`text-sm ${cabin.soldOut ? 'font-medium text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
-                  {cabin.soldOut
-                    ? 'Sold out'
-                    : `${cabin.availableSeats} ${cabin.availableSeats === 1 ? 'seat' : 'seats'} remaining`}
-                </p>
+              <div className="flex items-center justify-between gap-4 sm:justify-end">
+                <div className="text-left sm:text-right">
+                  <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{formatMinorUnits(cabin.price, cabin.currency)}</p>
+                  <p className={`text-sm ${cabin.soldOut ? 'font-medium text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
+                    {cabin.soldOut
+                      ? 'Sold out'
+                      : `${cabin.availableSeats} ${cabin.availableSeats === 1 ? 'seat' : 'seats'} remaining`}
+                  </p>
+                </div>
+                {cabinAction && !cabin.soldOut && cabinAction(cabin)}
               </div>
             </li>
           ))}

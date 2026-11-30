@@ -9,8 +9,8 @@ export default function FlightNotFound() {
         title="Flight not found"
         description="This flight does not exist or is no longer available for booking. It may have departed or been cancelled."
       />
-      <Link href="/" className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
-        Back to home
+      <Link href="/flights/search" className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
+        Search flights
       </Link>
     </div>
   );
