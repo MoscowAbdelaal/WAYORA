@@ -70,7 +70,7 @@ These scenarios are **pending**. Record the build/commit, account role, environm
 ## Known gaps and follow-up
 
 1. Complete M1–M12 against an integrated environment; capture evidence and retest failures. The user journeys above are required release gates, not presumed passes from unit tests.
-2. Triage the seven high backend dependency audit findings with module owners and create/link nonduplicate remediation issues after checking current issue ownership. Do not close #242 until high/critical blockers are fixed or formally dispositioned and the team leader signs off.
+2. The seven high backend dependency audit findings are tracked in [#264](https://github.com/MoscowAbdelaal/WAYORA/issues/264), assigned to Moscow for security/dependency triage. Confirm reachability and compatibility before upgrading; do not close #242 until high/critical blockers are fixed or formally dispositioned and the team leader signs off.
 3. Seven moderate frontend audit findings remain; review and assign them before submission.
 4. Pull request #262 (flight booking UI) merged into `develop` during this pass. Its booking screens are now included in the updated baseline; repeat module smoke and journey checks as feature PRs land.
 5. No browser E2E suite was found in the frontend package or CI workflow. The current automated frontend coverage is unit/component level; add integrated browser coverage or attach reproducible manual evidence for the required journeys.
