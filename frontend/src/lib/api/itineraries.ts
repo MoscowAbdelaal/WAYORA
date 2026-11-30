@@ -158,10 +158,10 @@ export interface ActivityInput {
 
 export const itineraryApi = {
   list: (page = 1, limit = 10) =>
-    apiClient.get<PageResult<Itinerary>>('/itineraries', { page, limit }),
+    apiClient.get<PageResult<Itinerary>>('/itineraries', { page, limit }, { cache: 'no-store' }),
   create: (input: CreateItineraryInput) =>
     apiClient.post<Itinerary>('/itineraries', input),
-  get: (id: string) => apiClient.get<Itinerary>(`/itineraries/${encodeURIComponent(id)}`),
+  get: (id: string) => apiClient.get<Itinerary>(`/itineraries/${encodeURIComponent(id)}`, undefined, { cache: 'no-store' }),
   update: (id: string, input: Partial<CreateItineraryInput> & { visibility?: 'Private' | 'Public' }) =>
     apiClient.patch<Itinerary>(`/itineraries/${encodeURIComponent(id)}`, input),
   remove: (id: string) => apiClient.delete<{ deleted?: boolean }>(`/itineraries/${encodeURIComponent(id)}`),
@@ -196,11 +196,11 @@ export const itineraryApi = {
   removeTransport: (transportId: string) =>
     apiClient.delete<{ deleted: boolean }>(`/transport-costs/${encodeURIComponent(transportId)}`),
   budgetSummary: (id: string) =>
-    apiClient.get<BudgetSummary>(`/itineraries/${encodeURIComponent(id)}/budget-summary`),
+    apiClient.get<BudgetSummary>(`/itineraries/${encodeURIComponent(id)}/budget-summary`, undefined, { cache: 'no-store' }),
   convertedBudget: (id: string) =>
-    apiClient.get<ConvertedBudgetSummary>(`/itineraries/${encodeURIComponent(id)}/budget-summary/converted`),
+    apiClient.get<ConvertedBudgetSummary>(`/itineraries/${encodeURIComponent(id)}/budget-summary/converted`, undefined, { cache: 'no-store' }),
   publicSearch: (params: { page?: number; limit?: number; keyword?: string; country?: string; cityId?: string; minDuration?: number; maxDuration?: number }) =>
-    apiClient.get<PageResult<PublicItinerary>>('/itineraries/public/search', params),
+    apiClient.get<PageResult<PublicItinerary>>('/itineraries/public/search', params, { cache: 'no-store' }),
   publicDetail: (id: string) =>
-    apiClient.get<PublicItinerary>(`/itineraries/public/${encodeURIComponent(id)}`),
+    apiClient.get<PublicItinerary>(`/itineraries/public/${encodeURIComponent(id)}`, undefined, { cache: 'no-store' }),
 };
