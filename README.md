@@ -131,6 +131,8 @@ npm run dev
 
 ## 6. Verification & Automated Quality Checks
 
+The current M2 integration checkpoint, evidence log, and pending manual test matrix are in [docs/testing/m2-ui-08-integration-readiness.md](docs/testing/m2-ui-08-integration-readiness.md).
+
 ### Backend Checks
 ```bash
 cd backend

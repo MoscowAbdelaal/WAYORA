@@ -150,3 +150,14 @@ Used to:
 - Group bookings by persisted status and UTC segment arrival dates, including all three empty arrays.
 - Add stable unique booking references for new records and one-time backfill for older records missing the prerequisite field.
 - Add replica-set service tests and controller authorization tests, and document the API and grouping/reference rules.
+================================================
+Date: 2026-11-30
+Student: Azzazy
+Tool: Codex
+Related Requirement: M2-UI-08, Issue #242
+Prompt:
+Begin the M2 frontend integration and release-readiness pass from synchronized develop. Review environment setup, API/auth/CORS/session patterns, shared route and error-state conventions, available tests, security audit, and documentation. Fix setup and in-scope integration readiness defects, run available frontend/backend checks, and document checkpoints, exact evidence, unverified role journeys, dependencies, and manual tests without claiming release sign-off until the required integrated flows are exercised.
+
+How the output was used:
+Added a frontend environment template and project setup guide, updated Next.js to a patched release after the production build rejected the vulnerable version, and created an initial M2 integration-readiness evidence log. Automated checks were run; live role, payment, reservation and release-readiness journeys remain open because service credentials and seeded accounts are unavailable.
+================================================
