@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useParams } from "next/navigation";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -69,27 +70,27 @@ export default function ItineraryPlannerPage() {
     finally { setBusy(false); }
   }
 
-  async function saveDetails(event: React.FormEvent<HTMLFormElement>) {
+  async function saveDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await mutate(() => itineraryApi.update(id, { title: title.trim(), countries: countryInput.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean), startDate }), "Trip details saved.");
   }
-  async function addDay(event: React.FormEvent<HTMLFormElement>) {
+  async function addDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await mutate(() => itineraryApi.addDay(id, { cityId: dayCity.trim(), notes: dayNotes }), "Day added.");
     setDayCity(""); setDayNotes("");
   }
-  async function addActivity(event: React.FormEvent<HTMLFormElement>) {
+  async function addActivity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = { name: activityName.trim(), description: activityDescription, ...(activityTime ? { time: activityTime } : {}), ...(activityCost !== "" ? { cost: Number(activityCost), costCurrency: activityCurrency.trim().toUpperCase() } : {}) };
     await mutate(() => itineraryApi.addActivity(id, activityDay, input), "Activity added.");
     setActivityName(""); setActivityDescription(""); setActivityTime(""); setActivityCost(""); setActivityCurrency("");
   }
-  async function addBudget(event: React.FormEvent<HTMLFormElement>) {
+  async function addBudget(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await mutate(() => itineraryApi.addBudget(id, budgetDay, { category: budgetCategory, amount: Number(budgetAmount), currency: budgetCurrency.trim().toUpperCase() }), "Budget item added.");
     setBudgetAmount("");
   }
-  async function addTransport(event: React.FormEvent<HTMLFormElement>) {
+  async function addTransport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await mutate(() => itineraryApi.addTransport(id, { mode: transportMode.trim(), fromCityId: transportFrom.trim(), toCityId: transportTo.trim(), dayId: transportDay, amount: Number(transportAmount), currency: transportCurrency.trim().toUpperCase() }), "Transport cost added.");
     setTransportMode(""); setTransportFrom(""); setTransportTo(""); setTransportAmount(""); setTransportCurrency("");
