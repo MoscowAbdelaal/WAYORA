@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { Card } from '../../components/ui/card';
 import { TextField } from '../../components/ui/text-field';
 import { hotelReservationHref, type HotelSearchValues } from '../../lib/hotels/search-query';
@@ -168,9 +169,7 @@ function PhotoGallery({ photos, name }: { photos: HotelDetails['photos']; name: 
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {photos.map((photo) => (
         <li key={photo.assetId}>
-          {/* Photos are served by the media service from configurable hosts, so a plain img is used instead of next/image. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo.url} alt={`${name} photo`} className="h-36 w-full rounded-lg object-cover" />
+          <Image src={photo.url} alt={`${name} photo`} width={640} height={360} unoptimized className="aspect-[16/9] w-full rounded-control object-cover" />
         </li>
       ))}
     </ul>

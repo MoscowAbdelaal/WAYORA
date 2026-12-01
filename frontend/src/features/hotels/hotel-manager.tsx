@@ -107,7 +107,7 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
           <TextField id="profile-amenities" name="amenities" label="Amenities" placeholder={hotel.amenities.join(', ')} hint="Comma-separated. Sending a list replaces the current amenities." />
           <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200 sm:col-span-2">
             Description
-            <textarea name="description" rows={3} placeholder={hotel.description} className="rounded-lg border border-zinc-300 bg-white px-3 py-2 font-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" />
+            <textarea name="description" rows={3} placeholder={hotel.description} className="rounded-lg border border-zinc-300 bg-surface px-3 py-2 font-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200 sm:col-span-2">
             Photos

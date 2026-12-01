@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { Card } from '../../components/ui/card';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -44,12 +45,13 @@ export function FlightDetailsView({
       {segmentLabel && <p className="text-sm font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">{segmentLabel}</p>}
       <header className="flex flex-wrap items-center gap-4">
         {flight.airline.logoUrl && (
-          // Logos are served by the media service from configurable hosts, so a plain img is used instead of next/image.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={flight.airline.logoUrl}
             alt={`${flight.airline.name} logo`}
-            className="h-12 w-12 shrink-0 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800"
+            width={48}
+            height={48}
+            unoptimized
+            className="size-12 shrink-0 rounded-control border border-line object-contain"
           />
         )}
         <div>

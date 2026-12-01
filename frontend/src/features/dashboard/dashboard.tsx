@@ -104,7 +104,7 @@ export function Dashboard({ section }: { section: string }) {
     );
   if (!user || !canOpen(user, section))
     return (
-      <main className="mx-auto max-w-2xl space-y-5 p-6">
+      <div className="mx-auto max-w-2xl space-y-5 p-6">
         <h1 className="text-2xl font-bold">Dashboard access unavailable</h1>
         <FeedbackMessage
           tone="error"
@@ -134,7 +134,7 @@ export function Dashboard({ section }: { section: string }) {
             Open your dashboard
           </Link>
         )}
-      </main>
+      </div>
     );
   const active = section as DashboardSection;
   return (
@@ -164,7 +164,7 @@ export function Dashboard({ section }: { section: string }) {
           Refresh session
         </Button>
       </aside>
-      <main key={`${user.id}-${active}`} className="min-w-0 space-y-6">
+      <div key={`${user.id}-${active}`} className="min-w-0 space-y-6">
         <header className="space-y-2">
           <h1 className="text-3xl font-bold">
             {user.role === "Administrator"
@@ -198,7 +198,7 @@ export function Dashboard({ section }: { section: string }) {
         {active === "hotel-reservations" && (
           <ProviderRecords kind="hotel" session={session} />
         )}
-      </main>
+      </div>
     </div>
   );
 }

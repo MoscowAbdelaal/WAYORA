@@ -105,7 +105,7 @@ export function EditBlogPostView({ postId }: { postId: string }) {
 
   if (isLoading) {
     return (
-      <main className="py-10">
+      <div className="py-10">
         <Container className="max-w-3xl">
           <div
             role="status"
@@ -116,13 +116,13 @@ export function EditBlogPostView({ postId }: { postId: string }) {
             <span>Loading post editor...</span>
           </div>
         </Container>
-      </main>
+      </div>
     );
   }
 
   if (authState === 'unauthenticated') {
     return (
-      <main className="py-10">
+      <div className="py-10">
         <Container className="max-w-3xl">
           <FeedbackMessage
             tone="info"
@@ -130,7 +130,7 @@ export function EditBlogPostView({ postId }: { postId: string }) {
             action={
               <Link
                 href="/blog"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
               >
                 Back to blog
               </Link>
@@ -139,13 +139,13 @@ export function EditBlogPostView({ postId }: { postId: string }) {
             Sign in with a registered user account to edit your blog posts.
           </FeedbackMessage>
         </Container>
-      </main>
+      </div>
     );
   }
 
   if (authState === 'forbidden') {
     return (
-      <main className="py-10">
+      <div className="py-10">
         <Container className="max-w-3xl">
           <FeedbackMessage
             tone="error"
@@ -153,7 +153,7 @@ export function EditBlogPostView({ postId }: { postId: string }) {
             action={
               <Link
                 href={`/blog/${encodeURIComponent(postId)}`}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
               >
                 View post
               </Link>
@@ -162,13 +162,13 @@ export function EditBlogPostView({ postId }: { postId: string }) {
             Only the original author can edit or delete this post.
           </FeedbackMessage>
         </Container>
-      </main>
+      </div>
     );
   }
 
   if (notFound) {
     return (
-      <main className="py-10">
+      <div className="py-10">
         <Container className="max-w-3xl">
           <FeedbackMessage
             tone="info"
@@ -185,13 +185,13 @@ export function EditBlogPostView({ postId }: { postId: string }) {
             This post does not exist, has been deleted, or belongs to another author.
           </FeedbackMessage>
         </Container>
-      </main>
+      </div>
     );
   }
 
   if (errorMessage) {
     return (
-      <main className="py-10">
+      <div className="py-10">
         <Container className="max-w-3xl">
           <FeedbackMessage
             tone="error"
@@ -205,7 +205,7 @@ export function EditBlogPostView({ postId }: { postId: string }) {
             {errorMessage}
           </FeedbackMessage>
         </Container>
-      </main>
+      </div>
     );
   }
 

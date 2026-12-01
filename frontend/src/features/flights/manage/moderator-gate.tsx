@@ -6,7 +6,7 @@ import { ProtectedRoute } from '../../../components/auth/protected-route';
 import { useAuth } from '../../../components/auth/auth-provider';
 import { Container } from '../../../components/layout/container';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
-import { AIRLINE_MODERATOR } from './manage-flights-link';
+import { canRoleAccessPath } from '../../../lib/config/route-access';
 
 /**
  * Frontend guard for the flight-management routes. A guest is sent to login and back (shared ProtectedRoute);
@@ -24,7 +24,7 @@ export function ModeratorGate({ children }: { children: ReactNode }) {
 function ModeratorOnly({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   if (!user) return null;
-  if (user.role !== AIRLINE_MODERATOR) {
+  if (!canRoleAccessPath(user, '/flights/manage')) {
     return (
       <Container className="py-10">
         <FeedbackMessage tone="error" title="Access denied" action={<Link href="/flights/search" className="text-sm font-medium underline">Search flights instead</Link>}>
@@ -36,7 +36,7 @@ function ModeratorOnly({ children }: { children: ReactNode }) {
   if (user.mustChangePassword) {
     return (
       <Container className="py-10">
-        <FeedbackMessage tone="info" title="Change your temporary password first" action={<Link href="/account?changePassword=1" className="text-sm font-medium underline">Change password</Link>}>
+        <FeedbackMessage tone="info" title="Change your temporary password first" action={<Link href="/account/change-password" className="text-sm font-medium underline">Change password</Link>}>
           Your account was created with a temporary password. Change it before managing flights.
         </FeedbackMessage>
       </Container>

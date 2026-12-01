@@ -21,7 +21,7 @@ export function BookingSummaryView({
   holdError,
 }: BookingSummaryViewProps) {
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
       <header>
         <p className="text-sm font-medium uppercase tracking-wide text-blue-700 dark:text-blue-300">
           Booking review
@@ -192,7 +192,7 @@ export function BookingSummaryView({
           Review provider policies
         </Button>
       </div>
-    </main>
+    </div>
   );
 }
 

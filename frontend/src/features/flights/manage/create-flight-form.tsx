@@ -97,7 +97,7 @@ export function CreateFlightForm() {
       ) : !airports ? (
         <div className="flex justify-center py-12"><Spinner label="Loading airports…" /></div>
       ) : (
-        <form onSubmit={submit} noValidate aria-label="Create flight" className="space-y-5 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <form onSubmit={submit} noValidate aria-label="Create flight" className="space-y-5 rounded-xl border border-zinc-200 bg-surface p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
           <TextField id="new-flight-flightNumber" label="Flight number" value={form.flightNumber} onChange={(event) => update('flightNumber', event.target.value)} error={errors.flightNumber} hint="Your airline code followed by 1-4 digits, e.g. MS985." autoComplete="off" required />
           <div className="grid gap-4 md:grid-cols-2">
             <AirportPicker id="new-flight-departureAirport" name="departureAirport" label="Departure airport" airports={airports} value={form.departureAirport} onChange={(code) => update('departureAirport', code)} error={errors.departureAirport} />

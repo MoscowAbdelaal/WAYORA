@@ -233,7 +233,7 @@ function AddCabin({ flightId, types, onSaved }: { flightId: string; types: Cabin
       <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <label htmlFor="add-cabin-type" className="flex flex-col gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200">
           Category
-          <select id="add-cabin-type" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as CabinType })} className="min-h-10 rounded-lg border border-zinc-300 bg-white px-3 py-2 font-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+          <select id="add-cabin-type" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as CabinType })} className="min-h-10 rounded-lg border border-zinc-300 bg-surface px-3 py-2 font-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
             {types.map((type) => <option key={type} value={type}>{type}</option>)}
           </select>
         </label>

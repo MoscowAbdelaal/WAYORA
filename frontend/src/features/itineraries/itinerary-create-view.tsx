@@ -54,7 +54,7 @@ export function ItineraryCreateView() {
     } finally { setSaving(false); }
   }
 
-  return <ItineraryAccess><main className="py-10"><Container><PageHeader title="Create an itinerary" description="Start with a title, destinations, and date. You can add city-by-city days next." />
+  return <ItineraryAccess><div className="py-10"><Container><PageHeader title="Create an itinerary" description="Start with a title, destinations, and date. You can add city-by-city days next." />
     <Card className="mx-auto max-w-2xl"><form className="space-y-5" onSubmit={submit} noValidate>
       {error && <FeedbackMessage tone="error" title="Could not create itinerary">{error}</FeedbackMessage>}
       <TextField id="itinerary-title" label="Trip title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required aria-invalid={Boolean(fieldErrors.title)} aria-describedby={fieldErrors.title ? 'title-error' : undefined} />{fieldErrors.title && <p id="title-error" className="text-sm text-red-700">{fieldErrors.title}</p>}
@@ -67,5 +67,5 @@ export function ItineraryCreateView() {
       </fieldset>
       <div className="flex flex-wrap gap-3"><Button type="submit" isLoading={saving} disabled={loadingCities || !countryOptions.length}>{saving ? 'Creating…' : 'Create itinerary'}</Button><Link href="/itineraries" className="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700">Cancel</Link></div>
     </form></Card>
-  </Container></main></ItineraryAccess>;
+  </Container></div></ItineraryAccess>;
 }

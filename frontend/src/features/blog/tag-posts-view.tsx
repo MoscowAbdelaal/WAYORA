@@ -64,7 +64,7 @@ export function TagPostsView({ tag }: { tag: string }) {
   }
 
   return (
-    <main className="py-10">
+    <div className="py-10">
       <Container>
         <div className="mb-4">
           <Link
@@ -128,6 +128,6 @@ export function TagPostsView({ tag }: { tag: string }) {
           </>
         )}
       </Container>
-    </main>
+    </div>
   );
 }

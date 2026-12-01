@@ -1,34 +1,97 @@
 'use client';
 
+import Link from 'next/link';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { Container } from '../../components/layout/container';
-import { ProtectedRoute } from '../../components/auth/protected-route';
+import { PageHeader } from '../../components/layout/page-header';
+import { Card } from '../../components/ui/card';
 import { TextField } from '../../components/ui/text-field';
 import { Button } from '../../components/ui/button';
-import { changePassword, deactivateAccount, getProfile, messageFor, updateProfile } from '../../lib/api/auth';
-import type { Profile } from '../../lib/api/auth';
+import { FeedbackMessage } from '../../components/ui/feedback-message';
+import { Spinner } from '../../components/ui/spinner';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { useAuth } from '../../components/auth/auth-provider';
+import { deactivateAccount, getProfile, messageFor, updateProfile } from '../../lib/api/auth';
+import type { Profile } from '../../lib/api/auth';
 
 export default function AccountPage() {
-  return <ProtectedRoute><AccountContent /></ProtectedRoute>;
-}
+  const router = useRouter();
+  const { logout, refresh } = useAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [currency, setCurrency] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [deactivateError, setDeactivateError] = useState('');
+  const [deactivateSaving, setDeactivateSaving] = useState(false);
 
-function AccountContent() {
-  const router = useRouter(); const { logout, refresh } = useAuth();
-  const [profile, setProfile] = useState<Profile | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
-  const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [currency, setCurrency] = useState(''); const [profileSaving, setProfileSaving] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState(''); const [newPassword, setNewPassword] = useState(''); const [passwordSaving, setPasswordSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false); const [deleteSaving, setDeleteSaving] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    getProfile().then((result) => {
+      if (!active) return;
+      setProfile(result); setName(result.name); setPhone(result.phoneNumber ?? ''); setCurrency(result.preferredCurrency ?? '');
+    }).catch((cause: unknown) => {
+      if (active) setError(messageFor(cause, 'Your profile could not be loaded.'));
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [loadAttempt]);
 
-  useEffect(() => { void load(); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  async function load() { setLoading(true); setError(''); try { const result = await getProfile(); setProfile(result); setName(result.name); setPhone(result.phoneNumber ?? ''); setCurrency(result.preferredCurrency ?? ''); } catch (cause) { if ((cause as { statusCode?: number }).statusCode === 401) { await logout(); router.replace('/login?returnTo=/account'); return; } setError(messageFor(cause, 'We could not load your account.')); } finally { setLoading(false); } }
-  async function saveProfile(event: React.FormEvent) { event.preventDefault(); setProfileSaving(true); setError(''); setNotice(''); try { const result = await updateProfile({ name, ...(phone.trim() ? { phoneNumber: phone.trim() } : {}), ...(currency.trim() ? { preferredCurrency: currency.trim() } : {}) }); setProfile(result); setName(result.name); setPhone(result.phoneNumber ?? ''); setCurrency(result.preferredCurrency ?? ''); setNotice('Profile updated successfully.'); await refresh(); } catch (cause) { setError(messageFor(cause, 'Profile update failed. Your changes were not saved.')); } finally { setProfileSaving(false); } }
-  async function savePassword(event: React.FormEvent) { event.preventDefault(); setError(''); setNotice(''); if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) return setError('New password must be at least 8 characters and contain a letter and a digit.'); setPasswordSaving(true); try { const result = await changePassword({ currentPassword, newPassword }); setNotice(result.message); setCurrentPassword(''); setNewPassword(''); await logout(); router.replace('/login'); } catch (cause) { setError(messageFor(cause, 'Password change failed.')); } finally { setPasswordSaving(false); } }
-  async function deleteAccount() { if (!confirmDelete || deleteSaving) return; setDeleteSaving(true); setError(''); try { await deactivateAccount(); await logout(); router.replace('/'); } catch (cause) { setError(messageFor(cause, 'Account deactivation failed. Your account was not changed.')); setDeleteSaving(false); } }
+  function retryLoad() {
+    setLoading(true); setError(''); setLoadAttempt((attempt) => attempt + 1);
+  }
 
-  if (loading) return <Container className="py-10"><p role="status">Loading your account…</p></Container>;
-  if (!profile) return <Container className="py-10"><p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">{error || 'Your account could not be loaded.'}</p><Button className="mt-4" onClick={() => void load()}>Try again</Button></Container>;
-  return <Container className="py-10"><div className="mx-auto max-w-3xl"><header><p className="text-sm font-medium uppercase tracking-wide text-blue-700 dark:text-blue-300">Account</p><h1 className="mt-1 text-3xl font-bold">Manage your account</h1><p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">Signed in as {profile.email} · {profile.role}</p></header>{(error || notice) && <p role={error ? 'alert' : 'status'} className={`mt-6 rounded-lg p-3 text-sm ${error ? 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200' : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'}`}>{error || notice}</p>}<section className="mt-8 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"><h2 className="text-xl font-semibold">Profile details</h2><form onSubmit={saveProfile} className="mt-4 space-y-4"><TextField id="account-name" label="Name" value={name} onChange={(e) => setName(e.target.value)} required /><TextField id="account-email" label="Email address" value={profile.email} readOnly hint="Email is managed by authentication and cannot be changed here." /><TextField id="account-phone" label="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" /><TextField id="account-currency" label="Preferred currency" value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} /><Button type="submit" isLoading={profileSaving}>Save profile</Button></form></section><section className="mt-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"><h2 className="text-xl font-semibold">Change password</h2><form onSubmit={savePassword} className="mt-4 space-y-4"><TextField id="current-password" label="Current password" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" required /><TextField id="new-password" label="New password" type="password" hint="At least 8 characters, with a letter and a digit." value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required /><Button type="submit" isLoading={passwordSaving}>Change password</Button></form></section><section className="mt-6 rounded-xl border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950"><h2 className="text-xl font-semibold text-red-900 dark:text-red-200">Deactivate account</h2><p className="mt-2 text-sm text-red-800 dark:text-red-300">This signs you out and permanently deactivates the account. Upcoming confirmed bookings may block deactivation.</p><label className="mt-4 flex items-start gap-3 text-sm text-red-900 dark:text-red-200"><input type="checkbox" checked={confirmDelete} onChange={(e) => setConfirmDelete(e.target.checked)} className="mt-1 size-4" />I understand this action cannot be undone.</label><Button className="mt-4" variant="danger" onClick={() => void deleteAccount()} disabled={!confirmDelete} isLoading={deleteSaving}>Deactivate account</Button></section></div></Container>;
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(''); setNotice('');
+    if (!name.trim()) { setError('Enter your name before saving.'); return; }
+    setProfileSaving(true);
+    try {
+      const result = await updateProfile({ name: name.trim(), phoneNumber: phone.trim() || undefined, preferredCurrency: currency.trim().toUpperCase() || undefined });
+      setProfile(result); setName(result.name); setPhone(result.phoneNumber ?? ''); setCurrency(result.preferredCurrency ?? ''); setEditing(false); setNotice('Your profile has been updated.'); await refresh();
+    } catch (cause) { setError(messageFor(cause, 'Your profile was not saved. Review the fields and try again.')); }
+    finally { setProfileSaving(false); }
+  }
+
+  async function deactivate() {
+    setDeactivateSaving(true); setDeactivateError('');
+    try {
+      await deactivateAccount();
+      await logout().catch(() => undefined);
+      router.replace('/?notice=account-deactivated');
+    } catch (cause) { setDeactivateError(messageFor(cause, 'Account deactivation could not be completed. You are still signed in.')); setDeactivateSaving(false); }
+  }
+
+  function cancelEdit() {
+    if (!profile) return;
+    setName(profile.name); setPhone(profile.phoneNumber ?? ''); setCurrency(profile.preferredCurrency ?? ''); setEditing(false); setError('');
+  }
+
+  if (loading) return <Container className="grid min-h-[60vh] place-items-center py-12"><Spinner label="Loading your account…" /></Container>;
+  if (!profile) return <Container className="py-12"><FeedbackMessage tone="error" title="Account unavailable" action={<Button variant="outline" onClick={retryLoad}>Try again</Button>}>{error || 'Your profile could not be loaded.'}</FeedbackMessage></Container>;
+
+  return <Container className="py-10 sm:py-14">
+    <PageHeader title="Your account" description={`${profile.email} · ${profile.role}`} />
+    <div className="mx-auto grid max-w-4xl gap-5">
+      {(error || notice) && <FeedbackMessage tone={error ? 'error' : 'success'} title={error ? 'Profile update failed' : 'Saved'}>{error || notice}</FeedbackMessage>}
+      <Card title="Profile" subtitle="Keep the details used across your travel plans up to date." className="p-5 sm:p-7">
+        {!editing ? <><dl className="grid gap-5 sm:grid-cols-2"><div><dt className="text-sm font-semibold text-muted">Name</dt><dd className="mt-1 break-words text-foreground">{profile.name}</dd></div><div><dt className="text-sm font-semibold text-muted">Email address</dt><dd className="mt-1 break-all text-foreground">{profile.email}</dd></div><div><dt className="text-sm font-semibold text-muted">Phone number</dt><dd className="mt-1 text-foreground">{profile.phoneNumber || 'Not added'}</dd></div><div><dt className="text-sm font-semibold text-muted">Preferred currency</dt><dd className="mt-1 text-foreground">{profile.preferredCurrency || 'Not set'}</dd></div></dl><Button className="mt-6" variant="outline" onClick={() => setEditing(true)}>Edit profile</Button></> : <form onSubmit={saveProfile} noValidate className="grid gap-5 sm:grid-cols-2"><TextField id="account-name" label="Name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required /><TextField id="account-email" label="Email address" type="email" value={profile.email} readOnly hint="Email is managed by sign-in and cannot be changed here." /><TextField id="account-phone" label="Phone number" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /><TextField id="account-currency" label="Preferred currency" value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} maxLength={3} hint="Use a three-letter currency code." /><div className="flex flex-wrap gap-3 sm:col-span-2"><Button type="submit" isLoading={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</Button><Button variant="outline" onClick={cancelEdit} disabled={profileSaving}>Cancel</Button></div></form>}
+      </Card>
+
+      <Card title="Security" subtitle="Use a unique password and update it whenever you need to.">
+        <Link href="/account/change-password" className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover dark:text-background">Change password</Link>
+      </Card>
+
+      {profile.role === 'Registered User' && <section className="rounded-card border border-danger/40 bg-danger/5 p-5 sm:p-7"><h2 className="font-display text-xl font-bold text-foreground">Deactivate account</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Deactivation signs you out and prevents future sign-in. Existing bookings remain in place. Deactivation may be blocked while you have upcoming confirmed bookings.</p><Button className="mt-5" variant="danger" onClick={() => { setDeactivateError(''); setDeactivateOpen(true); }}>Review deactivation</Button></section>}
+    </div>
+    <ConfirmDialog open={deactivateOpen} title="Deactivate this account?" busy={deactivateSaving} confirmLabel="Deactivate account" onCancel={() => { if (!deactivateSaving) setDeactivateOpen(false); }} onConfirm={() => void deactivate()}>
+      <p>This deactivates your account and signs you out. Existing bookings are preserved. The request will be rejected if upcoming confirmed bookings prevent deactivation.</p>
+      {deactivateError && <div role="alert" aria-live="assertive" className="mt-4 rounded-control border border-danger/40 bg-danger/10 p-3 text-danger">{deactivateError}</div>}
+    </ConfirmDialog>
+  </Container>;
 }

@@ -175,7 +175,7 @@ export function PostCommentsSection({
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
               placeholder="Share your thoughts or travel tips..."
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-zinc-500">
@@ -192,7 +192,7 @@ export function PostCommentsSection({
             )}
           </form>
         ) : (
-          <FeedbackMessage tone="info" title="Sign in to join the conversation">
+          <FeedbackMessage tone="info" title="Sign in to join the conversation" action={currentUser ? undefined : <Link href={`/login?next=${encodeURIComponent(`/blog/${postId}#comments-heading`)}`} className="font-semibold underline underline-offset-4">Sign in and return to this post</Link>}>
             Registered users can comment on published posts and report inappropriate content.
           </FeedbackMessage>
         )}
@@ -271,7 +271,7 @@ export function PostCommentsSection({
                         maxLength={MAX_COMMENT_LENGTH}
                         value={editContent}
                         onChange={(e) => setEditContent(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                       />
                       {editError && (
                         <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
@@ -341,6 +341,7 @@ export function PostCommentsSection({
                         contentType="comment"
                         contentId={comment.id}
                         isAuthenticated={isRegisteredUser}
+                        loginHref={currentUser ? undefined : `/login?next=${encodeURIComponent(`/blog/${postId}#comments-heading`)}`}
                         label="Report comment"
                       />
                     </div>

@@ -1403,3 +1403,19 @@ Used to:
 - Reuse canonical city/country values from the approved current `GET /airports` integration and document its future city-catalog limitation.
 - Document routes, data behavior, API boundaries, and manual verification in `docs/architecture/itinerary-frontend-integration.md`.
 ================================================
+
+Date: 2026-12-01
+Student: Moscow
+Tool: Codex
+Related Requirement: WAYORA frontend visual overhaul (issue ID not provided)
+Prompt:
+Audit and improve WAYORA's frontend visual identity, usability, and access experience without changing backend contracts or removing established pages. Use a distinctive travel-appropriate light/dark palette, locally self-hosted fonts, responsive shared components, accessible navigation and form patterns, and real project data. Centralize route-role access using roles verified in the backend; preserve safe login destinations and existing booking return flows; keep authentication in httpOnly cookies. Add branded home, Terms, Privacy, 404, 403, and error pages; improve authentication, account, and password-change experiences; use confirmations for account deactivation; and handle loading, empty, retry, and error states. Keep API calls in the shared client, add focused tests, and report backend integration gaps rather than inventing endpoints. Verify lint, typecheck, tests, and production build. Do not stage personal skill or agent configuration files.
+
+How the output was used:
+Used to:
+- Add the Night Atlas palette, local Bricolage Grotesque and Onest fonts, a generated home visual, themed shared components, and responsive site navigation.
+- Add centralized role-aware route checks, session-expiry handling, login/register/account/password-change flows, and a confirmed deactivation flow without changing backend code.
+- Add Terms, Privacy, 404, 403, and error screens, real public itinerary content on the home page, and focused route, login, API-client, and dialog tests.
+- Identify account deactivation's missing booking-checker registration as a backend integration blocker.
+- Pass lint, typecheck, frontend tests, and the production build using Webpack; document that interactive visual and backend end-to-end verification still require a running app and API.
+================================================

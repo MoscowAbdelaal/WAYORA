@@ -4,6 +4,7 @@ import type {
   StaffRole,
 } from "../../types/dashboard";
 import { staffRoles } from "../../types/dashboard";
+import { canRoleAccessPath, dashboardAccessSections } from "../../lib/config/route-access";
 
 export const sectionLabels: Record<DashboardSection, string> = {
   overview: "Overview",
@@ -17,20 +18,7 @@ export const sectionLabels: Record<DashboardSection, string> = {
   "flight-bookings": "Flight bookings & passengers",
   "hotel-reservations": "Hotel reservations",
 };
-export const roleSections: Record<StaffRole, DashboardSection[]> = {
-  Administrator: [
-    "overview",
-    "accounts",
-    "providers",
-    "moderators",
-    "bookings",
-    "reports",
-    "moderation",
-    "audit",
-  ],
-  "Airline Moderator": ["overview", "flight-bookings"],
-  "Hotel Moderator": ["overview", "hotel-reservations"],
-};
+export const roleSections: Record<StaffRole, DashboardSection[]> = dashboardAccessSections as Record<StaffRole, DashboardSection[]>;
 export function isStaff(
   user: DashboardUser,
 ): user is DashboardUser & { role: StaffRole } {
@@ -42,9 +30,7 @@ export function canOpen(
   user: DashboardUser,
   section: string,
 ): section is DashboardSection {
-  return (
-    isStaff(user) && roleSections[user.role].some((entry) => entry === section)
-  );
+  return isStaff(user) && canRoleAccessPath(user, `/dashboard/${section}`);
 }
 export const passwordChangeInstructions =
   "Change your temporary password through the existing account password-change workflow, then sign in again and check access.";

@@ -98,7 +98,7 @@ export function MyPostsView() {
   }
 
   return (
-    <main className="py-10">
+    <div className="py-10">
       <Container>
         <div className="mb-4">
           <Link
@@ -144,7 +144,7 @@ export function MyPostsView() {
             action={
               <Link
                 href="/blog"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
               >
                 Browse public blog
               </Link>
@@ -202,14 +202,14 @@ export function MyPostsView() {
                         {post.status === 'Published' && (
                           <Link
                             href={`/blog/${encodeURIComponent(post.id)}`}
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
                           >
                             View public post
                           </Link>
                         )}
                         <Link
                           href={`/blog/${encodeURIComponent(post.id)}/edit`}
-                          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
                         >
                           Edit
                         </Link>
@@ -268,6 +268,6 @@ export function MyPostsView() {
           </>
         )}
       </Container>
-    </main>
+    </div>
   );
 }

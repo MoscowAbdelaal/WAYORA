@@ -38,7 +38,7 @@ describe('moderator entry point and route protection', () => {
   it('sends a guest to login and back to the moderator page (401)', () => {
     session(null);
     render(<ModeratorGate><p>secret</p></ModeratorGate>);
-    expect(replace).toHaveBeenCalledWith('/login?returnTo=%2Fflights%2Fmanage%2Ff1');
+    expect(replace).toHaveBeenCalledWith('/login?next=%2Fflights%2Fmanage%2Ff1');
     expect(screen.queryByText('secret')).not.toBeInTheDocument();
   });
 
@@ -69,7 +69,7 @@ describe('moderator entry point and route protection', () => {
     render(<RequestFailure error={{ statusCode, message: 'Your airline has been deactivated and cannot view flights' }} />);
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: action })).toBeInTheDocument();
-    if (statusCode === 401) expect(screen.getByRole('link', { name: action })).toHaveAttribute('href', '/login?returnTo=%2Fflights%2Fmanage%2Ff1');
+    if (statusCode === 401) expect(screen.getByRole('link', { name: action })).toHaveAttribute('href', '/login?next=%2Fflights%2Fmanage%2Ff1');
     if (statusCode === 403) expect(screen.getByText('Your airline has been deactivated and cannot view flights')).toBeInTheDocument();
   });
 });

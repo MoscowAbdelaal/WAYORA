@@ -73,7 +73,7 @@ export function FlightSearchForm({
   }
 
   return (
-    <form method="get" action="/flights/search" onSubmit={submit} noValidate aria-label="Flight search" className="space-y-5 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <form method="get" action="/flights/search" onSubmit={submit} noValidate aria-label="Flight search" className="space-y-5 rounded-xl border border-zinc-200 bg-surface p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <fieldset className="flex flex-wrap gap-4">
         <legend className="sr-only">Trip type</legend>
         {(['one-way', 'round-trip'] as const).map((type) => (

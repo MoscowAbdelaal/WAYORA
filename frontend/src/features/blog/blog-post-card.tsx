@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import type { BlogPost } from '../../types/blog';
 import { Card } from '../../components/ui/card';
 import { StatusBadge } from '../../components/ui/status-badge';
@@ -66,12 +67,14 @@ export function BlogPostCard({
         {post.images && post.images.length > 0 && (
           <div className="flex items-center gap-2 overflow-x-auto pt-1">
             {post.images.slice(0, 3).map((image) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <Image
                 key={image.assetId}
                 src={image.url}
                 alt={`Attachment for ${post.title}`}
-                className="h-20 w-28 shrink-0 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700"
+                width={224}
+                height={160}
+                unoptimized
+                className="aspect-[7/5] h-20 w-28 shrink-0 rounded-control border border-line object-cover"
               />
             ))}
             {post.images.length > 3 && (

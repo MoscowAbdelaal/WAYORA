@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import type { ReportableContentType } from '../../types/blog';
 import { Button } from '../../components/ui/button';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
@@ -16,6 +17,7 @@ export interface ReportContentPanelProps {
   contentType: ReportableContentType;
   contentId: string;
   isAuthenticated: boolean;
+  loginHref?: string;
   label?: string;
 }
 
@@ -23,6 +25,7 @@ export function ReportContentPanel({
   contentType,
   contentId,
   isAuthenticated,
+  loginHref,
   label = 'Report',
 }: ReportContentPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -129,13 +132,7 @@ export function ReportContentPanel({
               tone="info"
               title="Sign in required to report content"
               action={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Close
-                </Button>
+                <>{loginHref && <Link href={loginHref} className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white dark:text-background">Sign in to continue</Link>}<Button variant="outline" size="sm" onClick={() => setIsOpen(false)}>Close</Button></>
               }
             >
               Only authenticated registered users can submit content reports.
@@ -166,7 +163,7 @@ export function ReportContentPanel({
                   id={`report-reason-select-${contentType}-${contentId}`}
                   value={selectedPreset}
                   onChange={(e) => setSelectedPreset(e.target.value)}
-                  className="min-h-10 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="min-h-10 rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 >
                   {REPORT_REASON_PRESETS.map((preset) => (
                     <option key={preset} value={preset}>
@@ -193,7 +190,7 @@ export function ReportContentPanel({
                   value={customDetails}
                   onChange={(e) => setCustomDetails(e.target.value)}
                   placeholder="Describe why this content violates community guidelines..."
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
               </div>
 

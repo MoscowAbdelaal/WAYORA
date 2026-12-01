@@ -65,7 +65,7 @@ export function FlightEditor({ flightId, created = false }: { flightId: string; 
         </FeedbackMessage>
       )}
       {error !== null && <RequestFailure error={error} onRetry={reload} />}
-      <dl className="grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 text-sm sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-900">
+      <dl className="grid gap-4 rounded-xl border border-zinc-200 bg-surface p-4 text-sm sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-900">
         <div><dt className="text-xs uppercase tracking-wide text-zinc-500">Departs</dt><dd><ManagedTime airport={flight.departureAirport} point={flight.schedule.departure} /></dd></div>
         <div><dt className="text-xs uppercase tracking-wide text-zinc-500">Arrives</dt><dd><ManagedTime airport={flight.arrivalAirport} point={flight.schedule.arrival} /></dd></div>
       </dl>

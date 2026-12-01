@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItineraryCreateView } from './itinerary-create-view';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), create: vi.fn(), airports: vi.fn(), auth: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }), usePathname: () => '/itineraries/new' }));
 vi.mock('../../components/auth/auth-provider', () => ({ useAuth: () => mocks.auth() }));
 vi.mock('../../lib/api/itineraries', () => ({ createItinerary: (...args: unknown[]) => mocks.create(...args) }));
 vi.mock('../../lib/api/flights', () => ({ listAirports: () => mocks.airports() }));
@@ -13,7 +13,7 @@ const airportList = [{ country_code: 'EG', city_id: 'cairo', city: { city_id: 'c
 describe('ItineraryCreateView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.auth.mockReturnValue({ user: { id: 'user-id', mustChangePassword: false }, loading: false });
+    mocks.auth.mockReturnValue({ user: { id: 'user-id', role: 'Registered User', mustChangePassword: false }, loading: false });
     mocks.airports.mockResolvedValue(airportList);
     mocks.create.mockResolvedValue({ _id: 'trip-id' });
   });
@@ -44,7 +44,7 @@ describe('ItineraryCreateView', () => {
   it('redirects guests to login without sending private data to the URL', async () => {
     mocks.auth.mockReturnValue({ user: null, loading: false });
     render(<ItineraryCreateView />);
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/login?next=%2Fitineraries%2Fnew'));
     expect(screen.queryByRole('heading', { name: 'Create an itinerary' })).not.toBeInTheDocument();
   });
 });

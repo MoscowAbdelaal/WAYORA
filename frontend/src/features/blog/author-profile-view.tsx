@@ -78,7 +78,7 @@ export function AuthorProfileView({ authorId }: { authorId: string }) {
   }
 
   return (
-    <main className="py-10">
+    <div className="py-10">
       <Container>
         <div className="mb-4">
           <Link
@@ -233,6 +233,6 @@ export function AuthorProfileView({ authorId }: { authorId: string }) {
           </div>
         ) : null}
       </Container>
-    </main>
+    </div>
   );
 }

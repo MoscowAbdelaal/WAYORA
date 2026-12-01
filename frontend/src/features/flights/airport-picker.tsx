@@ -105,11 +105,11 @@ export function AirportPicker({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={keyDown}
-        className="min-h-10 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+        className="min-h-10 rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
       />
       <input type="hidden" name={name} value={value} />
       {open && (
-        <ul id={listId} role="listbox" aria-label={`${label} options`} className="absolute top-full z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <ul id={listId} role="listbox" aria-label={`${label} options`} className="absolute top-full z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-zinc-200 bg-surface py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
           {options.length === 0 && <li className="px-3 py-2 text-sm text-zinc-500" role="presentation">No airport matches “{text}”.</li>}
           {options.map((airport, index) => (
             <li

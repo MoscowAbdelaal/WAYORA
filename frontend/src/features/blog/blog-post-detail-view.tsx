@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type { AuthUser, BlogPostDetail } from '../../types/blog';
 import { Container } from '../../components/layout/container';
@@ -94,6 +95,10 @@ export function BlogPostDetailView({ postId }: { postId: string }) {
   async function handleToggleLike() {
     if (!post || isLiking) return;
     if (!isRegisteredUser) {
+      if (!currentUser) {
+        router.push(`/login?next=${encodeURIComponent(`/blog/${post.id}`)}`);
+        return;
+      }
       setLikeError('Please sign in with a registered user account to like posts.');
       return;
     }
@@ -141,7 +146,7 @@ export function BlogPostDetailView({ postId }: { postId: string }) {
   }
 
   return (
-    <main className="py-10">
+    <div className="py-10">
       <Container className="max-w-4xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -154,7 +159,7 @@ export function BlogPostDetailView({ postId }: { postId: string }) {
             <div className="flex items-center gap-2">
               <Link
                 href={`/blog/${encodeURIComponent(post.id)}/edit`}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 Edit post
               </Link>
@@ -278,12 +283,14 @@ export function BlogPostDetailView({ postId }: { postId: string }) {
                 {post.images && post.images.length > 0 && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     {post.images.map((image) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <Image
                         key={image.assetId}
                         src={image.url}
                         alt={`Photo from ${post.title}`}
-                        className="max-h-80 w-full rounded-xl border border-zinc-200 object-cover dark:border-zinc-700"
+                        width={1200}
+                        height={800}
+                        unoptimized
+                        className="aspect-[3/2] w-full rounded-card border border-line object-cover"
                       />
                     ))}
                   </div>
@@ -342,6 +349,7 @@ export function BlogPostDetailView({ postId }: { postId: string }) {
                         contentType="post"
                         contentId={post.id}
                         isAuthenticated={isRegisteredUser}
+                        loginHref={currentUser ? undefined : `/login?next=${encodeURIComponent(`/blog/${post.id}`)}`}
                         label="Report post"
                       />
                     )}
@@ -374,6 +382,6 @@ export function BlogPostDetailView({ postId }: { postId: string }) {
           </div>
         ) : null}
       </Container>
-    </main>
+    </div>
   );
 }
