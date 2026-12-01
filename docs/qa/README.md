@@ -82,7 +82,7 @@ npm run seed
 npm run seed:verify
 ```
 
-The seed command creates canonical reference records, the configured initial admin, and deterministic fictional demo records. It can be rerun safely for the same fixture IDs. The verification command checks links, statuses, counts, and fixture invariants; it writes `docs/qa/seed-verify-report.csv`. Continue only if the command exits successfully and the report says `PASS`.
+The seed command creates canonical reference records, the configured initial admin, and deterministic fictional demo records. It can be rerun safely for the same fixture IDs. The dataset uses a fixed QA anchor of **2026-12-01** and its scheduled flight and room availability window ends **2027-12-31**. The verification command checks links, statuses, counts, and fixture invariants; it writes `docs/qa/seed-verify-report.csv`. Continue only if the command exits successfully and the report says `PASS`.
 
 Seed safety checks refuse production mode, a missing seed URI, a URI/database name mismatch, a seed DB name without a safe marker, the same database as the configured application DB, and live Stripe keys. If a guard refuses, stop and correct the local configuration; do not remove the guard or try a different shared database.
 
@@ -165,11 +165,11 @@ The fixture password above is the seeded demo-user password. The separate initia
 ## What is included and schema limits
 
 - Every current `UserRole` has an account. The deterministic data contains 110 generated QA accounts: one demo administrator, two moderators, 100 numbered registered users, and seven named edge users. The existing initial admin configured by `ADMIN_EMAIL` is also created by the original admin seeder.
-- Demo providers include eight airlines and 150 fictional hotels in the eight canonical cities already present in reference data. 298 hotel rooms and 60 flights exercise active/deactivated listings, room availability, sold-out cabins, and booking statuses.
-- 300 flight bookings and 298 hotel reservations are created (598 total), with payment and policy snapshots, refund examples, and completed hotel-review fixtures.
+- Demo providers include eight airlines and 250 fictional hotels in the eight canonical cities already present in reference data. 500 hotel rooms and 3,228 flight instances cover the fixed 2026-12-01 through 2027-12-31 window, with daily service on four airport pairs in both directions. The original fixtures and v2 schedule include active/deactivated provider cases, blocked room periods, sold-out cabins, and multiple booking statuses.
+- 1,505 flight bookings and 496 hotel reservations are created (2,001 total), with payment and policy snapshots, refund examples, and completed hotel-review fixtures. Reservations omit rooms belonging to deactivated hotels; rooms remain seeded for all hotels.
 - Additional records cover itineraries, blog posts/comments/likes, favourites, notifications, content reports, and local placeholder media. `traveler.zero@example.com` and `traveler.unverified@example.com` are intentionally excluded from activity assignments; `traveler.heavy@example.com` receives repeated activity.
 - All generated emails end in `@example.com`; generated phone values use the reserved 202-555-01xx range. Text fixtures include Arabic, German/Polish characters, emoji, long names/descriptions, and blank optional review text.
-- The current City/Attraction reference schemas do not store coordinates. No coordinate, map pin, currency-per-destination conversion, support-message, or package fields are invented. Hotel addresses and descriptions are fictional sample copy even though city/country identifiers use canonical geography.
+- The current City/Attraction reference schemas do not store coordinates. The hotel-room schema has one static `pricePerNight` and no minimum-stay field, so date-based room pricing and minimum-stay rules are not represented. Hotel status has no timed closure field; one hotel's all-room renovation window is represented with room-level blocked periods. No coordinate, map pin, currency-per-destination conversion, support-message, or package fields are invented. Hotel addresses and descriptions are fictional sample copy even though city/country identifiers use canonical geography.
 - Some optional collections, such as seat assignments and audit logs, may remain empty; no false historical user/admin action is created. Support messages have no backend schema in the inspected modules.
 - Media uses a local SVG served from `/seed/wayora-placeholder.svg`; it does not hotlink third-party image URLs.
 

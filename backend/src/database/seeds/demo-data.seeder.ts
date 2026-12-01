@@ -44,6 +44,7 @@ import { ReportStatus } from '../../modules/reports/schemas/content-report.schem
 import { ProviderStatus } from '../../common/provider-status';
 import { TransportCost } from '../../itineraries/schemas/transport-cost.schema';
 import { BUDGET_CATEGORIES } from '../../itineraries/schemas/budget-entry.schema';
+import { DateTime } from 'luxon';
 
 export interface DemoSeedModels {
   countries: Model<Country>;
@@ -85,7 +86,9 @@ export interface DemoSeedResult {
 }
 
 export const SEED_ACCOUNT_SPECS = buildAccountSpecs();
-export const MINIMUM_SEEDED_BOOKINGS = 500;
+export const MINIMUM_SEEDED_BOOKINGS = 2_000;
+export const DEMO_REFERENCE_DATE = new Date('2026-12-01T12:00:00.000Z');
+export const DEMO_LAST_SERVICE_DATE = '2027-12-31';
 const DAYS_MS = 24 * 60 * 60 * 1000;
 const DEMO_CITIES = ['cairo', 'dubai', 'london', 'new_york', 'paris', 'tokyo', 'riyadh', 'frankfurt'];
 const AIRLINE_FIXTURES = [
@@ -105,11 +108,8 @@ export function deterministicId(namespace: string, key: string): Types.ObjectId 
   return new Types.ObjectId(createHash('sha256').update(`${namespace}:${key}`).digest('hex').slice(0, 24));
 }
 
-export function getDemoReferenceDate(now = new Date()): Date {
-  const anchor = new Date(now);
-  anchor.setUTCHours(12, 0, 0, 0);
-  if (anchor <= now) anchor.setUTCDate(anchor.getUTCDate() + 1);
-  return anchor;
+export function getDemoReferenceDate(): Date {
+  return new Date(DEMO_REFERENCE_DATE);
 }
 
 export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOptions): Promise<DemoSeedResult> {
@@ -119,6 +119,7 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
   }
 
   const referenceDate = getDemoReferenceDate();
+  const sharedPasswordHash = await hashPassword(options.password);
   const inserted: Record<string, number> = {};
   const increment = (collection: string, didInsert: boolean) => {
     inserted[collection] = (inserted[collection] ?? 0) + Number(didInsert);
@@ -141,7 +142,7 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
   const accountByEmail = new Map<string, Types.ObjectId>();
   const admin = SEED_ACCOUNT_SPECS.find((spec) => spec.email === 'admin@example.com')!;
   const adminId = deterministicId('user', admin.email);
-  const adminInserted = await seedUser(models.users, admin, adminId, options.password, referenceDate);
+  const adminInserted = await seedUser(models.users, admin, adminId, sharedPasswordHash, referenceDate);
   increment('users', adminInserted);
   accountByEmail.set(admin.email, adminId);
 
@@ -177,8 +178,8 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
     }, referenceDate));
   }
 
-  const hotelIds = Array.from({ length: 150 }, (_, index) => deterministicId('hotel', String(index + 1).padStart(3, '0')));
-  const reviewHotelIndexes = new Set(Array.from({ length: 20 }, (_, index) => 60 + index));
+  const hotelIds = Array.from({ length: 250 }, (_, index) => deterministicId('hotel', String(index + 1).padStart(3, '0')));
+  const reviewHotelIndexes = new Set(Array.from({ length: 20 }, (_, index) => 100 + index));
   for (let i = 0; i < hotelIds.length; i += 1) {
     const city = cityById.get(DEMO_CITIES[i % DEMO_CITIES.length])!;
     const country = countries.get(city.country_code)!;
@@ -224,7 +225,7 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
     const id = deterministicId('user', spec.email);
     const assignedProviderId = spec.role === UserRole.HotelModerator ? hotelIds[0]
       : spec.role === UserRole.AirlineModerator ? airlineIds[0] : undefined;
-    increment('users', await seedUser(models.users, spec, id, options.password, referenceDate, assignedProviderId));
+    increment('users', await seedUser(models.users, spec, id, sharedPasswordHash, referenceDate, assignedProviderId));
     accountByEmail.set(spec.email, id);
   }
 
@@ -236,8 +237,9 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
   const flightIds: Types.ObjectId[] = [];
   const flightCabins = new Map<string, { id: Types.ObjectId; price: number; totalSeats: number }[]>();
   const airportCodes = airports.map((airport) => airport.iata_code);
+  const activeAirlineIndexes = [0, 2, 3, 4, 5, 6, 7];
   for (let group = 0; group < 60; group += 1) {
-    const airlineIndex = group === 48 ? 0 : group % AIRLINE_FIXTURES.length;
+    const airlineIndex = group === 48 ? 1 : activeAirlineIndexes[group % activeAirlineIndexes.length];
     const airline = AIRLINE_FIXTURES[airlineIndex];
     const id = deterministicId('flight', String(group + 1).padStart(3, '0'));
     flightIds.push(id);
@@ -282,6 +284,10 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
       updatedAt: new Date(referenceDate.getTime() - 20 * DAYS_MS),
     }));
   }
+
+  const recurringFlights = await seedRecurringFlights({
+    models, airports, airlineIds, currency: options.currency, referenceDate, increment,
+  });
 
   const flightRecords: SeedBookingRecord[] = [];
   for (let group = 0; group < 60; group += 1) {
@@ -332,20 +338,54 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
       };
       increment('flight_bookings', await seedDocument(models.flightBookings, 'flight-booking', String(globalIndex + 1), record));
       flightRecords.push({ id, userId: user.id, type: 'flight', status: status as string, total: cabin.price, currency: options.currency,
-        createdAt, holdExpiresAt, providerIndex: group % AIRLINE_FIXTURES.length, flightId, cabinId: cabin.id, slot, group });
+        createdAt, holdExpiresAt, providerIndex: AIRLINE_FIXTURES.findIndex((airline) => airline[1] === (group === 48 ? AIRLINE_FIXTURES[1][1] : AIRLINE_FIXTURES[activeAirlineIndexes[group % activeAirlineIndexes.length]][1])), flightId, cabinId: cabin.id, slot, group });
     }
+  }
+
+  // Add a calendar-year schedule with deterministic records. One generated booking per distinct
+  // schedule instance keeps the QA volume useful while remaining below each cabin's seat capacity.
+  const recurringBookingCount = Math.min(1_205, recurringFlights.length);
+  for (let index = 0; index < recurringBookingCount; index += 1) {
+    const schedule = recurringFlights[index];
+    const user = chooseActivityUser(activityUsers, index + 500);
+    const cabin = schedule.cabins[0];
+    const id = deterministicId('flight-booking-v2', String(index + 1).padStart(5, '0'));
+    const createdAt = new Date(schedule.departureTime.getTime() - 30 * DAYS_MS);
+    const record: Record<string, unknown> = {
+      _id: id,
+      bookingReference: referenceCode('flight-v2', index + 1),
+      userId: user.id,
+      flightId: schedule.id,
+      cabinId: cabin._id,
+      tripType: TripType.OneWay,
+      returnFlightId: null,
+      returnCabinId: null,
+      seats: 1,
+      passengers: [{ _id: deterministicId('passenger-v2', `${index + 1}:1`), firstName: user.spec.name.split(' ')[0],
+        lastName: `Guest ${String(index + 1).padStart(4, '0')}`, email: user.email, extraBags: 0 }],
+      status: FlightBookingStatus.Confirmed,
+      totalAmount: { value: cabin.price, currency: options.currency },
+      holdExpiresAt: new Date(createdAt.getTime() + 10 * 60_000),
+      cancelledAt: null, userCancellationRefundPercentage: null, expiredAt: null, completedAt: null,
+      closeReason: null, idempotencyKey: null, requestDigest: null,
+      createdAt, updatedAt: createdAt,
+    };
+    increment('flight_bookings', await seedDocument(models.flightBookings, 'flight-booking-v2', String(index + 1), record));
+    flightRecords.push({ id, userId: user.id, type: 'flight', status: FlightBookingStatus.Confirmed, total: cabin.price,
+      currency: options.currency, createdAt, holdExpiresAt: new Date(createdAt.getTime() + 10 * 60_000),
+      providerIndex: schedule.airlineIndex, flightId: schedule.id, cabinId: cabin._id, slot: 0 });
   }
 
   const roomByIndex: HotelRoomFixture[] = [];
   let nextRoomIndex = 0;
-  for (let hotelIndex = 0; hotelIndex < 149; hotelIndex += 1) {
+  for (let hotelIndex = 0; hotelIndex < 250; hotelIndex += 1) {
     const roomCount = hotelIndex === 146 ? 1 : hotelIndex === 0 ? 3 : 2;
     for (let slot = 0; slot < roomCount; slot += 1) {
       const index = nextRoomIndex++;
       const id = deterministicId('hotel-room', String(index + 1).padStart(4, '0'));
       const maxOccupancy = 2 + (index % 4);
       const price = 7_000 + (index % 12) * 1_500;
-      const availabilityPeriods = [{ startDate: isoDate(addDays(referenceDate, -365)), endDate: isoDate(addDays(referenceDate, 1460)) }];
+      const availabilityPeriods = [{ startDate: isoDate(referenceDate), endDate: '2028-01-01' }];
       const record: Record<string, unknown> = {
         _id: id,
         hotelId: hotelIds[hotelIndex],
@@ -356,7 +396,9 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
         pricePerNight: price,
         currency: options.currency,
         availabilityPeriods,
-        blockedPeriods: index === 16 ? [{ startDate: isoDate(addDays(referenceDate, 500)), endDate: isoDate(addDays(referenceDate, 502)) }] : [],
+        blockedPeriods: hotelIndex === 9
+          ? [{ startDate: isoDate(addDays(referenceDate, 160)), endDate: isoDate(addDays(referenceDate, 170)) }]
+          : index === 16 ? [{ startDate: isoDate(addDays(referenceDate, 23)), endDate: isoDate(addDays(referenceDate, 25)) }] : [],
         heldStays: [],
         status: ProviderStatus.Active,
         createdAt: new Date(referenceDate.getTime() - 180 * DAYS_MS),
@@ -372,9 +414,12 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
   const hotelBookingCount = roomByIndex.length;
   for (let index = 0; index < hotelBookingCount; index += 1) {
     const fixture = roomByIndex[index];
-    const user = chooseActivityUser(activityUsers, index * 7);
+    // Assign at most one stay per person within each 100-record status window. Consecutive
+    // status windows use different travel periods, preventing impossible overlapping stays.
+    const user = activityUsers[index % activityUsers.length];
     const hotel = await models.hotels.findById(fixture.hotelId).lean().exec();
     if (!hotel) throw new Error(`Seed hotel ${fixture.hotelId} is missing`);
+    if (hotel.status === ProviderStatus.Deactivated) continue;
     const city = cityById.get(hotel.cityId)!;
     const country = countries.get(hotel.countryCode)!;
     const status = hotelStatusForIndex(index, hotelBookingCount);
@@ -468,7 +513,7 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
     if (record.type === 'hotel' && record.status === HotelReservationStatus.Confirmed) {
       await models.hotelReservations.updateOne({ _id: record.id, paymentId: null }, { $set: { paymentId: stripePaymentId } }, { runValidators: true });
     }
-    const refundSpec = getRefundSpec(record, paymentStatus);
+    const refundSpec = getRefundSpec(record);
     if (refundSpec) {
       increment('refunds', await seedDocument(models.refunds, 'refund', record.id.toString(), {
         _id: deterministicId('refund', record.id.toString()), bookingId: record.id,
@@ -487,7 +532,7 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
   }
 
   const reviewRows = hotelRecords.filter((record) => record.status === HotelReservationStatus.Completed
-    && record.providerIndex >= 60 && record.providerIndex < 80 && (record.index ?? 0) % 2 === 0);
+    && record.providerIndex >= 100 && record.providerIndex < 120 && (record.index ?? 0) % 2 === 0);
   for (let index = 0; index < reviewRows.length; index += 1) {
     const booking = reviewRows[index];
     const rating = 1 + (booking.providerIndex % 5);
@@ -524,6 +569,7 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
 
 export async function verifyDemoData(models: DemoSeedModels, password: string): Promise<string[]> {
   const failures: string[] = [];
+  const verificationDate = DEMO_REFERENCE_DATE;
   const counts: Record<string, number> = {};
   const roles = Object.values(UserRole);
   const users = await models.users.find({}).select('+passwordHash').lean().exec();
@@ -602,14 +648,16 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
     const cabin = cabinById.get(booking.cabinId.toString());
     if (!userIds.has(booking.userId.toString()) || !flightIds.has(booking.flightId.toString()) || cabin?.flightId !== booking.flightId.toString()) failures.push(`Flight booking ${booking._id} has an orphan reference`);
     if (!cabin || booking.totalAmount.value !== cabin.price * booking.seats || booking.totalAmount.currency !== cabin.currency) failures.push(`Flight booking ${booking._id} total differs from its cabin price`);
-    if (booking.status === FlightBookingStatus.Completed && (!booking.completedAt || booking.completedAt > new Date())) failures.push(`Completed flight booking ${booking._id} has invalid completedAt`);
-    if (booking.status === FlightBookingStatus.PendingPayment && (!booking.holdExpiresAt || booking.holdExpiresAt <= new Date())) failures.push(`Pending flight booking ${booking._id} does not have a live hold`);
-    if (booking.status === FlightBookingStatus.PendingPayment && booking.holdExpiresAt && booking.holdExpiresAt > new Date()) expectedHeldSeats.set(booking.cabinId.toString(), (expectedHeldSeats.get(booking.cabinId.toString()) ?? 0) + booking.seats);
+    if (booking.status === FlightBookingStatus.Completed && (!booking.completedAt || booking.completedAt > verificationDate)) failures.push(`Completed flight booking ${booking._id} has invalid completedAt`);
+    if (booking.status === FlightBookingStatus.PendingPayment && (!booking.holdExpiresAt || booking.holdExpiresAt <= verificationDate)) failures.push(`Pending flight booking ${booking._id} does not have a live hold at the dataset anchor`);
+    if (booking.status === FlightBookingStatus.PendingPayment && booking.holdExpiresAt && booking.holdExpiresAt > verificationDate) expectedHeldSeats.set(booking.cabinId.toString(), (expectedHeldSeats.get(booking.cabinId.toString()) ?? 0) + booking.seats);
     if ([FlightBookingStatus.Confirmed, FlightBookingStatus.Completed].includes(booking.status)) expectedBookedSeats.set(booking.cabinId.toString(), (expectedBookedSeats.get(booking.cabinId.toString()) ?? 0) + booking.seats);
     const bookingCreatedAt = (booking as typeof booking & { createdAt?: Date }).createdAt;
     const bookingUser = await models.users.findById(booking.userId).select('createdAt').lean().exec();
     const userCreatedAt = (bookingUser as (typeof bookingUser & { createdAt?: Date }) | null)?.createdAt;
     if (bookingCreatedAt && userCreatedAt && bookingCreatedAt < userCreatedAt) failures.push(`Flight booking ${booking._id} predates its user account`);
+    const flight = flights.find((item) => item._id.equals(booking.flightId));
+    if (flight && bookingCreatedAt && bookingCreatedAt >= flight.departureTime) failures.push(`Flight booking ${booking._id} was created at or after departure`);
   }
   for (const flight of flights) for (const cabin of flight.cabins) {
     if (cabin.heldSeats !== (expectedHeldSeats.get(cabin._id.toString()) ?? 0)) failures.push(`Cabin ${cabin._id} held-seat count differs from pending bookings`);
@@ -620,10 +668,19 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
   const roomsById = new Map(hotelRooms.map((room) => [room._id.toString(), room]));
   for (const room of hotelRooms) if (!hotelIds.has(room.hotelId.toString())) failures.push(`Hotel room ${room._id} references a missing hotel`);
   const reservations = await models.hotelReservations.find({}).lean().exec();
+  const staysByUser = new Map<string, { checkIn: string; checkOut: string; id: string }[]>();
   for (const reservation of reservations) {
     if (!Object.values(HotelReservationStatus).includes(reservation.status)) failures.push(`Hotel reservation ${reservation._id} has an invalid status`);
     if (!userIds.has(reservation.userId.toString()) || !hotelIds.has(reservation.hotelId.toString())) failures.push(`Hotel reservation ${reservation._id} has an orphan user/hotel reference`);
     if (reservation.checkOut <= reservation.checkIn) failures.push(`Hotel reservation ${reservation._id} has reversed dates`);
+    const reservationCreatedAt = (reservation as typeof reservation & { createdAt?: Date }).createdAt;
+    if (reservationCreatedAt && reservationCreatedAt >= new Date(`${reservation.checkIn}T00:00:00.000Z`)) failures.push(`Hotel reservation ${reservation._id} was created at or after check-in`);
+    if (reservation.status === HotelReservationStatus.Completed && reservation.checkOut > '2026-12-01') failures.push(`Completed hotel reservation ${reservation._id} is not in the past at the dataset anchor`);
+    if ([HotelReservationStatus.PendingPayment, HotelReservationStatus.Confirmed, HotelReservationStatus.Completed].includes(reservation.status)) {
+      const stays = staysByUser.get(reservation.userId.toString()) ?? [];
+      stays.push({ checkIn: reservation.checkIn, checkOut: reservation.checkOut, id: reservation._id.toString() });
+      staysByUser.set(reservation.userId.toString(), stays);
+    }
     const nights = (Date.parse(`${reservation.checkOut}T00:00:00Z`) - Date.parse(`${reservation.checkIn}T00:00:00Z`)) / DAYS_MS;
     if (nights !== reservation.nights) failures.push(`Hotel reservation ${reservation._id} has inconsistent night count`);
     const total = reservation.rooms.reduce((sum, room) => sum + room.totalStayPrice, 0);
@@ -635,15 +692,22 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
       if (bookedRoom.totalStayPrice !== bookedRoom.pricePerNight * reservation.nights) failures.push(`Hotel reservation ${reservation._id} has an incorrect nightly total`);
     }
   }
+  for (const [userId, stays] of staysByUser) {
+    stays.sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+    for (let index = 1; index < stays.length; index += 1) {
+      if (stays[index].checkIn < stays[index - 1].checkOut) failures.push(`User ${userId} has overlapping hotel stays ${stays[index - 1].id} and ${stays[index].id}`);
+    }
+  }
   const oneBookingHotelId = deterministicId('hotel', '147');
   const oneBookingHotelReservations = reservations.filter((reservation) => reservation.hotelId.equals(oneBookingHotelId));
   if (oneBookingHotelReservations.length !== 1) failures.push('Hotel 147 should have exactly one seeded reservation');
-  const emptyHotelId = deterministicId('hotel', '150');
-  if (hotelRooms.some((room) => room.hotelId.equals(emptyHotelId)) || reservations.some((reservation) => reservation.hotelId.equals(emptyHotelId))) {
-    failures.push('Hotel 150 should have no rooms and no reservations for empty-state testing');
+  for (const room of hotelRooms) {
+    if (!room.availabilityPeriods.some((period) => period.startDate <= '2026-12-01' && period.endDate >= '2028-01-01')) {
+      failures.push(`Room ${room._id} does not cover the full fixed search window`);
+    }
   }
   for (const room of hotelRooms) {
-    const active = room.heldStays.filter((stay) => stay.holdExpiresAt === null || stay.holdExpiresAt > new Date());
+    const active = room.heldStays.filter((stay) => stay.holdExpiresAt === null || stay.holdExpiresAt > verificationDate);
     for (let i = 0; i < active.length; i += 1) for (let j = i + 1; j < active.length; j += 1) {
       if (active[i].startDate < active[j].endDate && active[j].startDate < active[i].endDate) failures.push(`Hotel room ${room._id} has overlapping active stays`);
     }
@@ -710,11 +774,11 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
   const expectedCounts = {
     users: SEED_ACCOUNT_SPECS.length,
     airlines: 8,
-    flights: 60,
-    hotels: 150,
-    hotel_rooms: 298,
-    flight_bookings: 300,
-    hotel_reservations: 298,
+    flights: 3_228,
+    hotels: 250,
+    hotel_rooms: 500,
+    flight_bookings: 1_505,
+    hotel_reservations: 496,
     reviews: reviewRowsExpected(hotels),
     blog_posts: 40,
     itineraries: 24,
@@ -730,10 +794,91 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
     counts[name] = actual;
     if (actual < expected) failures.push(`${name} count ${actual} is below the target ${expected}`);
   }
-  if (counts.flight_bookings + counts.hotel_reservations < MINIMUM_SEEDED_BOOKINGS) failures.push('Total booking records are below 500');
+  if (counts.flight_bookings + counts.hotel_reservations < MINIMUM_SEEDED_BOOKINGS) failures.push(`Total booking records are below ${MINIMUM_SEEDED_BOOKINGS}`);
   const staticImagePath = resolve(process.cwd(), '../frontend/public/seed/wayora-placeholder.svg');
   if (!existsSync(staticImagePath)) failures.push(`Static placeholder image is missing at ${staticImagePath}`);
   return failures;
+}
+
+interface RecurringFlightFixture {
+  id: Types.ObjectId;
+  airlineIndex: number;
+  departureTime: Date;
+  cabins: { _id: Types.ObjectId; price: number }[];
+}
+
+/** Daily, timezone-correct service across four established airport pairs, for the fixed QA year. */
+async function seedRecurringFlights(input: {
+  models: DemoSeedModels;
+  airports: Airport[];
+  airlineIds: Types.ObjectId[];
+  currency: string;
+  referenceDate: Date;
+  increment: (collection: string, didInsert: boolean) => void;
+}): Promise<RecurringFlightFixture[]> {
+  const airportByCode = new Map(input.airports.map((airport) => [airport.iata_code, airport]));
+  const routes = [
+    { from: 'CAI', to: 'DXB', hours: 3, minutes: 45, hour: 8, airlines: [0, 2] },
+    { from: 'LHR', to: 'CDG', hours: 1, minutes: 20, hour: 10, airlines: [2, 4] },
+    { from: 'JFK', to: 'LHR', hours: 7, minutes: 0, hour: 19, airlines: [7, 2] },
+    { from: 'HND', to: 'DXB', hours: 11, minutes: 0, hour: 22, airlines: [5, 0] },
+  ];
+  const routeRows = routes.flatMap((route, index) => [
+    { ...route, routeIndex: index * 2 },
+    { ...route, from: route.to, to: route.from, routeIndex: index * 2 + 1 },
+  ]);
+  for (const route of routeRows) {
+    if (!airportByCode.has(route.from) || !airportByCode.has(route.to)) {
+      throw new Error(`Recurring flight route ${route.from}-${route.to} is missing from canonical airport references`);
+    }
+  }
+  const fixtures: RecurringFlightFixture[] = [];
+  const documents: Record<string, unknown>[] = [];
+  const start = DateTime.fromJSDate(input.referenceDate, { zone: 'utc' }).toISODate()!;
+  const dayCount = Math.round((Date.parse(`${DEMO_LAST_SERVICE_DATE}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAYS_MS) + 1;
+  for (let dayOffset = 0; dayOffset < dayCount; dayOffset += 1) {
+    const date = DateTime.fromISO(start, { zone: 'utc' }).plus({ days: dayOffset }).toISODate()!;
+    for (const route of routeRows) {
+      const departureAirport = airportByCode.get(route.from)!;
+      const airlineIndex = route.airlines[dayOffset % route.airlines.length];
+      const airlineCode = AIRLINE_FIXTURES[airlineIndex][1];
+      const id = deterministicId('flight-schedule-v2', `${route.routeIndex}:${date}`);
+      const localDeparture = DateTime.fromISO(date, { zone: departureAirport.time_zone }).set({ hour: route.hour, minute: 0, second: 0, millisecond: 0 });
+      const departureTime = localDeparture.toUTC().toJSDate();
+      const arrivalTime = new Date(departureTime.getTime() + route.hours * 60 * 60_000 + route.minutes * 60_000);
+      const season = [6, 7, 8, 12].includes(localDeparture.month) ? 1.22 : [3, 4, 10, 11].includes(localDeparture.month) ? 1.08 : 1;
+      const weekday = localDeparture.weekday >= 5 ? 1.12 : 1;
+      const distanceFactor = route.hours >= 7 ? 2.1 : route.hours >= 3 ? 1.45 : 1;
+      const cabinTypes = Object.values(CabinType);
+      const cabins = cabinTypes.map((type, cabinIndex) => ({
+        _id: deterministicId('flight-schedule-v2-cabin', `${route.routeIndex}:${date}:${type}`),
+        type,
+        totalSeats: 24,
+        price: Math.round((8_000 + cabinIndex * 12_000) * season * weekday * distanceFactor),
+        currency: input.currency,
+        freeBaggageAllowance: cabinIndex === 0 ? 1 : 2,
+        maxBaggageWeightKg: cabinIndex === 0 ? 23 : 32,
+        bookedSeats: dayOffset * routeRows.length + route.routeIndex < 1_205 && cabinIndex === 0 ? 1 : 0,
+        heldSeats: 0,
+        extraBaggage: null,
+      }));
+      const flightNumber = `${airlineCode}${String(1200 + route.routeIndex).padStart(4, '0')}`;
+      const fixture = { id, airlineIndex, departureTime, cabins: cabins.map(({ _id, price }) => ({ _id, price })) };
+      fixtures.push(fixture);
+      documents.push({ _id: id, flightNumber, airlineId: input.airlineIds[airlineIndex], departureAirport: route.from,
+        arrivalAirport: route.to, departureTime, arrivalTime, departureLocalDate: date, status: FlightStatus.Scheduled,
+        departedAt: null, cancelledAt: null, cancelledBy: null, cabins,
+        createdAt: new Date(input.referenceDate.getTime() - 30 * DAYS_MS), updatedAt: new Date(input.referenceDate.getTime() - 30 * DAYS_MS) });
+    }
+  }
+  const ids = documents.map((document) => document._id);
+  const existing = new Set((await input.models.flights.find({ _id: { $in: ids } }).select('_id').lean().exec()).map((flight) => flight._id.toString()));
+  const missing = documents.filter((document) => !existing.has((document._id as Types.ObjectId).toString()));
+  for (let offset = 0; offset < missing.length; offset += 500) {
+    await input.models.flights.insertMany(missing.slice(offset, offset + 500), { ordered: true });
+  }
+  for (const document of documents) input.increment('flights', !existing.has((document._id as Types.ObjectId).toString()));
+  return fixtures;
 }
 
 export function buildAccountSpecs(): SeedAccountSpec[] {
@@ -818,7 +963,7 @@ interface HotelRoomFixture {
   slot: number;
 }
 
-async function seedUser(model: Model<User>, spec: SeedAccountSpec, id: Types.ObjectId, password: string, referenceDate: Date, assignedProviderId?: Types.ObjectId) {
+async function seedUser(model: Model<User>, spec: SeedAccountSpec, id: Types.ObjectId, passwordHash: string, referenceDate: Date, assignedProviderId?: Types.ObjectId) {
   const emailIndex = SEED_ACCOUNT_SPECS.findIndex((account) => account.email === spec.email);
   const createdAt = new Date(Date.UTC(2025, 0, 1 + Math.max(0, emailIndex)));
   return seedDocument(model, 'user', spec.email, {
@@ -827,7 +972,7 @@ async function seedUser(model: Model<User>, spec: SeedAccountSpec, id: Types.Obj
     email: spec.email,
     phoneNumber: `+1-202-555-01${String(emailIndex % 100).padStart(2, '0')}`,
     preferredCurrency: 'USD',
-    passwordHash: await hashPassword(password),
+    passwordHash,
     role: spec.role,
     status: spec.status,
     emailVerified: spec.emailVerified,
@@ -905,7 +1050,6 @@ function bookingCreatedAt(referenceDate: Date, status: FlightBookingStatus): Dat
 function getPaymentStatus(record: SeedBookingRecord): PaymentStatus {
   if (record.status === FlightBookingStatus.PendingPayment || record.status === HotelReservationStatus.PendingPayment) return PaymentStatus.Pending;
   if (record.status === FlightBookingStatus.Expired || record.status === HotelReservationStatus.Expired) {
-    if (record.type === 'flight' && record.group === 24 && record.slot === 0) return PaymentStatus.RefundRequired;
     if (record.type === 'flight' && record.group === 24 && record.slot === 1) return PaymentStatus.Failed;
     if (record.type === 'hotel' && record.index === 180) return PaymentStatus.Failed;
     return PaymentStatus.Cancelled;
@@ -913,12 +1057,11 @@ function getPaymentStatus(record: SeedBookingRecord): PaymentStatus {
   return PaymentStatus.Succeeded;
 }
 
-function getRefundSpec(record: SeedBookingRecord, paymentStatus: PaymentStatus): { reason: RefundReason; status: RefundStatus } | null {
+function getRefundSpec(record: SeedBookingRecord): { reason: RefundReason; status: RefundStatus } | null {
   if (record.status === FlightBookingStatus.Cancelled || record.status === HotelReservationStatus.Cancelled) {
     return { reason: record.type === 'flight' && record.group === 48 ? RefundReason.FlightCancelledByAirline : RefundReason.UserCancellation,
       status: [RefundStatus.Pending, RefundStatus.Refunded, RefundStatus.Failed][(record.index ?? (record.group ?? 0)) % 3] };
   }
-  if (paymentStatus === PaymentStatus.RefundRequired) return { reason: RefundReason.PaidAfterHold, status: RefundStatus.Pending };
   return null;
 }
 

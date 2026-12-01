@@ -1,2 +1,2 @@
-"Check","Result","Details","Target"
-"demo-seed-integrity","PASS","{""countries"":8,""cities"":8,""airports"":8,""attractions"":8,""users"":110,""airlines"":8,""flights"":60,""flight_bookings"":300,""hotels"":150,""hotel_rooms"":298,""hotel_reservations"":298,""reviews"":20,""payments"":598,""booking_policy_acceptances"":598,""refunds"":119,""blog_posts"":40,""blog_comments"":46,""blog_likes"":91,""itineraries"":24,""favourites"":32,""notifications"":13,""content_reports"":4,""media_assets"":158,""auth_sessions"":0,""flight_seat_assignments"":0,""admin_audit_logs"":0}","Temporary MongoMemoryServer only; configured MONGODB_URI_SEED was not used"
+Check,Result,Details
+"seed-integrity","PASS","All implemented seed integrity checks passed"

@@ -9,7 +9,7 @@ import { Attraction } from '../../common/reference/attraction.schema';
 import { City } from '../../common/reference/city.schema';
 import { Country } from '../../common/reference/country.schema';
 import { User } from '../../modules/auth/schemas/user.schema';
-import { DemoSeedModels, MINIMUM_SEEDED_BOOKINGS, seedDemoData, verifyDemoData } from './demo-data.seeder';
+import { DEMO_LAST_SERVICE_DATE, DEMO_REFERENCE_DATE, DemoSeedModels, getDemoReferenceDate, MINIMUM_SEEDED_BOOKINGS, seedDemoData, verifyDemoData } from './demo-data.seeder';
 import { loadReferenceDatasets, seedReferenceData } from './reference-data.seeder';
 import { SeedModule } from './seed.module';
 
@@ -40,10 +40,24 @@ describe('demo data seeder', () => {
     await mongo?.stop();
   });
 
-  it('seeds repeatably, preserves references, and verifies password hashes and 500+ bookings', async () => {
+  it('uses the fixed dataset anchor instead of the machine clock', () => {
+    expect(getDemoReferenceDate().toISOString()).toBe(DEMO_REFERENCE_DATE.toISOString());
+    expect(DEMO_LAST_SERVICE_DATE).toBe('2027-12-31');
+  });
+
+  it('seeds repeatably, preserves references, and verifies password hashes and 2,000+ bookings', async () => {
     const options = { password: 'Wayora-Seed-Only-2026!', currency: 'EGP' };
     const first = await seedDemoData(models, options);
     expect(first.counts.flight_bookings + first.counts.hotel_reservations).toBeGreaterThanOrEqual(MINIMUM_SEEDED_BOOKINGS);
+    expect(first.counts.flights).toBeGreaterThanOrEqual(1_500);
+    expect(first.counts.hotels).toBeGreaterThanOrEqual(250);
+    expect(first.counts.flight_bookings + first.counts.hotel_reservations).toBeGreaterThanOrEqual(2_000);
+    const scheduled = await models.flights.find({ departureLocalDate: { $gte: '2026-12-01', $lte: DEMO_LAST_SERVICE_DATE } }).lean();
+    expect(scheduled.length).toBeGreaterThanOrEqual(1_500);
+    expect(scheduled.every((flight) => flight.arrivalTime > flight.departureTime)).toBe(true);
+    const rooms = await models.hotelRooms.find({}).lean();
+    expect(rooms).toHaveLength(500);
+    expect(rooms.every((room) => room.availabilityPeriods.some((period) => period.startDate === '2026-12-01' && period.endDate === '2028-01-01'))).toBe(true);
     const failures = await verifyDemoData(models, options.password);
     const report = [
       ['Check', 'Result', 'Details', 'Target'],
