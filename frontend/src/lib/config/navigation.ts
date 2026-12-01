@@ -18,6 +18,16 @@ export const primaryNavigation: NavigationItem[] = [
     href: '/blog',
     description: 'Browse travel stories, tags, and public author profiles',
   },
+  {
+    label: 'Explore itineraries',
+    href: '/itineraries/explore',
+    description: 'Discover and clone public travel plans',
+  },
+  {
+    label: 'My itineraries',
+    href: '/itineraries',
+    description: 'Plan and manage your own trips',
+  },
   { label: 'Flights', href: '/flights/search', description: 'Search one-way and round-trip flights' },
   { label: 'Hotels', href: '/hotels/search', description: 'Search stays by destination and dates' },
   { label: 'My reservations', href: '/hotel-bookings', description: 'Manage your hotel stays' },

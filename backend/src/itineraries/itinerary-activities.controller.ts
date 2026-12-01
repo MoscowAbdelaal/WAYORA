@@ -3,6 +3,7 @@ import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedRe
 import type { AuthenticatedRequest } from '../modules/auth/access-token.guard';
 import { Authorize } from '../modules/authorization/authorize.decorator';
 import { CreateItineraryActivityDto, ItineraryActivityResponseDto, UpdateItineraryActivityDto } from './dto/itinerary-activity.dto';
+import { ReorderItineraryActivityDto } from './dto/reorder-itinerary-activity.dto';
 import { ItineraryActivitiesService } from './itinerary-activities.service';
 
 @ApiTags('Itinerary activities')
@@ -31,6 +32,17 @@ export class ItineraryActivitiesController {
   @ApiServiceUnavailableResponse({ description: 'Persistence or attraction/currency reference data unavailable; seed currency reference data if empty.' })
   update(@Param('id') id: string, @Body() input: UpdateItineraryActivityDto, @Req() request: AuthenticatedRequest) {
     return this.activities.update(id, request.authUser, input);
+  }
+
+  @Patch('itineraries/:id/activities/reorder')
+  @Authorize()
+  @ApiOperation({ summary: 'Move an activity to a one-based position within an owned itinerary day (ITN-10)' })
+  @ApiOkResponse({ description: 'The day activity IDs in their updated order.' })
+  @ApiBadRequestResponse({ description: 'Invalid day/activity IDs or position.' })
+  @ApiNotFoundResponse({ description: 'Itinerary, day, or activity not found or not owned.' })
+  @ApiConflictResponse({ description: 'Activity order changed concurrently; reload and retry.' })
+  reorder(@Param('id') id: string, @Body() input: ReorderItineraryActivityDto, @Req() request: AuthenticatedRequest) {
+    return this.activities.reorder(id, request.authUser, input);
   }
 
   @Delete('activities/:id')

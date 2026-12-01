@@ -18,4 +18,11 @@ describe('primary navigation', () => {
     expect(primaryNavigation.find((item) => item.label === 'Hotels')?.href).toBe('/hotels/search');
     expect(primaryNavigation.find((item) => item.label === 'My hotel')?.href).toBe('/hotels/manage');
   });
+
+  it('links public itinerary discovery and the owner itinerary list to implemented routes', () => {
+    expect(primaryNavigation.find((item) => item.label === 'Explore itineraries')?.href).toBe('/itineraries/explore');
+    const mine = primaryNavigation.find((item) => item.label === 'My itineraries');
+    expect(mine?.href).toBe('/itineraries');
+    expect(isNavigationItemActive('/itineraries/abc', mine!)).toBe(true);
+  });
 });

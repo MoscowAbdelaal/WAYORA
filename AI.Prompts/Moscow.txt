@@ -1387,3 +1387,19 @@ Used to:
 - Preserve server authority for pricing, holds, cancellation eligibility, payment verification, and refund state.
 - Add focused tests and document the traveler route flow and e-ticket API limitation.
 ================================================
+
+Date: 2026-12-01
+Student: Moscow
+Tool: Codex
+Related Requirement: M2-UI-05 (GitHub Issue #239)
+Prompt:
+Implement WAYORA's itinerary planning frontend using the existing owner and public itinerary APIs. Add authenticated create, paginated list, detail/edit, delete confirmation, visibility, day management and day/activity reordering; support activity and transport cost entry, server-calculated per-currency budgets, preferred-currency conversion, public search/detail/pagination, and authenticated cloning into an independent private itinerary. Reuse the shared UI, navigation, session, API client, and media services. Preserve private/public access boundaries, stable IDs, and server-authoritative dates, ordering, and totals. Add only controls backed by implemented APIs, validate inputs, handle loading/empty/error/retry/unsaved states, and provide responsive accessible pages. If activity reordering is missing from the backend, add the smallest owner-protected atomic endpoint, document it, and test stale concurrent changes. Do not invent unsupported activity fields or currency/city catalogs; report integration limits. Add focused frontend and backend tests, route/API documentation, and manual verification scenarios. Do not commit, push, open a pull request, or merge before manual review.
+
+How the output was used:
+Used to:
+- Add owner itinerary list/create/detail routes and public explore/detail routes with cookie-authenticated API integration.
+- Add day, activity, transport, budget, visibility, currency conversion, activity image, PDF export, public clone, and delete-confirmation workflows.
+- Add the atomic owner-only activity reorder endpoint and regression tests for stable content, invalid requests, authorization, and stale concurrent order.
+- Reuse canonical city/country values from the approved current `GET /airports` integration and document its future city-catalog limitation.
+- Document routes, data behavior, API boundaries, and manual verification in `docs/architecture/itinerary-frontend-integration.md`.
+================================================
