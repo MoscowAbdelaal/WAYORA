@@ -60,7 +60,7 @@ const apiHeader = ['Method', 'Path', 'Auth Required', 'Allowed Roles', 'Controll
 await mkdir(qaDir, { recursive: true });
 await writeFile(join(qaDir, 'api-endpoints.csv'), csv([apiHeader, ...api.map((item) => [item.method, item.path, item.authRequired ? 'Yes' : 'No', item.roles, item.controller])]), 'utf8');
 
-const caseHeader = ['ID', 'Area', 'Page/Route', 'Feature', 'Role', 'Preconditions', 'Steps', 'Expected Result', 'Test Type', 'Priority', 'Status', 'Actual Result', 'Tester', 'Date Tested', 'Bug ID', 'Notes'];
+const caseHeader = ['ID', 'Area', 'Page/Route', 'Feature', 'Role', 'Preconditions', 'Steps', 'Expected Result', 'Test Type', 'Priority', 'Status', 'Actual Result', 'Tester', 'Date Tested', 'Bug ID', 'Notes', 'Assigned Member'];
 const cases = [];
 function add(area, route, feature, role, preconditions, steps, expected, testType = 'both', priority = 'P1', notes = '') {
   const caseId = `QA-${String(cases.length + 1).padStart(4, '0')}`;
@@ -232,7 +232,9 @@ for (const endpoint of api) {
   }
 }
 
-await writeFile(join(qaDir, 'test-cases.csv'), csv([caseHeader, ...cases]), 'utf8');
+const qaMembers = ['Moscow', 'Sarah', 'Sokkary', 'Azzazy', 'Abu Arab', 'Mesbah', 'Maleeka', 'Ritaj'];
+const assignedCases = cases.map((testCase, index) => [...testCase, qaMembers[index % qaMembers.length]]);
+await writeFile(join(qaDir, 'test-cases.csv'), csv([caseHeader, ...assignedCases]), 'utf8');
 await writeFile(join(qaDir, 'automated-results.csv'), csv([['Test ID', 'Result', 'Duration', 'Error message', 'Screenshot/trace path'], ...[
   ...apiCaseMap.map(({ id: testId, endpoint }) => [testId, 'SKIPPED', '', 'No executable HTTP scenario runner is configured; use the QA test cases with Swagger or add an API runner.', `${endpoint.method} ${endpoint.path}`]),
   [safetyCaseId, 'SKIPPED', '', 'Run the seed safety Jest suite to produce an actual result.', ''],

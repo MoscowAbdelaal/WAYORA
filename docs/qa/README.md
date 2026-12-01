@@ -112,12 +112,13 @@ Open `seeded-accounts.csv` and find the role and edge condition needed for the t
 
 Open `test-cases.csv` in a spreadsheet. For each test:
 
-1. Filter `Priority` to start with `P0`, then continue with `P1` and lower priorities.
-2. Filter `Area` or `Role` to focus on one feature and one account at a time.
-3. Read `Preconditions`, then perform the listed `Steps` in the UI or Swagger/API client.
-4. Compare what happened with `Expected Result`.
-5. Set `Status` to `Pass`, `Fail`, or `Blocked`; fill `Actual Result`, `Tester`, and `Date Tested`.
-6. If it fails, add a concise reproduction to `Actual Result`, create or reference a `BUG-QA-###` in `bugs-found.csv`, and put that ID in `Bug ID`. Do not silently change the expected behavior to make a failure pass.
+1. Filter `Assigned Member` to your name. The roster has eight members and all 1,391 cases are assigned as evenly as possible (seven members receive 174; one receives 173).
+2. Within your assignment, filter `Priority` to start with `P0`, then continue with `P1` and lower priorities.
+3. Filter `Area` or `Role` to focus on one feature and one account at a time.
+4. Read `Preconditions`, then perform the listed `Steps` in the UI or Swagger/API client.
+5. Compare what happened with `Expected Result`.
+6. Set `Status` to `Pass`, `Fail`, or `Blocked`; fill `Actual Result`, `Tester`, and `Date Tested`.
+7. If it fails, add a concise reproduction to `Actual Result`, create or reference a `BUG-QA-###` in `bugs-found.csv`, and put that ID in `Bug ID`. Do not silently change the expected behavior to make a failure pass.
 
 Use `api-endpoints.csv` to look up method, route, guard annotation, roles, and controller. Confirm the endpoint's request and response contract in Swagger/DTOs; the CSV is an inventory, not a replacement for the API contract. For guest tests, use a fresh private browser session or sign out. For role-denial tests, sign in as the listed wrong role and confirm the backend rejects the request, even if the UI hides the action.
 
@@ -175,7 +176,7 @@ The fixture password above is the seeded demo-user password. The separate initia
 
 ## QA files
 
-- `test-cases.csv`: generated from every frontend `page.tsx`, the route access rules, known seed fixtures, and every Nest controller endpoint. The generation script is `scripts/qa/generate-csv.mjs`; run `node scripts/qa/generate-csv.mjs` from the repository root after route/controller changes. Every checklist row starts at `Not Run`.
+- `test-cases.csv`: generated from every frontend `page.tsx`, the route access rules, known seed fixtures, and every Nest controller endpoint. Every case has an `Assigned Member` value distributed round-robin across the eight-member roster in `README.md`. The generation script is `scripts/qa/generate-csv.mjs`; run `node scripts/qa/generate-csv.mjs` from the repository root after route/controller changes. Every checklist row starts at `Not Run`.
 - `seeded-accounts.csv`: every generated QA login and its role, edge case, test usage, and password reference. The separate initial admin is controlled by local `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
 - `api-endpoints.csv`: method, `/api` path, whether a guard is applied, allowed role annotations, and controller file. Role authorization for ownership-specific resources still depends on the service checks.
 - `automated-results.csv`: each generated API scenario is `SKIPPED` unless it was executed against a deliberately configured isolated QA database. Never interpret a skipped request as a pass.
