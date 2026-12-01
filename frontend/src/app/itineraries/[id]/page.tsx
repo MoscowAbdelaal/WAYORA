@@ -46,7 +46,6 @@ export default function ItineraryPlannerPage() {
   const [transportCurrency, setTransportCurrency] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true); setError("");
     try {
       const data = await itineraryApi.get(id);
       setTrip(data); setTitle(data.title); setCountryInput(data.countries.map((country) => country.code).join(", "));
@@ -61,7 +60,7 @@ export default function ItineraryPlannerPage() {
     finally { setLoading(false); }
   }, [id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const hasUnsavedChanges = Boolean(trip && (
     title !== trip.title ||
