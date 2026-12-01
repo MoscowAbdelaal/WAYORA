@@ -179,6 +179,8 @@ export const itineraryApi = {
     apiClient.patch<Itinerary>(`/itineraries/${encodeURIComponent(id)}/days/reorder`, { dayId, position }),
   addActivity: (id: string, dayId: string, input: ActivityInput) =>
     apiClient.post<Activity>(`/itineraries/${encodeURIComponent(id)}/days/${encodeURIComponent(dayId)}/activities`, input),
+  reorderActivity: (id: string, dayId: string, activityId: string, position: number) =>
+    apiClient.patch<Activity[]>(`/itineraries/${encodeURIComponent(id)}/days/${encodeURIComponent(dayId)}/activities/reorder`, { activityId, position }),
   updateActivity: (activityId: string, input: Partial<ActivityInput>) =>
     apiClient.patch<Activity>(`/activities/${encodeURIComponent(activityId)}`, input),
   removeActivity: (activityId: string) =>
