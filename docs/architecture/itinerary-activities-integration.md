@@ -21,7 +21,11 @@ Create/edit fields:
 
 Responses contain _id, name, description and supplied optional fields. Personal itinerary list/detail and day-mutation responses expose each day's activities; legacy days without activities return an empty activity array. Public summary projection remains unchanged. No new activity read endpoint is necessary: owners read activities through itinerary detail.
 
+`PATCH /api/itineraries/:id/activities/reorder` is owner-only and accepts `{ "dayId": "…", "activityId": "…", "position": 1 }`. Position is one-based and cannot exceed the current number of activities in that day. It returns the stable activity list in the new order. A same-position move succeeds without changing the document.
+
 Unknown fields, including ownership, day/itinerary IDs and client currency, are rejected. Missing/invalid authentication returns 401; forced-password-change sessions return 403; missing/non-owned itinerary/day/activity IDs return 404, including malformed IDs. Invalid fields or attraction-city mismatch return 400. An intervening day city/deletion/activity removal yields 409; reload and retry. Database/reference unavailability yields 503 when required.
+
+Reordering compares the complete stable activity ID sequence observed during the read in its atomic update predicate. A concurrent append, removal, or reorder returns 409 instead of overwriting the newer order. Reordering preserves day IDs, activity IDs, fields, costs, and all other days.
 
 ## Canonical reference and ownership rules
 

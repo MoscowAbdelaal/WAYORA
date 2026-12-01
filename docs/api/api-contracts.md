@@ -526,6 +526,7 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `DELETE`| `/api/itineraries/:id/days/:dayId` | ITN-07, ITN-14 | Owner | Requires `{"confirm":true}`; removes the day's budgets/activities and associated transport entries atomically; surviving totals derive on read |
 | `POST` | `/api/itineraries/:id/days/:dayId/activities` | ITN-10, ITN-14 | Owner (all roles) | Implemented: custom or canonical-attraction activity; required name; optional description/time/cost/attractionId; priced activities require seeded costCurrency |
 | `PATCH` | `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: nonempty partial edit; null clears time, cost or attractionId; ownership/day cannot be changed |
+| `PATCH` | `/api/itineraries/:id/activities/reorder` | ITN-10 | Owner (all roles) | Moves one activity within its existing day using `{dayId, activityId, position}`; preserves IDs/content and rejects stale concurrent order |
 | `DELETE`| `/api/activities/:id` | ITN-10 | Owner (all roles) | Implemented: removes the embedded activity and returns {deleted:true} |
 | `POST` | `/api/activities/:id/images` | ITN-12, GEN-08 | Owner (all roles) | Implemented: multipart files field; JPG/PNG, <= 5 MiB each and <= 5 total images; returns shared media IDs and URLs |
 | `GET` | `/api/activities/:id/images` | ITN-12 | Owner (all roles) | Implemented: lists persisted ready media references for this activity, ordered by slot; empty images array when none |

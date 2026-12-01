@@ -67,6 +67,10 @@ async function trip() {
     days: [{ cityId: 'cairo', notes: 'First' }, { cityId: 'alexandria', notes: 'Second' }] });
 }
 function path(record, dayId = record.days[0]._id) { return `/itineraries/${record.id}/days/${dayId}/activities`; }
+function reorderPath(record) { return `/itineraries/${record.id}/activities/reorder`; }
+function moveActivity(record, dayId, activityId, position, cookie = 'owner') {
+  return call('patch', reorderPath(record), cookie).send({ dayId, activityId, position });
+}
 async function add(record, body = { name: 'Custom visit' }) {
   if (body.cost != null) body = { costCurrency: 'EGP', ...body };
   return (await call('post', path(record)).send(body).expect(201)).body;
@@ -210,10 +214,53 @@ test('atomic activity edits preserve other concurrently added activities', async
   const stored = await model.findById(record._id).lean();
   assert.deepEqual(stored.days[0].activities.map((item) => item._id.toString()), [activity._id, newId.toString()]);
 });
+test('activity reorder moves stable records, preserves content, and persists the resulting order', async () => {
+  const record = await trip();
+  const first = await add(record, { name: 'First', description: 'Keep this note' });
+  const second = await add(record, { name: 'Second', time: '09:30' });
+  const third = await add(record, { name: 'Third', cost: 8, costCurrency: 'EGP' });
+  const response = await moveActivity(record, record.days[0]._id.toString(), second._id, 1).expect(200);
+  assert.deepEqual(response.body.activities.map((item) => item._id), [second._id, first._id, third._id]);
+  assert.equal(response.body.activities[1].description, 'Keep this note');
+  assert.equal(response.body.activities[0].time, '09:30');
+  assert.equal(response.body.activities[2].cost, 8);
+  const detail = await call('get', `/itineraries/${record.id}`).expect(200);
+  assert.deepEqual(detail.body.days[0].activities.map((item) => item._id), [second._id, first._id, third._id]);
+  assert.equal((await model.findById(record._id).lean()).days[0].activities[2].name, 'Third');
+});
+test('activity reorder rejects invalid positions and activities outside the selected day', async () => {
+  const record = await trip();
+  const activity = await add(record, { name: 'One' });
+  await moveActivity(record, record.days[0]._id.toString(), activity._id, 0).expect(400);
+  await moveActivity(record, record.days[0]._id.toString(), activity._id, 2).expect(400);
+  await moveActivity(record, record.days[1]._id.toString(), activity._id, 1).expect(404);
+  await moveActivity(record, record.days[0]._id.toString(), new mongoose.Types.ObjectId().toString(), 1).expect(404);
+  await moveActivity(record, 'bad', activity._id, 1).expect(400);
+  await call('patch', reorderPath(record)).send({ dayId: record.days[0]._id.toString(), activityId: activity._id, position: 1, extra: true }).expect(400);
+});
+test('activity reorder enforces authentication, forced-password restriction, and owner-only access', async () => {
+  const record = await trip();
+  const activity = await add(record, { name: 'Owned' });
+  const dayId = record.days[0]._id.toString();
+  await moveActivity(record, dayId, activity._id, 1, '').expect(401);
+  await moveActivity(record, dayId, activity._id, 1, 'forced').expect(403);
+  await moveActivity(record, dayId, activity._id, 1, UserRole.Administrator).expect(404);
+});
+test('activity reorder detects an activity added after it read the current order', async () => {
+  const record = await trip();
+  const first = await add(record, { name: 'First' });
+  const second = await add(record, { name: 'Second' });
+  const appendedId = new mongoose.Types.ObjectId();
+  await injectBeforeWrite(() => model.updateOne({ _id: record._id }, { $push: {
+    'days.0.activities': { _id: appendedId, name: 'Concurrent addition' },
+  } }), () => moveActivity(record, record.days[0]._id.toString(), second._id, 1).expect(409));
+  assert.deepEqual((await model.findById(record._id).lean()).days[0].activities.map((item) => item._id.toString()), [first._id, second._id, appendedId.toString()]);
+});
 test('OpenAPI documents activity routes, decimal cost and canonical attraction link', () => {
   const doc = SwaggerModule.createDocument(app, new DocumentBuilder().build());
   assert.ok(doc.paths['/api/itineraries/{id}/days/{dayId}/activities'].post);
   assert.ok(doc.paths['/api/activities/{id}'].patch); assert.ok(doc.paths['/api/activities/{id}'].delete);
+  assert.ok(doc.paths['/api/itineraries/{id}/activities/reorder'].patch);
   const props = doc.components.schemas.CreateItineraryActivityDto.properties;
   assert.equal(props.cost.type, 'number'); assert.equal(props.cost.multipleOf, 0.01);
   assert.equal(props.attractionId.type, 'string');

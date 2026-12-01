@@ -6,6 +6,7 @@ import { Attraction } from '../common/reference/attraction.schema';
 import { Country } from '../common/reference/country.schema';
 import { Itinerary, ItineraryDay, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateItineraryActivityDto, UpdateItineraryActivityDto } from './dto/itinerary-activity.dto';
+import { ReorderItineraryActivityDto } from './dto/reorder-itinerary-activity.dto';
 import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
 
 @Injectable()
@@ -113,5 +114,64 @@ export class ItineraryActivitiesService {
       input: { $ifNull: ['$$day.activities', []] }, as: 'activity', cond: { $ne: ['$$activity._id', activityId] },
     } }, activityId);
     return { deleted: true };
+  }
+
+  async reorder(itineraryId: string, actor: AuthenticatedUser, input: ReorderItineraryActivityDto) {
+    const itineraryObjectId = this.objectId(itineraryId);
+    const dayId = this.objectId(input.dayId);
+    const activityId = this.objectId(input.activityId);
+    const record = await this.model().findOne({
+      _id: itineraryObjectId,
+      ownerId: this.objectId(actor.id),
+      'days._id': dayId,
+    }).lean().exec();
+    const day = record?.days.find((item) => item._id.equals(dayId));
+    if (!record || !day) throw new NotFoundException('Itinerary day not found');
+
+    const current = day.activities ?? [];
+    const sourceIndex = current.findIndex((activity) => activity._id.equals(activityId));
+    if (sourceIndex < 0) throw new NotFoundException('Activity not found in this itinerary day');
+    if (input.position > current.length) throw new BadRequestException('position cannot exceed the number of activities in the day');
+
+    const ordered = [...current];
+    const [moved] = ordered.splice(sourceIndex, 1);
+    ordered.splice(input.position - 1, 0, moved);
+    if (sourceIndex === input.position - 1) {
+      return { dayId: day._id.toString(), activities: ordered.map(serializeItineraryActivity) };
+    }
+
+    // Compare the complete ordered ID list in the write predicate. A concurrent append,
+    // removal, edit-reorder, or day mutation makes this operation fail closed with 409.
+    const expectedIds = current.map((activity) => activity._id);
+    const updated = await this.model().findOneAndUpdate({
+      _id: record._id,
+      ownerId: this.objectId(actor.id),
+      $expr: {
+        $anyElementTrue: {
+          $map: {
+            input: { $ifNull: ['$days', []] },
+            as: 'candidateDay',
+            in: { $and: [
+              { $eq: ['$$candidateDay._id', day._id] },
+              { $eq: [
+                { $map: { input: { $ifNull: ['$$candidateDay.activities', []] }, as: 'activity', in: '$$activity._id' } },
+                { $literal: expectedIds },
+              ] },
+            ] },
+          },
+        },
+      },
+    }, [{ $set: {
+      days: { $map: { input: '$days', as: 'candidateDay', in: { $cond: [
+        { $eq: ['$$candidateDay._id', day._id] },
+        { $mergeObjects: ['$$candidateDay', { activities: { $literal: ordered } }] },
+        '$$candidateDay',
+      ] } } },
+      updatedAt: { $literal: new Date() },
+    } }], { returnDocument: 'after', updatePipeline: true }).lean().exec();
+    if (!updated) throw new ConflictException('Activity order changed; reload and retry');
+    const updatedDay = updated.days.find((item) => item._id.equals(dayId));
+    if (!updatedDay) throw new ConflictException('Itinerary day changed; reload and retry');
+    return { dayId: updatedDay._id.toString(), activities: (updatedDay.activities ?? []).map(serializeItineraryActivity) };
   }
 }
