@@ -49,6 +49,15 @@ describe('itinerary API (M2-UI-05)', () => {
     expect(patch).toHaveBeenCalledWith('/itineraries/trip-1/days/reorder', { dayId: 'day-2', position: 1 });
   });
 
+  it('reorders an activity within its day using stable IDs and a one-based position', async () => {
+    patch.mockResolvedValue([]);
+    await itineraryApi.reorderActivity('trip-1', 'day-2', 'activity-3', 1);
+    expect(patch).toHaveBeenCalledWith(
+      '/itineraries/trip-1/days/day-2/activities/reorder',
+      { activityId: 'activity-3', position: 1 },
+    );
+  });
+
   it('keeps public discovery filters in the query string contract', async () => {
     get.mockResolvedValue({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
     const params = { page: 1, limit: 10, keyword: 'Cairo', country: 'EG', minDuration: 2 };
