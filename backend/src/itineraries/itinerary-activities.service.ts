@@ -6,6 +6,7 @@ import { Attraction } from '../common/reference/attraction.schema';
 import { Country } from '../common/reference/country.schema';
 import { Itinerary, ItineraryDay, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateItineraryActivityDto, UpdateItineraryActivityDto } from './dto/itinerary-activity.dto';
+import { ReorderItineraryActivityDto } from './dto/reorder-itinerary-activity.dto';
 import { serializeItineraryActivity } from './schemas/itinerary-activity.schema';
 
 @Injectable()
@@ -114,4 +115,34 @@ export class ItineraryActivitiesService {
     } }, activityId);
     return { deleted: true };
   }
+
+  async reorder(id: string, dayId: string, actor: AuthenticatedUser, input: ReorderItineraryActivityDto) {
+    const targetDayId = this.objectId(dayId);
+    const activityId = this.objectId(input.activityId);
+    const record = await this.model().findOne({
+      _id: this.objectId(id), ownerId: this.objectId(actor.id), 'days._id': targetDayId,
+    }).lean().exec();
+    const day = record?.days.find((item) => item._id.equals(targetDayId));
+    if (!record || !day) throw new NotFoundException('Itinerary day not found');
+
+    const activities = day.activities ?? [];
+    const currentIndex = activities.findIndex((activity) => activity._id.equals(activityId));
+    if (currentIndex === -1) throw new NotFoundException('Activity not found');
+    if (!Number.isInteger(input.position) || input.position < 1 || input.position > activities.length) {
+      throw new BadRequestException('position must be an integer between 1 and the activity count');
+    }
+    if (currentIndex === input.position - 1) return activities.map(serializeItineraryActivity);
+
+    const reorderedIds = activities.map((activity) => activity._id);
+    reorderedIds.splice(currentIndex, 1);
+    reorderedIds.splice(input.position - 1, 0, activityId);
+    const updated = await this.write(record._id, day, actor, { $map: {
+      input: { $literal: reorderedIds }, as: 'activityId', in: { $arrayElemAt: [
+        { $filter: { input: { $ifNull: ['$$day.activities', []] }, as: 'activity',
+          cond: { $eq: ['$$activity._id', '$$activityId'] } } }, 0,
+      ] },
+    } }, activityId);
+    return updated.activities.map(serializeItineraryActivity);
+  }
+
 }
