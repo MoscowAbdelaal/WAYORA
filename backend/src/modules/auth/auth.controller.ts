@@ -33,6 +33,8 @@ import { readAuthCookie } from './auth-cookie.util';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { AllowForcedPasswordChange } from './allow-forced-password-change.decorator';
 
@@ -86,11 +88,38 @@ export class AuthController {
     return this.authService.register(input);
   }
 
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request a password reset link (ACC-07)' })
+  @ApiOkResponse({ description: 'Always returns the same response to prevent account enumeration.' })
+  @ApiBadRequestResponse({ description: 'The email field is invalid.' })
+  forgotPassword(@Body() input: ForgotPasswordDto) {
+    return this.authService.requestPasswordReset(input);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Set a new password using a reset token (ACC-07)' })
+  @ApiOkResponse({ description: 'Password changed and existing sessions revoked.' })
+  @ApiBadRequestResponse({ description: 'The token is invalid, expired, already used, or the password is invalid.' })
+  resetPassword(@Body() input: ResetPasswordDto) {
+    return this.authService.resetPassword(input);
+  }
+
+  @Get('verify-email')
+  @ApiOperation({ summary: 'Verify a registered email address (ACC-02)' })
+  @ApiOkResponse({ description: 'The verification token was accepted.' })
+  @ApiBadRequestResponse({ description: 'The verification token is invalid or expired.' })
+  verifyEmail(@Req() request: Request) {
+    const token = typeof request.query.token === 'string' ? request.query.token : '';
+    return this.authService.verifyEmail(token);
+  }
+
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Log in and set secure authentication cookies (ACC-04, ACC-05)' })
+  @ApiOperation({ summary: 'Log in, set secure cookies, and safely resume an application route (ACC-04, ACC-05, ACC-10)' })
   @ApiOkResponse({
-    description: 'Authenticated user profile. Access and refresh tokens are set as httpOnly cookies.',
+    description: 'Authenticated user profile. Access and refresh tokens are set as httpOnly cookies. When a valid returnTo route is supplied, it is echoed so the frontend can resume that route.',
     headers: {
       'Set-Cookie': {
         description: 'HttpOnly access_token and refresh_token cookies; Secure in production; SameSite=Strict.',
@@ -104,20 +133,24 @@ export class AuthController {
         email: 'amina@example.com',
         role: 'Registered User',
         mustChangePassword: false,
+        returnTo: '/flight-bookings/hold?flightId=6712f8a64ed426807929a123',
       },
     },
   })
   @ApiUnauthorizedResponse({ description: 'Invalid email or password.' })
   @ApiForbiddenResponse({ description: 'The account is suspended or deactivated.' })
   @ApiTooManyRequestsResponse({ description: 'The account is locked for 15 minutes after five failed logins.' })
-  @ApiBadRequestResponse({ description: 'Invalid login request fields.' })
+  @ApiBadRequestResponse({ description: 'Invalid login request fields or an unsafe/unsupported returnTo application route.' })
   async login(
     @Body() input: LoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.authSessions.login(input);
     this.setAuthCookies(response, result);
-    return result.user;
+    return {
+      ...result.user,
+      ...(result.returnTo ? { returnTo: result.returnTo } : {}),
+    };
   }
 
   @Post('refresh')

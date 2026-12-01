@@ -1,6 +1,7 @@
 import { DynamicModule, Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { setServers } from 'node:dns';
 
 const logger = new Logger('DatabaseModule');
 
@@ -25,10 +26,16 @@ export class DatabaseModule {
         MongooseModule.forRootAsync({
           imports: [ConfigModule],
           inject: [ConfigService],
-          useFactory: (configService: ConfigService) => ({
-            uri: configService.get<string>('database.uri'),
-            serverSelectionTimeoutMS: 5000,
-          }),
+          useFactory: (configService: ConfigService) => {
+            const dnsServers = configService.get<string>('DNS_SERVERS');
+            if (dnsServers?.trim()) {
+              setServers(dnsServers.split(',').map((server) => server.trim()).filter(Boolean));
+            }
+            return {
+              uri: configService.get<string>('database.uri'),
+              serverSelectionTimeoutMS: 5000,
+            };
+          },
         }),
       ],
       exports: [MongooseModule],

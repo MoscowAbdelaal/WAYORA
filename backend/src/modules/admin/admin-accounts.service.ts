@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
 import { AccountStatus, User, UserRole } from '../auth/schemas/user.schema';
 import { AuthSession } from '../auth/schemas/auth-session.schema';
 import { NotificationCategory, NotificationType } from '../notifications/notification.constants';
@@ -15,6 +16,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { AdminAuditLogService } from './admin-audit-log.service';
 import { AdminAuditAction, AdminAuditTargetType } from './schemas/admin-audit-log.schema';
 import { ListAccountsQueryDto } from './dto/list-accounts-query.dto';
+import { paginationMetadata } from '../../common/pagination/pagination';
 
 interface AccountListRecord {
   name: string;
@@ -36,7 +38,7 @@ export class AdminAccountsService {
   async listAccounts(query: ListAccountsQueryDto) {
     const users = this.requireUsers();
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const filter: Record<string, unknown> = {};
 
     if (query.role) filter.role = query.role;
@@ -59,7 +61,6 @@ export class AdminAccountsService {
       users.countDocuments(filter),
     ]);
 
-    const totalPages = Math.ceil(total / limit);
     return {
       accounts: records.map((account) => ({
         name: account.name,
@@ -68,14 +69,7 @@ export class AdminAccountsService {
         status: account.status,
         registrationDate: account.createdAt,
       })),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && totalPages > 0,
-      },
+      pagination: paginationMetadata(page, limit, total),
     };
   }
 

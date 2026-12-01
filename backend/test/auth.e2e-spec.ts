@@ -1,9 +1,10 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { BadRequestException, INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Reflector } from '@nestjs/core';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { validationExceptionFactory } from '../src/common/validation/validation-error.util';
 import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
 import { AuthSessionService } from '../src/modules/auth/auth-session.service';
 import { AuthController } from '../src/modules/auth/auth.controller';
@@ -74,17 +75,21 @@ describe('Authentication endpoints (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }),
+      new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true, exceptionFactory: validationExceptionFactory }),
     );
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
   });
 
   it('validates login input before calling the authentication service', async () => {
-    await request(app.getHttpServer())
+    const response = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: 'invalid-email', password: 'Travel2026' })
+      .send({ email: 'invalid-email', password: 'short' })
       .expect(400);
+    expect(response.body.error).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: 'email' }),
+      expect.objectContaining({ field: 'password' }),
+    ]));
     expect(sessions.login).not.toHaveBeenCalled();
   });
 
@@ -104,6 +109,56 @@ describe('Authentication endpoints (e2e)', () => {
         expect.stringContaining('SameSite=Strict'),
       ]),
     );
+  });
+
+  it('echoes a validated return route after successful login', async () => {
+    sessions.login.mockResolvedValueOnce({
+      user,
+      returnTo: '/posts/new?draft=1',
+      accessToken: 'access.jwt.token',
+      refreshToken: 'refresh.jwt.token',
+      accessTokenTtlSeconds: 900,
+      refreshTokenTtlSeconds: 604800,
+    });
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'Travel2026', returnTo: '/posts/new?draft=1' })
+      .expect(200);
+
+    expect(response.body).toEqual({ ...user, returnTo: '/posts/new?draft=1' });
+    expect(sessions.login).toHaveBeenCalledWith({
+      email: user.email,
+      password: 'Travel2026',
+      returnTo: '/posts/new?draft=1',
+    });
+  });
+
+  it('rejects external return destinations before calling the authentication service', async () => {
+    sessions.login.mockRejectedValueOnce(new BadRequestException({
+      message: ['returnTo must be an allowed application route'],
+      errors: [{ field: 'returnTo', messages: ['returnTo must be an allowed application route'] }],
+    }));
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'Travel2026', returnTo: 'https://evil.example/phish' })
+      .expect(400);
+
+    expect(response.body.error).toEqual([{ field: 'returnTo', messages: ['returnTo must be an allowed application route'] }]);
+    expect(sessions.login).toHaveBeenCalled();
+  });
+
+  it('does not execute a protected action when login fails', async () => {
+    sessions.login.mockRejectedValueOnce(new UnauthorizedException('Invalid email or password'));
+    await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'WrongPass1', returnTo: '/flight-bookings/hold' })
+      .expect(401);
+
+    expect(sessions.login).toHaveBeenCalledWith({
+      email: user.email,
+      password: 'WrongPass1',
+      returnTo: '/flight-bookings/hold',
+    });
   });
 
   it('requires an access cookie on /auth/me and returns the permitted profile', async () => {

@@ -47,6 +47,21 @@ describe('ResourceAccessPolicy', () => {
     )).toThrow(ForbiddenException);
   });
 
+  it('allows hotel moderators to edit only their assigned hotel profile', () => {
+    const moderator = providerActor('hotel-mod-1', UserRole.HotelModerator, 'hotel-1');
+    expect(() => policy.assertHotelModeratorProfileAccess(moderator, 'hotel-1')).not.toThrow();
+    expect(() => policy.assertHotelModeratorProfileAccess(moderator, 'hotel-2'))
+      .toThrow(ForbiddenException);
+    expect(() => policy.assertHotelModeratorProfileAccess(
+      providerActor('hotel-mod-2', UserRole.HotelModerator),
+      'hotel-1',
+    )).toThrow(ForbiddenException);
+    expect(() => policy.assertHotelModeratorProfileAccess(
+      providerActor('admin-1', UserRole.Administrator, 'hotel-1'),
+      'hotel-1',
+    )).toThrow(ForbiddenException);
+  });
+
   it('allows hotel moderators to access reservations for their assigned hotel only', () => {
     const moderator = providerActor('hotel-mod-1', UserRole.HotelModerator, 'hotel-1');
     expect(() => policy.assertHotelModeratorReservationAccess(moderator, 'hotel-1')).not.toThrow();
@@ -58,19 +73,19 @@ describe('ResourceAccessPolicy', () => {
     )).toThrow(NotFoundException);
   });
 
-  it('allows registered users to access their own private itineraries only', () => {
+  it.each(Object.values(UserRole))('allows %s to access only their own private itineraries', (role) => {
     expect(() => policy.assertPrivateItineraryAccess(
-      actor('user-1', UserRole.RegisteredUser),
+      actor('user-1', role),
       'user-1',
     )).not.toThrow();
     expect(() => policy.assertPrivateItineraryAccess(
-      actor('user-1', UserRole.RegisteredUser),
+      actor('user-1', role),
       'user-2',
     )).toThrow(NotFoundException);
     expect(() => policy.assertPrivateItineraryAccess(
       actor('admin-1', UserRole.Administrator),
       'user-1',
-    )).toThrow(ForbiddenException);
+    )).toThrow(NotFoundException);
   });
 });
 

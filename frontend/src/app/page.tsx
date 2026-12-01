@@ -1,145 +1,56 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { Card } from '../components/ui/card';
-import { StatusBadge } from '../components/ui/status-badge';
-import { env } from '../lib/config/env';
+import { Container } from '../components/layout/container';
+import { Button } from '../components/ui/button';
+import { HomeFeaturedItineraries } from '../features/itineraries/home-featured-itineraries';
+
+const starts = [
+  { title: 'Find a flight', detail: 'Compare available routes, dates, and cabin options.', href: '/flights/search', mark: 'SEARCH' },
+  { title: 'Choose a stay', detail: 'Search hotels by place, dates, and the room you need.', href: '/hotels/search', mark: 'STAY' },
+  { title: 'Shape the days', detail: 'Build a day-by-day plan or explore itineraries shared by travelers.', href: '/itineraries/explore', mark: 'PLAN' },
+];
+
+function ArrowIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 20 20" className="ml-2 size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 10h13m-5-5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
 
 export default function Home() {
-  const domains = [
-    {
-      title: 'Flights & Inventory',
-      owner: 'Sokkary & Azzazy',
-      description: 'Search scheduled flights, manage cabin categories, seat hold expiry, and e-ticket generation.',
-      status: 'Scheduled',
-    },
-    {
-      title: 'Hotels & Rooms',
-      owner: 'Abu Arab',
-      description: 'Manage hotel properties, room availability intervals, stay pricing, and eligible guest reviews.',
-      status: 'Scheduled',
-    },
-    {
-      title: 'Payments & Refunds',
-      owner: 'Mesbah',
-      description: 'Stripe test mode integration, policy acceptance tracking, webhooks, and policy-based refunds.',
-      status: 'Scheduled',
-    },
-    {
-      title: 'Itineraries & Budgeting',
-      owner: 'Maleeka',
-      description: 'Day-by-day itinerary planning, city clustering, multi-currency budgeting with FXRatesAPI, and cloning.',
-      status: 'Scheduled',
-    },
-    {
-      title: 'Blog & Community',
-      owner: 'Ritaj',
-      description: 'Travel stories, draft/publish lifecycle, comments, single-user likes, and content reporting.',
-      status: 'Scheduled',
-    },
-    {
-      title: 'Auth & Administration',
-      owner: 'Moscow',
-      description: 'Cookie-based authentication, RBAC guards, account suspension, audit logs, and provider oversight.',
-      status: 'Active',
-    },
-  ];
-
-  return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-      {/* Header */}
-      <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-xl font-bold tracking-tight text-blue-600 dark:text-blue-400">WAYORA</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-medium">
-              Software Project I · Winter 2026
-            </span>
-          </div>
-          <nav className="flex items-center gap-4 text-sm font-medium">
-            <a
-              href="http://localhost:4000/api/docs"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
-            >
-              Swagger Docs ↗
-            </a>
-            <a
-              href="http://localhost:4000/api/health"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
-            >
-              API Health ↗
-            </a>
-          </nav>
+  return <div>
+    <Container className="pb-12 pt-7 sm:pb-16 sm:pt-10">
+      <section aria-labelledby="home-title" className="relative isolate grid min-h-[36rem] overflow-hidden rounded-[1.75rem] bg-hero-surface text-white shadow-[var(--shadow-soft)] lg:min-h-[39rem] lg:grid-cols-[0.88fr_1.12fr]">
+        <div className="absolute inset-0 -z-10 lg:inset-y-0 lg:left-[34%] lg:right-0">
+          <Image src="/images/wayora-home.webp" alt="" fill priority sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-hero-surface via-hero-surface/80 to-hero-surface/10 lg:from-hero-surface lg:via-hero-surface/35 lg:to-transparent" />
         </div>
-      </header>
+        <div className="relative z-10 flex flex-col justify-end p-6 pb-9 sm:p-10 lg:justify-center lg:p-14 xl:p-16">
+          <h1 id="home-title" className="max-w-[10ch] font-display text-5xl font-bold leading-[0.98] tracking-[-0.03em] text-white sm:text-6xl xl:text-7xl">A good trip starts before takeoff.</h1>
+          <p className="mt-5 max-w-[38rem] text-base leading-7 text-white/85 sm:text-lg">Bring the route, the stay, and the days in between into one plan. Start with what you know; shape the rest as you go.</p>
+          <div className="mt-8 flex flex-wrap gap-3"><Link href="/flights/search"><Button size="lg" className="bg-accent text-foreground hover:brightness-95">Search flights</Button></Link><Link href="/itineraries/explore"><Button size="lg" variant="outline" className="border-white/70 bg-transparent text-white hover:bg-surface/10">Explore itineraries</Button></Link></div>
+          <p className="mt-5 text-xs text-white/75">Flight and hotel availability appears in search and depends on current provider data.</p>
+        </div>
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-6 right-6 hidden items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/80 lg:flex"><svg viewBox="0 0 140 30" className="h-8 w-36" fill="none"><path d="M2 22c22 0 17-14 38-14s17 15 39 15 18-13 39-13h18" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 5"/><circle cx="2" cy="22" r="3" fill="var(--accent)"/><circle cx="136" cy="10" r="3" fill="var(--accent)"/></svg><span>One plan, many ways forward</span></div>
+      </section>
+    </Container>
 
-      {/* Hero */}
-      <main className="max-w-6xl mx-auto px-6 py-12">
-        <section className="mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 mb-4">
-            ● Foundation Ready
-          </div>
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl text-zinc-900 dark:text-zinc-50 mb-4">
-            Travel Planning & Booking Platform
-          </h1>
-          <p className="text-lg text-zinc-600 dark:text-zinc-400 max-w-3xl mb-8 leading-relaxed">
-            WAYORA connects flight booking, hotel reservations, day-by-day itinerary planning, currency-converted budgeting, and travel stories into a unified system with strict role-based access control.
-          </p>
+    <section className="border-y border-line bg-surface py-14 sm:py-20" aria-labelledby="start-heading">
+      <Container>
+        <div className="mb-9 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="start-heading" className="max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-4xl">Start with the piece you know.</h2><p className="mt-3 max-w-2xl text-muted">Search is connected to current platform data. You can build the rest around it.</p></div><Link href="/hotels/search" className="group inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline">Browse stays<ArrowIcon /></Link></div>
+        <ol className="grid divide-y divide-line border-y border-line md:grid-cols-3 md:divide-x md:divide-y-0">
+          {starts.map((item) => <li key={item.href} className="group min-w-0 py-6 md:px-6 md:first:pl-0 md:last:pr-0"><Link href={item.href} className="block rounded-control focus-visible:outline-none"><div className="flex items-start justify-between gap-5"><div><h3 className="font-display text-xl font-bold sm:text-2xl">{item.title}</h3><p className="mt-2 max-w-sm text-sm leading-6 text-muted">{item.detail}</p></div><span aria-hidden="true" className="font-display text-xs font-bold uppercase tracking-[0.13em] text-brand/70">{item.mark}</span></div><span className="mt-5 inline-flex min-h-11 items-center text-sm font-bold text-brand">Open {item.title.toLowerCase()}<ArrowIcon /></span></Link></li>)}
+        </ol>
+      </Container>
+    </section>
 
-          {/* System Configuration Overview */}
-          <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <div className="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Configured API Base URL</div>
-              <div className="text-sm font-mono text-zinc-800 dark:text-zinc-200 mt-0.5">{env.apiUrl}</div>
-            </div>
-            <div className="flex gap-2">
-              <a
-                href="http://localhost:4000/api/docs"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
-              >
-                Open Swagger UI
-              </a>
-              <Link
-                href="/api/health"
-                className="px-4 py-2 text-sm font-medium rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-              >
-                Local API Proxy
-              </Link>
-            </div>
-          </div>
-        </section>
+    <section className="py-14 sm:py-20" aria-labelledby="destination-heading">
+      <Container>
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="destination-heading" className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Destinations from shared trips.</h2><p className="mt-3 max-w-2xl text-muted">These public itineraries come from WAYORA’s live community feed. Availability and booking details are checked separately in search.</p></div><Link href="/itineraries/explore" className="group inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline">See all itineraries<ArrowIcon /></Link></div>
+        <HomeFeaturedItineraries />
+      </Container>
+    </section>
 
-        {/* Team Modules */}
-        <section>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Module Domains & Ownership
-            </h2>
-            <span className="text-xs text-zinc-500">8 Members · 66 Mandatory Requirements</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {domains.map((domain) => (
-              <Card key={domain.title} title={domain.title} subtitle={`Owner: ${domain.owner}`}>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">{domain.description}</p>
-                <div className="flex items-center justify-between pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                  <span className="text-xs text-zinc-500">Status</span>
-                  <StatusBadge status={domain.status} />
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 mt-16 py-8 text-center text-xs text-zinc-500">
-        WAYORA Travel Platform · German International University · Software Project I (Winter 2026)
-      </footer>
-    </div>
-  );
+    <section className="bg-brand py-14 text-white sm:py-20 dark:text-background" aria-labelledby="wayora-heading">
+      <Container className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center"><div><h2 id="wayora-heading" className="max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-4xl">Keep the details together. Keep the trip yours.</h2><p className="mt-4 max-w-2xl text-white/85 leading-7">Save your booking details, see provider policies before payment, and arrange the places you want to visit into an itinerary.</p></div><div className="flex flex-wrap gap-3"><Link href="/register"><Button size="lg" className="bg-accent text-foreground hover:brightness-95">Create an account</Button></Link><Link href="/blog"><Button variant="outline" size="lg" className="border-white/70 bg-transparent text-white hover:bg-surface/10">Read the journal</Button></Link></div></Container>
+    </section>
+    <section aria-labelledby="trust-heading" className="py-14 sm:py-18"><Container className="grid gap-8 border-t border-line pt-10 lg:grid-cols-[0.8fr_1.2fr]"><div><h2 id="trust-heading" className="font-display text-3xl font-bold tracking-tight">Know what happens at each step.</h2><p className="mt-3 max-w-xl leading-7 text-muted">WAYORA keeps the booking decision visible: review provider rules before payment and check the status of a booking from your account.</p></div><ul className="grid gap-5 sm:grid-cols-3"><li><p className="font-semibold">Your session</p><p className="mt-2 text-sm leading-6 text-muted">Sign-in uses httpOnly cookies. Authentication tokens are not exposed to browser storage.</p></li><li><p className="font-semibold">Before payment</p><p className="mt-2 text-sm leading-6 text-muted">Provider cancellation policies are shown in the booking flow before you continue to checkout.</p></li><li><p className="font-semibold">After booking</p><p className="mt-2 text-sm leading-6 text-muted">Booking details and status are available from the relevant booking section in your account.</p></li></ul></Container></section>
+  </div>;
 }

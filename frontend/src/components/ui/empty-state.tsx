@@ -16,8 +16,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 p-12 text-center dark:border-zinc-700 ${className}`}>
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 mb-4">
+    <div className={`flex flex-col items-center justify-center rounded-card border border-dashed border-line bg-surface p-8 text-center sm:p-12 ${className}`}>
+      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-surface-muted text-muted">
         <svg
           className="h-6 w-6"
           fill="none"
@@ -32,12 +32,13 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           />
         </svg>
       </div>
-      <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{title}</h3>
-      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400 max-w-sm">{description}</p>
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+      <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>
       {actionText && onAction && (
         <button
+          type="button"
           onClick={onAction}
-          className="mt-5 inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-background"
         >
           {actionText}
         </button>

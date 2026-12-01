@@ -11,6 +11,7 @@
 #
 # ENTRY TEMPLATE:
 # ================================================
+
 # Date: YYYY-MM-DD
 # Student: Moscow
 # Tool: Tool Name (e.g. ChatGPT, Claude, Gemini)
@@ -23,6 +24,7 @@
 # ================================================
 
 ================================================
+
 Date: 2026-10-16
 Student: Moscow
 Tool: Antigravity (Gemini 3.8 Flash)
@@ -988,5 +990,432 @@ Used to:
 - Add service and HTTP tests, API contract updates, and provider integration guidance.
 - Verify the build and lint, 233 backend unit tests, and 82 backend e2e tests.
 - Document that listing/booking enforcement, booking-party notifications, and the GEN-07 audit-log read endpoint remain pending because those modules are absent from develop.
+
 ================================================
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-10
+Prompt:
+## Overview
+Implement the backend support and authentication flow needed when a guest attempts an action that requires registration or login.
+
+## Functional Requirements
+- Identify restricted actions that require authentication, including booking, reviewing, and posting.
+- Preserve the intended destination or action when redirecting an unauthenticated user to login.
+- After successful authentication, allow the user to resume the original action.
+- Reject unauthenticated attempts to execute protected backend operations.
+- Do not allow client-provided return destinations to create open redirects.
+
+## Acceptance Criteria
+- A guest attempting a restricted action is directed to login.
+- The intended action or destination is preserved through authentication.
+- Successful login returns the user to the intended action.
+- Failed login does not execute the restricted action.
+- Protected API endpoints independently enforce authentication.
+
+## Dependencies
+- Requirement: ACC-04
+- GitHub issue dependency: #4
+
+## Implementation Notes
+- Use the existing authentication/session architecture.
+- Validate return destinations against allowed application routes.
+- Keep authorization enforcement on the backend.
+
+## Definition of Done
+- Implementation is merged into develop.
+- Automated tests cover successful login, failed login, and invalid return destinations.
+- API behavior is documented. ( issue #44 in my github projects of wayora )
+
+How the output was used:
+Used to:
+- Add an optional validated `returnTo` field to the existing login flow and echo it only after successful authentication.
+- Reject external, protocol-relative, API, control-character, and unknown application routes to prevent open redirects.
+- Preserve independent backend authentication guards for protected operations and document the frontend handoff contract.
+- Add utility, service, and HTTP-level tests for successful login, failed login, invalid destinations, and protected access behavior.
+
+================================================
+
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-18
+Prompt:
+## Overview
+Ensure that an administrator account is created during project setup through a controlled seeding process.
+
+## Functional Requirements
+- Create the initial admin account through database seeding.
+- Do not provide an admin self-registration flow.
+- Store the admin password only as a secure salted hash.
+- Make the seeding process safe to run repeatedly without creating duplicate admin accounts.
+- Keep credentials and secrets out of source control.
+
+## Acceptance Criteria
+- A fresh environment can create the initial admin account through the seed process.
+- Re-running the seed does not create duplicate administrator accounts.
+- The seeded account can authenticate through the existing login flow.
+- No public endpoint allows a guest to register as an admin.
+- The seeded password is not stored in plaintext.
+
+## Dependencies
+- Requirement: ACC-04
+- GitHub issue dependency: #4
+
+## Implementation Notes
+- Use the project's existing database and configuration conventions.
+- Read initial credentials from environment configuration or another approved setup mechanism.
+- Document how the initial admin is configured locally.
+
+## Definition of Done
+- The seed process works in a fresh development environment.
+- Automated tests verify idempotency and password hashing.
+- Setup documentation is updated.
+
+How the output was used:
+Used to:
+- Add an idempotent setup administrator seeder using `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `ADMIN_NAME` environment values.
+- Hash the initial password with the existing salted `scrypt` helper and preserve existing administrator records on reruns.
+- Reject conflicting non-administrator accounts and keep admin self-registration unavailable.
+- Add seeder tests for creation, hashing, idempotency, conflicts, and missing configuration.
+- Update the environment example, local setup guide, and API contract documentation.
+
+================================================
+
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-02
+Prompt:
+## Overview
+Standardize backend validation errors so frontend forms can associate each error with the relevant field.
+
+## Functional Requirements
+- Return structured validation errors for invalid request fields.
+- Identify the field associated with each validation error.
+- Provide a clear, user-readable error message for each invalid field.
+- Support multiple validation errors in one response.
+- Apply consistent response formatting across backend modules.
+- Ensure backend validation remains authoritative regardless of frontend validation.
+- Avoid returning stack traces, secrets or internal implementation details.
+
+## Acceptance Criteria
+- Invalid request fields produce structured errors.
+- Each field-level error identifies the corresponding field.
+- Requests with multiple invalid fields return the relevant errors together where practical.
+- Validation response formats are consistent across modules.
+- Unexpected server errors do not expose internal stack traces.
+- Existing validation rules remain enforced.
+- API documentation describes the validation-error structure.
+
+## Dependencies
+- #47 — Backend Validation, Business Rules and Password Hashing
+
+## Implementation Notes
+- Use a shared validation-error format and centralized exception handling where practical.
+- Preserve appropriate HTTP status codes.
+- Coordinate the response contract with the frontend team.
+- This issue covers the backend validation contract; displaying field-level messages in every form remains a frontend responsibility.
+
+## Definition of Done
+- A consistent validation-error response is implemented.
+- Representative endpoints across modules are tested.
+- API documentation includes examples of validation failures.
+
+How the output was used:
+Used to:
+- Add a shared `validationExceptionFactory` that flattens class-validator failures into `{ field, messages }` records, including nested dotted paths.
+- Wire the formatter into the production global ValidationPipe while preserving existing validation rules and status codes.
+- Verify multi-field validation through authentication and admin endpoint tests, and ensure unexpected errors remain generic.
+- Document the response contract in backend conventions and API contracts.
+
+================================================
+
+Date: 2026-11-08
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-07
+Prompt:
+## Overview
+Create an audit log for administrative actions, particularly account suspensions, reactivations and deletions.
+
+## Functional Requirements
+- Record administrative account suspension and reactivation actions.
+- Record administrative deletion actions covered by the requirements.
+- Record the administrator responsible for each action.
+- Record the affected account or resource.
+- Record the action type and timestamp.
+- Preserve audit records independently of the affected resource's current state.
+- Restrict audit-log access to authorized administrators.
+- Prevent ordinary users and moderators from modifying audit records.
+
+## Acceptance Criteria
+- Covered administrative actions create audit records.
+- Each record identifies the actor, action, affected resource and timestamp.
+- Failed operations do not create misleading success records.
+- Audit records remain available after the affected resource changes or is deleted.
+- Unauthorized users cannot retrieve or modify audit records.
+- Audit logging does not expose passwords, tokens or payment credentials.
+- Audit failures are handled according to a documented policy.
+
+## Dependencies
+- #11 — Account Suspension and Provider Management
+- #10 — Role Guards and Resource Ownership Checks
+- #47 — Backend Validation, Business Rules and Password Hashing
+
+## Implementation Notes
+- Use a dedicated audit-log schema or collection.
+- Integrate audit logging into the relevant administrative service operations.
+- Record successful changes only after the action succeeds.
+- Avoid logging secrets or unnecessary personal data.
+
+## Definition of Done
+- Audit records are persisted for the required actions.
+- Administrative access is enforced.
+- Logging behaviour is covered by automated tests.
+- Audit-record fields and retention expectations are documented.
+
+How the output was used:
+Used to:
+- Add an administrator-only, read-only paginated audit-log endpoint with action and target-type filters.
+- Keep audit records append-only and expose only actor, action, target, and timestamp fields.
+- Add service and HTTP tests for administrator access, unauthorized access, invalid filters, pagination, and safe fields.
+- Document fail-closed audit persistence, retention, and the current absence of an administrator deletion module.
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-03 (GitHub Issue #32)
+Prompt:
+Implement hotel room creation for an assigned hotel moderator. Add a dedicated room schema, validated create/list DTOs, owner-scoped endpoints, per-hotel room-name uniqueness, platform-currency assignment, deactivated-hotel protection, Swagger/API documentation, and automated tests for valid creation, duplicate names, invalid values, missing hotels, and authorization failures. Keep room availability and reservations out of scope.
+
+How the output was used:
+Used to:
+- Add the `hotel_rooms` schema and hotel-room service with backend ownership and status checks.
+- Add `POST /api/hotels/:id/rooms` and moderator-scoped room listing support.
+- Enforce per-hotel uniqueness both preflight and through the MongoDB unique index.
+- Add focused service tests and document the HTL-03 API contract.
+
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-04 (GitHub Issue #33)
+Prompt:
+Implement hotel-room availability-period management for assigned hotel moderators. Add validated date DTOs, persistent room periods, owner-scoped create/retrieve endpoints, strict calendar-date validation, atomic overlap prevention, and tests for valid, adjacent, overlapping, invalid, missing-room, and unauthorized requests. Define periods as half-open [startDate, endDate) ranges and document the contract. Keep reservation conflict handling and room blocking out of scope.
+
+How the output was used:
+Used to:
+- Store non-overlapping room availability periods in the hotel-room model.
+- Add moderator-only POST and GET availability endpoints.
+- Enforce atomic overlap checks and calendar-date validation in the backend.
+- Add focused availability tests and update the API contract documentation.
+
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-05 (GitHub Issue #34)
+Prompt:
+Implement hotel-room editing and availability updates for the assigned hotel moderator. Add validated partial room updates for beds, maximum occupancy, and future nightly price; add complete availability-period replacement with strict date and overlap validation; preserve room identity and platform currency; enforce ownership; document the reservation-integration boundary; and test valid, invalid, missing-room, overlapping, and unauthorized cases.
+
+How the output was used:
+Used to:
+- Add moderator-only PATCH endpoints for room details and availability periods.
+- Validate positive integer updates and atomically replace sorted, non-overlapping periods.
+- Preserve stored room identity/currency and document that reservation price snapshots and reservation conflicts require the future booking module.
+- Add automated HTL-05 service coverage.
+
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-08 (GitHub Issue #36)
+Prompt:
+Implement hotel room status inspection for an assigned hotel moderator over a validated date range. Add a moderator-only status endpoint, strict half-open date validation, Available/Blocked status from persisted room availability periods, and an optional booking adapter that overlays Booked status with a reservation reference. Add tests for available, blocked, booked, invalid, and unauthorized cases, and document the boundary where reservation and explicit blocking modules integrate.
+
+How the output was used:
+Used to:
+- Add the `GET /api/hotels/:id/availability` endpoint and response DTOs.
+- Calculate full-range availability from stored room periods and support optional booking-derived Booked statuses.
+- Enforce hotel moderator ownership and date validation.
+- Add status tests and document the current reservation/blocking integration boundary.
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-05, GEN-10 (GitHub Issues #90 and #95)
+Prompt:
+Implement consistent backend pagination and direct administrative content moderation for WAYORA. Use a default page size of 10 with validated page metadata and database-level filtering/sorting before pagination. Add administrator-only hide and delete operations for blog posts, comments, hotel reviews, and itineraries, persist hidden state, exclude hidden records from public reads, preserve required ownership/privacy rules, and record successful actions in the append-only audit log. Review the backend for concrete build, lint, test, authorization, data-exposure, and dependency problems; fix verified defects only. Keep the prompt log professional, structured, and limited to implemented work.
+
+How the output was used:
+Used to:
+- Add a shared pagination constant and metadata convention, and align existing list DTO defaults and service fallbacks to ten records.
+- Add administrator-only content hide/delete endpoints with validation, soft/hard deletion behavior appropriate to each resource, hidden-state filtering, and audit actions.
+- Add tests for moderation success, missing content, unavailable persistence, and pagination regressions.
+- Run the backend build, lint, and full test suite; install the dependency already declared in the lockfile when the local module cache was incomplete.
+- Keep this entry focused on the implemented issues without recording conversational history.
+
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-06
+Prompt:
+Implement the backend functionality that allows hotel moderators to block room date ranges, deactivate rooms, or delete eligible rooms. Protect existing reservations and prevent room inventory from becoming inconsistent. Allow authorized moderators to block a valid date range, deactivate a room, and delete a room only if it has never been reserved. Reject blocking, deactivation, or deletion when it overlaps a Confirmed or Pending Payment reservation. Validate dates on the backend, enforce hotel ownership, exclude deactivated rooms from future availability and search results, return clear errors, document the endpoints and errors in Swagger, and add automated tests covering blocking, conflicting reservations, deactivation, deletion restrictions, and authorization.
+
+Reuse the existing room model and half-open availability-period representation. The refreshed repository still has no hotel reservation model, so define a fail-closed integration contract for the future hotel booking module to provide active reservation overlap checks, reservation history checks, and serialization with reservation writes. Do not invent a hotel reservation schema.
+
+How the output was used:
+Used to:
+- Add room block, deactivate, and delete endpoints with stored block periods and room status.
+- Add a reservation guard contract that serializes inventory mutations and fails closed when it is not connected.
+- Exclude inactive and blocked rooms from stay availability results.
+- Add focused service tests and document the current integration dependency.
+================================================
+
+Date: 2026-11-20
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-10 (GitHub Issue #102)
+Prompt:
+Ensure moderated content is consistently excluded from public access and discovery. Audit direct and nested reads for blog posts and comments, attached itineraries, hotel reviews, and public itineraries; preserve authenticated owner access where applicable; prevent hidden records from leaking through parent-resource responses; add regression tests and document the visibility contract. Do not change unrelated moderation or ownership behavior.
+
+How the output was used:
+Used to:
+- Require the hidden-state predicate when creating comments or listing comments for a published blog post.
+- Prevent hidden itineraries from being exposed as attached itinerary summaries on public blog-post reads.
+- Add regression coverage for hidden parent posts and hidden attached itineraries.
+- Update the API contract to describe direct and nested visibility enforcement.
+================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-10 (GitHub Issue #94)
+Prompt:
+Implement the administrator report queue resolution workflow. Extend the existing content-report model with explicit dismissal, hide, and delete outcomes; add an administrator-only PATCH resolution endpoint; delegate content changes to the shared moderation service; persist the responsible administrator, action, and resolution timestamp; reject repeated resolutions safely; add authorization and state-transition tests; and document the API contract. Do not duplicate public reporting or direct moderation endpoints.
+
+How the output was used:
+Used to:
+- Add `PATCH /api/admin/reports/:id` with validated `dismiss`, `hide`, and `delete` actions.
+- Add explicit `Hidden` and `Deleted` report statuses while preserving existing report records and metadata.
+- Reuse the shared moderation service for content changes and append-only audit logging for administrative outcomes.
+- Add tests for all resolution actions, repeated-resolution rejection, and administrator authorization.
+- Update the API documentation with resolution behavior and failure semantics.
+================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-13 (GitHub Issue #103)
+Prompt:
+Complete the cross-module backend authorization and business-rule verification review. Inspect the existing authentication/session guard, role decorators, ownership policies, provider moderator restrictions, booking/payment lifecycle checks, atomic room/seat inventory operations, hidden-content filtering, password hashing, and secure cookie contracts. Do not duplicate already implemented module behavior. Document verified controls, regression evidence, and any remaining implementation boundaries in a professional testing report, adding code only for concrete gaps discovered.
+
+How the output was used:
+Used to:
+- Review the synchronized backend baseline across authentication, authorization, bookings, payments, inventory, content visibility, and credential storage.
+- Confirm that the existing shared guards and business-rule enforcement cover GEN-13 acceptance criteria.
+- Add `docs/testing/gen13-authorization-review.md` with the verification matrix, test evidence, and integration boundaries.
+================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-11 (GitHub Issue #96)
+Prompt:
+Implement the missing flight-booking lifecycle completion behavior without duplicating the existing payment confirmation, hold-expiry, inventory, or cancellation services. Preserve the shared statuses Pending Payment, Confirmed, Completed, Expired, and Cancelled. Complete a Confirmed booking only after the latest flight segment has arrived in UTC, including the return segment of a round trip. Make the transition idempotent and safe against concurrent cancellation or completion workers through a conditional backend update. Persist the completion timestamp, register a minute-based completion job, add automated tests for one-way, round-trip, future, terminal, and repeated-transition cases, and document the lifecycle contract. Keep late-payment and inventory behavior unchanged.
+
+How the output was used:
+Used to:
+- Add `FlightBookingCompletionService` with an idempotent confirmed-to-completed transition and scheduled processing.
+- Add persisted `completedAt` metadata to flight bookings.
+- Register the completion service in the flight-bookings module.
+- Add tests for one-way completion, round-trip arrival gating, and terminal-state protection.
+- Document the complete flight-booking lifecycle in the API contract.
+================================================
+
+Date: 2026-11-21
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-27 (GitHub Issue #107)
+Prompt:
+Implement confirmed flight-booking changes using the existing booking, inventory, payment, Stripe webhook, and refund services. Add an owner-only PATCH endpoint with validated replacement flight and cabin IDs plus an Idempotency-Key. Enforce Confirmed one-way status, same route, same cabin category and currency, future Scheduled replacement, and atomic replacement-seat inventory updates. Apply equal fares immediately, create an idempotent refund for lower fares, and require a verified Stripe test-mode payment intent for higher fares. Persist a dedicated change record, reject invalid or repeated transitions, preserve the original booking until payment succeeds, document the contract, and test the financial and availability outcomes without bypassing webhook verification.
+
+How the output was used:
+Used to:
+- Add the validated `PATCH /api/flight-bookings/:id/change-flight` workflow and dedicated change schema.
+- Enforce owner, route, cabin, booking-status, departure, currency, and availability rules on the backend.
+- Apply equal/lower fare changes transactionally and route higher fares through Stripe test-mode webhook verification.
+- Add idempotency, refund, and lifecycle documentation while preserving existing cancellation/payment behavior.
+================================================
+
+Date: 2026-11-24
+Student: Moscow
+Tool: Codex
+Related Requirement: BON-02 (GitHub Issue #114)
+Prompt:
+Implement saved hotels and public itineraries for registered users. Use a dedicated favourites relationship collection with a unique owner, item type, and item identifier; add authenticated endpoints to save, list, and remove favourites; enforce per-user ownership; validate hotel references and reject deactivated hotels; reuse the existing public itinerary detail visibility rules so private, hidden, deleted, and unavailable-author itineraries cannot be saved or returned; omit referenced items that later become unavailable; document the API; and add tests for saving, listing, removal, idempotency, authorization, and visibility. Do not duplicate hotel or itinerary records or delete referenced resources when removing a favourite.
+
+How the output was used:
+Used to:
+- Add a dedicated favourites collection with a unique owner/type/item index.
+- Add registered-user endpoints for saving and listing hotel and itinerary favourites and removing either relationship.
+- Validate hotels against provider status and delegate itinerary visibility to the existing public detail service.
+- Omit unavailable references safely and add automated tests for persistence, scoping, visibility, removal, and authorization.
+- Document the routes and data behavior in the API contracts.
+================================================
+
+Date: 2026-11-30
+Student: Hassan Azzazy
+Tool: Codex
+Related Requirement: M2 Flight Booking Frontend (FLT-19–FLT-26, PAY-01/PAY-03, GEN-16/GEN-17)
+Prompt:
+Complete the missing traveler-facing flight booking frontend paths using the existing backend APIs and project conventions. Add one-way and round-trip passenger and extra-baggage entry, preserve drafts in session storage, and continue through the server-calculated summary, idempotent hold, policy acceptance, and existing Stripe checkout. Add authenticated owner booking list and detail pages with whole-booking cancellation quote and confirmation, and display refund status exactly as returned by the API. Reuse shared UI and API clients, add focused tests and route documentation, do not invent an e-ticket download when no backend endpoint exists, and do not treat a browser payment redirect as proof of payment.
+
+How the output was used:
+Used to:
+- Add the missing passenger entry and flight booking list/detail routes.
+- Integrate owner booking reads and backend cancellation quote/submit endpoints.
+- Preserve server authority for pricing, holds, cancellation eligibility, payment verification, and refund state.
+- Add focused tests and document the traveler route flow and e-ticket API limitation.
+================================================
+
+Date: 2026-12-01
+Student: Moscow
+Tool: Codex
+Related Requirement: M2-UI-05 (GitHub Issue #239)
+Prompt:
+Implement WAYORA's itinerary planning frontend using the existing owner and public itinerary APIs. Add authenticated create, paginated list, detail/edit, delete confirmation, visibility, day management and day/activity reordering; support activity and transport cost entry, server-calculated per-currency budgets, preferred-currency conversion, public search/detail/pagination, and authenticated cloning into an independent private itinerary. Reuse the shared UI, navigation, session, API client, and media services. Preserve private/public access boundaries, stable IDs, and server-authoritative dates, ordering, and totals. Add only controls backed by implemented APIs, validate inputs, handle loading/empty/error/retry/unsaved states, and provide responsive accessible pages. If activity reordering is missing from the backend, add the smallest owner-protected atomic endpoint, document it, and test stale concurrent changes. Do not invent unsupported activity fields or currency/city catalogs; report integration limits. Add focused frontend and backend tests, route/API documentation, and manual verification scenarios. Do not commit, push, open a pull request, or merge before manual review.
+
+How the output was used:
+Used to:
+- Add owner itinerary list/create/detail routes and public explore/detail routes with cookie-authenticated API integration.
+- Add day, activity, transport, budget, visibility, currency conversion, activity image, PDF export, public clone, and delete-confirmation workflows.
+- Add the atomic owner-only activity reorder endpoint and regression tests for stable content, invalid requests, authorization, and stale concurrent order.
+- Reuse canonical city/country values from the approved current `GET /airports` integration and document its future city-catalog limitation.
+- Document routes, data behavior, API boundaries, and manual verification in `docs/architecture/itinerary-frontend-integration.md`.
+================================================
+
+Date: 2026-12-01
+Student: Moscow
+Tool: Codex
+Related Requirement: WAYORA frontend visual overhaul (issue ID not provided)
+Prompt:
+Audit and improve WAYORA's frontend visual identity, usability, and access experience without changing backend contracts or removing established pages. Use a distinctive travel-appropriate light/dark palette, locally self-hosted fonts, responsive shared components, accessible navigation and form patterns, and real project data. Centralize route-role access using roles verified in the backend; preserve safe login destinations and existing booking return flows; keep authentication in httpOnly cookies. Add branded home, Terms, Privacy, 404, 403, and error pages; improve authentication, account, and password-change experiences; use confirmations for account deactivation; and handle loading, empty, retry, and error states. Keep API calls in the shared client, add focused tests, and report backend integration gaps rather than inventing endpoints. Verify lint, typecheck, tests, and production build. Do not stage personal skill or agent configuration files.
+
+How the output was used:
+Used to:
+- Add the Night Atlas palette, local Bricolage Grotesque and Onest fonts, a generated home visual, themed shared components, and responsive site navigation.
+- Add centralized role-aware route checks, session-expiry handling, login/register/account/password-change flows, and a confirmed deactivation flow without changing backend code.
+- Add Terms, Privacy, 404, 403, and error screens, real public itinerary content on the home page, and focused route, login, API-client, and dialog tests.
+- Identify account deactivation's missing booking-checker registration as a backend integration blocker.
+- Pass lint, typecheck, frontend tests, and the production build using Webpack; document that interactive visual and backend end-to-end verification still require a running app and API.
 ================================================

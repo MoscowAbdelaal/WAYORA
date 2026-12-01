@@ -53,12 +53,25 @@ Edit `backend/.env` with your editor:
 > [!CAUTION]
 > Never commit `backend/.env` or share your Atlas connection string publicly.
 
+Configure the setup administrator in the same uncommitted `backend/.env` file:
+```dotenv
+ADMIN_NAME=WAYORA Administrator
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=choose-a-secure-password-with-8-plus-characters-and-a-letter-and-digit
+```
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` are required by `npm run seed`; `ADMIN_NAME` defaults to `WAYORA Administrator`. The seed creates an active administrator, stores only a salted `scrypt` hash, and safely leaves an existing administrator unchanged when rerun. If the configured email already belongs to a non-administrator, the seed stops instead of changing that account's role.
+
+### SMTP test inbox (GEN-01-B)
+Email delivery is optional for local development. To exercise it safely, configure the SMTP host and credentials in the uncommitted `backend/.env` file and set `SMTP_TEST_INBOX` to the test mailbox supplied by the SMTP provider. All notification and moderator invitation messages are redirected to that inbox while it is set; the temporary moderator password is included only in the invitation email and is never returned by the API. Leave `SMTP_HOST` empty to keep email disabled while in-app notifications continue to work.
+
+Required settings are documented in `backend/.env.example`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_TEST_INBOX`. SMTP credentials and inbox addresses must not be committed.
+
 ### Step C: Seed Reference Data
-Load the official Countries, Cities, Airports, and Attractions reference datasets (GEN-12, FLT-02):
+Create the initial administrator and load the official Countries, Cities, Airports, and Attractions reference datasets (ACC-18, GEN-12, FLT-02):
 ```bash
 npm run seed
 ```
-The seed is idempotent: rerunning it upserts by canonical identifier (`code`, `city_id`, `iata_code`, `attraction_id`) and never creates duplicates. It validates every cross-dataset reference and IANA time zone before writing. Supported currency codes are derived from the `currency` values in `Countries.csv`; no separate currency list is maintained. See `docs/architecture/airport-reference-integration.md`.
+The seed is idempotent: rerunning it upserts by canonical identifier (`code`, `city_id`, `iata_code`, `attraction_id`) and never creates duplicates. It validates every cross-dataset reference and IANA time zone before writing. Supported currency codes are derived from the `currency` values in `Countries.csv`; no separate currency list is maintained. Set `PLATFORM_CURRENCY` in `backend/.env` to one of those codes for flight/hotel prices and payment/refund transactions. This is independent of itinerary budget currency conversion. See `docs/architecture/airport-reference-integration.md` and `docs/architecture/platform-currency.md`.
 
 ### Step D: Start Backend Development Server
 ```bash

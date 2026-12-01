@@ -8,17 +8,27 @@ export enum AdminAuditAction {
   AccountReactivated = 'account_reactivated',
   ProviderDeactivated = 'provider_deactivated',
   ProviderReactivated = 'provider_reactivated',
+  ContentHidden = 'content_hidden',
+  ContentDeleted = 'content_deleted',
+  ContentReportDismissed = 'content_report_dismissed',
 }
 
 export enum AdminAuditTargetType {
   Account = 'account',
   Airline = 'airline',
   Hotel = 'hotel',
+  BlogPost = 'blog_post',
+  BlogComment = 'blog_comment',
+  HotelReview = 'hotel_review',
+  Itinerary = 'itinerary',
+  ContentReport = 'content_report',
 }
 
 /** Append-only record of administrator controls; no update or delete route is exposed. */
 @Schema({ collection: 'admin_audit_logs', timestamps: { createdAt: 'occurredAt', updatedAt: false }, versionKey: false })
 export class AdminAuditLog {
+  occurredAt!: Date;
+
   @Prop({ required: true, trim: true, index: true })
   actorId!: string;
 

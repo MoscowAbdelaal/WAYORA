@@ -1,0 +1,289 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Button } from "../../components/ui/button";
+import { FeedbackMessage } from "../../components/ui/feedback-message";
+import {
+  listFlightBookings,
+  listHotelReservations,
+  requireResourceId,
+} from "../../lib/api/dashboard";
+import type { FlightManifest, HotelReservations } from "../../types/dashboard";
+import { dashboardMessage } from "./access";
+import {
+  Cell,
+  Field,
+  formValues,
+  Pager,
+  Select,
+  Table,
+  type StaffSession,
+} from "./shared";
+
+export function ProviderRecords({
+  kind,
+  session,
+}: {
+  kind: "airline" | "hotel";
+  session: StaffSession;
+}) {
+  const [selection, setSelection] = useState<{
+    id: string;
+    status?: string;
+    request: number;
+  }>();
+  const submitting = useRef(false);
+  const [page, setPage] = useState(1),
+    [revision, setRevision] = useState(0),
+    [completed, setCompleted] = useState(""),
+    [error, setError] = useState("");
+  const [flight, setFlight] = useState<FlightManifest>(),
+    [hotel, setHotel] = useState<HotelReservations>();
+  const requestKey = JSON.stringify({ kind, selection, page, revision });
+  const busy = !!selection && completed !== requestKey;
+  useEffect(() => {
+    if (!selection) return;
+    const controller = new AbortController();
+    async function load() {
+      try {
+        if (kind === "airline") {
+          const result = await listFlightBookings(
+            selection!.id,
+            { page, limit: 10, status: selection!.status },
+            controller.signal,
+          );
+          if (!controller.signal.aborted) {
+            setFlight(result);
+            setHotel(undefined);
+            setError("");
+          }
+        } else {
+          const result = await listHotelReservations(
+            selection!.id,
+            controller.signal,
+          );
+          if (!controller.signal.aborted) {
+            setHotel(result);
+            setFlight(undefined);
+            setError("");
+          }
+        }
+      } catch (failure) {
+        if (!controller.signal.aborted) {
+          setError(dashboardMessage(failure));
+          setFlight(undefined);
+          setHotel(undefined);
+          session.failure(failure);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          submitting.current = false;
+          setCompleted(requestKey);
+        }
+      }
+    }
+    void load();
+    return () => controller.abort();
+    // The component is remounted when the server-verified account/role changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, selection, page, revision]);
+  return (
+    <section className="space-y-5">
+      <FeedbackMessage
+        tone="info"
+        title="Provider assignment is checked by the backend"
+      >
+        {kind === "airline"
+          ? "Enter a flight ID supplied by your assigned airline. The backend verifies the flight belongs to your assignment before returning any bookings or passengers."
+          : "Enter your assigned hotel ID supplied by your administrator. The backend verifies the assignment before returning reservations."}{" "}
+        The current profile API does not expose your provider assignment; IDs
+        are not saved in browser storage.
+      </FeedbackMessage>
+      <form
+        className="grid items-end gap-4 sm:grid-cols-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (submitting.current || busy) return;
+          const values = formValues(event.currentTarget);
+          try {
+            const id = requireResourceId(values.id);
+            submitting.current = true;
+            setSelection((previous) => ({
+              id,
+              status: values.status || undefined,
+              request: (previous?.request ?? 0) + 1,
+            }));
+            setPage(1);
+            setError("");
+          } catch (failure) {
+            setError(dashboardMessage(failure));
+          }
+        }}
+      >
+        <Field
+          label={
+            kind === "airline"
+              ? "Assigned-airline flight ID"
+              : "Assigned hotel ID"
+          }
+          name="id"
+          required
+          pattern="[a-fA-F0-9]{24}"
+        />
+        {kind === "airline" && (
+          <Select
+            label="Flight booking status"
+            name="status"
+            options={["", "Confirmed", "Cancelled", "Completed"]}
+          />
+        )}
+        <Button type="submit" disabled={busy}>
+          Load {kind === "airline" ? "flight bookings" : "hotel reservations"}
+        </Button>
+      </form>
+      {busy && <p role="status">Loading provider records…</p>}
+      {!busy && error && (
+        <FeedbackMessage
+          tone="error"
+          title="Provider records unavailable"
+          action={
+            selection && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (!submitting.current) {
+                    submitting.current = true;
+                    setRevision((value) => value + 1);
+                  }
+                }}
+              >
+                Retry
+              </Button>
+            )
+          }
+        >
+          {error}
+        </FeedbackMessage>
+      )}
+      {!busy && flight && (
+        <>
+          <h2 className="text-xl font-semibold">
+            {flight.flight.flightNumber} · {flight.flight.departureAirport} to{" "}
+            {flight.flight.arrivalAirport}
+          </h2>
+          <Link
+            className="inline-block rounded text-blue-700 underline focus:ring-2 focus:ring-blue-600 dark:text-blue-300"
+            href={`/flights/${flight.flight.flightId}`}
+          >
+            View existing flight details
+          </Link>
+          <p>
+            {flight.flight.status} · {flight.total} bookings matching the
+            current filter
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {flight.cabins.map((cabin) => (
+              <p
+                key={cabin.cabinId}
+                className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700"
+              >
+                {cabin.type}: {cabin.seatsRemaining} seats remaining
+              </p>
+            ))}
+          </div>
+          {flight.items.length ? (
+            <Table
+              headers={[
+                "Booking",
+                "Status",
+                "Cabin / segment",
+                "Passengers / seat",
+              ]}
+            >
+              {flight.items.map((booking) => (
+                <tr key={booking.bookingId}>
+                  <Cell>{booking.bookingReference || booking.bookingId}</Cell>
+                  <Cell>{booking.status}</Cell>
+                  <Cell>
+                    {booking.cabin.type} / {booking.segment}
+                  </Cell>
+                  <Cell>
+                    <ul>
+                      {booking.passengers.map((passenger, index) => (
+                        <li key={`${passenger.passengerId}-${index}`}>
+                          {passenger.firstName} {passenger.lastName} ·{" "}
+                          {passenger.seatId || "No seat assigned"}
+                        </li>
+                      ))}
+                    </ul>
+                  </Cell>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <FeedbackMessage tone="info" title="No matching flight bookings" />
+          )}
+          <Pager
+            page={flight.page}
+            totalPages={flight.totalPages}
+            total={flight.total}
+            busy={busy}
+            onPage={setPage}
+          />
+        </>
+      )}
+      {!busy && hotel && (
+        <>
+          <h2 className="text-xl font-semibold">Assigned hotel reservations</h2>
+          <p>
+            {hotel.items.length} reservations returned by the assigned-hotel API
+          </p>
+          {hotel.items.length ? (
+            <Table
+              headers={["Reservation", "Status", "Stay", "Rooms & guests"]}
+            >
+              {hotel.items.map((reservation) => (
+                <tr key={reservation.id}>
+                  <Cell>{reservation.bookingReference}</Cell>
+                  <Cell>{reservation.status}</Cell>
+                  <Cell>
+                    {reservation.checkIn} – {reservation.checkOut}
+                  </Cell>
+                  <Cell>
+                    <ul>
+                      {reservation.rooms.map((room, index) => (
+                        <li key={`${room.roomId}-${index}`}>
+                          {room.name} · {room.adults} adults ·{" "}
+                          {room.children.length} children
+                          {room.children.length > 0
+                            ? ` (ages ${room.children.join(", ")})`
+                            : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </Cell>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <FeedbackMessage tone="info" title="No hotel reservations" />
+          )}
+          {selection && (
+            <Link
+              className="inline-block rounded-lg text-blue-700 underline focus:ring-2 focus:ring-blue-600 dark:text-blue-300"
+              href={`/hotels/${selection.id}`}
+            >
+              View existing hotel details
+            </Link>
+          )}
+          <p className="text-sm text-zinc-500">
+            This is a read-only reservation list for your assigned hotel. Use
+            the traveler booking pages to make or pay for a reservation.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

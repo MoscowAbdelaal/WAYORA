@@ -1,0 +1,197 @@
+{
+  "_id": "6aff00000000000000000000",
+  "ownerId": "6aff00000000000000000007",
+  "title": "Winter journey: Cairo and Paris",
+  "startDate": "2030-12-01",
+  "updatedAt": "2026-11-20T10:00:00Z",
+  "visibility": "Private",
+  "numberOfDays": 2,
+  "countries": [
+    {
+      "code": "EG",
+      "name": "Egypt"
+    },
+    {
+      "code": "FR",
+      "name": "France"
+    }
+  ],
+  "cities": [
+    {
+      "city_id": "cairo",
+      "name": "Cairo",
+      "country_code": "EG"
+    },
+    {
+      "city_id": "paris",
+      "name": "Paris",
+      "country_code": "FR"
+    }
+  ],
+  "days": [
+    {
+      "_id": "6aff00000000000000000001",
+      "dayNumber": 1,
+      "date": "2030-12-01",
+      "cityId": "cairo",
+      "city": {
+        "city_id": "cairo",
+        "name": "Cairo",
+        "country_code": "EG"
+      },
+      "notes": "زيارة المتحف في القاهرة",
+      "activities": [
+        {
+          "_id": "6aff00000000000000000003",
+          "name": "Museum visit",
+          "description": "Explore galleries and the permanent collection.",
+          "time": "09:30",
+          "cost": 5,
+          "costCurrency": "USD",
+          "attractionId": "museum-reference"
+        }
+      ],
+      "budgetEntries": [
+        {
+          "_id": "6aff00000000000000000004",
+          "category": "Food",
+          "amount": 10,
+          "currency": "USD"
+        }
+      ],
+      "bookingLinks": [
+        {
+          "_id": "6aff00000000000000000005",
+          "bookingType": "flight",
+          "bookingId": "6aff00000000000000000006"
+        }
+      ]
+    },
+    {
+      "_id": "6aff00000000000000000002",
+      "dayNumber": 2,
+      "date": "2030-12-02",
+      "cityId": "paris",
+      "city": {
+        "city_id": "paris",
+        "name": "Paris",
+        "country_code": "FR"
+      },
+      "notes": "A quiet morning and an afternoon walk beside the river.",
+      "activities": [],
+      "budgetEntries": [
+        {
+          "_id": "6aff00000000000000000004",
+          "category": "Accommodation",
+          "amount": 200,
+          "currency": "USD"
+        }
+      ],
+      "bookingLinks": []
+    }
+  ],
+  "cityGroups": [
+    {
+      "cityId": "cairo",
+      "city": {
+        "city_id": "cairo",
+        "name": "Cairo",
+        "country_code": "EG"
+      },
+      "dayIds": [
+        "6aff00000000000000000001"
+      ],
+      "startDayNumber": 1,
+      "endDayNumber": 1,
+      "startDate": "2030-12-01",
+      "endDate": "2030-12-01",
+      "numberOfDays": 1
+    },
+    {
+      "cityId": "paris",
+      "city": {
+        "city_id": "paris",
+        "name": "Paris",
+        "country_code": "FR"
+      },
+      "dayIds": [
+        "6aff00000000000000000002"
+      ],
+      "startDayNumber": 2,
+      "endDayNumber": 2,
+      "startDate": "2030-12-02",
+      "endDate": "2030-12-02",
+      "numberOfDays": 1
+    }
+  ],
+  "transportCosts": [
+    {
+      "_id": "6aff00000000000000000008",
+      "dayId": "6aff00000000000000000001",
+      "mode": "Train",
+      "fromCityId": "cairo",
+      "toCityId": "paris",
+      "amount": 20,
+      "currency": "USD"
+    }
+  ],
+  "budget": {
+    "status": "complete",
+    "byCurrency": [
+      {
+        "currency": "USD",
+        "categories": {
+          "Food": "10.00",
+          "Accommodation": "200.00",
+          "In-city Transport": "0.00",
+          "Activities": "5.00"
+        },
+        "intercityTransport": "145.50",
+        "total": "360.50"
+      }
+    ],
+    "days": [
+      {
+        "dayId": "6aff00000000000000000001",
+        "dayNumber": 1,
+        "date": "2030-12-01",
+        "status": "complete",
+        "unresolvedCosts": [],
+        "byCurrency": [
+          {
+            "currency": "USD",
+            "categories": {
+              "Food": "10.00",
+              "Accommodation": "0.00",
+              "In-city Transport": "0.00",
+              "Activities": "5.00"
+            },
+            "intercityTransport": "145.50",
+            "total": "160.50"
+          }
+        ]
+      },
+      {
+        "dayId": "6aff00000000000000000002",
+        "dayNumber": 2,
+        "date": "2030-12-02",
+        "status": "complete",
+        "unresolvedCosts": [],
+        "byCurrency": [
+          {
+            "currency": "USD",
+            "categories": {
+              "Food": "0.00",
+              "Accommodation": "200.00",
+              "In-city Transport": "0.00",
+              "Activities": "0.00"
+            },
+            "intercityTransport": "0.00",
+            "total": "200.00"
+          }
+        ]
+      }
+    ],
+    "unresolvedCosts": []
+  }
+}

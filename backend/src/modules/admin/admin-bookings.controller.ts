@@ -32,28 +32,27 @@ export class AdminBookingsController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 20, description: 'Maximum 100.' })
   @ApiOkResponse({
-    description: 'Read-only booking page. Status values are supplied unchanged by the flight and hotel modules.',
+    description:
+      'Read-only booking page; no matches return bookings: [] with zero pagination totals. Each amount contains value and the configured platform currency code; status values are supplied unchanged by the flight and hotel modules.',
     schema: {
-      example: {
-        bookings: [
-          {
-            bookingType: 'flight',
-            bookingReference: 'WAY-ABC123',
-            user: { id: '6712f8a64ed426807929a123', name: 'Amina Hassan' },
-            provider: { id: '6712f8a64ed426807929a456', name: 'Example Airline' },
-            dates: { startDate: '2026-12-01T08:00:00.000Z', endDate: '2026-12-01T12:00:00.000Z' },
-            amount: { value: 450, currency: 'USD' },
-            status: 'Confirmed',
+      type: 'object',
+      properties: {
+        bookings: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              amount: {
+                type: 'object',
+                properties: {
+                  value: { type: 'number' },
+                  currency: { type: 'string', description: 'The configured PLATFORM_CURRENCY code.' },
+                },
+              },
+            },
           },
-        ],
-        pagination: {
-          page: 1,
-          limit: 20,
-          total: 1,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPreviousPage: false,
         },
+        pagination: { type: 'object' },
       },
     },
   })

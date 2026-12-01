@@ -22,3 +22,407 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-09
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-04 (issue #40)
+Prompt:
+## Overview
+Implement the shared currency rules required for flight and hotel prices, payments, and refunds.
+
+WAYORA must use one configured platform currency consistently across these transactions.
+
+## Functional Requirements
+- Define and use one configured platform currency.
+- Ensure flight prices use the platform currency.
+- Ensure hotel prices use the platform currency.
+- Ensure payment amounts use the same platform currency.
+- Ensure refund amounts use the same platform currency.
+- Store and expose currency information consistently in relevant transaction records and API responses.
+- Prevent individual modules from silently using incompatible currencies for platform transactions.
+- Keep itinerary budget currency conversion separate from booking-price conversion.
+
+## Acceptance Criteria
+- The platform currency is configured in one consistent place.
+- Flight and hotel transaction amounts use the configured platform currency.
+- Payment and refund records use the same currency.
+- API responses clearly identify the currency associated with an amount where applicable.
+- Invalid or inconsistent currency configurations are handled explicitly.
+- The itinerary budget feature can continue to support its separately specified currency-conversion behavior without converting booking prices.
+- Automated tests verify consistent currency handling.
+
+## Dependencies
+- Blocked By: None
+- Blocks: None
+
+## Reference Data
+- Keep the configured platform transaction currency distinct from the itinerary-budget supported-currency list.
+- Where the platform currency is configured from the official reference data, validate it against the currency codes in `Countries.csv`.
+- Do not treat the presence of multiple currencies in `Countries.csv` as permission to convert flight, hotel, payment, or refund amounts; this requirement still enforces one platform currency.
+
+## Implementation Notes
+- Coordinate the payment module's currency representation with the flight and hotel modules.
+- Avoid hardcoding conflicting currency values in different services.
+- Use a shared configuration or common representation for the platform currency.
+- Do not implement exchange-rate conversion for booking prices; this requirement specifies a single platform currency.
+- Document the configured currency and relevant API behavior.
+
+## Definition of Done
+- The platform currency is consistently configured.
+- Flight, hotel, payment, and refund flows use the same currency.
+- Automated tests cover currency consistency.
+- Configuration and API behavior are documented.
+- Changes are committed on a feature branch and submitted through a pull request into develop.
+
+Follow-up prompts:
+- Selected platform currency: EGP.
+- “Keep working on the feature + make sure to include dependencies for the upcoming missing parts that will be implemented later on for smooth integration.”
+- “All is correct except one thing i need the pull request to be like this templete plz” followed by the seven-section template in `.github/pull_request_template.md`; “and for mesbah.txt write like sokkary.txt for my feature”.
+
+How the output was used:
+Used to:
+- Add a shared `PLATFORM_CURRENCY` setting with EGP in the environment example and a global `PlatformCurrencyService` that checks the code format and validates it against seeded Countries.csv currency values. Missing, malformed, unsupported, or unvalidated configuration fails explicitly with 503.
+- Add a shared `PlatformMoney` amount shape for future transaction modules. Persist currency beside flight cabin prices, return it in cabin API responses, and fail closed for cabin data with absent or mismatched currency. Validate admin booking adapter currencies against the configured platform code.
+- Keep itinerary budget currency conversion separate and document the integration contract for future hotel, flight-booking, payment, and refund modules. Those feature modules are not present in this checkout, so their transaction writes could not be connected here.
+- Add tests for valid/invalid/missing currency configuration, currency mismatch, cabin persistence and response, and admin booking adapter mismatch.
+- Verify `npm run build`, `npm run lint`, 17 shared currency/admin unit tests, 44 cabin/editing unit tests, and 43 cabin/admin e2e tests. Swagger UI was not manually exercised; endpoint e2e tests passed.
+- Update the PAY-04 pull request description to use all seven sections of the repository PR template and target `develop`.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-02 (issue #56)
+Prompt:
+# **[PAY-02] Implement Provider Policy Acceptance Before Payment #56**
+
+
+
+[**\[PAY-02\] Implement Provider Policy Acceptance Before Payment**](https://github.com/MoscowAbdelaal/WAYORA/issues/56#top)#56
+
+Assignees
+
+[khaledmesbah2060-jpg](https://github.com/khaledmesbah2060-jpg) ([image](https://avatars.githubusercontent.com/u/234764547?s=64\&v=4))
+
+Milestone
+
+[**Backend Completion**](https://github.com/MoscowAbdelaal/WAYORA/milestone/1)
+
+## Description
+
+[@MoscowAbdelaal](https://github.com/MoscowAbdelaal) ([image](https://avatars.githubusercontent.com/u/205235705?v=4\&size=48))
+
+opened [1mo ago](https://github.com/MoscowAbdelaal/WAYORA/issues/56#issue-6015128336)
+
+## Overview
+
+Require users to review and accept the relevant provider policies before starting payment.
+
+## Functional Requirements
+
+- For flight bookings, present the airline's cancellation and baggage policies.
+- For hotel reservations, present the hotel's cancellation policy and standard check-in/check-out times.
+- Require an explicit acceptance checkbox before payment can proceed.
+- Block payment initiation until acceptance is recorded.
+- Store the acceptance and its timestamp with the relevant booking or payment workflow.
+- Ensure the backend enforces acceptance rather than trusting the frontend checkbox alone.
+
+## Acceptance Criteria
+
+- Flight payment cannot proceed without acceptance of the required airline policies.
+- Hotel payment cannot proceed without acceptance of the required hotel policies.
+- The backend rejects missing or invalid acceptance.
+- Acceptance is stored with a timestamp and linked to the relevant booking or reservation.
+- The policy information returned by the backend reflects the provider's configured policy.
+
+## Dependencies
+
+- Requirements: FLT-04, FLT-08, FLT-09, HTL-09, HTL-10
+- GitHub issue dependencies: [\[FLT-08\] Implement Extra Baggage Pricing and Limits #20](https://github.com/MoscowAbdelaal/WAYORA/issues/20), [\[FLT-09\] Implement Flight Cancellation Policy Configuration #21](https://github.com/MoscowAbdelaal/WAYORA/issues/21), [\[HTL-09\] Implement Hotel Check-In and Check-Out Time Configuration #48](https://github.com/MoscowAbdelaal/WAYORA/issues/48), [\[HTL-10\] Implement Hotel Cancellation Policy Tiers #49](https://github.com/MoscowAbdelaal/WAYORA/issues/49)
+- Coordinate with PAY-01 for payment initiation.
+
+## Implementation Notes
+
+- Store acceptance in a way that can be audited later.
+- Do not treat simply opening or viewing a policy as acceptance.
+- Do not implement the payment processing itself in this issue.
+
+## Definition of Done
+
+- Policy retrieval and acceptance enforcement are implemented.
+- Automated tests cover missing acceptance and successful acceptance.
+- API documentation is updated.
+
+Follow-up prompts:
+make sure that develop branch is synced locally and that the branch you working on is synced completely without any conflicts
+
+Notes & Updates:\
+\
+1\. Create a new branch for each feature/issue available in your backlog\
+2\. Create a specified pull request matching the pr template for each branch you merge with develop branch\
+3\. Make sure to implement changes into your prompts.txt file me (mesbah.txt)
+
+
+make this plzzzz
+
+How the output was used:
+Used to:
+- Add owner-only API routes to show the provider terms for an active flight or hotel hold and record explicit consent for the reviewed revision.
+- Store a timestamped acceptance linked to the booking, with the exact terms retained for audit. Add a backend check for PAY-01 payment creation and retry.
+- Update flight checkout to wait for the server receipt before handing off to payment and add a policy review page for hotel reservations.
+- Document the API, the audit record, and the remaining PAY-01 and hotel reservation integration points.
+- Verify the backend and frontend builds, lint checks, 929 backend tests, 6 targeted backend integration tests, and 50 frontend tests before syncing with the latest develop changes.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-01 (issue #55)
+Prompt:
+# **[PAY-01] Implement Stripe Test-Mode Payments and Webhook Verification #55**
+
+[**\[PAY-01\] Implement Stripe Test-Mode Payments and Webhook Verification**](https://github.com/MoscowAbdelaal/WAYORA/issues/55#top)#55
+
+## Overview
+
+Implement Stripe test-mode payment processing for Pending Payment flight bookings and hotel reservations.
+
+## Functional Requirements
+
+- Allow an authenticated registered user to pay for an eligible flight booking or hotel reservation during its hold period.
+- Use Stripe Elements and PaymentIntents so card details never reach the backend.
+- Confirm a booking or reservation only after the backend verifies successful payment through a Stripe webhook.
+- Allow retry after payment failure while the hold remains valid.
+- Cancel the PaymentIntent when the associated hold expires.
+- Store only the Stripe payment ID, amount, currency, and status as payment data.
+- Prevent duplicate webhook delivery from creating duplicate payment or confirmation effects.
+
+## Acceptance Criteria
+
+- Payment initiation is available only for eligible Pending Payment records.
+- The backend creates or retrieves the appropriate PaymentIntent.
+- Card details are not accepted or stored by the backend.
+- A valid successful webhook triggers the confirmation workflow.
+- Failed payments do not confirm bookings.
+- Expired holds cannot be paid successfully through the application flow.
+- Webhook signatures are verified.
+
+## Dependencies
+
+- Requirements: FLT-21, HTL-16, FLT-22, HTL-18
+- GitHub issue dependencies: [\[FLT-21\] Implement Flight Booking Summary #27](https://github.com/MoscowAbdelaal/WAYORA/issues/27), [\[FLT-22\] Implement Flight Seat Holds and Payment Expiration #28](https://github.com/MoscowAbdelaal/WAYORA/issues/28), [\[HTL-16\] Implement Hotel Reservation Creation and Guest Assignment #52](https://github.com/MoscowAbdelaal/WAYORA/issues/52), [\[HTL-18\] Implement Atomic Hotel Room Holds and Payment Expiration #53](https://github.com/MoscowAbdelaal/WAYORA/issues/53)
+- Required external configuration: Stripe test-mode credentials and webhook secret.
+
+## Implementation Notes
+
+- Use the existing Stripe integration and environment configuration.
+- Never trust a frontend success redirect as proof of payment.
+- Coordinate the webhook contract with flight and hotel confirmation owners.
+
+## Definition of Done
+
+- Stripe test-mode payment flow is implemented.
+- Webhook signature verification and idempotency are tested.
+- Success, failure, retry, and expiration scenarios are documented.
+
+## FLT-06 Payment Integration Contract
+
+The FLT-06 work introduces a minimal `Refund` model and `RefundService.requestRefund()`; it does **not** execute Stripe refunds. Treat the shared service as the request/recording boundary and implement the actual payment execution here.
+
+### Pending refund execution
+
+- FLT-06 records provider-cancellation refunds as `Pending` with a 100% amount derived from the booking's stored `totalAmount`.
+- Execute Pending records through the Stripe Refunds API outside any MongoDB transaction. Never call Stripe inside the FLT-06 cancellation transaction because external effects cannot be rolled back.
+- Use the stored `idempotencyKey` as Stripe's Idempotency-Key (provider cancellation format: `refund:flight:<bookingId>`). Persist the Stripe refund ID and transition the record to `Refunded` or `Failed` based on the verified result.
+- Implement safe retries for Pending/Failed execution without creating a second refund. Respect the unique booking/refund and idempotency constraints already introduced by the shared model.
+- Handle duplicate webhook deliveries and reconcile Stripe outcomes without issuing duplicate refunds.
+
+### Booking and cancellation integration
+
+- Support airline-initiated flight cancellation as a mandatory 100% refund path, in addition to user-initiated cancellations governed by cancellation policies.
+- Do not calculate the provider-cancellation amount from a frontend value or current mutable fare; FLT-06 uses the booking's persisted `totalAmount` snapshot.
+- A late successful payment for an already Expired/Cancelled booking must not confirm the booking; coordinate the refund of that captured payment with PAY-01/PAY-03.
+- Expose refund status in booking details and implement refund-status notifications as specified in this issue. FLT-06's cancellation notification is sent after commit and currently says a refund was initiated/requested; ensure the user-facing wording/status accurately reflects that the Stripe refund is still Pending until execution succeeds.
+
+### Currency and transaction boundary
+
+The shared `requestRefund()` validates the paid currency against PAY-04 and fails closed on mismatch. Preserve that validation. Refund record creation may participate in the FLT-06 MongoDB transaction, but Stripe execution, retries, and external notifications must happen after commit through a reliable worker/outbox or equivalent recoverable mechanism.
+
+How the output was used:
+Used to:
+- Add Stripe Elements checkout for active flight and hotel holds. Reuse the same intent on retry and require ownership, the persisted booking amount, and PAY-02 acceptance.
+- Verify signed test-mode Stripe webhooks against the original request bytes. Confirm bookings and inventory atomically, cancel expired intents, and record full refunds for late captures.
+- Execute committed refund requests in a scheduled worker with the stored idempotency key, recover from a lost Stripe response, and expose and notify users about refund status.
+- Add automated tests with real Stripe signature generation, a stub for provider API calls, and an isolated MongoDB replica set. Document how to configure and exercise Stripe test mode.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: PAY-03 (issue #57)
+Prompt:
+# **[PAY-03] Implement Stripe Refund Processing and Refund Status Tracking #57**
+
+
+
+## Overview
+
+Implement refund processing through the Stripe Refunds API and expose refund status on the relevant booking details.
+
+## Functional Requirements
+
+- Process refunds when a cancellation has a positive refund amount.
+- Support user cancellations according to the applicable provider cancellation policy.
+- Support provider-initiated cancellations that require a 100% refund.
+- Record the refund and its associated booking, amount, currency, Stripe refund identifier, and status.
+- Expose refund status as Pending, Refunded, or Failed.
+- Trigger an in-app notification for the user when a refund is initiated or its status changes, according to the notification design.
+- Prevent duplicate cancellation requests or webhook deliveries from issuing duplicate refunds.
+
+## Acceptance Criteria
+
+- A valid positive refund amount initiates a Stripe refund.
+- A zero-refund cancellation does not create a positive-value refund.
+- Refund status is available through the booking details API.
+- Failed refunds are recorded and can be distinguished from successful refunds.
+- Repeated requests do not issue duplicate refunds.
+- Refund processing does not bypass the relevant booking cancellation rules.
+
+## Dependencies
+
+- Requirements: PAY-01, FLT-09, HTL-10, GEN-01
+- GitHub issue dependencies: [\[FLT-09\] Implement Flight Cancellation Policy Configuration #21](https://github.com/MoscowAbdelaal/WAYORA/issues/21), [\[GEN-01\] Implement In-App Notifications and Unread Counts #38](https://github.com/MoscowAbdelaal/WAYORA/issues/38), [\[HTL-10\] Implement Hotel Cancellation Policy Tiers #49](https://github.com/MoscowAbdelaal/WAYORA/issues/49), [\[PAY-01\] Implement Stripe Test-Mode Payments and Webhook Verification #55](https://github.com/MoscowAbdelaal/WAYORA/issues/55)
+
+## Implementation Notes
+
+- Keep refund calculation separate from refund execution.
+- Verify the booking and payment before requesting a refund.
+- Coordinate flight and hotel cancellation integrations with their respective owners.
+
+## Definition of Done
+
+- Refund execution and status tracking are implemented.
+- Tests cover successful, failed, duplicate, and zero-refund cases.
+- API documentation is updated.
+
+## FLT-06 Refund Integration Contract
+
+The FLT-06 implementation introduces the initial refund schema and `RefundService.requestRefund()`. It records a Pending refund request; **Stripe execution, retries, webhooks, and status tracking remain the responsibility of this issue**.
+
+### Shared refund model and request behavior
+
+- Reuse the shared `Refund` schema and `requestRefund()`; do not create a second refund collection/service.
+- The initial model includes `bookingId` (unique), `bookingType`, `userId`, `amount { value, currency }`, `percentage`, `reason`, `status` (Pending/Refunded/Failed), `idempotencyKey` (unique), `stripeRefundId`, `failureReason`, and `attempts`.
+- `requestRefund()` validates the booking's paid currency against PAY-04 and records an idempotent Pending request. Preserve the currency validation and fail-closed behavior.
+- Airline-initiated flight cancellation requests a 100% refund for each affected Confirmed booking using the booking's persisted `totalAmount` snapshot. It does not call Stripe from inside the cancellation transaction.
+- The provider-cancellation idempotency key is `refund:flight:<bookingId>`. The unique booking constraint and upsert prevent duplicate refund records when cancellation/transaction work is retried.
+
+### Work still required in this issue
+
+- Execute Pending refunds through Stripe after the database transaction commits.
+- Pass the persisted idempotency key as Stripe's Idempotency-Key and safely handle retry/replay.
+- Persist `stripeRefundId`, attempts, failure reason, and the final `Refunded`/`Failed` state.
+- Handle refund webhooks idempotently and reconcile ambiguous Stripe outcomes.
+- Expose refund status through booking details and trigger status-change notifications.
+- Ensure user-cancellation policy refunds and airline-initiated 100% refunds share the same execution pipeline while retaining the correct reason and percentage.
+- A late successful payment for an already Expired/Cancelled booking must not revive the booking; coordinate refund handling with PAY-01 and GEN-11.
+
+### Transaction and notification boundary
+
+Refund record creation can be part of FLT-06's MongoDB transaction. Stripe API calls and notification delivery cannot. Run them after commit through a reliable retryable mechanism. Until Stripe execution succeeds, the refund is Pending; user-facing messages must not imply that money has already been returned.
+
+How the output was used:
+Used to:
+- Add owner refund quotes and cancellation endpoints for verified flight bookings and hotel reservations. Evaluate the accepted terms, release the inventory, and queue positive refunds in the same database transaction.
+- Reuse the PAY-01 Stripe refund worker and FLT-06 request path. Keep ambiguous outcomes Pending, store verified failure reasons, and deliver one notification for the request and one for its final status.
+- Document the UTC date-based hotel cancellation cutoff and the flight round-trip rule. Add integration coverage for success, terminal failure, concurrent retries, loss of a Stripe response, and amounts that round to zero.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: BON-01
+Prompt:
+# **[BON-01] Implement the Administrative Booking and Revenue Analytics Dashboard**
+
+[**#113**](https://github.com/MoscowAbdelaal/WAYORA/issues/113)
+
+
+
+## Overview
+
+Implement the backend functionality required for an administrative analytics dashboard showing bookings and revenue per provider over a selected period.
+
+This is a Bonus requirement intended to provide administrators with an overview of platform activity.
+
+## Functional Requirements
+
+1. Restrict analytics access to authorized administrators.
+2. Allow the administrator to select a reporting period.
+3. Retrieve booking information relevant to the selected period.
+4. Calculate booking totals per provider.
+5. Calculate revenue per provider for the selected period.
+6. Return results in a structured format suitable for a dashboard.
+7. Handle periods with no matching bookings.
+8. Apply consistent rules for booking status, reporting dates and monetary amounts.
+9. Prevent unauthorized users from accessing administrative analytics.
+
+## Acceptance Criteria
+
+- An authorized administrator can request analytics for a selected period.
+- Results include booking information grouped by provider.
+- Results include revenue per provider for the selected period.
+- Requests with invalid reporting periods are rejected or handled according to the documented API contract.
+- Periods without matching bookings return a valid empty result.
+- Unauthorized users cannot access the analytics endpoints.
+- Revenue calculations are consistent with the platform's recorded booking and payment data.
+- Automated tests cover date filtering, aggregation and authorization.
+
+## Dependencies
+
+- [\[ACC-17\] Implement Admin Read-Only Booking List #12](https://github.com/MoscowAbdelaal/WAYORA/issues/12) — Implement Admin Read-Only Booking List
+
+## Implementation Notes
+
+- Reuse existing booking and payment data.
+- Avoid duplicating financial records.
+- Document the definition of revenue and the date field used for period filtering.
+- Keep aggregation logic on the backend.
+- Ensure all monetary values follow the platform's currency rules.
+
+## Definition of Done
+
+- Analytics endpoints are implemented.
+- Booking and revenue aggregation is verified.
+- Authorization is enforced.
+- Relevant tests are passing.
+- API documentation is updated.
+- Changes pass linting, tests and build checks.
+- The implementation is submitted through the agreed Git workflow.
+
+How the output was used:
+Used to add and document an administrator-only report over existing flight bookings, hotel reservations, payments, and refunds. Added MongoDB aggregation and HTTP integration tests for UTC dates, grouping, revenue and currency handling, and authorization.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: M2-UI-09 (#243)
+Prompt:
+[P1][M2-UI-09] Implement Hotel Reservation, Payment, Confirmation, My Reservations and Cancellation Frontend
+https://github.com/MoscowAbdelaal/WAYORA/issues/243
+
+- Continue from hotel discovery with selected dates and room. Let travelers select one or more rooms and assign at least one adult per room and children aged 0–17 within backend occupancy limits.
+- Review server pricing, create one atomic ten-minute hold and integrate Stripe test checkout. Handle failed, delayed and expired payments, safe retries, and duplicate submissions. Confirm only after the backend verifies payment.
+- Show the reservation reference, dates, rooms, guests, policies and total. Group owned stays as Upcoming, Past and Cancelled. Preview the policy refund before confirming a full cancellation and distinguish payment, reservation and refund statuses.
+- Offer reviews when the backend verifies eligibility. Cover loading, authorization, validation and recovery states. Run regression tests and use the repository pull request template.
+
+How the output was used:
+Used to connect the hotel discovery handoff and shared sign-in to room selection, held pricing, policy acceptance, Stripe payment and reservation management. Added idempotent hold retries and extended the owner detail response with payment status, accepted policies and review eligibility. Added regression coverage for guest validation, interrupted holds, payment verification after expiration, ownership, refund confirmation and review eligibility.
+================================================

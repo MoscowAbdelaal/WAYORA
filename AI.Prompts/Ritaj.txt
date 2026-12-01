@@ -22,3 +22,299 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+
+================================================
+Date: 2026-11-09
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-01
+Prompt:
+i have a software project and ive set up the enviroment, i think now i must start with the tasks themselves so i will send them to you , for now only 2 are open , so lets do them :
+
+# [BLG-01] Implement Blog Post Creation, Drafts and Publishing
+
+[#42](https://github.com/MoscowAbdelaal/WAYORA/issues/42)
+
+## Overview
+
+Implement the backend functionality that allows registered users to create blog posts and save them as drafts or publish them.
+
+This establishes the core post model for the later blog browsing, editing, commenting, and interaction requirements.
+
+## Functional Requirements
+
+- Allow authenticated users to create blog posts.
+- Require a title and body.
+- Support optional tags and images.
+- Support Draft and Published post states.
+- Save draft posts without making them publicly visible.
+- Make published posts available in the author's blog and eligible for search.
+- Associate each post with its author.
+- Enforce ownership when managing a post.
+- Validate required fields and supported post states.
+- Ensure unpublished drafts are not returned through public published-post queries.
+
+## Acceptance Criteria
+
+- An authenticated user can create a valid draft.
+- An authenticated user can create a published post.
+- Missing titles or bodies are rejected.
+- Each post is associated with its author.
+- Drafts are excluded from public published-post results.
+- Published posts can be retrieved by the appropriate published-post queries.
+- Unauthenticated users cannot create posts.
+- Automated tests cover creation, validation, publication state, and access restrictions.
+
+## Dependencies
+
+- Blocked By: [\[ACC-04, ACC-05, ACC-06\] Implement Authentication and Session Management #4](https://github.com/MoscowAbdelaal/WAYORA/issues/4)
+- Blocks: None
+
+## Implementation Notes
+
+- Use the existing authentication and authorization mechanisms.
+- Keep the post model extensible for tags, images, comments, likes, and reporting.
+- Coordinate image attachment with the shared media-upload service in [\[GEN-08\] Implement Shared Media Upload Service #37](https://github.com/MoscowAbdelaal/WAYORA/issues/37).
+- Do not implement bonus requirements.
+- Keep the scope limited to creating and publishing posts; separate editing, deleting, browsing, and interaction requirements remain separate tasks.
+- Document endpoints and request/response schemas in Swagger.
+
+## Definition of Done
+
+- Blog post creation is implemented.
+- Draft and Published states behave correctly.
+- Validation and access restrictions are enforced.
+- Automated tests pass.
+- Swagger documentation is updated.
+- Changes are committed on a feature branch and submitted through a pull request into develop.
+
+task 2:
+
+## Overview
+
+Ensure WAYORA provides an intuitive, easy-to-learn interface with clearly visible actions, understandable labels and efficient workflows.
+
+The interface should minimize unnecessary steps and reduce the effort required to complete common user tasks.
+
+## Functional Requirements
+
+1. Make primary actions clearly visible.
+2. Use understandable and consistent labels.
+3. Organize forms and workflows logically.
+4. Minimize unnecessary steps in common user journeys.
+5. Maintain consistent interaction patterns across modules.
+6. Ensure users can identify the next appropriate action in a workflow.
+7. Review the main user journeys for unnecessary complexity.
+
+## Acceptance Criteria
+
+- Primary actions are visually identifiable.
+- Labels clearly communicate the purpose of actions and fields.
+- Common workflows use consistent interaction patterns.
+- Unnecessary steps are removed where practical.
+- Users can identify how to proceed through the principal workflows.
+- Interface behavior is consistent across the integrated modules.
+- Usability issues identified during review are documented and addressed.
+
+## Dependencies
+
+- Frontend module pages and principal user workflows must be available for review.
+
+## Implementation Notes
+
+- Coordinate with each module owner.
+- Focus on the consistency and usability of the integrated application.
+- Avoid changing mandatory business rules solely to simplify a workflow.
+- Record usability issues and coordinate fixes with the responsible module owner.
+
+## Definition of Done
+
+- Principal user workflows have been reviewed.
+- Required usability improvements are implemented.
+- Labels and action patterns are consistent.
+- Relevant workflows are tested.
+- Changes pass linting, tests and build checks.
+- The implementation is submitted through the agreed Git workflow.
+
+Project folder provided: /Users/ritajmohamed/Desktop/Project 1 Files/WAYORA/
+
+How the output was used:
+Used the request and repository requirements to implement the BLG-01 backend module, tests and API documentation, and to review and improve the available frontend overview page. The usability review records findings and notes which workflows are not present in this checkout.
+================================================
+
+================================================
+Date: 2026-11-11
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-03, BLG-04, BLG-08
+Prompt:
+hello , moving forward we have 3 tasks to do , [BLG-08] Implement Blog Post Tag Management #66 , [BLG-03] Implement Author's Blog Post Listing #68 , [BLG-04] Implement Blog Post Editing and Deletion #69
+
+How the output was used:
+Used the three issue descriptions and existing WAYORA architecture to implement post tag normalization and published tag lookup, an authenticated paginated author post list, and author-scoped editing and soft deletion. Added tests and Swagger/API contract documentation, then followed the repository feature branch workflow.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-02
+Prompt:
+Workflow for the day
+ Ritaj:
+1.⁠ ⁠https://github.com/MoscowAbdelaal/WAYORA/issues/67
+2.⁠ ⁠https://github.com/MoscowAbdelaal/WAYORA/issues/702.
+
+Notes & Updates:
+
+1.⁠ ⁠Create a new branch for each feature/issue available in your backlog
+2.⁠ ⁠Create a specified pull request matching the pr template for each branch you merge with develop branch
+3.⁠ ⁠Make sure to implement changes into your prompts.txt file
+4.⁠ ⁠DO NOT implement your next feature until I approve and merge the available merge requests and given you the green light to go ahead ( many conflicts may occur from now on )
+
+Goodluck,
+
+How the output was used:
+Used issue #67 to implement the public published-post browsing and detail APIs, tests, and API documentation on a dedicated BLG-02 branch. The linked issue #702 was not found and remains unimplemented pending approval and clarification.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-05
+Prompt:
+“ok TA says start working on 70 once you've synced the branch” and “the second task gets you page not found because its written 702, its meant to be #70, [BLG-05] Implement Blog Post Comments #70”. Implement the approved issue #70 after syncing the approved branch to develop. TA workflow: create a separate feature branch and pull request for each issue, update this prompt log, and do not implement another feature until the current pull request is approved/merged and the TA gives a green light.
+
+How the output was used:
+Used issue #70 to add authenticated comment creation for published blog posts, public chronological comment retrieval, comment validation and author association, comment counter maintenance, tests, Swagger schemas, and API contract documentation on a dedicated BLG-05 branch.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: ChatGPT (Codex)
+Related Requirement: BLG-06
+Prompt:
+“ok TA says now this task (and ofcourse always sync branch first): [https://github.com/MoscowAbdelaal/WAYORA/issues/71]”. The preceding instruction was to wait for Moscow to approve/merge #70 before starting the next task; verify that PR #163 is approved and merged, sync develop, then implement issue #71 [BLG-06] Implement Blog Post Likes and Unlike Actions on its own branch and prepare a separate PR. Continue waiting for review before starting later features.
+
+How the output was used:
+Used issue #71 to implement authenticated, idempotent likes and unlikes for published blog posts, persistence-level per-user uniqueness, atomic counter updates, API response schemas, tests, and endpoint documentation on a dedicated BLG-06 branch.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-06
+Prompt:
+i was working with codex but i have hit my free limit , ill tell you where we stopped and provide you with the same sources so you can continue the work, i will show you where we stopped
+ok i have added the file in a new project , ill give you all the instructions i gave codex :
+Notes & Updates:
+1. Create a new branch for each feature/issue available in your backlog
+2. Create a specified pull request matching the pr template for each branch you merge with develop branch
+3. Make sure to implement changes into your prompts.txt file
+4. DO NOT implement your next feature until I approve and merge the available merge requests and given you the green light to go ahead ( many conflicts may occur from now on )
+" ALL FEATURES SHOULD HAVE SEPARATE BRANCHES AND SEPARATE PULL REQUESTS "
+always sync branch before starting to work on a new feature
+dont start a new feature until i have told you so , and until its been approved
+
+How the output was used:
+Reviewed the in-progress BLG-06 implementation on feature/BLG-06-post-likes, verified backend unit tests, linting, and builds, updated the prompt log, and committed, pushed, and opened the pull request against develop following the repository PR template.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-07
+Prompt:
+ok , it is approved , we can continue to #72 https://github.com/MoscowAbdelaal/WAYORA/issues/72 , same process (dont forget to sync branch before starting )
+
+How the output was used:
+Synced develop after PR #166 merged, created feature/BLG-07-comment-edit-delete, and implemented BLG-07 (#72) comment editing (PATCH /api/comments/:id) and deletion (DELETE /api/comments/:id) with 1–500 character validation, author ownership enforcement, atomic commentCount maintenance on deletion with rollback on failure, Swagger/API contract documentation, and unit tests.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-09
+Prompt:
+ok approved, same thing now for #73 https://github.com/MoscowAbdelaal/WAYORA/issues/73 , sync branch first then start working following the same procedure we've been doing
+
+How the output was used:
+Synced develop after PR #167 merged, created feature/BLG-09-post-search-ranking, and implemented BLG-09 (#73) public blog post search and ranking across title, tags, and author name with summary excerpts, interaction score ranking (likeCount + commentCount descending, newer posts first on ties), draft exclusion, empty-result handling, Swagger/API contract documentation, and automated unit tests.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-10
+Prompt:
+approved, now again , task 88 https://github.com/MoscowAbdelaal/WAYORA/issues/88 , same process , sync branch first and start working with the same procedure we've been following you are doing great work !
+
+How the output was used:
+Synced develop after PR #170 merged, created feature/BLG-10-post-image-management, and implemented BLG-10 (#88) blog post image attachment (POST /api/posts/:id/images) and removal (DELETE /api/posts/:id/images/:imageId) reusing the shared GEN-08 MediaUploadService with author ownership checks, 5-image per-post cap enforcement, rollback cleanup on failure, Swagger/API contract documentation, and unit tests.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-13
+Prompt:
+approved , same process with 112 https://github.com/MoscowAbdelaal/WAYORA/issues/112  , sync branch and start using same procedure we've been doing , good work thank you
+
+How the output was used:
+Synced develop after PR #171 merged, created feature/BLG-13-attach-itineraries, and implemented BLG-13 (#112) blog post itinerary attachment (PATCH /api/posts/:id/itinerary and optional itineraryId on create/update) reusing the existing BlogPost and Itinerary models with post and itinerary ownership checks, public visibility enforcement on retrieval, safe handling of missing or invalid itinerary references, Swagger/API contract documentation, and automated unit tests.
+================================================
+
+================================================
+Date: 2026-11-14
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: GEN-15
+Prompt:
+lastly , https://github.com/MoscowAbdelaal/WAYORA/issues/116 task 116 and then we will have a nice rest because the rest of my tasks are blocked , so sync branch , and lets keep up the same procedure with 116
+
+How the output was used:
+Synced develop after PR #173 merged, created feature/GEN-15-intuitive-ui, reviewed the integrated frontend pages and cross-module workflows for GEN-15 (#116), added step-by-step principal workflow guidance on the Home page, consistent return navigation on FlightDetailsView and FlightDetailsError, cross-module StatusBadge states (Published, Draft, Public, Private, Deactivated), safe default button types and aria-busy attributes on UI primitives, updated docs/usability-review.md, and added frontend unit tests.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: GEN-09
+Prompt:
+two tasks opened 93 and 98 can you do 93 with the same process we've been doing , sync branch first then start 93 [GEN-09] Implement User Content Reporting
+
+How the output was used:
+Synced develop after PR #222 merged, created feature/GEN-09-user-content-reporting, and implemented GEN-09 (#93) user content reporting (POST /api/reports and POST /api/reports/:type/:id) for authenticated registered users across posts, comments, hotel reviews, and public itineraries with required reason, uniqueness enforcement via compound index { reporterId, contentType, contentId } and 409 Conflict handling, target existence and reportability validation, administrative report listing (GET /api/admin/reports), Swagger/API contract documentation, and comprehensive automated unit tests.
+================================================
+
+================================================
+Date: 2026-11-21
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: BLG-12
+Prompt:
+okay now same process exactly for our final task for this milestone! #98 , [BLG-12] Implement Public Blog Author Profile API , first sync branch and continue how we did for all the other tasks
+
+How the output was used:
+Synced develop after GEN-09 merged, created feature/BLG-12-public-author-profile, and implemented BLG-12 (#98) public blog author profile endpoint (GET /api/authors/:id) in BlogModule exposing only public author info (id, name, joinedAt), paginated published blog posts, and paginated Public itineraries with backend visibility/privacy filtering, shared GEN-05 pagination metadata (default 10, max 100), Swagger and API contract documentation, and automated unit tests covering privacy, visibility, empty lists, pagination, and invalid/deactivated author IDs.
+================================================
+
+================================================
+Date: 2026-11-27
+Student: Ritaj
+Tool: Google Antigravity (Gemini)
+Related Requirement: M2-UI-06 (BLG-01..BLG-13, GEN-09, GEN-14, GEN-16, GEN-17)
+Prompt:
+well , now the first milestone is finished which was the backend and we are starting the frontend , from my tasks i only see one , [P2][M2-UI-06] Blog, Community, Tags, Profiles and Reporting Frontend (https://github.com/MoscowAbdelaal/WAYORA/issues/240)
+
+How the output was used:
+Synced develop after M1 completion, created feature/M2-UI-06-blog-community-frontend, and implemented the complete Blog, Community, Tags, Author Profiles, and Content Reporting frontend in Next.js App Router: public blog feed with search/ranking/tag filtering and pagination (/blog), dedicated tag pages (/blog/tags/[tag]), published post detail with optimistic like/unlike + rollback, comments CRUD, and GEN-09 content reporting with duplicate-report protection (/blog/[id]), public author profiles with paginated published posts and public itineraries (/authors/[id]), authenticated author My Posts management (/blog/mine), create/edit post composer with draft/published visibility, tag normalization, JPG/PNG image upload/removal, optional gated BLG-13 itinerary attachment, unsaved-change protection, and delete confirmations (/blog/new, /blog/[id]/edit), primary navigation integration, and 15 new Vitest/RTL automated tests (73 total passing).
+================================================

@@ -34,7 +34,7 @@ export class AdminAccountsController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 20, description: 'Maximum 100.' })
   @ApiOkResponse({
-    description: 'Account page. Each account contains only name, email, role, status, and registration date.',
+    description: 'Account page. No matches return accounts: [] with zero pagination totals. Each account contains only name, email, role, status, and registration date.',
     schema: {
       example: {
         accounts: [

@@ -10,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { AdminBookingType } from '../booking-read-repository';
+import { DEFAULT_PAGE_SIZE } from '../../../common/pagination/pagination';
 
 export class ListAdminBookingsQueryDto {
   @IsOptional()
@@ -40,5 +41,5 @@ export class ListAdminBookingsQueryDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limit = DEFAULT_PAGE_SIZE;
 }

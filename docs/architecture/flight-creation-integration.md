@@ -12,12 +12,13 @@
 | `departureTime`, `arrivalTime` | UTC instants (`Date`) |
 | `departureLocalDate` | Departure airport's local calendar date (`yyyy-MM-dd`), the duplicate-detection key |
 | `status` | `FlightStatus`; new flights are `Scheduled` |
+| `cabins` | Embedded cabin categories, added by FLT-04 (see `flight-cabin-integration.md`) |
 
 A unique index on `{ airlineId, flightNumber, departureLocalDate }` guarantees one flight number per airline per local departure date, even when requests run concurrently. The service also checks before inserting so the normal case gets a clear `409`.
 
 ## Flight status
 
-`FlightStatus` (`flight-status.ts`) defines `Scheduled`, `Departed` and `Cancelled`, as in `database-conventions.md` §4 and FLT-30. FLT-03 only sets `Scheduled`. Automatically moving flights to `Departed` and enforcing which actions each status allows belong to FLT-30. Cancellation belongs to FLT-06.
+`FlightStatus` (`flight-status.ts`) defines `Scheduled`, `Departed` and `Cancelled`, as in `database-conventions.md` §4 and FLT-30. FLT-03 only sets `Scheduled`. FLT-30 moves flights to `Departed` and enforces which actions each status allows (see `flight-status-lifecycle.md`). Cancellation belongs to FLT-06.
 
 ## Airport-local time conversion
 
@@ -29,7 +30,7 @@ A unique index on `{ airlineId, flightNumber, departureLocalDate }` guarantees o
   - two: the time occurs twice (fall-back overlap), and it is rejected;
   - one: the time converts.
 - Chronology is always compared on UTC instants, never on local strings. For example, `HND 18:00 → JFK 17:00` on the same date is valid, because it is 09:00Z → 22:00Z.
-- `utcToLocalTime(date, timeZone)` formats a stored instant back into airport-local time. FLT-11 search and GEN-06 should use it to present local times.
+- `utcToLocalTime(date, timeZone)` formats a stored instant back into airport-local time. GEN-06 added the rest of the shared helpers here: `toLocalIso`, `flightDurationMinutes`, `isValidIanaZone` and the `toFlightSchedule` response mapper. The response convention is in `docs/api/api-conventions.md` §6.
 
 Seeded zones that observe daylight saving: `Europe/London`, `Europe/Paris`, `Europe/Berlin`, `America/New_York`. The 2030 transitions used in the tests were checked against the runtime's time-zone data.
 

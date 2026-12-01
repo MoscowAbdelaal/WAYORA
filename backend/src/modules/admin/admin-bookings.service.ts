@@ -5,6 +5,8 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
+import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
 import {
   AdminBookingType,
   FLIGHT_BOOKING_READ_REPOSITORY,
@@ -16,6 +18,7 @@ import type {
   AdminBookingRecord,
 } from './booking-read-repository';
 import { ListAdminBookingsQueryDto } from './dto/list-admin-bookings-query.dto';
+import { paginationMetadata } from '../../common/pagination/pagination';
 
 export interface TypedBooking extends AdminBookingRecord {
   bookingType: AdminBookingType;
@@ -24,6 +27,7 @@ export interface TypedBooking extends AdminBookingRecord {
 @Injectable()
 export class AdminBookingsService {
   constructor(
+    private readonly platformCurrency: PlatformCurrencyService,
     @Optional() @Inject(FLIGHT_BOOKING_READ_REPOSITORY)
     private readonly flightBookings?: AdminBookingReadRepository,
     @Optional() @Inject(HOTEL_RESERVATION_READ_REPOSITORY)
@@ -32,7 +36,7 @@ export class AdminBookingsService {
 
   async listBookings(query: ListAdminBookingsQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const skip = (page - 1) * limit;
     const filters = toFilters(query);
 
@@ -66,6 +70,7 @@ export class AdminBookingsService {
       flights.list(filters, { skip: 0, limit: prefixSize }),
       hotels.list(filters, { skip: 0, limit: prefixSize }),
     ]);
+    await this.assertCurrencies([...flightResults, ...hotelResults]);
     const total = flightTotal + hotelTotal;
     const bookings = [
       ...flightResults.map((booking): TypedBooking => ({ ...booking, bookingType: AdminBookingType.Flight })),
@@ -74,7 +79,7 @@ export class AdminBookingsService {
       .sort(compareBookings)
       .slice(skip, skip + limit);
 
-    return { bookings, pagination: pagination(page, limit, total) };
+    return { bookings, pagination: paginationMetadata(page, limit, total) };
   }
 
   private async listSingleType(
@@ -89,9 +94,10 @@ export class AdminBookingsService {
       repository.count(filters),
       repository.list(filters, { skip, limit }),
     ]);
+    await this.assertCurrencies(records);
     return {
       bookings: records.map((booking): TypedBooking => ({ ...booking, bookingType })),
-      pagination: pagination(page, limit, total),
+      pagination: paginationMetadata(page, limit, total),
     };
   }
 
@@ -106,6 +112,16 @@ export class AdminBookingsService {
     }
     return repository;
   }
+
+  private async assertCurrencies(records: AdminBookingRecord[]): Promise<void> {
+    const currency = await this.platformCurrency.getCurrency();
+    const mismatched = records.find((record) => record.amount.currency !== currency);
+    if (mismatched) {
+      throw new ServiceUnavailableException(
+        `Booking ${mismatched.bookingReference} uses ${mismatched.amount.currency}; configured platform currency is ${currency}`,
+      );
+    }
+  }
 }
 
 function toFilters(query: ListAdminBookingsQueryDto): AdminBookingFilters {
@@ -118,18 +134,6 @@ function toFilters(query: ListAdminBookingsQueryDto): AdminBookingFilters {
     });
   }
   return { status: query.status?.trim() || undefined, dateFrom, dateTo };
-}
-
-function pagination(page: number, limit: number, total: number) {
-  const totalPages = Math.ceil(total / limit);
-  return {
-    page,
-    limit,
-    total,
-    totalPages,
-    hasNextPage: page < totalPages,
-    hasPreviousPage: page > 1 && totalPages > 0,
-  };
 }
 
 function compareBookings(left: TypedBooking, right: TypedBooking): number {

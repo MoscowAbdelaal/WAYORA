@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   Optional,
   ServiceUnavailableException,
@@ -14,13 +15,15 @@ import { Airline } from '../airlines/schemas/airline.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { User } from '../auth/schemas/user.schema';
 import { AirportReferenceService } from './airport-reference.service';
-import { LocalTimeError, localTimeToUtc, utcToLocalTime } from './airport-time';
+import { LocalTimeError, localTimeToUtc, requireFlightSchedule, utcToLocalTime } from './airport-time';
 import { CreateFlightDto } from './dto/create-flight.dto';
 import { FlightResponseDto } from './dto/flight-response.dto';
-import { FlightStatus } from './flight-status';
+import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
+import type { FlightClock } from './flight-clock';
+import { FlightStatus, effectiveFlightStatus } from './flight-status';
 import { Flight, FlightDocument } from './schemas/flight.schema';
 
-interface FieldError {
+export interface FieldError {
   field: string;
   messages: string[];
 }
@@ -32,6 +35,7 @@ export class FlightsService {
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @InjectModel(User.name) private readonly users?: Model<User>,
     @Optional() @InjectModel(Airline.name) private readonly airlines?: Model<Airline>,
+    @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
   ) {}
 
   /**
@@ -57,10 +61,11 @@ export class FlightsService {
     let departure: { utc: Date; localDate: string } | undefined;
     let arrival: { utc: Date } | undefined;
     if (resolved) {
-      departure = convert('departureTime', input.departureTime, resolved.departureAirport, errors);
-      arrival = convert('arrivalTime', input.arrivalTime, resolved.arrivalAirport, errors);
+      departure = convertLocalTime('departureTime', input.departureTime, resolved.departureAirport, errors);
+      arrival = convertLocalTime('arrivalTime', input.arrivalTime, resolved.arrivalAirport, errors);
     }
-    if (departure && departure.utc.getTime() <= Date.now()) {
+    const now = this.clock.now();
+    if (departure && departure.utc.getTime() <= now.getTime()) {
       errors.push({ field: 'departureTime', messages: ['departureTime must be in the future'] });
     }
     if (departure && arrival && arrival.utc.getTime() <= departure.utc.getTime()) {
@@ -88,15 +93,18 @@ export class FlightsService {
 
     try {
       const flight = await flights.create(record);
-      return toFlightResponse(flight, resolved.departureAirport.time_zone, resolved.arrivalAirport.time_zone);
+      return toFlightResponse(flight, resolved.departureAirport.time_zone, resolved.arrivalAirport.time_zone, now);
     } catch (error) {
       if (isDuplicateKeyError(error)) throw duplicateFlight(record.departureLocalDate);
       throw error;
     }
   }
 
-  /** Loads the moderator's persisted airline assignment; client-supplied airline IDs are never used. */
-  private async resolveOwnAirline(userId: string) {
+  /**
+   * Loads the moderator's persisted airline assignment; client-supplied airline IDs are never used.
+   * Unassigned moderators, missing airlines, and deactivated airlines are rejected with 403.
+   */
+  async resolveOwnAirline(userId: string, action = 'create flights') {
     const users = this.requireModel(this.users);
     const airlines = this.requireModel(this.airlines);
     const user = await users.findById(userId).select('assignedProviderId');
@@ -107,7 +115,7 @@ export class FlightsService {
     const airline = await airlines.findById(airlineId).select('code status');
     if (!airline) throw new ForbiddenException('Your moderator account is not assigned to an existing airline');
     if ((airline.status ?? ProviderStatus.Active) !== ProviderStatus.Active) {
-      throw new ForbiddenException('Your airline has been deactivated and cannot create flights');
+      throw new ForbiddenException(`Your airline has been deactivated and cannot ${action}`);
     }
     return airline;
   }
@@ -148,7 +156,7 @@ const LOCAL_TIME_MESSAGES: Record<LocalTimeError, (field: string, airport: Airpo
     `${field} occurs twice in ${airport.iata_code} local time (${airport.time_zone}) because of a daylight-saving change; choose an unambiguous time`,
 };
 
-function convert(field: string, local: string, airport: Airport, errors: FieldError[]) {
+export function convertLocalTime(field: string, local: string, airport: Airport, errors: FieldError[]) {
   const result = localTimeToUtc(local, airport.time_zone);
   if (result.ok) return result;
   if (result.error === 'invalid-zone') {
@@ -158,7 +166,15 @@ function convert(field: string, local: string, airport: Airport, errors: FieldEr
   return undefined;
 }
 
-function toFlightResponse(flight: FlightDocument, departureZone: string, arrivalZone: string): FlightResponseDto {
+/** `status` is the effective status at `now` (FLT-30), so an overdue Scheduled flight is reported as Departed. */
+export function toFlightResponse(
+  flight: FlightDocument,
+  departureZone: string,
+  arrivalZone: string,
+  now: Date,
+): FlightResponseDto {
+  // GEN-06: a single-flight response never shows a guessed local time; an invalid zone is a 503.
+  const schedule = requireFlightSchedule(flight, departureZone, arrivalZone);
   return {
     id: flight._id.toString(),
     flightNumber: flight.flightNumber,
@@ -169,19 +185,20 @@ function toFlightResponse(flight: FlightDocument, departureZone: string, arrival
     arrivalTime: flight.arrivalTime.toISOString(),
     departureLocalTime: utcToLocalTime(flight.departureTime, departureZone),
     arrivalLocalTime: utcToLocalTime(flight.arrivalTime, arrivalZone),
-    status: flight.status,
+    schedule,
+    status: effectiveFlightStatus(flight, now),
   };
 }
 
-function validationFailed(errors: FieldError[]): BadRequestException {
+export function validationFailed(errors: FieldError[]): BadRequestException {
   return new BadRequestException({ message: errors.flatMap((error) => error.messages), errors });
 }
 
-function duplicateFlight(departureLocalDate: string): ConflictException {
+export function duplicateFlight(departureLocalDate: string): ConflictException {
   const message = `Your airline already has this flight number departing on ${departureLocalDate} (departure airport local date)`;
   return new ConflictException({ message: [message], errors: [{ field: 'flightNumber', messages: [message] }] });
 }
 
-function isDuplicateKeyError(error: unknown): boolean {
+export function isDuplicateKeyError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
 }

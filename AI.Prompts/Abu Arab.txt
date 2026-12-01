@@ -22,3 +22,427 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
+================================================
+Date: 2026-11-16
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-01
+Prompt:
+yes implement
+
+The implementation request followed this issue, supplied in the previous message:
+
+Implement hotel profile creation by administrators and profile editing by the hotel moderator responsible for that hotel.
+
+Functional Requirements
+Allow an administrator to create a hotel profile.
+Allow a hotel moderator to edit their assigned hotel's profile.
+Store the following hotel information:
+Name.
+Address.
+City and country.
+Description.
+Photos.
+Star classification.
+Amenities.
+Validate required fields and accepted values.
+Enforce role-based permissions.
+Prevent a hotel moderator from modifying another hotel's profile.
+Integrate with the project's existing image upload functionality.
+
+Acceptance Criteria
+Administrators can create hotel profiles.
+Hotel moderators can edit their assigned hotel profile.
+All required hotel information is stored correctly.
+Invalid or incomplete hotel information is rejected.
+Hotel photos are handled through the approved upload mechanism.
+Unauthorized users cannot create or modify hotel profiles.
+Hotel moderators cannot edit hotels outside their assigned scope.
+Profile changes persist and are reflected when the profile is retrieved.
+The API returns understandable validation and authorization errors.
+
+Dependencies
+None among the currently issued GitHub issues.
+
+Implementation Notes
+Reuse the existing authentication and authorization infrastructure.
+Store hotel data using the project's established MongoDB conventions.
+Use seeded city and country reference data where applicable.
+Follow the project's image upload limits and storage conventions.
+Do not implement hotel room management in this issue.
+
+Reference Data
+Resolve hotel city and country using the canonical city_id and country_code values from the official Cities.csv and Countries.csv datasets.
+Validate references against the seeded datasets; do not store an unrelated free-form city/country catalog.
+Keep the hotel address as hotel-specific information; city and country references should remain canonical.
+
+How the output was used:
+The generated NestJS hotels module, authorization check, tests, and HTL-01 integration note were reviewed and added on feature/HTL-01-hotel-profile. Room management was not added. Star values 1-5 and free-form unique amenities were kept only where the repository had no stricter official list, and those assumptions are written in docs/architecture/hotel-profile-integration.md.
+================================================
+
+================================================
+Date: 2026-11-19
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-02
+Prompt:
+implement
+
+The implementation request followed this issue, supplied in the previous message:
+
+Implement a hotel details page that displays the hotel's profile, amenities, check-in and check-out times, cancellation policy, ratings, reviews and available rooms when search dates are provided.
+
+Functional Requirements
+Display hotel name and location, description and photos, star classification, amenities, standard check-in and check-out times, hotel cancellation policy, average rating and reviews when available, and available rooms when the user supplies check-in and check-out dates. Room availability must reflect the requested stay dates.
+
+Acceptance Criteria
+Users can open a hotel's details page. Hotel profile information, photos, amenities, star classification, check-in and check-out times, and the cancellation policy are displayed. Average rating and reviews are displayed when available. Providing dates displays rooms available for the full requested stay. Invalid hotel IDs are handled. Missing optional information does not break the page. Loading, empty and error states are handled.
+
+Implementation Notes
+Retrieve hotel information from the backend. Do not hardcode room availability, ratings or cancellation policies. Integrate room availability when the relevant room-management and reservation functionality becomes available. Keep the page usable when dates have not been supplied. Do not implement room management in this issue. The dependency is HTL-01.
+
+How the output was used:
+The hotel details endpoint and Next.js page were added on feature/HTL-02-hotel-details. Profile fields come from the HTL-01 hotel record. Check-in, check-out, cancellation tiers and reviews are read when stored and shown as empty otherwise. Room lists are requested from a room-availability provider that is not connected yet, so dates do not produce invented rooms. Assumptions are written in docs/architecture/hotel-details-integration.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-09
+Prompt:
+stop implementing this branch and create this this branch and implement it Allow a hotel moderator to configure the hotel's standard check-in and check-out times.
+
+Functional Requirements
+Allow the authorized hotel moderator to set standard check-in and check-out times.
+Validate the supplied time values.
+Restrict changes to the moderator's own hotel.
+Expose the configured times through the hotel details API.
+Ensure the values can be reused by booking summaries and payment policy displays.
+
+How the output was used:
+Check-in and check-out configuration was added on feature/HTL-09-hotel-check-in-times. PUT /api/hotels/:id/policies stores both HH:mm times on the hotel. GET /api/hotels/:id and HotelsService.standardTimes read them back for later booking and payment use. Cancellation tiers were not added. Assumptions are written in docs/architecture/hotel-standard-times-integration.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-10
+Prompt:
+i want also to create this branch having the recent branch implemented with it. Allow a hotel moderator to configure cancellation tiers and calculate the refund percentage applicable to a reservation.
+
+Functional Requirements
+Allow an authorized hotel moderator to create and update cancellation tiers.
+Each tier must have a unique days-before-check-in threshold.
+Thresholds must be integers greater than or equal to zero.
+Refund percentages must be between 0 and 100 inclusive.
+Calculate the applicable refund using the highest threshold that does not exceed the number of days remaining before check-in.
+Return a 0% refund when no tier applies.
+
+How the output was used:
+Cancellation tiers were added on feature/HTL-10-hotel-cancellation-policy, which already contains the HTL-09 check-in and check-out work. The assigned moderator replaces tiers through PUT /api/hotels/:id/policies. evaluateHotelCancellationRefund and HotelCancellationPolicyService.refundFor select the tier and return 0% when none applies. Stripe refunds were not added. Assumptions are written in docs/architecture/hotel-cancellation-policy-integration.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-11
+Prompt:
+create this having the two branch created as well with to implement hotel search using location, stay dates, guest count, room count, hotel status, room availability, and room occupancy.
+
+Functional Requirements
+Allow guests and registered users to search by city or country.
+Accept check-in date, check-out date, number of guests, and number of rooms.
+Default the requested room count to one when omitted.
+Reject check-out dates that are not after check-in.
+Reject check-in dates in the past.
+Return only active hotels with enough rooms available throughout the entire stay.
+Ensure the combined maximum occupancy of the qualifying rooms can accommodate the requested guests.
+Exclude rooms unavailable because of confirmed reservations, unexpired holds, blocked dates, or deactivation.
+Return a clear empty result when no hotels match.
+
+How the output was used:
+Hotel search was added on feature/HTL-11-hotel-search, created from develop after the HTL-09 and HTL-10 branches were merged. GET /api/hotels/search filters active hotels by seeded city or country, stay dates, guests, and room count. Room eligibility uses HotelRoomsService.freeRoomsForHotels, including the reservation guard for confirmed stays and pending holds. Assumptions are written in docs/architecture/hotel-search-integration.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-15
+Prompt:
+create a branch that Provide the room details needed for a user to choose one or more rooms for a selected hotel and date range.
+
+Functional Requirements
+Return rooms available for the searched check-in and check-out dates.
+Show room type, number of beds, maximum occupancy, and price per night.
+Calculate and return the total stay price for each room.
+Allow the caller to select one or more qualifying rooms for a reservation.
+Exclude deactivated rooms and rooms unavailable for any night of the requested stay.
+Validate the date range before calculating prices.
+
+How the output was used:
+Available-room details were added on feature/HTL-15-available-room-details, created from develop after HTL-11 was merged. GET /api/hotels/:id/rooms/available lists rooms that are free for every night, with type, beds, occupancy, nightly price, and total stay price. Check-out is exclusive. Optional room ids price a selection and do not create a reservation. Assumptions are written in docs/architecture/hotel-available-rooms-integration.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-16
+Prompt:
+create and implement and make sure to have the recent branch created while doing this one a branch to Implement the backend workflow for creating a reservation containing one or more rooms in the same hotel for the same dates.
+
+Functional Requirements
+Require an authenticated registered user.
+Allow one or more rooms in the same hotel to be requested for identical check-in and check-out dates.
+Assign adults and children aged 0–17 to each room.
+Require at least one adult per reservation.
+Prevent a room's assigned guests from exceeding its maximum occupancy.
+Calculate the total price as the sum of nights multiplied by each selected room's price at booking time.
+Validate room identifiers, dates, guest counts, and prices on the backend.
+Do not trust client-supplied totals.
+
+How the output was used:
+Reservation creation was added on feature/HTL-16-hotel-reservation, branched from the HTL-15 available-room work. POST /api/hotel-bookings stores a Pending Payment hold for the authenticated user, prices it on the server, and claims the selected rooms together for 10 minutes through HotelReservationGuard. Payment confirmation was not added. Assumptions are written in docs/architecture/hotel-reservation-integration.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-18
+Prompt:
+create and implement this branch Reserve all selected rooms together for a limited payment window and prevent overlapping reservations or holds.
+
+Functional Requirements
+When a user proceeds to payment, create one Pending Payment reservation covering all selected rooms.
+Hold all selected rooms together for 10 minutes.
+Reject the entire request if any selected room overlaps a confirmed reservation, an unexpired hold, or a blocked date range.
+Ensure a rejected request leaves no partial holds.
+Expire unpaid reservations after the hold period and release their rooms.
+Reject check-out dates that are not after check-in and check-in dates in the past.
+Handle concurrent requests without allowing overlapping room allocations.
+
+How the output was used:
+Room-hold expiration was added on feature/HTL-18-hotel-room-holds, branched from develop after HTL-16 was merged. A minute job moves a due Pending Payment reservation to Expired and removes every room claim in one transaction. Repeating the job does not release a confirmed stay. Payment confirmation was left for PAY-01. The expiration strategy is written in docs/architecture/hotel-room-holds.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-17
+Prompt:
+create and implement this branch then I want to commit these change and push and do a pull request       Complete the hotel reservation confirmation workflow after successful payment verification.
+
+Functional Requirements
+Change a paid Pending Payment reservation to Confirmed.
+Generate a unique booking reference.
+Keep all rooms in the reservation under the same reservation reference.
+Return the reservation confirmation details required by the application.
+Trigger an in-app notification containing reservation details.
+Prevent duplicate payment callbacks from creating duplicate confirmations or references.
+Do not confirm reservations when payment has failed or remains unverified.
+
+How the output was used:
+Confirmation was added on feature/HTL-17-hotel-reservation-confirmation, branched from develop after HTL-18 was merged. PAY-01 calls confirmVerifiedPayment after it verifies a payment. A succeeded outcome confirms the pending reservation, keeps its booking reference, retains every room, and sends one booking notification. Failed, unverified, expired, and duplicate callbacks do not create another confirmation. Stripe and PDF documents were not added. The contract is written in docs/architecture/hotel-reservation-confirmation.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-20
+Prompt:
+create and implement this branch and then I want to commit these change and push and do a pull request            Allow registered users to retrieve their hotel reservations, grouped by reservation status and date.
+
+Functional Requirements
+Allow a registered user to list their own hotel reservations.
+Group reservations into Upcoming, Past and Cancelled categories.
+Include the booking reference, hotel, rooms, dates, guests, total price and status.
+Allow the user to open a reservation's full details.
+Prevent users from viewing another user's private reservation details.
+Ensure reservation data reflects the persisted reservation state.
+
+How the output was used:
+Reservation retrieval was added on feature/HTL-20-hotel-reservation-retrieval, branched from develop after HTL-17 was merged. GET /api/hotel-bookings returns the session user's reservations in Upcoming, Past, and Cancelled. GET /api/hotel-bookings/:id returns one owned reservation, and another user's id returns 404. The stored status and total are returned unchanged. Grouping rules are written in docs/architecture/hotel-reservation-retrieval.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-22
+Prompt:
+Create and implement this branch then  i want  I want to commit these change and push and do a pull request  Allow a hotel moderator to view reservations associated with their own hotel.
+
+Functional Requirements
+Allow a hotel moderator to retrieve reservations for the hotel they manage.
+Include guest information, reservation dates and reservation status.
+Restrict access to reservations belonging to the moderator's assigned hotel.
+Prevent moderators from accessing reservation information for unrelated hotels.
+Ensure results reflect current reservation statuses.
+
+How the output was used:
+The moderator list was added on feature/HTL-22-hotel-moderator-reservations, branched from the HTL-20 reservation retrieval work. GET /api/hotels/:id/reservations returns reservations only when the path hotel matches the moderator's stored assignment. Each item includes the stored status, dates, and the adult count and child ages already saved on each room. Guest accounts are not included. The rules are written in docs/architecture/hotel-moderator-reservations.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-23
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request Implement reservation completion after checkout and allow users to submit and manage hotel reviews.
+
+Functional Requirements
+Change a Confirmed reservation to Completed once its checkout date has passed.
+Allow the user to submit a rating for a Completed reservation.
+Accept ratings from 1 to 5.
+Allow an optional review of up to 1,000 characters.
+Permit only one rating and review per reservation, regardless of the number of rooms.
+Allow the user to edit or delete their own rating and review.
+Recalculate the hotel's average rating when a review is created, edited or deleted.
+Prevent reviews for reservations that are not Completed.
+Prevent users from reviewing reservations belonging to other users.
+
+How the output was used:
+Reservation completion and reviews were added on feature/HTL-23-hotel-reviews, branched from develop after HTL-22 was merged. A confirmed reservation becomes Completed when its UTC check-out date is today or earlier. The owner can submit, edit, and delete one review for that reservation. The hotel average is rewritten from the reviews in the same transaction. The rules are written in docs/architecture/hotel-reservation-completion-reviews.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-24
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request Allow guests and registered users to view a hotel's average rating and paginated reviews.
+
+Functional Requirements
+Return the hotel's average rating.
+Return the number of ratings.
+Return reviews ordered from newest to oldest.
+Paginate the review list.
+Allow both guests and registered users to access the public rating and review information.
+Handle hotels that have no ratings or reviews.
+
+How the output was used:
+The public review list was added on feature/HTL-24-hotel-ratings-reviews, branched from develop after HTL-23 was merged. GET /api/hotels/:id/reviews returns the maintained average and rating count with a newest-first page. An unrated hotel returns a null average and an empty page. Reservation and account details are not included. The rules are written in docs/architecture/hotel-public-reviews.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-12
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request Extend hotel search to support filtering and sorting according to the mandatory hotel-search requirements.
+
+Functional Requirements
+Allow guests and registered users to filter hotel search results by minimum and maximum price per night.
+Treat the minimum and maximum prices as inclusive.
+Determine the hotel's qualifying price using its cheapest room that satisfies the search criteria.
+Allow users to filter results by minimum average rating from 1 to 5.
+Exclude unrated hotels when a minimum-rating filter is applied.
+Support sorting by price and average rating.
+Preserve the original search criteria, including destination, dates, guests and room count.
+Apply filtering and sorting to hotels that satisfy the existing availability rules.
+
+How the output was used:
+Price and rating filters were added on feature/HTL-12-hotel-search-filters, branched from develop after HTL-24 was merged. GET /api/hotels/search keeps the existing availability rules and adds inclusive nightly price bounds, a minimum rating that drops unrated hotels, and price or rating sort. The sort runs in MongoDB before the page of hotels is loaded. The rules are written in docs/architecture/hotel-search-filters.md.
+================================================
+
+================================================
+Date: 2026-11-20
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-26
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request
+Allow a hotel moderator to reply to a review associated with their hotel.
+
+This is a Bonus feature that extends the existing hotel review functionality.
+
+Functional Requirements
+Allow an authorized hotel moderator to submit a reply to a review for their hotel.
+Associate the reply with the correct review.
+Validate that the review exists.
+Enforce moderator authorization on the backend.
+Prevent a moderator from replying to reviews belonging to an unrelated hotel.
+Return the saved reply to the caller.
+Ensure the reply can be retrieved alongside the relevant review.
+
+How the output was used:
+Moderator replies were added on feature/HTL-26-hotel-review-replies, branched from develop after HTL-12 was merged. POST /api/reviews/:id/reply stores one reply on the review after checking the moderator's assigned hotel in the database. The public review list and hotel details return that reply beside the review. The rules are written in docs/architecture/hotel-moderator-review-replies.md.
+================================================
+
+================================================
+Date: 2026-11-21
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: HTL-21
+Prompt:
+Create and implement this branch the I want to commit these change and push and do a pull request
+
+implement cancellation of a user's entire confirmed hotel reservation, including refund calculation and initiation.
+
+Functional Requirements
+Allow a registered user to cancel their own Confirmed hotel reservation.
+Permit cancellation only before the check-in date.
+Calculate the refund using the hotel's configured cancellation tiers.
+Apply the selected refund percentage to the full reservation total.
+Present the calculated refund amount before cancellation is confirmed.
+Do not support partial cancellation of rooms within a reservation.
+After confirmed cancellation, change the reservation status to Cancelled.
+Release all rooms associated with the reservation for the relevant dates.
+Create a refund through the payment/refund service when the refund amount is positive.
+Prevent cancellation after check-in or of reservations that are not Confirmed.
+
+How the output was used:
+Hotel cancellation was completed on feature/HTL-21-hotel-reservation-cancellation. The owner previews the accepted tier against the full reservation total, then cancels the whole stay. Every claimed room is released in the same transaction, and a positive refund goes through the existing refund service. The rules are written in docs/architecture/hotel-reservation-cancellation.md.
+================================================
+
+================================================
+Date: 2026-11-21
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: GEN-11
+Prompt:
+Create and implement this branch havingb recent branch i did before doing this one then I want to commit these change and push and do a pull request
+Enforce the required lifecycle transitions for hotel reservations and maintain room availability as reservation states change.
+
+Functional Requirements
+Support Pending Payment, Confirmed, Completed, Expired and Cancelled reservation states where applicable.
+Confirm a reservation only after successful payment verification.
+Expire Pending Payment reservations when the 10-minute hold period ends without successful payment.
+Release held rooms when a reservation expires.
+Complete Confirmed reservations after the checkout date has passed.
+Allow Confirmed reservations to become Cancelled through an authorized cancellation workflow.
+Reject unsupported status transitions.
+Ensure all rooms in a multi-room reservation transition consistently.
+Prevent late payment events from reviving expired reservations.
+
+How the output was used:
+The lifecycle check was added on feature/GEN-11-hotel-reservation-lifecycle, branched from the open HTL-21 branch. Confirmation, expiry, completion, and cancellation use the same allowed transitions. An expired, completed, or cancelled stay cannot be confirmed, and a multi-room expiry releases every room or leaves the hold unchanged. The rules are written in docs/architecture/hotel-reservation-lifecycle.md.
+================================================
+
+================================================
+Date: 2026-11-27
+Student: Abu Arab
+Tool: Cursor Grok
+Related Requirement: Hotel discovery and assigned-hotel management
+Prompt:
+Issue metadata
+Milestone: M2 — Frontend & Integration (due 11 Dec 2026)
+Workstream / module: Frontend · Hotel Discovery & Hotel/Room Management
+Task type: Feature
+Priority: P1 — Core discovery
+i want to create a branch and Implement the traveler-facing hotel search and details screens and the hotel moderator's assigned-property/room management UI. Hotel reservations and checkout are implemented separately in #243; flight booking is #238.
+
+How the output was used:
+Traveler search, dated room details, and the assigned-hotel editor were added on feature/M2-UI-hotel-discovery. Search criteria stay in the address. Rooms for a stay come from the dated availability API, and reservation is only a link to /hotel-bookings/new. The moderator screen opens the hotel id stored on the account. The notes are in docs/architecture/hotel-discovery-ui.md.
+================================================
+

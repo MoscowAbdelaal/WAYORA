@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hotelDetailsFixture } from '../../features/hotels/hotel-details.fixture';
+import { apiClient } from './client';
+import { getHotelDetails, hotelDetailsPath } from './hotels';
+
+vi.mock('./client', () => ({ apiClient: { get: vi.fn() } }));
+const get = vi.mocked(apiClient.get);
+
+describe('hotel details API (HTL-02)', () => {
+  beforeEach(() => {
+    get.mockReset();
+  });
+
+  it('fetches the hotel and stay dates without caching', async () => {
+    const hotel = hotelDetailsFixture();
+    get.mockResolvedValue(hotel);
+
+    await expect(getHotelDetails('abc/1', { checkIn: '2026-12-01', checkOut: '2026-12-04' })).resolves.toEqual({
+      status: 'found',
+      hotel,
+    });
+    expect(get).toHaveBeenCalledWith(
+      '/hotels/abc%2F1',
+      { checkIn: '2026-12-01', checkOut: '2026-12-04' },
+      { cache: 'no-store' },
+    );
+  });
+
+  it('maps a 404 to not-found', async () => {
+    get.mockRejectedValue({ statusCode: 404, message: 'Hotel not found' });
+    await expect(getHotelDetails('missing')).resolves.toEqual({ status: 'not-found' });
+  });
+
+  it('keeps the hotel when the stay dates are invalid', async () => {
+    const hotel = hotelDetailsFixture();
+    get.mockRejectedValueOnce({ statusCode: 400, message: ['checkOut must be after checkIn'] });
+    get.mockResolvedValueOnce(hotel);
+
+    await expect(getHotelDetails('hotel-1', { checkIn: '2026-12-04', checkOut: '2026-12-01' })).resolves.toEqual({
+      status: 'found',
+      hotel,
+      dateError: 'checkOut must be after checkIn',
+    });
+    expect(get).toHaveBeenLastCalledWith('/hotels/hotel-1', undefined, { cache: 'no-store' });
+  });
+
+  it('rethrows a server failure', async () => {
+    const error = { statusCode: 503, message: 'Service Unavailable' };
+    get.mockRejectedValue(error);
+    await expect(getHotelDetails('hotel-1')).rejects.toEqual(error);
+  });
+
+  it('builds the details path', () => {
+    expect(hotelDetailsPath('hotel-1')).toBe('/hotels/hotel-1');
+    expect(hotelDetailsPath('hotel-1', { checkIn: '2026-12-01', checkOut: '2026-12-04' })).toBe(
+      '/hotels/hotel-1?checkIn=2026-12-01&checkOut=2026-12-04',
+    );
+  });
+});

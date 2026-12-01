@@ -23,6 +23,7 @@ import {
 import { hashPassword, verifyPassword } from './password-hasher';
 import { AuthSession } from './schemas/auth-session.schema';
 import { AccountStatus, User, UserDocument, UserRole } from './schemas/user.schema';
+import { normalizeReturnTo } from './return-to.util';
 
 const MAX_LOGIN_FAILURES = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
@@ -34,10 +35,14 @@ export interface AuthenticatedUser {
   email: string;
   role: UserRole;
   mustChangePassword: boolean;
+  emailVerified?: boolean;
+  /** Hotel or airline id stored on the account. Authorization still reloads this on each change. */
+  assignedProviderId?: string | null;
 }
 
 export interface IssuedTokens {
   user: AuthenticatedUser;
+  returnTo?: string;
   accessToken: string;
   refreshToken: string;
   accessTokenTtlSeconds: number;
@@ -56,6 +61,7 @@ export class AuthSessionService {
   async login(input: LoginDto): Promise<IssuedTokens> {
     const { users, sessions } = this.requirePersistence();
     const settings = this.authSettings();
+    const returnTo = normalizeReturnTo(input.returnTo);
     const email = input.email.trim().toLowerCase();
     const user = await users
       .findOne({ email })
@@ -121,6 +127,7 @@ export class AuthSessionService {
 
     return {
       user: toPublicUser(user),
+      ...(returnTo ? { returnTo } : {}),
       accessToken,
       refreshToken,
       accessTokenTtlSeconds: settings.accessTtlSeconds,
@@ -356,5 +363,7 @@ function toPublicUser(user: UserDocument): AuthenticatedUser {
     email: user.email,
     role: user.role ?? UserRole.RegisteredUser,
     mustChangePassword: Boolean(user.mustChangePassword),
+    ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
+    ...(user.assignedProviderId ? { assignedProviderId: user.assignedProviderId.toString() } : {}),
   };
 }

@@ -1,0 +1,47 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
+import { EmptyState } from "../../components/ui/empty-state";
+import { FeedbackMessage } from "../../components/ui/feedback-message";
+import { Spinner } from "../../components/ui/spinner";
+import { StatusBadge } from "../../components/ui/status-badge";
+import { cancelFlightBooking, getFlightBooking, listFlightBookings, quoteFlightCancellation, type CancellationQuote, type FlightBookingRecord, type FlightBookingGroups } from "../../lib/api/flight-bookings";
+import { formatMinorUnits } from "../../lib/utils/flight-format";
+import type { ApiError } from "../../types/api";
+import { ProtectedRoute } from "../../components/auth/protected-route";
+import { HoldCountdown, useHoldSeconds } from "../hotels/reservation-ui";
+
+const labels = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" } as const;
+const explain = (error: unknown) => { const message = (error as Partial<ApiError>)?.message; return Array.isArray(message) ? message.join(" ") : message || "We couldn’t load your flight booking. Try again."; };
+
+export function MyFlightBookings() {
+  return <ProtectedRoute><FlightBookingList /></ProtectedRoute>;
+}
+function FlightBookingList() {
+  const [groups, setGroups] = useState<FlightBookingGroups>(); const [failure, setFailure] = useState(""); const [attempt, setAttempt] = useState(0);
+  useEffect(() => { const controller = new AbortController(); void listFlightBookings(controller.signal).then((data) => { if (!controller.signal.aborted) setGroups(data); }, (error) => { if (!controller.signal.aborted) setFailure(explain(error)); }); return () => controller.abort(); }, [attempt]);
+  return <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-10"><h1 className="text-3xl font-bold">My flight bookings</h1>{!groups && !failure && <Spinner label="Loading flight bookings…" />}{failure && <><FeedbackMessage tone="error" title="Bookings unavailable">{failure}</FeedbackMessage><Button onClick={() => { setFailure(""); setAttempt((n) => n + 1); }}>Try again</Button></>}{groups && (Object.values(groups).every((items) => !items.length) ? <EmptyState title="No flight bookings yet" description="Your flight reservations will appear here." /> : (Object.keys(labels) as Array<keyof FlightBookingGroups>).map((group) => <section className="space-y-3" key={group}><h2 className="text-xl font-semibold">{labels[group]}</h2>{groups[group].length === 0 ? <p>No {labels[group].toLowerCase()} flights.</p> : groups[group].map((record) => <BookingCard key={record.id} booking={record} />)}</section>))}</div>;
+}
+function BookingCard({ booking }: { booking: FlightBookingRecord }) {
+  const route = booking.segments.map((segment) => `${segment.flight.departureAirport} → ${segment.flight.arrivalAirport}`).join(" · ");
+  return <Card className="flex flex-wrap items-start justify-between gap-4"><div><Link className="font-semibold text-blue-700 underline" href={`/flight-bookings/${booking.id}`}>{route} · {booking.bookingReference}</Link><p>{booking.segments.map((s) => new Date(s.flight.departureTime).toLocaleString()).join(" · ")}</p><p>{formatMinorUnits(booking.totalAmount.value, booking.totalAmount.currency)}</p></div><StatusBadge status={booking.status} /></Card>;
+}
+export function FlightBookingDetails({ id }: { id: string }) {
+  return <ProtectedRoute><BookingDetails key={id} id={id} /></ProtectedRoute>;
+}
+function BookingDetails({ id }: { id: string }) {
+  const [record, setRecord] = useState<FlightBookingRecord>(); const [failure, setFailure] = useState(""); const [attempt, setAttempt] = useState(0);
+  const hold = useHoldSeconds(record?.status === "Pending Payment" ? record.holdExpiresAt ?? undefined : undefined);
+  useEffect(() => { const controller = new AbortController(); void getFlightBooking(id, controller.signal).then((value) => { if (!controller.signal.aborted) setRecord(value); }, (error) => { if (!controller.signal.aborted) setFailure(explain(error)); }); return () => controller.abort(); }, [id, attempt]);
+  if (!record) return <div className="mx-auto max-w-3xl space-y-4 px-4 py-10"><h1 className="text-3xl font-bold">Flight booking</h1>{failure ? <><FeedbackMessage tone="error" title="Booking unavailable">{failure}</FeedbackMessage><Button onClick={() => { setFailure(""); setAttempt((n) => n + 1); }}>Try again</Button></> : <Spinner label="Loading booking details…" />}</div>;
+  return <div className="mx-auto max-w-3xl space-y-5 px-4 py-10"><Link className="text-blue-700 underline" href="/flight-bookings">← My flight bookings</Link><h1 className="text-3xl font-bold">Flight booking</h1><Card className="space-y-4"><dl className="grid gap-3 sm:grid-cols-3"><div><dt>Booking reference</dt><dd className="font-semibold">{record.bookingReference}</dd></div><div><dt>Status</dt><dd><StatusBadge status={record.status} /></dd></div><div><dt>Total</dt><dd>{formatMinorUnits(record.totalAmount.value, record.totalAmount.currency)}</dd></div></dl><HoldCountdown seconds={hold} />{record.status === "Pending Payment" && (hold === 0 ? <FeedbackMessage tone="info" title="Payment hold expired">Your seats are no longer held. Start a new booking to check current availability.</FeedbackMessage> : <Link className="text-blue-700 underline" href={`/bookings/flight/${id}/policies`}>Continue to payment</Link>)}<h2 className="text-xl font-semibold">Flight segments</h2>{record.segments.map((segment) => <section key={segment.direction} className="rounded-lg border p-3"><h3 className="font-semibold">{segment.direction === "outbound" ? "Outbound" : "Return"} · {segment.flight.flightNumber} · {segment.flight.airline.name}</h3><p>{segment.flight.departureAirport} → {segment.flight.arrivalAirport} · {new Date(segment.flight.departureTime).toLocaleString()} – {new Date(segment.flight.arrivalTime).toLocaleString()}</p><p>{segment.cabin.type}</p></section>)}<h2 className="text-xl font-semibold">Passengers</h2><ul className="list-disc pl-5">{record.passengers.map((p) => <li key={p.id}>{p.firstName} {p.lastName} · {p.extraBags} extra bags</li>)}</ul>{record.refund && <FeedbackMessage tone={record.refund.status === "Failed" ? "error" : record.refund.status === "Refunded" ? "success" : "info"} title={`Refund status: ${record.refund.status}`}>{record.refund.status === "Pending" ? "Your refund request is being processed." : record.refund.status === "Refunded" ? `Refunded ${formatMinorUnits(record.refund.amount.value, record.refund.amount.currency)}.` : "The refund failed. Contact support for help."}</FeedbackMessage>}</Card>{record.status === "Confirmed" && <FlightBookingCancellation key={record.id} id={id} onCancelled={() => setAttempt((n) => n + 1)} />}</div>;
+}
+export function FlightBookingCancellation({ id, onCancelled }: { id: string; onCancelled: () => void }) {
+  const [quote, setQuote] = useState<CancellationQuote>(); const [failure, setFailure] = useState(""); const [busy, setBusy] = useState(false); const lock = useRef(false);
+  async function preview() { if (lock.current) return; lock.current = true; setBusy(true); setFailure(""); try { setQuote(await quoteFlightCancellation(id)); } catch (e) { setFailure(explain(e)); } finally { setBusy(false); lock.current = false; } }
+  async function cancel() { if (!quote || lock.current) return; lock.current = true; setBusy(true); setFailure(""); try { await cancelFlightBooking(id); onCancelled(); } catch (e) { setFailure(explain(e)); } finally { setBusy(false); lock.current = false; } }
+  return <Card title="Cancel this booking" className="space-y-3">{failure && <FeedbackMessage tone="error" title="Cancellation needs attention">{failure}</FeedbackMessage>}{!quote ? <Button variant="outline" onClick={preview} isLoading={busy}>Check cancellation refund</Button> : <><p>Cancel the whole booking, including both round-trip segments? Estimated refund: {formatMinorUnits(quote.refundAmount.value, quote.refundAmount.currency)} ({quote.refundPercentage}%). The backend recalculates the amount when you confirm.</p><div className="flex gap-3"><Button variant="outline" disabled={busy} onClick={() => setQuote(undefined)}>Keep booking</Button><Button variant="danger" isLoading={busy} onClick={cancel}>Confirm cancellation</Button></div></>}</Card>;
+}

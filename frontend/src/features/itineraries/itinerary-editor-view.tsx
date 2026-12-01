@@ -1,0 +1,285 @@
+'use client';
+
+import Link from 'next/link';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Button } from '../../components/ui/button';
+import { Card } from '../../components/ui/card';
+import { FeedbackMessage } from '../../components/ui/feedback-message';
+import { Spinner } from '../../components/ui/spinner';
+import { TextField } from '../../components/ui/text-field';
+import { Container } from '../../components/layout/container';
+import { PageHeader } from '../../components/layout/page-header';
+import { listAirports } from '../../lib/api/flights';
+import { downloadItineraryPdf } from '../../lib/api/itineraries';
+import {
+  addActivity, addBudgetEntry, addItineraryDay, addTransportCost, deleteActivity, deleteBudgetEntry,
+  deleteItinerary, deleteItineraryDay, deleteTransportCost, getBudgetSummary, getConvertedBudget,
+  getItinerary, listActivityImages, removeActivityImage, reorderItineraryActivity, reorderItineraryDay,
+  updateActivity, updateItinerary, updateItineraryDay, uploadActivityImages,
+} from '../../lib/api/itineraries';
+import type { ActivityInput } from '../../lib/api/itineraries';
+import type { Airport } from '../../types/flights';
+import type { ConvertedItineraryBudget, Itinerary, ItineraryBudgetSummary } from '../../types/itineraries';
+import { ItineraryAccess } from './itinerary-access';
+
+const BUDGET_CATEGORIES = ['Food', 'Accommodation', 'In-city Transport', 'Activities'] as const;
+
+function readableError(error: unknown, fallback: string) {
+  const result = error as { message?: string | string[]; statusCode?: number };
+  if (result?.statusCode === 409) return 'This itinerary changed while you were editing. Reload the latest version and retry your change.';
+  if (Array.isArray(result?.message)) return result.message.join(' ');
+  return result?.message || fallback;
+}
+
+function dateOnly(value: string) { return value.slice(0, 10); }
+
+export function ItineraryEditorView({ id }: { id: string }) {
+  const router = useRouter();
+  const [itinerary, setItinerary] = useState<Itinerary | null>(null);
+  const [airports, setAirports] = useState<Airport[]>([]);
+  const [budget, setBudget] = useState<ItineraryBudgetSummary | null>(null);
+  const [converted, setConverted] = useState<ConvertedItineraryBudget | null>(null);
+  const [convertedError, setConvertedError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [title, setTitle] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [countryCodes, setCountryCodes] = useState<string[]>([]);
+
+  const cityOptions = useMemo(() => [...new Map(airports.map((airport) => [airport.city_id, airport.city])).values()].sort((a, b) => a.name.localeCompare(b.name)), [airports]);
+  const countryOptions = useMemo(() => [...new Map(airports.map((airport) => [airport.country.code, airport.country])).values()].sort((a, b) => a.name.localeCompare(b.name)), [airports]);
+  const reload = useCallback(async () => {
+    const latest = await getItinerary(id);
+    setItinerary(latest);
+    setTitle(latest.title);
+    setStartDate(dateOnly(latest.startDate));
+    setCountryCodes(latest.countries.map((country) => country.code));
+    try { setBudget(await getBudgetSummary(id)); } catch { setBudget(null); }
+    setConverted(null);
+    setConvertedError('');
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading represents this route request.
+    setLoading(true);
+    Promise.all([getItinerary(id), listAirports()]).then(async ([result, refs]) => {
+      if (!active) return;
+      setItinerary(result);
+      setTitle(result.title);
+      setStartDate(dateOnly(result.startDate));
+      setCountryCodes(result.countries.map((country) => country.code));
+      setAirports(refs);
+      try { const summary = await getBudgetSummary(id); if (active) setBudget(summary); } catch { if (active) setBudget(null); }
+    }).catch((cause) => { if (active) setError(readableError(cause, 'This itinerary is unavailable or could not be loaded.')); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, retry]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  async function mutate(action: () => Promise<unknown>, message: string): Promise<boolean> {
+    setSaving(true); setError(''); setSuccess('');
+    try {
+      await action();
+      await reload();
+      setDirty(false);
+      setSuccess(message);
+      return true;
+    } catch (cause) { setError(readableError(cause, 'The change was not saved. Your current form values are still here; retry or reload.')); }
+    finally { setSaving(false); }
+    return false;
+  }
+
+  async function saveDetails(event: FormEvent) {
+    event.preventDefault();
+    await mutate(() => updateItinerary(id, { title: title.trim(), startDate, countries: countryCodes }), 'Trip details saved.');
+  }
+
+  async function deleteThisItinerary() {
+    if (!window.confirm('Delete this itinerary permanently? This cannot be undone.')) return;
+    setSaving(true); setError('');
+    try { await deleteItinerary(id); router.replace('/itineraries'); }
+    catch (cause) { setError(readableError(cause, 'The itinerary could not be deleted.')); setSaving(false); }
+  }
+
+  async function setVisibility(visibility: 'Private' | 'Public') {
+    await mutate(() => updateItinerary(id, { visibility }), `Itinerary is now ${visibility.toLowerCase()}.`);
+  }
+
+  async function convertBudget() {
+    setConvertedError(''); setConverted(null);
+    try { setConverted(await getConvertedBudget(id)); }
+    catch (cause) { setConvertedError(readableError(cause, 'Currency conversion is currently unavailable. Your saved amounts have not changed.')); }
+  }
+
+  async function exportPdf() {
+    setExporting(true); setError('');
+    try {
+      const file = await downloadItineraryPdf(id);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${itinerary?.title.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || 'itinerary'}.pdf`;
+      document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    } catch (cause) { setError(readableError(cause, 'PDF export is unavailable.')); }
+    finally { setExporting(false); }
+  }
+
+  if (loading) return <ItineraryAccess><Container className="flex min-h-80 items-center justify-center py-12"><Spinner label="Loading itinerary…" /></Container></ItineraryAccess>;
+  if (!itinerary) return <ItineraryAccess><div className="py-10"><Container><FeedbackMessage tone="error" title="Unable to open itinerary" action={<Button variant="outline" onClick={() => { setLoading(true); setError(''); setRetry((value) => value + 1); }}>Retry</Button>}>{error || 'Itinerary not found.'}</FeedbackMessage><Link className="mt-5 inline-flex min-h-11 items-center underline" href="/itineraries">Back to my itineraries</Link></Container></div></ItineraryAccess>;
+
+  return <ItineraryAccess><div className="py-10"><Container>
+    <PageHeader title={itinerary.title} description={`${itinerary.countries.map((country) => country.name).join(', ')} · starts ${new Date(itinerary.startDate).toLocaleDateString()} · ${itinerary.numberOfDays} ${itinerary.numberOfDays === 1 ? 'day' : 'days'}`} actions={<><Link href="/itineraries" onClick={(event) => { if (dirty && !window.confirm('Discard your unsaved trip detail changes?')) event.preventDefault(); }} className="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700">My itineraries</Link>{itinerary.visibility === 'Public' && <Link href={`/itineraries/explore/${encodeURIComponent(id)}`} onClick={(event) => { if (dirty && !window.confirm('Discard your unsaved trip detail changes?')) event.preventDefault(); }} className="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700">Public preview</Link>}</>} />
+    <div className="mb-6 space-y-3" aria-live="polite">{error && <FeedbackMessage tone="error" title="Change not completed" action={<Button size="sm" variant="outline" onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Reload itinerary</Button>}>{error}</FeedbackMessage>}{success && <FeedbackMessage tone="success" title="Saved">{success}</FeedbackMessage>}</div>
+    {dirty && <p className="mb-4 text-sm font-medium text-amber-800 dark:text-amber-300">You have unsaved changes. Save before leaving this page.</p>}
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+      <section aria-label="Itinerary days" className="space-y-5">
+        {itinerary.days.map((day, index) => <DayCard key={day._id} itineraryId={id} day={day} index={index} dayCount={itinerary.days.length} cityOptions={cityOptions} saving={saving || dirty} onDirty={() => setDirty(true)} mutate={mutate} onError={setError} />)}
+        <AddDayForm cityOptions={cityOptions} disabled={saving || dirty || itinerary.days.length >= 60} onSubmit={(input) => mutate(() => addItineraryDay(id, input), 'Day added.')} />
+      </section>
+      <aside className="space-y-5">
+        <Card title="Trip details" subtitle="Title and start date determine the itinerary dates.">
+          <form className="space-y-4" onSubmit={saveDetails}>
+            <TextField id="trip-title" label="Title" value={title} maxLength={100} onChange={(event) => { setTitle(event.target.value); setDirty(true); }} required />
+            <TextField id="trip-start-date" label="Start date" type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setDirty(true); }} required />
+            <fieldset aria-describedby={countryCodes.length ? undefined : 'trip-countries-error'}><legend className="mb-2 text-sm font-medium">Countries</legend><div className="grid gap-2 sm:grid-cols-2">{countryOptions.map((country) => <label key={country.code} className="flex min-h-11 items-center gap-3 rounded-lg border border-zinc-300 px-3 text-sm dark:border-zinc-700"><input type="checkbox" checked={countryCodes.includes(country.code)} onChange={(event) => { setCountryCodes((current) => event.target.checked ? [...current, country.code] : current.filter((code) => code !== country.code)); setDirty(true); }} />{country.name}</label>)}</div>{!countryCodes.length && <p id="trip-countries-error" className="mt-2 text-sm text-red-700">Choose at least one country.</p>}</fieldset>
+            <div className="flex flex-wrap gap-2"><Button type="submit" isLoading={saving} disabled={!dirty || !countryCodes.length}>Save details</Button><Button type="button" variant="outline" disabled={saving} onClick={() => { setTitle(itinerary.title); setStartDate(dateOnly(itinerary.startDate)); setCountryCodes(itinerary.countries.map((country) => country.code)); setDirty(false); }}>Reset</Button></div>
+          </form>
+        </Card>
+        <Card title="Visibility" subtitle="Private trips never appear in public search. Public trips can be viewed and cloned by anyone.">
+          <p className="mb-3 text-sm">Current: <strong>{itinerary.visibility}</strong></p>
+          <div className="flex flex-wrap gap-2">{(['Private', 'Public'] as const).map((value) => <Button key={value} size="sm" variant={itinerary.visibility === value ? 'primary' : 'outline'} disabled={saving || dirty || itinerary.visibility === value} onClick={() => void setVisibility(value)}>{value}</Button>)}</div>
+        </Card>
+        <BudgetSummary budget={budget} converted={converted} conversionError={convertedError} onConvert={() => void convertBudget()} />
+        <TransportPanel itinerary={itinerary} cityOptions={cityOptions} saving={saving || dirty} mutate={mutate} />
+        <Card title="Export"><p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300">Download a PDF of the saved itinerary and its current budget.</p><Button className="w-full" variant="outline" disabled={dirty} isLoading={exporting} onClick={() => void exportPdf()}>Download PDF</Button></Card>
+        <Card title="Delete itinerary"><p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300">This permanently removes its days and planning data.</p><Button variant="danger" disabled={saving || dirty} onClick={() => void deleteThisItinerary()}>Delete itinerary</Button></Card>
+      </aside>
+    </div>
+  </Container></div></ItineraryAccess>;
+}
+
+function AddDayForm({ cityOptions, disabled, onSubmit }: { cityOptions: Array<{city_id:string;name:string}>; disabled: boolean; onSubmit: (input: {cityId:string;notes:string}) => Promise<boolean> }) {
+  const [cityId, setCityId] = useState(''); const [notes, setNotes] = useState('');
+  return <Card title="Add a day" subtitle="Days are numbered and dated by the server from the trip start date."><form className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={(event) => { event.preventDefault(); if (cityId) void onSubmit({ cityId, notes }).then((saved) => { if (saved) { setCityId(''); setNotes(''); } }); }}>
+    <label className="block text-sm font-medium" htmlFor="new-day-city">City<select id="new-day-city" className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-3 text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" value={cityId} onChange={(event) => setCityId(event.target.value)} required><option value="">Choose a city</option>{cityOptions.map((city) => <option key={city.city_id} value={city.city_id}>{city.name}</option>)}</select></label>
+    <TextField id="new-day-notes" label="Notes (optional)" value={notes} onChange={(event) => setNotes(event.target.value)} />
+    <Button type="submit" disabled={disabled || !cityId}>{disabled ? 'Day limit reached' : 'Add day'}</Button>
+  </form></Card>;
+}
+
+function DayCard({ itineraryId, day, index, dayCount, cityOptions, saving, onDirty, mutate, onError }: {
+  itineraryId: string; day: Itinerary['days'][number]; index: number; dayCount: number;
+  cityOptions: Array<{city_id:string;name:string}>; saving: boolean; onDirty: () => void;
+  mutate: (action: () => Promise<unknown>, message: string) => Promise<boolean>;
+  onError: (message: string) => void;
+}) {
+  const [cityId, setCityId] = useState(day.cityId); const [notes, setNotes] = useState(day.notes ?? '');
+  const [editing, setEditing] = useState(false);
+  const [activityName, setActivityName] = useState(''); const [activityDescription, setActivityDescription] = useState('');
+  const [activityTime, setActivityTime] = useState(''); const [activityCost, setActivityCost] = useState(''); const [activityCurrency, setActivityCurrency] = useState('');
+  const [budgetCategory, setBudgetCategory] = useState<(typeof BUDGET_CATEGORIES)[number]>('Food'); const [budgetAmount, setBudgetAmount] = useState(''); const [budgetCurrency, setBudgetCurrency] = useState('');
+  const [editActivityId, setEditActivityId] = useState('');
+
+  async function removeDay() {
+    if (window.confirm(`Delete Day ${day.dayNumber} and its activities and budget entries?`)) await mutate(() => deleteItineraryDay(itineraryId, day._id), 'Day deleted.');
+  }
+  async function addNewActivity(event: FormEvent) {
+    event.preventDefault();
+    const input: ActivityInput = { name: activityName.trim(), description: activityDescription };
+    if (activityTime) input.time = activityTime;
+    if (activityCost !== '') { input.cost = Number(activityCost); input.costCurrency = activityCurrency.trim().toUpperCase(); }
+    const saved = await mutate(() => addActivity(itineraryId, day._id, input), 'Activity added.');
+    if (saved) { setActivityName(''); setActivityDescription(''); setActivityTime(''); setActivityCost(''); setActivityCurrency(''); }
+  }
+  async function saveActivity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const input: ActivityInput = { name: String(form.get('name')).trim(), description: String(form.get('description') ?? '') };
+    const time = String(form.get('time') ?? ''); const cost = String(form.get('cost') ?? ''); const currency = String(form.get('currency') ?? '').trim().toUpperCase();
+    input.time = time || null;
+    if (cost === '') { input.cost = null; input.costCurrency = null; } else { input.cost = Number(cost); input.costCurrency = currency; }
+    if (await mutate(() => updateActivity(editActivityId, input), 'Activity updated.')) setEditActivityId('');
+  }
+  async function addNewBudget(event: FormEvent) {
+    event.preventDefault();
+    if (await mutate(() => addBudgetEntry(itineraryId, day._id, { category: budgetCategory, amount: Number(budgetAmount), currency: budgetCurrency.trim().toUpperCase() }), 'Budget item added.')) setBudgetAmount('');
+  }
+  async function removeActivity(activityId: string, name: string) {
+    if (!window.confirm(`Delete “${name}” and its attached images?`)) return;
+    try {
+      const { images } = await listActivityImages(activityId);
+      for (const image of images) await removeActivityImage(activityId, image.id);
+      await mutate(() => deleteActivity(activityId), 'Activity and attached images deleted.');
+    } catch (cause) { onError(readableError(cause, 'The activity or one of its images could not be removed.')); }
+  }
+
+  return <Card className="scroll-mt-24" aria-labelledby={`day-heading-${day._id}`}>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id={`day-heading-${day._id}`} className="text-xl font-semibold">Day {day.dayNumber}: {day.city.name}</h2><p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{new Date(`${day.date}T12:00:00`).toLocaleDateString()} · {day.city.country_code}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" aria-label={`Move day ${day.dayNumber} up`} disabled={saving || index === 0} onClick={() => void mutate(() => reorderItineraryDay(itineraryId, day._id, index), 'Day order updated.')}>Move up</Button><Button size="sm" variant="outline" aria-label={`Move day ${day.dayNumber} down`} disabled={saving || index === dayCount - 1} onClick={() => void mutate(() => reorderItineraryDay(itineraryId, day._id, index + 2), 'Day order updated.')}>Move down</Button><Button size="sm" variant="outline" disabled={saving} onClick={() => setEditing((value) => !value)}>{editing ? 'Cancel edit' : 'Edit day'}</Button><Button size="sm" variant="danger" disabled={saving} onClick={() => void removeDay()}>Delete day</Button></div></div>
+    {editing ? <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={async (event) => { event.preventDefault(); await mutate(() => updateItineraryDay(itineraryId, day._id, { cityId, notes }), 'Day updated.'); setEditing(false); }}>
+      <label className="block text-sm font-medium" htmlFor={`edit-city-${day._id}`}>City<select id={`edit-city-${day._id}`} className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-zinc-700 dark:bg-zinc-950" value={cityId} onChange={(event) => { setCityId(event.target.value); onDirty(); }}>{cityOptions.map((city) => <option key={city.city_id} value={city.city_id}>{city.name}</option>)}</select></label><TextField id={`edit-notes-${day._id}`} label="Notes" value={notes} onChange={(event) => { setNotes(event.target.value); onDirty(); }} /><div className="sm:col-span-2"><Button type="submit" isLoading={saving}>Save day</Button></div>
+    </form> : day.notes && <p className="mt-3 text-sm text-zinc-700 dark:text-zinc-200">{day.notes}</p>}
+
+    <section className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700" aria-label={`Activities for day ${day.dayNumber}`}><h3 className="font-semibold">Activities</h3>{day.activities.length ? <ul className="mt-3 divide-y divide-zinc-200 dark:divide-zinc-700">{day.activities.map((activity, activityIndex) => <li key={activity._id} className="py-3">
+      {editActivityId === activity._id ? <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveActivity}><TextField id={`activity-name-${activity._id}`} name="name" label="Activity name" defaultValue={activity.name} maxLength={100} required /><TextField id={`activity-description-${activity._id}`} name="description" label="Description" defaultValue={activity.description} maxLength={2000} /><TextField id={`activity-time-${activity._id}`} name="time" label="Local time (optional)" type="time" defaultValue={activity.time ?? ''} /><TextField id={`activity-cost-${activity._id}`} name="cost" label="Cost (optional)" type="number" min="0" step="0.01" defaultValue={activity.cost ?? ''} /><TextField id={`activity-currency-${activity._id}`} name="currency" label="Currency code" defaultValue={activity.costCurrency ?? ''} maxLength={3} /><div className="flex gap-2"><Button type="submit" isLoading={saving}>Save activity</Button><Button type="button" variant="outline" onClick={() => setEditActivityId('')}>Cancel</Button></div></form> : <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{activity.name}</p>{activity.description && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{activity.description}</p>}<p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">{activity.time || 'Time not set'}{activity.cost != null ? ` · ${activity.cost.toFixed(2)} ${activity.costCurrency ?? '(currency unresolved)'}` : ''}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" aria-label={`Move ${activity.name} up`} disabled={saving || activityIndex === 0} onClick={() => void mutate(() => reorderItineraryActivity(itineraryId, day._id, activity._id, activityIndex), 'Activity order updated.')}>Move up</Button><Button size="sm" variant="outline" aria-label={`Move ${activity.name} down`} disabled={saving || activityIndex === day.activities.length - 1} onClick={() => void mutate(() => reorderItineraryActivity(itineraryId, day._id, activity._id, activityIndex + 2), 'Activity order updated.')}>Move down</Button><Button size="sm" variant="outline" disabled={saving} onClick={() => setEditActivityId(activity._id)}>Edit</Button><Button size="sm" variant="danger" disabled={saving} onClick={() => void removeActivity(activity._id, activity.name)}>Delete</Button></div></div>}
+      <ActivityImages activityId={activity._id} activityName={activity.name} disabled={saving} />
+    </li>)}</ul> : <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">No activities planned for this day.</p>}
+    <form onSubmit={addNewActivity} className="mt-4 grid gap-3 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-800/60 sm:grid-cols-2"><h4 className="sm:col-span-2 font-medium">Add activity</h4><TextField id={`new-activity-name-${day._id}`} label="Name" value={activityName} maxLength={100} onChange={(event) => setActivityName(event.target.value)} required /><TextField id={`new-activity-description-${day._id}`} label="Description" value={activityDescription} maxLength={2000} onChange={(event) => setActivityDescription(event.target.value)} /><TextField id={`new-activity-time-${day._id}`} label="Local time (optional)" type="time" value={activityTime} onChange={(event) => setActivityTime(event.target.value)} /><TextField id={`new-activity-cost-${day._id}`} label="Cost (optional)" type="number" min="0" step="0.01" value={activityCost} onChange={(event) => setActivityCost(event.target.value)} /><TextField id={`new-activity-currency-${day._id}`} label="Currency code" hint="Enter a three-letter currency supported by WAYORA." value={activityCurrency} maxLength={3} onChange={(event) => setActivityCurrency(event.target.value)} disabled={!activityCost} /><div className="sm:col-span-2"><Button type="submit" isLoading={saving} disabled={!activityName.trim() || (!!activityCost && !activityCurrency.trim())}>Add activity</Button></div></form>
+    </section>
+
+    <section className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700" aria-label={`Budget for day ${day.dayNumber}`}><h3 className="font-semibold">Day budget</h3>{day.budgetEntries.length ? <ul className="mt-2 space-y-2">{day.budgetEntries.map((entry) => <li key={entry._id} className="flex items-center justify-between gap-3 text-sm"><span>{entry.category}: {entry.amount.toFixed(2)} {entry.currency}</span><Button size="sm" variant="danger" disabled={saving} onClick={() => { if (window.confirm('Remove this budget item?')) void mutate(() => deleteBudgetEntry(entry._id), 'Budget item removed.'); }}>Remove</Button></li>)}</ul> : <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">No manual budget items.</p>}
+      <form onSubmit={addNewBudget} className="mt-4 grid gap-3 sm:grid-cols-3"><label className="block text-sm font-medium" htmlFor={`budget-category-${day._id}`}>Category<select id={`budget-category-${day._id}`} className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-3 dark:border-zinc-700 dark:bg-zinc-950" value={budgetCategory} onChange={(event) => setBudgetCategory(event.target.value as (typeof BUDGET_CATEGORIES)[number])}>{BUDGET_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label><TextField id={`budget-amount-${day._id}`} label="Amount" type="number" min="0" step="0.01" value={budgetAmount} onChange={(event) => setBudgetAmount(event.target.value)} required /><TextField id={`budget-currency-${day._id}`} label="Currency code" hint="Three-letter supported code" value={budgetCurrency} maxLength={3} onChange={(event) => setBudgetCurrency(event.target.value)} required /><div className="sm:col-span-3"><Button type="submit" isLoading={saving} disabled={!budgetAmount || !budgetCurrency.trim()}>Add budget item</Button></div></form>
+    </section>
+  </Card>;
+}
+
+function ActivityImages({ activityId, activityName, disabled }: { activityId: string; activityName: string; disabled: boolean }) {
+  const [images,setImages]=useState<Array<{id:string;url:string;size:number}>>([]);
+  const [loading,setLoading]=useState(true); const [uploading,setUploading]=useState(false); const [localError,setLocalError]=useState(''); const [retry,setRetry]=useState(0);
+  useEffect(()=>{let active=true;listActivityImages(activityId).then(({images:result})=>{if(active){setImages(result);setLocalError('');}}).catch((cause)=>{if(active){const message=(cause as {message?:string|string[]})?.message;setLocalError(Array.isArray(message)?message.join(' '):message||'Images could not be loaded.');}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[activityId,retry]);
+  async function upload(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget;const input=form.querySelector<HTMLInputElement>('input[type="file"]');const files=Array.from(input?.files??[]);if(!files.length)return;const issue=files.find((file)=>!['image/jpeg','image/png'].includes(file.type)||file.size>5*1024*1024);if(issue){setLocalError('Choose JPG or PNG images, each no larger than 5 MiB.');return;}if(images.length+files.length>5){setLocalError('An activity can have up to five images.');return;}setUploading(true);setLocalError('');try{await uploadActivityImages(activityId,files);if(input)input.value='';setRetry((value)=>value+1);}catch(cause){const message=(cause as {message?:string|string[]})?.message;setLocalError(Array.isArray(message)?message.join(' '):message||'Images could not be uploaded.');}finally{setUploading(false);}}
+  async function remove(imageId:string){setLocalError('');try{await removeActivityImage(activityId,imageId);setImages((current)=>current.filter((image)=>image.id!==imageId));}catch(cause){const message=(cause as {message?:string|string[]})?.message;setLocalError(Array.isArray(message)?message.join(' '):message||'Image could not be removed.');}}
+  return <section className="mt-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700" aria-label={`Images for ${activityName}`}>
+    <h4 className="text-sm font-medium">Activity images <span className="font-normal text-zinc-600 dark:text-zinc-300">({images.length}/5)</span></h4>
+    {loading?<p role="status" className="mt-2 text-sm">Loading images…</p>:images.length>0&&<ul className="mt-3 flex flex-wrap gap-3">{images.map((image,index)=><li key={image.id} className="flex flex-col gap-2"><Image src={image.url} alt={`${activityName}, image ${index+1}`} width={120} height={88} unoptimized className="h-20 w-28 rounded-md border border-zinc-200 object-cover dark:border-zinc-700" /><Button size="sm" variant="danger" disabled={disabled} onClick={()=>void remove(image.id)}>Remove image</Button></li>)}</ul>}
+    <form onSubmit={upload} className="mt-3 flex flex-wrap items-end gap-3"><label className="block text-sm font-medium">Add images<input className="mt-1 block max-w-full text-sm file:mr-3 file:min-h-10 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:font-medium dark:file:bg-zinc-800" type="file" accept="image/jpeg,image/png" multiple disabled={disabled||uploading||images.length>=5} /></label><Button type="submit" size="sm" isLoading={uploading} disabled={disabled||loading||images.length>=5}>Upload</Button></form>
+    {localError&&<p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{localError} <button type="button" className="ml-1 underline" onClick={()=>setRetry((value)=>value+1)}>Retry</button></p>}
+  </section>;
+}
+
+function BudgetSummary({ budget, converted, conversionError, onConvert }: { budget: ItineraryBudgetSummary | null; converted: ConvertedItineraryBudget | null; conversionError: string; onConvert: () => void }) {
+  return <Card title="Budget summary" subtitle="Totals are calculated by the server and kept separate by source currency.">
+    {!budget ? <div role="status"><Spinner label="Loading budget totals…" /></div> : budget.byCurrency.length === 0 ? <p className="text-sm text-zinc-600 dark:text-zinc-300">No priced items yet.</p> : <ul className="space-y-2">{budget.byCurrency.map((item) => <li key={item.currency} className="flex justify-between gap-3 text-sm"><span>{item.currency}{budget.status === 'incomplete' ? ' · incomplete' : ''}</span><strong>{item.total}</strong></li>)}</ul>}
+    {budget?.unresolvedCosts.length ? <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">Some legacy activity costs have no currency and are excluded from known-currency totals.</p> : null}
+    <Button className="mt-4 w-full" variant="outline" onClick={onConvert}>Convert to my preferred currency</Button>
+    {conversionError && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{conversionError} Original values remain unchanged.</p>}
+    {budget && budget.days.length > 0 && <details className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-700"><summary className="cursor-pointer text-sm font-medium">Totals by day</summary><ul className="mt-3 space-y-3">{budget.days.map((day) => <li key={day.dayId} className="text-sm"><p className="font-medium">Day {day.dayNumber} · {day.date}</p>{day.byCurrency.length ? day.byCurrency.map((item) => <p key={item.currency} className="mt-1 flex justify-between gap-3 text-zinc-600 dark:text-zinc-300"><span>{item.currency}</span><span>{item.total}</span></p>) : <p className="mt-1 text-zinc-600 dark:text-zinc-300">No priced items.</p>}</li>)}</ul></details>}
+    {converted && <div className="mt-4 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"><h4 className="font-medium">Converted total · {converted.conversion.targetCurrency}</h4><p className="mt-1 text-lg font-semibold">{converted.conversion.total} {converted.conversion.targetCurrency}</p><p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">{converted.conversion.rateDate ? `Rate date: ${converted.conversion.rateDate}` : 'No foreign exchange rate was required.'}{converted.conversion.stale ? ' · Cached rate data is being used.' : ''}</p>{converted.conversion.appliedRates.length>0&&<ul className="mt-2 space-y-1 text-xs text-zinc-600 dark:text-zinc-300">{converted.conversion.appliedRates.map((rate,index)=><li key={`${rate.sourceCurrency}-${rate.targetCurrency}-${index}`}>{rate.sourceCurrency} → {rate.targetCurrency}: {rate.numerator}/{rate.denominator}{rate.rateDate?` · ${rate.rateDate}`:''}</li>)}</ul>}<p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">Rounding: {converted.conversion.rounding}</p><details className="mt-2"><summary className="cursor-pointer text-sm font-medium">Converted totals by day</summary><ul className="mt-2 space-y-1 text-sm">{converted.conversion.days.map((day)=><li key={day.dayId}>Day {day.dayNumber}: {day.total} {converted.conversion.targetCurrency}</li>)}</ul></details>{converted.conversion.status === 'incomplete' && <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">Some source costs remain unresolved.</p>}</div>}
+  </Card>;
+}
+
+function TransportPanel({ itinerary, cityOptions, saving, mutate }: { itinerary: Itinerary; cityOptions: Array<{city_id:string;name:string}>; saving:boolean; mutate:(action:()=>Promise<unknown>,message:string)=>Promise<boolean> }) {
+  const [mode,setMode]=useState(''); const [fromCityId,setFrom]=useState(''); const [toCityId,setTo]=useState(''); const [dayId,setDay]=useState(''); const [amount,setAmount]=useState(''); const [currency,setCurrency]=useState('');
+  return <Card title="Intercity transport" subtitle="Transport is included separately in server-calculated budget totals.">
+    {itinerary.transportCosts.length ? <ul className="mb-4 space-y-3">{itinerary.transportCosts.map((entry) => <li key={entry._id} className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-3 text-sm dark:border-zinc-700"><span><strong>{entry.mode}</strong><br />{cityOptions.find((city) => city.city_id === entry.fromCityId)?.name ?? entry.fromCityId} → {cityOptions.find((city) => city.city_id === entry.toCityId)?.name ?? entry.toCityId}<br />{entry.amount.toFixed(2)} {entry.currency}</span><Button size="sm" variant="danger" disabled={saving} onClick={() => { if (window.confirm('Remove this transport cost?')) void mutate(() => deleteTransportCost(entry._id), 'Transport cost removed.'); }}>Remove</Button></li>)}</ul> : <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-300">No transport costs added.</p>}
+    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void mutate(() => addTransportCost(itinerary._id,{mode:mode.trim(),fromCityId,toCityId,amount:Number(amount),currency:currency.trim().toUpperCase(),dayId}), 'Transport cost added.').then((saved) => { if (saved) { setMode(''); setAmount(''); } }); }}>
+      <TextField id="transport-mode" label="Mode" hint="For example, train or ferry" value={mode} maxLength={50} onChange={(event)=>setMode(event.target.value)} required />
+      <div className="grid grid-cols-2 gap-2"><label className="block text-sm font-medium" htmlFor="transport-from">From<select id="transport-from" className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-2 dark:border-zinc-700 dark:bg-zinc-950" value={fromCityId} onChange={(event)=>setFrom(event.target.value)} required><option value="">City</option>{cityOptions.map((city)=><option key={city.city_id} value={city.city_id}>{city.name}</option>)}</select></label><label className="block text-sm font-medium" htmlFor="transport-to">To<select id="transport-to" className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-2 dark:border-zinc-700 dark:bg-zinc-950" value={toCityId} onChange={(event)=>setTo(event.target.value)} required><option value="">City</option>{cityOptions.map((city)=><option key={city.city_id} value={city.city_id}>{city.name}</option>)}</select></label></div>
+      <label className="block text-sm font-medium" htmlFor="transport-day">Budget day<select id="transport-day" className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-3 dark:border-zinc-700 dark:bg-zinc-950" value={dayId} onChange={(event)=>setDay(event.target.value)} required><option value="">Choose a day</option>{itinerary.days.map((day)=><option key={day._id} value={day._id}>Day {day.dayNumber} · {day.city.name}</option>)}</select></label>
+      <div className="grid grid-cols-2 gap-2"><TextField id="transport-amount" label="Cost" type="number" min="0" step="0.01" value={amount} onChange={(event)=>setAmount(event.target.value)} required /><TextField id="transport-currency" label="Currency code" value={currency} maxLength={3} onChange={(event)=>setCurrency(event.target.value)} required /></div>
+      <Button className="w-full" type="submit" isLoading={saving} disabled={!itinerary.days.length}>Add transport</Button>
+    </form>
+  </Card>;
+}

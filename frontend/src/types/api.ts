@@ -10,6 +10,7 @@ export interface ApiError {
   path: string;
   message: string | string[];
   error?: string;
+  errors?: Array<{ field: string; messages: string[] }>;
 }
 
 export interface PaginatedResponse<T> {
@@ -38,4 +39,3 @@ export interface HealthResponse {
     status: string;
   };
 }
-

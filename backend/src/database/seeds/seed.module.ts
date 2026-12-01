@@ -7,6 +7,7 @@ import { City, CitySchema } from '../../common/reference/city.schema';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { Attraction, AttractionSchema } from '../../common/reference/attraction.schema';
 import { DatabaseModule } from '../database.module';
+import { User, UserSchema } from '../../modules/auth/schemas/user.schema';
 
 /** Minimal application context for the setup-time reference-data seed (GEN-12, FLT-02). */
 @Module({
@@ -22,6 +23,7 @@ import { DatabaseModule } from '../database.module';
       { name: City.name, schema: CitySchema },
       { name: Airport.name, schema: AirportSchema },
       { name: Attraction.name, schema: AttractionSchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
 })

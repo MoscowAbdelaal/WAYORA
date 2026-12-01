@@ -9,7 +9,12 @@ export type EntityStatus =
   | 'Scheduled'
   | 'Departed'
   | 'Active'
-  | 'Suspended';
+  | 'Suspended'
+  | 'Deactivated'
+  | 'Published'
+  | 'Draft'
+  | 'Public'
+  | 'Private';
 
 export interface StatusBadgeProps {
   status: EntityStatus | string;
@@ -22,22 +27,28 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
       case 'Confirmed':
       case 'Completed':
       case 'Active':
-        return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-400';
+      case 'Published':
+      case 'Public':
+        return 'bg-emerald-50 text-emerald-800 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300';
       case 'Pending Payment':
       case 'Scheduled':
-        return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-400';
+      case 'Draft':
+        return 'bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300';
       case 'Cancelled':
       case 'Suspended':
-        return 'bg-red-50 text-red-700 ring-red-600/10 dark:bg-red-950 dark:text-red-400';
+      case 'Deactivated':
+        return 'bg-red-50 text-red-800 ring-red-600/10 dark:bg-red-950 dark:text-red-300';
+      case 'Private':
       case 'Expired':
       case 'Departed':
       default:
-        return 'bg-zinc-100 text-zinc-600 ring-zinc-500/10 dark:bg-zinc-800 dark:text-zinc-400';
+        return 'bg-zinc-100 text-zinc-700 ring-zinc-500/10 dark:bg-zinc-900 dark:text-zinc-300';
     }
   };
 
   return (
     <span
+      aria-label={`Status: ${status}`}
       className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${getStyle(
         status,
       )} ${className}`}

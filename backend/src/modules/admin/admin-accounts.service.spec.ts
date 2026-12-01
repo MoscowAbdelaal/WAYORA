@@ -59,7 +59,7 @@ describe('AdminAccountsService', () => {
     expect(queryBuilder.select).toHaveBeenCalledWith('name email role status createdAt');
     expect(queryBuilder.sort).toHaveBeenCalledWith({ createdAt: -1, _id: 1 });
     expect(queryBuilder.skip).toHaveBeenCalledWith(0);
-    expect(queryBuilder.limit).toHaveBeenCalledWith(20);
+    expect(queryBuilder.limit).toHaveBeenCalledWith(10);
     expect(result).toEqual({
       accounts: [{
         name: 'Amina Hassan',
@@ -70,14 +70,32 @@ describe('AdminAccountsService', () => {
       }],
       pagination: {
         page: 1,
-        limit: 20,
+        limit: 10,
         total: 45,
-        totalPages: 3,
+        totalPages: 5,
         hasNextPage: true,
         hasPreviousPage: false,
       },
     });
     expect(JSON.stringify(result)).not.toMatch(/passwordHash|failedLoginAttempts|token|temporaryPassword/);
+  });
+
+  it('returns an empty account collection with zero-page metadata when filters match nothing', async () => {
+    queryBuilder.lean.mockResolvedValueOnce([]);
+    users.countDocuments.mockResolvedValueOnce(0);
+
+    await expect(service.listAccounts(Object.assign(new ListAccountsQueryDto(), { search: 'missing@example.com' })))
+      .resolves.toEqual({
+        accounts: [],
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      });
   });
 
   it('applies a case-insensitive search across name or email and combines filters', async () => {

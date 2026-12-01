@@ -14,6 +14,7 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { MediaEntityType, MEDIA_ENTITY_LIMITS, MAX_IMAGE_SIZE_BYTES, UploadedMediaFile, ValidatedMediaFile } from './media.constants';
 import { MediaAsset, MediaAssetStatus } from './schemas/media-asset.schema';
+import { Itinerary } from '../../itineraries/schemas/itinerary.schema';
 
 export interface UploadedMediaAsset {
   id: string;
@@ -34,6 +35,7 @@ export class MediaUploadService {
   constructor(
     private readonly config: ConfigService,
     @Optional() @InjectModel(MediaAsset.name) private readonly assets?: Model<MediaAsset>,
+    @Optional() @InjectModel(Itinerary.name) private readonly itineraries?: Model<Itinerary>,
   ) {}
 
   async upload(
@@ -43,8 +45,9 @@ export class MediaUploadService {
     files: UploadedMediaFile[],
   ): Promise<{ images: UploadedMediaAsset[] }> {
     const assets = this.requireAssets();
-    const normalizedEntityId = entityId.trim();
+    const normalizedEntityId = this.normalizeEntityId(entityType, entityId);
     if (!normalizedEntityId) this.invalid('entityId', 'entityId must not be empty');
+    await this.assertActivityOwner(entityType, normalizedEntityId, ownerId);
     if (!files?.length) this.invalid('files', 'At least one image file is required');
 
     const entityLimit = MEDIA_ENTITY_LIMITS[entityType];
@@ -85,6 +88,8 @@ export class MediaUploadService {
         }
       }
 
+      // Do not leave files attached to a day/activity deleted while bytes were being written.
+      await this.assertActivityOwner(entityType, normalizedEntityId, ownerId);
       return {
         images: reservations.map(({ asset }) => ({
           id: asset._id.toString(),
@@ -100,7 +105,7 @@ export class MediaUploadService {
         await unlink(path).catch(() => undefined);
         await assets.deleteOne({ _id: asset._id }).catch(() => undefined);
       }));
-      if (error instanceof BadRequestException || error instanceof ServiceUnavailableException) {
+      if (error instanceof BadRequestException || error instanceof ServiceUnavailableException || error instanceof NotFoundException) {
         throw error;
       }
       throw new ServiceUnavailableException('Images could not be stored. Please try again.');
@@ -120,8 +125,9 @@ export class MediaUploadService {
     files: UploadedMediaFile[],
   ): Promise<{ images: UploadedMediaAsset[] }> {
     const assets = this.requireAssets();
-    const normalizedEntityId = entityId.trim();
+    const normalizedEntityId = this.normalizeEntityId(entityType, entityId);
     if (!normalizedEntityId) this.invalid('entityId', 'entityId must not be empty');
+    await this.assertActivityOwner(entityType, normalizedEntityId, ownerId);
     if (!files?.length) this.invalid('files', 'At least one image file is required');
     const entityLimit = MEDIA_ENTITY_LIMITS[entityType];
     if (!entityLimit || files.length > entityLimit) {
@@ -139,6 +145,7 @@ export class MediaUploadService {
     if (!Types.ObjectId.isValid(assetId)) this.invalid('assetId', 'assetId must be a valid media ID');
     const asset = await assets.findById(assetId);
     if (!asset) throw new NotFoundException('Image not found');
+    await this.assertActivityOwner(asset.entityType, asset.entityId, ownerId);
     if (asset.ownerId !== ownerId) throw new ForbiddenException('You cannot remove this image');
 
     await this.removeAsset(asset);
@@ -150,8 +157,11 @@ export class MediaUploadService {
     assetId: string,
     entityType: MediaEntityType,
     entityId: string,
+    ownerId?: string,
   ): Promise<{ message: string }> {
     const assets = this.requireAssets();
+    entityId = this.normalizeEntityId(entityType, entityId);
+    await this.assertActivityOwner(entityType, entityId, ownerId);
     if (!Types.ObjectId.isValid(assetId)) this.invalid('assetId', 'assetId must be a valid media ID');
     const asset = await assets.findById(assetId);
     if (!asset || asset.entityType !== entityType || asset.entityId !== entityId) {
@@ -162,13 +172,42 @@ export class MediaUploadService {
     return { message: 'Image removed successfully' };
   }
 
+  async listForEntity(entityType: MediaEntityType, entityId: string, ownerId: string): Promise<{ images: UploadedMediaAsset[] }> {
+    entityId = this.normalizeEntityId(entityType, entityId);
+    await this.assertActivityOwner(entityType, entityId, ownerId);
+    const assets = await this.requireAssets().find({ entityType, entityId, status: MediaAssetStatus.Ready }).sort({ slot: 1 }).lean().exec();
+    return { images: assets.map((asset) => ({ id: asset._id.toString(), entityType: asset.entityType,
+      entityId: asset.entityId, mimeType: asset.mimeType, size: asset.size, url: asset.url })) };
+  }
+
+  private async assertActivityOwner(entityType: MediaEntityType, entityId: string, ownerId?: string): Promise<void> {
+    if (entityType !== MediaEntityType.ItineraryActivity) return;
+    if (!Types.ObjectId.isValid(entityId) || !ownerId || !Types.ObjectId.isValid(ownerId)) {
+      throw new NotFoundException('Activity not found');
+    }
+    if (!this.itineraries) throw new ServiceUnavailableException('Activity ownership persistence is unavailable');
+    const record = await this.itineraries.exists({ ownerId: new Types.ObjectId(ownerId),
+      'days.activities._id': new Types.ObjectId(entityId) });
+    if (!record) throw new NotFoundException('Activity not found');
+  }
+
+  private normalizeEntityId(entityType: MediaEntityType, entityId: string): string {
+    const id = entityId.trim();
+    return entityType === MediaEntityType.ItineraryActivity && Types.ObjectId.isValid(id)
+      ? new Types.ObjectId(id).toHexString() : id;
+  }
+
   private async removeAsset(asset: HydratedDocument<MediaAsset>): Promise<void> {
     const assets = this.requireAssets();
 
     const path = this.filePath(asset.storageName);
-    await unlink(path).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') throw new ServiceUnavailableException('The image could not be removed');
-    });
+    // Normally storageName is unique; retain bytes if legacy/shared metadata still references them.
+    const sharedReference = await assets.exists({ storageName: asset.storageName, _id: { $ne: asset._id } });
+    if (!sharedReference) {
+      await unlink(path).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw new ServiceUnavailableException('The image could not be removed');
+      });
+    }
     await assets.deleteOne({ _id: asset._id });
   }
 

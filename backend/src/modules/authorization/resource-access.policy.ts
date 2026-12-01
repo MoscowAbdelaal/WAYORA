@@ -60,10 +60,18 @@ export class ResourceAccessPolicy {
     }
   }
 
-  assertPrivateItineraryAccess(actor: AccessActor, itineraryOwnerId: string): void {
-    if (actor.role !== UserRole.RegisteredUser) {
-      throw new ForbiddenException('Private itineraries are reserved for registered users');
+  /** Hotel profiles are retrievable, so a mismatch is a 403 rather than a concealing 404 (HTL-01). */
+  assertHotelModeratorProfileAccess(actor: ProviderModeratorActor, hotelId: string): void {
+    if (actor.role !== UserRole.HotelModerator) {
+      throw new ForbiddenException('Hotel moderator access is required');
     }
+    if (!actor.assignedProviderId || actor.assignedProviderId !== hotelId) {
+      throw new ForbiddenException('Hotel moderators can edit only their assigned hotel profile');
+    }
+  }
+
+  assertPrivateItineraryAccess(actor: AccessActor, itineraryOwnerId: string): void {
+    // All authenticated roles may manage their own itineraries; no role bypasses ownership.
     if (actor.id !== itineraryOwnerId) throw new NotFoundException('Itinerary not found');
   }
 }

@@ -8,7 +8,7 @@ Use `@Authorize()` for any signed-in user, or pass the allowed roles to the same
 
 ```ts
 @Get(':id')
-@Authorize(UserRole.RegisteredUser)
+@Authorize()
 getPrivateItinerary(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
   return this.itinerariesService.getForOwner(id, request.authUser.id);
 }
@@ -30,6 +30,10 @@ return itinerary;
 ```
 
 Apply the same check to reads, edits, deletes, and other protected operations. For lists, constrain the database query by the authenticated owner instead of loading all records and filtering afterward.
+
+## Itinerary permissions
+
+All authenticated roles (registered users, administrators, and both moderator roles) may create their own itineraries and edit or delete only their own itineraries. Use `@Authorize()` on these routes. Creation derives `ownerId` from `request.authUser.id`; never accept ownership from the client. Updates and deletes must call `assertPrivateItineraryAccess` with the persisted owner. Administrators have no override for another account's private itinerary; ownership mismatches return 404. Booking and provider permissions remain role-specific.
 
 ## Booking permissions
 
