@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { PageHeader } from "../../../components/layout/page-header";
@@ -10,6 +11,7 @@ import { SiteHeader } from "../../../components/layout/site-header";
 import { itineraryApi, type PublicItinerary, type PageResult } from "../../../lib/api/itineraries";
 
 export default function DiscoverItinerariesPage() {
+  const router = useRouter();
   const [result, setResult] = useState<PageResult<PublicItinerary> | null>(null);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState("");
@@ -22,20 +24,19 @@ export default function DiscoverItinerariesPage() {
   const [cloning, setCloning] = useState("");
 
   const search = useCallback(async () => {
-    setLoading(true); setError("");
     try {
       setResult(await itineraryApi.publicSearch({ page, limit: 10, keyword: keyword.trim() || undefined, country: country.trim().toUpperCase() || undefined, cityId: cityId.trim() || undefined, minDuration: minDuration === "" ? undefined : Number(minDuration), maxDuration: maxDuration === "" ? undefined : Number(maxDuration) }));
     } catch (err) { setError((err as { message?: string }).message ?? "Public search failed."); }
     finally { setLoading(false); }
   }, [page, keyword, country, cityId, minDuration, maxDuration]);
 
-  useEffect(() => { void search(); }, [search]);
+  useEffect(() => { void Promise.resolve().then(search); }, [search]);
 
   async function clone(id: string) {
     setCloning(id); setError("");
     try {
       const copy = await itineraryApi.clone(id);
-      window.location.assign(`/itineraries/${encodeURIComponent(copy._id)}`);
+      router.push(`/itineraries/${encodeURIComponent(copy._id)}`);
     } catch (err) { setError((err as { message?: string }).message ?? "Could not clone this itinerary. Sign in and try again."); setCloning(""); }
   }
 
