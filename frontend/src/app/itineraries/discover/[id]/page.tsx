@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Button } from "../../../../components/ui/button";
 import { PageHeader } from "../../../../components/layout/page-header";
 import { Container } from "../../../../components/layout/container";
@@ -11,20 +11,20 @@ import { itineraryApi, type PublicItinerary } from "../../../../lib/api/itinerar
 
 export default function PublicItineraryDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [trip, setTrip] = useState<PublicItinerary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cloning, setCloning] = useState(false);
   const load = useCallback(async () => {
-    setLoading(true); setError("");
     try { setTrip(await itineraryApi.publicDetail(id)); }
     catch (err) { setError((err as { message?: string }).message ?? "This itinerary is unavailable."); }
     finally { setLoading(false); }
   }, [id]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
   async function clone() {
     setCloning(true); setError("");
-    try { const copy = await itineraryApi.clone(id); window.location.assign(`/itineraries/${encodeURIComponent(copy._id)}`); }
+    try { const copy = await itineraryApi.clone(id); router.push(`/itineraries/${encodeURIComponent(copy._id)}`); }
     catch (err) { setError((err as { message?: string }).message ?? "Could not clone itinerary. Sign in and retry."); setCloning(false); }
   }
   return <div className="min-h-screen bg-surface-muted"><SiteHeader /><main className="py-10 sm:py-14"><Container>
