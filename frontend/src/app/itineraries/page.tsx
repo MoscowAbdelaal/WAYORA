@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -11,6 +12,7 @@ import { SiteHeader } from "../../components/layout/site-header";
 import { itineraryApi, type Itinerary, type PageResult } from "../../lib/api/itineraries";
 
 export default function ItinerariesPage() {
+  const router = useRouter();
   const [result, setResult] = useState<PageResult<Itinerary> | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -22,8 +24,6 @@ export default function ItinerariesPage() {
   const [startDate, setStartDate] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       setResult(await itineraryApi.list(page, 10));
     } catch (err) {
@@ -33,7 +33,7 @@ export default function ItinerariesPage() {
     }
   }, [page]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   async function createItinerary(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,7 +46,7 @@ export default function ItinerariesPage() {
         countries: countries.split(",").map((code) => code.trim().toUpperCase()).filter(Boolean),
         startDate,
       });
-      window.location.assign(`/itineraries/${encodeURIComponent(created._id)}`);
+      router.push(`/itineraries/${encodeURIComponent(created._id)}`);
     } catch (err) {
       setError((err as { message?: string }).message ?? "Could not create itinerary.");
       setCreating(false);
