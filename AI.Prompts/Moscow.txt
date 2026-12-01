@@ -1419,3 +1419,18 @@ Used to:
 - Identify account deactivation's missing booking-checker registration as a backend integration blocker.
 - Pass lint, typecheck, frontend tests, and the production build using Webpack; document that interactive visual and backend end-to-end verification still require a running app and API.
 ================================================
+
+Date: 2026-12-01
+Student: Moscow
+Tool: Codex
+Related Requirement: Seed Data and QA Evaluation
+Prompt:
+Create a safe, idempotent seed-data workflow for WAYORA and a comprehensive manual/API QA checklist. Inspect the actual NestJS schemas, enums, relationships, validation rules, frontend routes, and role guards before generating data. Seed fictional accounts for every real role, realistic records and edge cases supported by the current schemas, valid bookings/payments/reviews, and local-resolving media. Reuse the application's password hasher and Mongoose validation; preserve the existing initial-admin seeder. Require a clearly separate development/seed MongoDB URI, reject production and live Stripe keys, and require --confirm before reset. Add seed and verification commands, seed safety/idempotency tests, generated account/API/test-case/result/bug CSVs, and setup documentation. Do not invent unsupported coordinates or collections, do not contact Stripe, do not run against an unverified database, and do not commit secrets or agent/skill files. Record integration gaps and keep unexecuted API checks marked SKIPPED.
+
+How the output was used:
+Used to:
+- Add guarded seed, reset, and verify commands that target only a separately named development/seed database and preserve the existing initial-admin setup.
+- Create deterministic fictional users, providers, bookings, payment/policy/refund records, itineraries, blog activity, notifications, reports, and local placeholder media using current schemas and the real password hasher.
+- Add seed safety and in-memory idempotency/integrity tests plus generated route, API, account, and QA CSVs.
+- Document schema gaps, safe local setup, test commands, and unverified API coverage without running against a configured database.
+================================================
