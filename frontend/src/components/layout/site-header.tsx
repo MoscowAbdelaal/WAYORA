@@ -63,19 +63,16 @@ function NavLink({
 /** Shared responsive navigation. */
 export function SiteHeader() {
   const pathname = usePathname() ?? '/';
-  const [open, setOpen] = useState(false);
+  const [openForPath, setOpenForPath] = useState<string | null>(null);
+  const open = openForPath === pathname;
 
-  const close = () => setOpen(false);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  const close = () => setOpenForPath(null);
 
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') setOpenForPath(null);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -121,7 +118,7 @@ export function SiteHeader() {
           aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={open}
           aria-controls="mobile-primary-navigation"
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => setOpenForPath(open ? null : pathname)}
         >
           <svg
             className="h-5 w-5"

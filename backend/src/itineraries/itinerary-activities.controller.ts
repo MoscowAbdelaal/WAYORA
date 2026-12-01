@@ -3,6 +3,7 @@ import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedRe
 import type { AuthenticatedRequest } from '../modules/auth/access-token.guard';
 import { Authorize } from '../modules/authorization/authorize.decorator';
 import { CreateItineraryActivityDto, ItineraryActivityResponseDto, UpdateItineraryActivityDto } from './dto/itinerary-activity.dto';
+import { ReorderItineraryActivityDto } from './dto/reorder-itinerary-activity.dto';
 import { ItineraryActivitiesService } from './itinerary-activities.service';
 
 @ApiTags('Itinerary activities')
@@ -40,4 +41,13 @@ export class ItineraryActivitiesController {
   remove(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
     return this.activities.remove(id, request.authUser);
   }
+
+  @Patch('itineraries/:id/days/:dayId/activities/reorder')
+  @Authorize()
+  @ApiOperation({ summary: 'Move an owned activity to a one-based position within its itinerary day (M2-UI-05)' })
+  @ApiOkResponse({ type: [ItineraryActivityResponseDto] })
+  reorder(@Param('id') id: string, @Param('dayId') dayId: string, @Body() input: ReorderItineraryActivityDto, @Req() request: AuthenticatedRequest) {
+    return this.activities.reorder(id, dayId, request.authUser, input);
+  }
+
 }
