@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-label="WAYORA sample destination illustration">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dce8e5"/><stop offset="1" stop-color="#f4e7d2"/></linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="930" cy="190" r="86" fill="#f4bf72"/>
+  <path d="M0 560 210 370l145 130 210-260 250 320 160-190 225 190v240H0Z" fill="#819b91"/>
+  <path d="m0 650 255-120 170 90 280-160 230 145 265-125v320H0Z" fill="#456d67"/>
+  <path d="M0 745c180-75 320-55 465-15s280 55 430-8 220-62 305-37v115H0Z" fill="#d0a76f" opacity=".85"/>
+  <g fill="#f7f1e6" opacity=".9"><path d="M485 475h95v170h-95zM472 455l60-72 60 72z"/><path d="M635 520h72v130h-72zM625 500l46-55 46 55z"/></g>
+</svg>

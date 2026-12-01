@@ -119,7 +119,15 @@ export class HotelSearchService {
     limit: number,
   ): Promise<QualifyingHotel[]> {
     if (fitting.length === 0) return [];
-    const prices = Object.fromEntries(fitting.map((item) => [item.id, item.nightlyPrice]));
+    // Use $switch instead of $getField with a computed key: computed $getField.field
+    // expressions are only supported by MongoDB 7.2+, while this query must also
+    // work against older supported MongoDB deployments.
+    const priceBranches = fitting.map((item) => ({
+      case: { $eq: ['$_id', new Types.ObjectId(item.id)] },
+      // MongoDB requires this key in each $switch branch; it is not a Promise method.
+      // oxlint-disable-next-line no-thenable
+      then: item.nightlyPrice,
+    }));
     const direction = order === HotelSearchOrder.Desc ? -1 : 1;
     const sortSpec: Record<string, 1 | -1> = sort === HotelSearchSort.Price
       ? { nightlyPrice: direction, name: 1, _id: 1 }
@@ -130,7 +138,7 @@ export class HotelSearchService {
       { $match: { _id: { $in: fitting.map((item) => new Types.ObjectId(item.id)) } } },
       {
         $addFields: {
-          nightlyPrice: { $getField: { field: { $toString: '$_id' }, input: prices } },
+          nightlyPrice: { $switch: { branches: priceBranches, default: null } },
         },
       },
       { $project: { _id: 1, nightlyPrice: 1, name: 1, averageRating: 1 } },

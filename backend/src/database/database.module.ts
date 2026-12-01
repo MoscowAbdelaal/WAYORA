@@ -7,8 +7,8 @@ const logger = new Logger('DatabaseModule');
 
 @Module({})
 export class DatabaseModule {
-  static forRoot(): DynamicModule {
-    const uri = process.env.MONGODB_URI;
+  static forRoot(uriOverride?: string): DynamicModule {
+    const uri = uriOverride ?? process.env.MONGODB_URI;
 
     if (!uri) {
       logger.warn(
@@ -32,7 +32,7 @@ export class DatabaseModule {
               setServers(dnsServers.split(',').map((server) => server.trim()).filter(Boolean));
             }
             return {
-              uri: configService.get<string>('database.uri'),
+              uri: uriOverride ?? configService.get<string>('database.uri'),
               serverSelectionTimeoutMS: 5000,
             };
           },
