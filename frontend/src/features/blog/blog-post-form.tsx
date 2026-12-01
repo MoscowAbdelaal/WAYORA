@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type {
   BlogPost,
@@ -283,7 +284,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
   const totalImageCount = existingImages.length + pendingFiles.length;
 
   return (
-    <main className="py-10">
+    <div className="py-10">
       <Container className="max-w-3xl">
         <div className="mb-4 flex items-center justify-between gap-2">
           <button
@@ -351,7 +352,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
               action={
                 <Link
                   href="/blog"
-                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
                 >
                   Return to blog
                 </Link>
@@ -409,7 +410,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                   setIsDirty(true);
                 }}
                 placeholder="Write your travel experience, tips, and recommendations..."
-                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
               {fieldErrors.body && (
                 <p role="alert" className="text-xs text-red-700 dark:text-red-300">
@@ -527,7 +528,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                     totalImageCount >= MAX_BLOG_IMAGES || isUpdatingImages
                   }
                   onChange={handleFileSelect}
-                  className="text-xs text-zinc-700 file:mr-3 file:rounded-lg file:border file:border-zinc-300 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium hover:file:bg-zinc-50 dark:text-zinc-300 dark:file:border-zinc-700 dark:file:bg-zinc-900"
+                  className="text-xs text-zinc-700 file:mr-3 file:rounded-lg file:border file:border-zinc-300 file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-medium hover:file:bg-zinc-50 dark:text-zinc-300 dark:file:border-zinc-700 dark:file:bg-zinc-900"
                 />
               </div>
 
@@ -544,11 +545,13 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                       key={image.assetId}
                       className="space-y-2 rounded-lg border border-zinc-200 p-2 dark:border-zinc-700"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <Image
                         src={image.url}
                         alt="Attached blog media"
-                        className="h-24 w-full rounded object-cover"
+                        width={480}
+                        height={288}
+                        unoptimized
+                        className="aspect-[5/3] w-full rounded-control object-cover"
                       />
                       <Button
                         type="button"
@@ -607,7 +610,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                       setSelectedItineraryId(e.target.value);
                       setIsDirty(true);
                     }}
-                    className="min-h-10 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="min-h-10 flex-1 rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   >
                     <option value="">No itinerary attached</option>
                     {itineraries.map((item) => (
@@ -701,6 +704,6 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
           </div>
         )}
       </Container>
-    </main>
+    </div>
   );
 }

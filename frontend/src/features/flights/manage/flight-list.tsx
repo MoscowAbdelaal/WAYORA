@@ -47,7 +47,7 @@ export function FlightList({ page }: { page: number }) {
         actions={
           <>
             <Link href="/flights/manage/new" className={`${linkButton} bg-blue-600 text-white hover:bg-blue-700`}>Create flight</Link>
-            <Link href="/flights/manage/policies" className={`${linkButton} border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200`}>Airline policies</Link>
+            <Link href="/flights/manage/policies" className={`${linkButton} border border-zinc-300 bg-surface text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200`}>Airline policies</Link>
           </>
         }
       />
@@ -63,7 +63,7 @@ export function FlightList({ page }: { page: number }) {
         <>
           <ul className="space-y-4" aria-label="Flights">
             {state.data.items.map((flight) => (
-              <li key={flight.id} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+              <li key={flight.id} className="rounded-xl border border-zinc-200 bg-surface p-4 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">

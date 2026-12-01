@@ -152,7 +152,7 @@ export function PaymentCheckout({
   }
 
   return (
-    <main className="mx-auto w-full max-w-xl space-y-5 px-4 py-10">
+    <div className="mx-auto w-full max-w-xl space-y-5 px-4 py-10">
       <h1 className="text-3xl font-bold">
         Pay for your {bookingType === "flight" ? "flight" : "hotel stay"}
       </h1>
@@ -226,7 +226,7 @@ export function PaymentCheckout({
           {payment?.status === "Succeeded" && !payment.refundStatus ? "View your reservation" : "Back to reservation details"}
         </Link></p>
       )}
-    </main>
+    </div>
   );
 }
 

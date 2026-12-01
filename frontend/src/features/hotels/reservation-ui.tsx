@@ -10,16 +10,16 @@ import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { formatStayDate } from "../../lib/utils/hotel-format";
 import type { RoomGuests, StayDates, StayRoom } from "../../lib/api/hotel-reservations";
 
-export const fieldStyle = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
+export const fieldStyle = "rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
 export const textLink = "font-medium text-blue-700 underline underline-offset-4 dark:text-blue-400";
 export const actionLink = "inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2";
 
 export function ReservationPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-8 sm:px-6">
       <PageHeader title={title} actions={<Link className={textLink} href="/hotels/search">Find hotels</Link>} />
       {children}
-    </main>
+    </div>
   );
 }
 

@@ -115,7 +115,7 @@ export function ProviderPolicyReview({
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-10 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-10 sm:px-6">
       <h1 className="text-3xl font-bold">Review provider policies</h1>
       {context}
       {state.status === "loading" && (
@@ -168,7 +168,7 @@ export function ProviderPolicyReview({
           </Button>
         </div>
       )}
-    </main>
+    </div>
   );
 }
 

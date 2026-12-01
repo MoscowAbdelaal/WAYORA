@@ -112,7 +112,7 @@ export function BlogFeedView({
   const hasFilters = Boolean(activeSearch || activeTag);
 
   return (
-    <main className="py-10">
+    <div className="py-10">
       <Container>
         <PageHeader
           title="Travel Blog & Community"
@@ -121,7 +121,7 @@ export function BlogFeedView({
             <>
               <Link
                 href="/blog/mine"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 My posts
               </Link>
@@ -267,6 +267,6 @@ export function BlogFeedView({
           </>
         )}
       </Container>
-    </main>
+    </div>
   );
 }

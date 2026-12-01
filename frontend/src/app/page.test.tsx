@@ -5,35 +5,23 @@ import { Button } from '../components/ui/button';
 import { StatusBadge } from '../components/ui/status-badge';
 import { EmptyState } from '../components/ui/empty-state';
 
+vi.mock('../features/itineraries/home-featured-itineraries', () => ({ HomeFeaturedItineraries: () => <div data-testid="featured-itineraries" /> }));
+
 describe('Platform usability & principal workflows (GEN-15)', () => {
-  it('renders clearly visible primary actions, principal user workflows, and consistent module status labels on Home', () => {
+  it('renders the travel landing page with current routes and real-data section', () => {
     render(<Home />);
 
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Travel Planning & Booking Platform',
+        name: 'A good trip starts before takeoff.',
       }),
     ).toBeInTheDocument();
-
-    const docsLink = screen.getByRole('link', {
-      name: /Read API documentation/i,
-    });
-    const healthLink = screen.getByRole('link', { name: /Check API health/i });
-    expect(docsLink).toHaveAttribute('href', expect.stringMatching(/\/api\/docs$/));
-    expect(healthLink).toHaveAttribute('href', expect.stringMatching(/\/api\/health$/));
-
-    expect(
-      screen.getByRole('heading', {
-        level: 2,
-        name: 'Principal user workflows',
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Search & Inspect Flights')).toBeInTheDocument();
-    expect(screen.getByText('Plan & Organize Itineraries')).toBeInTheDocument();
-    expect(
-      screen.getByText('Publish Stories & Attach Itineraries'),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Search flights' })).toHaveAttribute('href', '/flights/search');
+    expect(screen.getByRole('link', { name: 'Explore itineraries' })).toHaveAttribute('href', '/itineraries/explore');
+    expect(screen.getByRole('heading', { level: 2, name: 'Start with the piece you know.' })).toBeInTheDocument();
+    expect(screen.getByTestId('featured-itineraries')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Know what happens at each step.' })).toBeInTheDocument();
   });
 
   it('defaults Button type to "button" to prevent accidental form submissions and sets aria-busy when loading', () => {

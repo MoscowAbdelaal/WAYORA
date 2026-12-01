@@ -27,7 +27,7 @@ export function PaginationControls({
   return (
     <nav
       aria-label={`Pagination for ${itemLabel}`}
-      className="mt-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 sm:flex-row dark:border-zinc-800 dark:bg-zinc-900"
+      className="mt-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-surface px-4 py-3 sm:flex-row dark:border-zinc-800 dark:bg-zinc-900"
     >
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         Page <span className="font-semibold text-zinc-900 dark:text-zinc-100">{page}</span> of{' '}

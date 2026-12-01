@@ -20,7 +20,7 @@ export const Spinner: React.FC<SpinnerProps> = ({
   return (
     <div className={`flex flex-col items-center justify-center gap-3 p-4 ${className}`} role="status">
       <svg
-        className={`animate-spin text-blue-600 ${sizeMap[size]}`}
+        className={`animate-spin text-brand motion-reduce:animate-none ${sizeMap[size]}`}
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         viewBox="0 0 24 24"
@@ -39,7 +39,7 @@ export const Spinner: React.FC<SpinnerProps> = ({
           d="M4 12a8 8 0 018-8v8H4z"
         />
       </svg>
-      {label && <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">{label}</span>}
+      {label && <span className="text-sm font-medium text-muted">{label}</span>}
     </div>
   );
 };

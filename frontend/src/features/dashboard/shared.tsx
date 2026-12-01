@@ -21,7 +21,7 @@ import { backendFieldErrors, type FieldErrors } from "./validation";
 export const ValidationContext = createContext<FieldErrors>({});
 
 export const inputStyle =
-  "min-h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950";
+  "min-h-10 w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950";
 export function Select({
   label,
   name,
@@ -282,7 +282,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={`${ids}-title`}
         aria-describedby={`${ids}-description`}
-        className="w-full max-w-lg space-y-5 rounded-xl bg-white p-6 shadow-xl dark:bg-zinc-900"
+        className="w-full max-w-lg space-y-5 rounded-xl bg-surface p-6 shadow-xl dark:bg-zinc-900"
       >
         <h2 id={`${ids}-title`} className="text-lg font-semibold">
           {title}

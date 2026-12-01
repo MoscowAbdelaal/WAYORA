@@ -1,6 +1,4 @@
 import { apiClient } from './client';
-import { env } from '../config/env';
-import type { ApiError } from '../../types/api';
 import type {
   ConvertedItineraryBudget,
   Itinerary,
@@ -103,19 +101,7 @@ export const cloneItinerary = (id: string) =>
 
 export async function downloadItineraryPdf(id: string): Promise<Blob> {
   const path = `/itineraries/${encodeURIComponent(id)}/pdf`;
-  const url = `${env.apiUrl.replace(/\/$/, '')}${path}`;
-  let response: Response;
-  try {
-    response = await fetch(url, { credentials: 'include', headers: { Accept: 'application/pdf' } });
-  } catch (cause) {
-    throw { statusCode: 0, timestamp: new Date().toISOString(), path, message: cause instanceof Error ? cause.message : 'Network error' } satisfies ApiError;
-  }
-  if (!response.ok) {
-    let details: Partial<ApiError> = {};
-    try { details = await response.json() as ApiError; } catch { /* retain the HTTP status if the response is not JSON */ }
-    throw { statusCode: details.statusCode ?? response.status, timestamp: details.timestamp ?? new Date().toISOString(), path: details.path ?? path, message: details.message ?? 'PDF export failed.' } satisfies ApiError;
-  }
-  return response.blob();
+  return apiClient.getBlob(path, { headers: { Accept: 'application/pdf' } });
 }
 export const listActivityImages = (activityId: string) =>
   apiClient.get<{ images: ItineraryImage[] }>(`/activities/${encodeURIComponent(activityId)}/images`);

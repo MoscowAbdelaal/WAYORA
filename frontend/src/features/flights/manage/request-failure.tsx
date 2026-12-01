@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { Button } from '../../../components/ui/button';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
 import { apiStatus, flightErrorText } from '../../../lib/flights/api-errors';
-import { loginRedirectHref } from '../../../lib/flights/booking-handoff';
 
 /**
  * Failure states for moderator screens: 401 -> sign in again (and come back), 403 -> access denied,
@@ -16,7 +15,7 @@ export function RequestFailure({ error, onRetry, notFoundTitle = 'Flight not fou
   const status = apiStatus(error);
   if (status === 401) {
     return (
-      <FeedbackMessage tone="error" title="Your session has ended" action={<Link href={loginRedirectHref(pathname)} className="text-sm font-medium underline">Sign in again</Link>}>
+      <FeedbackMessage tone="error" title="Your session has ended" action={<Link href={`/login?next=${encodeURIComponent(pathname)}`} className="text-sm font-medium underline">Sign in again</Link>}>
         Sign in again to continue managing flights. You will come back to this page.
       </FeedbackMessage>
     );

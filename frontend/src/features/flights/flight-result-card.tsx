@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 import {
   describeDayOffset,
@@ -37,14 +38,12 @@ export function FlightResultCard({
   return (
     <article
       aria-label={`${flight.airline.name} flight ${flight.flightNumber}, ${flight.departureAirport} to ${flight.arrivalAirport}`}
-      className={`rounded-xl border bg-white p-4 shadow-sm sm:p-5 dark:bg-zinc-900 ${highlighted ? 'border-blue-500 ring-2 ring-blue-500/30' : 'border-zinc-200 dark:border-zinc-800'}`}
+      className={`rounded-xl border bg-surface p-4 shadow-sm sm:p-5 dark:bg-zinc-900 ${highlighted ? 'border-blue-500 ring-2 ring-blue-500/30' : 'border-zinc-200 dark:border-zinc-800'}`}
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {flight.airline.logoUrl && (
-            // Logos come from the media service on configurable hosts, so a plain img is used instead of next/image.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={flight.airline.logoUrl} alt={`${flight.airline.name} logo`} className="h-10 w-10 shrink-0 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800" />
+            <Image src={flight.airline.logoUrl} alt={`${flight.airline.name} logo`} width={40} height={40} unoptimized className="size-10 shrink-0 rounded-control border border-line object-contain" />
           )}
           <div>
             <p className="font-semibold text-zinc-900 dark:text-zinc-50">{flight.airline.name}</p>
