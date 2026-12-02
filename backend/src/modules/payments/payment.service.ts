@@ -226,6 +226,13 @@ export class PaymentService {
       .exec();
     for (const payment of due) {
       try {
+        // A payment hold can expire before checkout ever creates a Stripe intent.
+        // There is nothing to cancel at Stripe in that case; creating an intent
+        // now would briefly create a chargeable object for an already closed hold.
+        if (!payment.stripePaymentId) {
+          await this.markCancelled(payment);
+          continue;
+        }
         const intent = await this.findOrCreateIntent(payment);
         if (intent.status === 'canceled') await this.markCancelled(payment);
         else if (intent.status !== 'succeeded') {

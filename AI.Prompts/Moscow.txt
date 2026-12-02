@@ -1464,3 +1464,16 @@ Polish loading, error, and action feedback across the existing search and manage
 How the output was used:
 Used to build content-shaped skeleton states for flight and hotel search, itineraries, dashboards, and flight/hotel management; align primary form actions; add pending search labels and retry controls for failed requests and reference data; and extend the QA generator with loading, retry, and layout checks.
 ================================================
+
+================================================
+
+Date: 2026-12-02
+Student: Moscow
+Tool: Codex
+Related Requirement: Local backend payment-expiry and MongoDB transaction reliability
+Prompt:
+Diagnose the backend startup output from the repository and identify the causes of expired-payment Stripe warnings and booking-expiry transaction failures. Preserve transaction guarantees; do not disable transaction handling or modify environment secrets. Prevent expired payments without a Stripe intent from creating new intents, add a regression test, and document the required local MongoDB replica-set configuration. Also reproduce and fix the reported dashboard test failure by waiting for asynchronous report options before selecting one. Verify the focused backend e2e test, frontend suite, lint, and builds.
+
+How the output was used:
+Used to mark expired payments without a Stripe intent as cancelled without calling Stripe, add a payment e2e regression test, and document that local transactional booking flows require MongoDB replica-set mode. The database connection failure was traced to a stopped MongoDB process and resolved by starting the existing local database with replica-set mode. The dashboard test was stabilized by waiting for the report picker option; all 377 frontend tests and frontend lint passed.
+================================================

@@ -53,6 +53,8 @@ Edit `backend/.env` with your editor:
 > [!CAUTION]
 > Never commit `backend/.env` or share your Atlas connection string publicly.
 
+The backend uses MongoDB transactions for booking, payment, and inventory changes. A standalone local `mongod` does not support these operations; use Atlas or run local MongoDB as a single-node replica set. For a local replica set, start MongoDB with `mongod --replSet rs0 --bind_ip localhost --port 27017`, then initialize it once with `mongosh --eval 'rs.initiate()'`. Set `MONGODB_URI` to `mongodb://127.0.0.1:27017/wayora?replicaSet=rs0&directConnection=true`. The `retryWrites=false` option does not enable transactions on a standalone server.
+
 Configure the setup administrator in the same uncommitted `backend/.env` file:
 ```dotenv
 ADMIN_NAME=WAYORA Administrator
@@ -136,5 +138,6 @@ During active development, keep two terminal tabs open:
 | :--- | :--- | :--- |
 | `EADDRINUSE: port 4000` | Another process is using port 4000 | Kill the process or change `PORT` in `backend/.env` |
 | `MongoServerSelectionError` | IP not whitelisted in Atlas or no internet | Ensure your current IP is whitelisted in Atlas by Moscow |
+| `Transaction numbers are only allowed on a replica set member or mongos` | MongoDB is running as a standalone server | Use Atlas or configure local MongoDB as a single-node replica set as described above; do not remove transaction handling |
 | `Failed to fetch from backend` | CORS or backend server down | Ensure backend is running and `FRONTEND_URL` in `.env` matches |
 | `ESM / VM Modules error` | Node 24 ESM configuration | Run `npm test` using the configured npm scripts |

@@ -750,6 +750,34 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     });
   });
 
+  it('marks an expired payment without a Stripe intent cancelled without creating one', async () => {
+    const booking = await heldBooking('hotel');
+    await accept('hotel', booking.bookingId);
+    const { body } = await start('hotel', booking.bookingId).expect(200);
+    await database.collection(booking.collection).updateOne(
+      { _id: booking.bookingId },
+      { $set: { holdExpiresAt: new Date(Date.now() - 60_000) } },
+    );
+    await database.collection('payments').updateOne(
+      { _id: new Types.ObjectId(body.id) },
+      {
+        $set: {
+          holdExpiresAt: new Date(Date.now() - 60_000),
+          stripePaymentId: null,
+        },
+      },
+    );
+    const createCallsBeforeExpiry = createIntent.mock.calls.length;
+
+    await payments.cancelExpiredIntents();
+
+    expect(createIntent).toHaveBeenCalledTimes(createCallsBeforeExpiry);
+    const payment = await database
+      .collection('payments')
+      .findOne({ _id: new Types.ObjectId(body.id) });
+    expect(payment?.status).toBe('Cancelled');
+  });
+
   it('cancels a paid round trip once, releases both cabins and uses the accepted outbound policy', async () => {
     const { bookingId, inventoryId } = await heldBooking('flight');
     const path = `/api/flight-bookings/${bookingId}`;
