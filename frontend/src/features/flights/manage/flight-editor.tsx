@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Container } from '../../../components/layout/container';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
-import { Spinner } from '../../../components/ui/spinner';
+import { Card } from '../../../components/ui/card';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { StatusBadge } from '../../../components/ui/status-badge';
 import { getMyFlight } from '../../../lib/api/flight-management';
 import { formatDuration } from '../../../lib/utils/flight-format';
@@ -45,7 +46,7 @@ export function FlightEditor({ flightId, created = false }: { flightId: string; 
   if (error && !flight) {
     return <Container className="py-8"><RequestFailure error={error} onRetry={() => { setError(null); reload(); }} /></Container>;
   }
-  if (!flight) return <div className="flex justify-center py-16"><Spinner size="lg" label="Loading flight…" /></div>;
+  if (!flight) return <Container className="max-w-4xl space-y-6 py-8" role="status" aria-label="Loading flight"><span className="sr-only">Loading flight…</span><Skeleton className="h-4 w-28" /><div className="flex justify-between gap-4"><Skeleton className="h-9 w-64" /><Skeleton className="h-7 w-24 rounded-full" /></div><Card><Skeleton className="h-5 w-40" /><Skeleton className="mt-5 h-20 w-full" /></Card><Card><Skeleton className="h-5 w-40" /><Skeleton className="mt-5 h-32 w-full" /></Card></Container>;
 
   const editable = flight.status === 'Scheduled';
   return (

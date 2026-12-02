@@ -25,6 +25,7 @@ import { BlogModule } from './modules/blog/blog.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
 import { PlatformCurrencyModule } from './common/currency/platform-currency.module';
+import { ReferenceDataModule } from './modules/reference-data/reference-data.module';
 
 // Load environment settings before factories decide whether to register database models.
 const configModule = ConfigModule.forRoot({
@@ -59,6 +60,7 @@ const flightsModule = FlightsModule.forRoot({
     // Periodic jobs, e.g. the FLT-30 flight departure job.
     ScheduleModule.forRoot(),
     PlatformCurrencyModule.forRoot(),
+    ReferenceDataModule.forRoot(),
     AuthModule.forRoot(),
     AuthorizationModule,
     AdminModule.forRoot(),

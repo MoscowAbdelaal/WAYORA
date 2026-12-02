@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../dashboard/shared';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { TextField } from '../../../components/ui/text-field';
+import { Combobox } from '../../../components/ui/combobox';
 import { addCabins, clearCabinBaggageOverride, setCabinBaggageOverride, updateCabin } from '../../../lib/api/flight-management';
 import { apiFieldErrors } from '../../../lib/flights/api-errors';
 import { formatMinorUnits } from '../../../lib/utils/flight-format';
@@ -231,12 +232,7 @@ function AddCabin({ flightId, types, onSaved }: { flightId: string; types: Cabin
     <form onSubmit={submit} noValidate aria-label="Add a cabin" className="space-y-4 rounded-lg border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
       <h4 className="font-semibold text-zinc-900 dark:text-zinc-50">Add a cabin (FLT-04)</h4>
       <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <label htmlFor="add-cabin-type" className="flex flex-col gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200">
-          Category
-          <select id="add-cabin-type" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as CabinType })} className="min-h-10 rounded-lg border border-zinc-300 bg-surface px-3 py-2 font-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
-            {types.map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
-        </label>
+        <Combobox id="add-cabin-type" label="Category" value={form.type} onChange={(type) => setForm({ ...form, type: type as CabinType })} options={types.map((type) => ({ value: type, label: type }))} error={errors.type} disabled={saving} clearable={false} />
         <TextField id="add-cabin-totalSeats" label="Seats" type="number" min={1} inputMode="numeric" value={form.totalSeats} onChange={(event) => setForm({ ...form, totalSeats: event.target.value })} error={errors.totalSeats} />
         <TextField id="add-cabin-price" label="Price per seat" type="number" min={1} inputMode="numeric" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} error={errors.price} hint="Minor units." />
         <TextField id="add-cabin-freeBaggageAllowance" label="Free bags" type="number" min={0} inputMode="numeric" value={form.freeBaggageAllowance} onChange={(event) => setForm({ ...form, freeBaggageAllowance: event.target.value })} error={errors.freeBaggageAllowance} />

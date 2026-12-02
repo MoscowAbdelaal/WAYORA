@@ -103,7 +103,7 @@ describe('Flight details opened from search results (FLT-11, GEN-14)', () => {
     loadFlight.mockReset();
     loadFlight.mockResolvedValue({ status: 'found', flight: flightDetailsFixture() });
   });
-  const context = { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '2', sort: 'price', page: '2' };
+  const context = { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2', sort: 'price', page: '2' };
   const renderWith = async (search: Record<string, string>) =>
     render(await FlightDetailsPage({ params: Promise.resolve({ id: 'f1' }), searchParams: Promise.resolve(search) }));
 

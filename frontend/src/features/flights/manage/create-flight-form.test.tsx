@@ -40,15 +40,19 @@ describe('create flight (FLT-03, GEN-02)', () => {
     expect(screen.getByText('Time zone: Europe/London (LHR). Must be after the departure in UTC.')).toBeInTheDocument();
   });
 
-  it('checks required fields and identical airports before calling the backend', async () => {
+  it('requires both airports and prevents choosing a destination in the origin city', async () => {
     render(<CreateFlightForm />);
     await screen.findByRole('combobox', { name: 'Departure airport' });
     pick('Departure airport', 'CAI');
-    pick('Arrival airport', 'CAI');
+    const arrival = screen.getByRole('combobox', { name: 'Arrival airport' });
+    fireEvent.focus(arrival);
+    fireEvent.change(arrival, { target: { value: 'Cairo' } });
+    expect(screen.getByRole('option', { name: /Cairo \(CAI\)/ })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.keyDown(arrival, { key: 'Enter' });
     fireEvent.click(screen.getByRole('button', { name: 'Create flight' }));
     expect(create).not.toHaveBeenCalled();
     expect(screen.getByText('Enter the flight number.')).toBeInTheDocument();
-    expect(screen.getByText('The arrival airport must be different from the departure airport.')).toBeInTheDocument();
+    expect(screen.getByText('Choose the arrival airport.')).toBeInTheDocument();
     expect(screen.getByText('Enter the local departure date and time.')).toBeInTheDocument();
   });
 

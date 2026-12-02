@@ -2,37 +2,40 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
-import { Spinner } from '../../components/ui/spinner';
 import { TextField } from '../../components/ui/text-field';
 import { Container } from '../../components/layout/container';
 import { PageHeader } from '../../components/layout/page-header';
-import { listAirports } from '../../lib/api/flights';
+import { getReferenceCatalog } from '../../lib/api/reference-data';
 import { createItinerary } from '../../lib/api/itineraries';
-import type { Airport } from '../../types/flights';
+import type { ReferenceCatalog } from '../../types/reference-data';
+import { CountryMultiPicker } from '../../components/ui/reference-pickers';
+import { Skeleton } from '../../components/ui/skeleton';
 import { ItineraryAccess } from './itinerary-access';
 
 export function ItineraryCreateView() {
   const router = useRouter();
-  const [airports, setAirports] = useState<Airport[]>([]);
+  const [catalog, setCatalog] = useState<ReferenceCatalog>();
   const [title, setTitle] = useState('');
   const [startDate, setStartDate] = useState('');
   const [countries, setCountries] = useState<string[]>([]);
   const [loadingCities, setLoadingCities] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [catalogError, setCatalogError] = useState('');
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
-    listAirports().then((items) => { if (active) setAirports(items); }).catch(() => { if (active) setError('Destination reference data is unavailable. Please retry later.'); }).finally(() => { if (active) setLoadingCities(false); });
+    getReferenceCatalog().then((items) => { if (active) { setCatalog(items); setCatalogError(''); } }).catch(() => { if (active) setCatalogError('Destination choices could not be loaded. Check your connection and retry.'); }).finally(() => { if (active) setLoadingCities(false); });
     return () => { active = false; };
-  }, []);
+  }, [catalogAttempt]);
 
-  const countryOptions = useMemo(() => [...new Map(airports.map((airport) => [airport.country.code, airport.country])).values()].sort((a, b) => a.name.localeCompare(b.name)), [airports]);
+  const countryOptions = catalog?.countries ?? [];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -59,13 +62,9 @@ export function ItineraryCreateView() {
       {error && <FeedbackMessage tone="error" title="Could not create itinerary">{error}</FeedbackMessage>}
       <TextField id="itinerary-title" label="Trip title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required aria-invalid={Boolean(fieldErrors.title)} aria-describedby={fieldErrors.title ? 'title-error' : undefined} />{fieldErrors.title && <p id="title-error" className="text-sm text-red-700">{fieldErrors.title}</p>}
       <TextField id="itinerary-start-date" label="Start date" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required aria-invalid={Boolean(fieldErrors.startDate)} aria-describedby={fieldErrors.startDate ? 'date-error' : undefined} />{fieldErrors.startDate && <p id="date-error" className="text-sm text-red-700">{fieldErrors.startDate}</p>}
-      <fieldset aria-describedby={fieldErrors.countries ? 'countries-error' : 'country-hint'}>
-        <legend className="mb-2 text-sm font-medium">Countries to visit</legend>
-        <p id="country-hint" className="mb-3 text-sm text-zinc-600 dark:text-zinc-300">Choose from the countries in the current canonical destination catalog.</p>
-        {loadingCities ? <div role="status" className="flex items-center gap-2"><Spinner size="sm" /> Loading destinations…</div> : <div className="grid gap-2 sm:grid-cols-2">{countryOptions.map((country) => <label key={country.code} className="flex min-h-11 items-center gap-3 rounded-lg border border-zinc-300 px-3 dark:border-zinc-700"><input type="checkbox" checked={countries.includes(country.code)} onChange={(event) => setCountries((current) => event.target.checked ? [...current, country.code] : current.filter((code) => code !== country.code))} />{country.name}</label>)}</div>}
-        {fieldErrors.countries && <p id="countries-error" className="mt-2 text-sm text-red-700">{fieldErrors.countries}</p>}
-      </fieldset>
-      <div className="flex flex-wrap gap-3"><Button type="submit" isLoading={saving} disabled={loadingCities || !countryOptions.length}>{saving ? 'Creating…' : 'Create itinerary'}</Button><Link href="/itineraries" className="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700">Cancel</Link></div>
+      {loadingCities ? <div role="status" aria-label="Loading destination choices"><Skeleton className="h-4 w-36" /><Skeleton className="mt-2 h-12 w-full" /></div> : catalog && <CountryMultiPicker catalog={catalog} values={countries} onChange={setCountries} error={fieldErrors.countries} />}
+      {catalogError && <FeedbackMessage tone="error" title="Destinations unavailable" action={<Button type="button" variant="outline" onClick={() => { setLoadingCities(true); setCatalogAttempt((value) => value + 1); }}>Retry destinations</Button>}>{catalogError}</FeedbackMessage>}
+      <div className="flex flex-wrap-reverse items-center justify-end gap-3"><Link href="/itineraries" className="inline-flex min-h-11 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700">Cancel</Link><Button type="submit" isLoading={saving} disabled={loadingCities || !countryOptions.length}>{saving ? 'Creating…' : 'Create itinerary'}</Button></div>
     </form></Card>
   </Container></div></ItineraryAccess>;
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
+import { Skeleton } from "../../components/ui/skeleton";
 import { getDashboardUser } from "../../lib/api/dashboard";
 import type { DashboardSection, DashboardUser } from "../../types/dashboard";
 import {
@@ -98,8 +99,10 @@ export function Dashboard({ section }: { section: string }) {
   );
   if (busy || verifiedSection !== section)
     return (
-      <div role="status" className="p-8">
-        Checking your dashboard access…
+      <div role="status" aria-label="Loading dashboard" className="mx-auto w-full max-w-6xl space-y-6 p-6 sm:p-8">
+        <span className="sr-only">Checking your dashboard access…</span>
+        <div><Skeleton className="h-8 w-64" /><Skeleton className="mt-3 h-4 w-80 max-w-full" /></div>
+        <div className="grid gap-5 lg:grid-cols-[16rem_1fr]"><Card className="space-y-3"><Skeleton className="h-5 w-32" />{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-11 w-full" />)}</Card><Card className="min-h-72"><Skeleton className="h-6 w-48" /><div className="mt-6 grid gap-4 sm:grid-cols-2">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-20 w-full" />)}</div></Card></div>
       </div>
     );
   if (!user || !canOpen(user, section))
@@ -193,10 +196,10 @@ export function Dashboard({ section }: { section: string }) {
           onDone={() => setRevision((value) => value + 1)}
         />
         {active === "flight-bookings" && (
-          <ProviderRecords kind="airline" session={session} />
+          <ProviderRecords kind="airline" session={session} assignedProviderId={user.assignedProviderId ?? undefined} />
         )}
         {active === "hotel-reservations" && (
-          <ProviderRecords kind="hotel" session={session} />
+          <ProviderRecords kind="hotel" session={session} assignedProviderId={user.assignedProviderId ?? undefined} />
         )}
       </div>
     </div>

@@ -2,25 +2,25 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItineraryCreateView } from './itinerary-create-view';
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), create: vi.fn(), airports: vi.fn(), auth: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), create: vi.fn(), auth: vi.fn(), references: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }), usePathname: () => '/itineraries/new' }));
 vi.mock('../../components/auth/auth-provider', () => ({ useAuth: () => mocks.auth() }));
 vi.mock('../../lib/api/itineraries', () => ({ createItinerary: (...args: unknown[]) => mocks.create(...args) }));
-vi.mock('../../lib/api/flights', () => ({ listAirports: () => mocks.airports() }));
+vi.mock('../../lib/api/reference-data', () => ({ getReferenceCatalog: () => mocks.references() }));
 
-const airportList = [{ country_code: 'EG', city_id: 'cairo', city: { city_id: 'cairo', name: 'Cairo' }, country: { code: 'EG', name: 'Egypt' } }];
+const referenceCatalog = { countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }], cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }], attractions: [] };
 
 describe('ItineraryCreateView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.auth.mockReturnValue({ user: { id: 'user-id', role: 'Registered User', mustChangePassword: false }, loading: false });
-    mocks.airports.mockResolvedValue(airportList);
+    mocks.references.mockResolvedValue(referenceCatalog);
     mocks.create.mockResolvedValue({ _id: 'trip-id' });
   });
 
   it('rejects missing fields with inline validation', async () => {
     render(<ItineraryCreateView />);
-    await screen.findByLabelText('Egypt');
+    await screen.findByLabelText('Add a country');
     fireEvent.click(screen.getByRole('button', { name: 'Create itinerary' }));
 
     expect(await screen.findByText('Enter an itinerary title.')).toBeInTheDocument();
@@ -31,10 +31,12 @@ describe('ItineraryCreateView', () => {
 
   it('submits supported fields and opens the saved itinerary', async () => {
     render(<ItineraryCreateView />);
-    await screen.findByLabelText('Egypt');
+    const country = await screen.findByLabelText('Add a country');
+    fireEvent.focus(country);
+    fireEvent.change(country, { target: { value: 'Egypt' } });
+    fireEvent.click(screen.getByRole('option', { name: /Egypt/ }));
     fireEvent.change(screen.getByLabelText('Trip title'), { target: { value: 'Cairo weekend' } });
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-03-01' } });
-    fireEvent.click(screen.getByLabelText('Egypt'));
     fireEvent.click(screen.getByRole('button', { name: 'Create itinerary' }));
 
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith({ title: 'Cairo weekend', startDate: '2027-03-01', countries: ['EG'] }));

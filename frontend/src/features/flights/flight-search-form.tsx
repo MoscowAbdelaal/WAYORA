@@ -1,9 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useState, useTransition, type FormEvent } from 'react';
 import { Button } from '../../components/ui/button';
 import { TextField } from '../../components/ui/text-field';
+import { CabinClassSelect } from '../../components/ui/reference-pickers';
+import { NumberStepper } from '../../components/ui/number-stepper';
 import {
   CRITERIA_FIELDS,
   flightSearchHref,
@@ -32,6 +34,7 @@ export function FlightSearchForm({
   errors: Errors;
 }) {
   const router = useRouter();
+  const [isNavigating, startNavigation] = useTransition();
   const [form, setForm] = useState({
     tripType: values.tripType === 'round-trip' ? 'round-trip' : 'one-way',
     departureAirport: values.departureAirport,
@@ -39,13 +42,14 @@ export function FlightSearchForm({
     departureDate: values.departureDate,
     returnDate: values.returnDate,
     passengers: values.passengers || '1',
+    cabinType: values.cabinType,
   });
   const [errors, setErrors] = useState<Errors>(initialErrors);
   const roundTrip = form.tripType === 'round-trip';
   const origin = airports.find((airport) => airport.iata_code === form.departureAirport);
   const destination = airports.find((airport) => airport.iata_code === form.arrivalAirport);
 
-  function update(field: (typeof CRITERIA_FIELDS)[number], value: string) {
+  function update(field: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
@@ -69,7 +73,7 @@ export function FlightSearchForm({
       document.getElementById(`flight-search-${first}`)?.focus();
       return;
     }
-    router.push(flightSearchHref(next));
+    startNavigation(() => router.push(flightSearchHref(next)));
   }
 
   return (
@@ -91,7 +95,7 @@ export function FlightSearchForm({
         ))}
       </fieldset>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-end gap-4 md:grid-cols-[1fr_auto_1fr]">
         <AirportPicker
           id="flight-search-departureAirport"
           name="departureAirport"
@@ -101,6 +105,7 @@ export function FlightSearchForm({
           onChange={(code) => update('departureAirport', code)}
           error={errors.departureAirport}
         />
+        <Button type="button" variant="outline" aria-label="Swap departure and arrival" onClick={() => { const from = form.departureAirport; const to = form.arrivalAirport; update('departureAirport', to); update('arrivalAirport', from); }} className="min-h-11">⇄<span className="sr-only">Swap route</span></Button>
         <AirportPicker
           id="flight-search-arrivalAirport"
           name="arrivalAirport"
@@ -109,14 +114,17 @@ export function FlightSearchForm({
           value={form.arrivalAirport}
           onChange={(code) => update('arrivalAirport', code)}
           error={errors.arrivalAirport}
+          excludeCityId={origin?.city_id}
         />
       </div>
 
-      <div className={`grid gap-4 sm:grid-cols-2 ${roundTrip ? 'lg:grid-cols-3' : ''}`}>
+      <div className={`grid gap-4 sm:grid-cols-2 ${roundTrip ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <TextField
           id="flight-search-departureDate"
           name="departureDate"
           type="date"
+          min={new Date().toISOString().slice(0, 10)}
+          max="2027-12-31"
           label="Departure date"
           value={form.departureDate}
           onChange={(event) => update('departureDate', event.target.value)}
@@ -132,35 +140,25 @@ export function FlightSearchForm({
             label="Return date"
             value={form.returnDate}
             min={form.departureDate || undefined}
+            max="2027-12-31"
             onChange={(event) => update('returnDate', event.target.value)}
             error={errors.returnDate}
             hint={destination ? `Local date at ${destination.iata_code} (${destination.time_zone}).` : 'Local date at the arrival airport.'}
             required
           />
         )}
-        <TextField
-          id="flight-search-passengers"
-          name="passengers"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          label="Passengers (seats)"
-          value={form.passengers}
-          onChange={(event) => update('passengers', event.target.value)}
-          error={errors.passengers}
-          hint="Every passenger needs a seat. Separate adult, child and infant fares are not offered by the search service yet."
-          required
-        />
+        <NumberStepper id="flight-search-passengers" name="passengers" label="Passengers (seats)" value={form.passengers} onChange={(value) => update('passengers', value)} min={1} max={9} error={errors.passengers} hint="Every passenger needs a seat; separate child and infant fares are not offered by search yet." />
+        <CabinClassSelect id="flight-search-cabinType" name="cabinType" label="Cabin class" value={form.cabinType} onChange={(value) => update('cabinType', value)} includeAny error={errors.cabinType} />
       </div>
 
       {/* Refinements stay active across new searches (FLT-15); they are edited in the results panel. */}
-      {REFINEMENT_FIELDS.map((field) => (values[field] ? <input key={field} type="hidden" name={field} value={values[field]} /> : null))}
+      {REFINEMENT_FIELDS.filter((field) => field !== 'cabinType').map((field) => (values[field] ? <input key={field} type="hidden" name={field} value={values[field]} /> : null))}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit">Search flights</Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {Object.entries(errors).some(([field, message]) => message && (CRITERIA_FIELDS as readonly string[]).includes(field)) && (
-          <p className="text-sm text-red-700 dark:text-red-300" role="status">Fix the highlighted fields to search.</p>
+          <p className="text-sm text-danger" role="status">Fix the highlighted fields to search.</p>
         )}
+        <Button type="submit" disabled={isNavigating} isLoading={isNavigating} className="ml-auto">{isNavigating ? 'Searching…' : 'Search flights'}</Button>
       </div>
     </form>
   );

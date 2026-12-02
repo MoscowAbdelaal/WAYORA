@@ -7,7 +7,9 @@ import { emptyHotelSearch } from '../../../lib/hotels/search-query';
 import HotelSearchPage from './page';
 
 vi.mock('../../../lib/api/hotels', () => ({ searchHotels: vi.fn() }));
+vi.mock('../../../lib/api/reference-data', () => ({ getReferenceCatalog: vi.fn().mockResolvedValue({ countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }], cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }], attractions: [] }) }));
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
@@ -25,7 +27,7 @@ describe('Hotel search page', () => {
 
   it('shows field errors and does not call the API when the stay is invalid', async () => {
     render(await HotelSearchPage({
-      searchParams: Promise.resolve({ cityId: 'cairo', checkIn: '2030-06-04', checkOut: '2030-06-01', guests: '2' }),
+      searchParams: Promise.resolve({ cityId: 'cairo', checkIn: '2027-06-04', checkOut: '2027-06-01', guests: '2' }),
     }));
     expect(screen.getByText('checkOut must be after checkIn')).toBeInTheDocument();
     expect(search).not.toHaveBeenCalled();
@@ -49,16 +51,16 @@ describe('Hotel search page', () => {
       page: 1,
       limit: 10,
       totalPages: 1,
-      criteria: { checkIn: '2030-06-01', checkOut: '2030-06-04', guests: 2, rooms: 1 },
+      criteria: { checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2, rooms: 1 },
       filters: { minPrice: null, maxPrice: null, minRating: null, sort: null, order: null },
     });
     render(await HotelSearchPage({
-      searchParams: Promise.resolve({ cityId: 'cairo', checkIn: '2030-06-01', checkOut: '2030-06-04', guests: '2' }),
+      searchParams: Promise.resolve({ cityId: 'cairo', checkIn: '2027-06-01', checkOut: '2027-06-04', guests: '2' }),
     }));
-    expect(search).toHaveBeenCalledWith({ cityId: 'cairo', checkIn: '2030-06-01', checkOut: '2030-06-04', guests: 2 });
+    expect(search).toHaveBeenCalledWith({ cityId: 'cairo', checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2 });
     expect(screen.getByRole('link', { name: 'Nile View Hotel' })).toHaveAttribute(
       'href',
-      '/hotels/hotel-1?cityId=cairo&checkIn=2030-06-01&checkOut=2030-06-04&guests=2',
+      '/hotels/hotel-1?cityId=cairo&checkIn=2027-06-01&checkOut=2027-06-04&guests=2',
     );
     expect(screen.getByText('2 rooms free for these dates')).toBeInTheDocument();
 
@@ -68,11 +70,11 @@ describe('Hotel search page', () => {
       page: 1,
       limit: 10,
       totalPages: 0,
-      criteria: { checkIn: '2030-06-01', checkOut: '2030-06-04', guests: 2, rooms: 1 },
+      criteria: { checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2, rooms: 1 },
       filters: { minPrice: null, maxPrice: null, minRating: null, sort: null, order: null },
     });
     render(await HotelSearchPage({
-      searchParams: Promise.resolve({ countryCode: 'eg', checkIn: '2030-06-01', checkOut: '2030-06-04', guests: '2' }),
+      searchParams: Promise.resolve({ countryCode: 'eg', checkIn: '2027-06-01', checkOut: '2027-06-04', guests: '2' }),
     }));
     expect(screen.getByRole('heading', { name: 'No hotels match this stay' })).toBeInTheDocument();
   });

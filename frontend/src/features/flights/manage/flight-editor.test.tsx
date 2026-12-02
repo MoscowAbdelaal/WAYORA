@@ -100,7 +100,10 @@ describe('flight editor (FLT-04, FLT-05, FLT-08, FLT-30)', () => {
     await open();
     const form = screen.getByRole('form', { name: 'Add a cabin' });
     expect(within(form).queryByRole('option', { name: 'Economy' })).not.toBeInTheDocument();
-    fireEvent.change(within(form).getByLabelText('Category'), { target: { value: 'Business' } });
+    const category = within(form).getByRole('combobox', { name: 'Category' });
+    fireEvent.focus(category);
+    fireEvent.change(category, { target: { value: 'Business' } });
+    fireEvent.keyDown(category, { key: 'Enter' });
     fireEvent.change(within(form).getByLabelText('Seats'), { target: { value: '8' } });
     fireEvent.change(within(form).getByLabelText('Price per seat'), { target: { value: '120000' } });
     fireEvent.change(within(form).getByLabelText('Free bags'), { target: { value: '2' } });

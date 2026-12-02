@@ -7,18 +7,24 @@ import { useAuth } from '../../components/auth/auth-provider';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
-import { Spinner } from '../../components/ui/spinner';
+import { Skeleton } from '../../components/ui/skeleton';
 import { Container } from '../../components/layout/container';
 import { PageHeader } from '../../components/layout/page-header';
 import { cloneItinerary, getPublicItinerary } from '../../lib/api/itineraries';
 import type { PublicItineraryDetail } from '../../types/itineraries';
 
 export function PublicItineraryDetailView({ id }: { id: string }) {
-  const router=useRouter(); const {user}=useAuth(); const [itinerary,setItinerary]=useState<PublicItineraryDetail|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [cloning,setCloning]=useState(false); const [cloneError,setCloneError]=useState('');
-  useEffect(()=>{let active=true;getPublicItinerary(id).then((result)=>{if(active)setItinerary(result);}).catch((cause)=>{if(active){const message=(cause as {message?:string|string[]})?.message;setError(Array.isArray(message)?message.join(' '):message||'This public itinerary could not be found.');}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[id]);
-  async function clone(){if(!user){router.push('/login');return;}setCloning(true);setCloneError('');try{const result=await cloneItinerary(id);router.push(`/itineraries/${encodeURIComponent(result._id)}`);}catch(cause){const message=(cause as {message?:string|string[]})?.message;setCloneError(Array.isArray(message)?message.join(' '):message||'This itinerary could not be cloned.');}finally{setCloning(false);}}
-  if(loading)return <Container className="flex min-h-80 items-center justify-center py-12"><Spinner label="Loading public itinerary…" /></Container>;
-  if(!itinerary)return <div className="py-10"><Container><FeedbackMessage tone="error" title="Public itinerary unavailable">{error||'This itinerary may have been made private or removed.'}</FeedbackMessage><Link href="/itineraries/explore" className="mt-5 inline-flex min-h-11 items-center underline">Back to explore</Link></Container></div>;
+  const router=useRouter(); const {user}=useAuth(); const [itinerary,setItinerary]=useState<PublicItineraryDetail|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [cloning,setCloning]=useState(false); const [cloneError,setCloneError]=useState(''); const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- retry must replace the current content with the loading state.
+    setLoading(true);
+    getPublicItinerary(id).then((result)=>{if(active)setItinerary(result);}).catch((cause)=>{if(active){const status=(cause as {statusCode?:number})?.statusCode;setError(status===401?'Sign in to view this public trip.':status===403||status===404?'This trip may have been made private or removed.':'The public trip could not be loaded. Check your connection and try again.');}}).finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
+  },[id,retry]);
+  async function clone(){if(!user){router.push('/login');return;}setCloning(true);setCloneError('');try{const result=await cloneItinerary(id);router.push(`/itineraries/${encodeURIComponent(result._id)}`);}catch(cause){const status=(cause as {statusCode?:number})?.statusCode;setCloneError(status===401?'Sign in again to clone this trip.':status===403?'Your account cannot clone this trip.':status===404?'This shared trip is no longer available.':'The trip could not be copied. Your current page is unchanged; try again.');}finally{setCloning(false);}}
+  if(loading)return <Container className="space-y-6 py-8" role="status" aria-label="Loading public itinerary"><span className="sr-only">Loading public itinerary…</span><div><Skeleton className="h-9 w-72" /><Skeleton className="mt-3 h-4 w-80 max-w-full" /></div><div className="grid gap-5 lg:grid-cols-[2fr_1fr]"><div className="space-y-4">{[0,1,2].map((item)=><Card key={item}><Skeleton className="h-6 w-48" /><Skeleton className="mt-4 h-4 w-32" /><Skeleton className="mt-6 h-24 w-full" /></Card>)}</div><Card><Skeleton className="h-6 w-40" /><Skeleton className="mt-5 h-4 w-full" /><Skeleton className="mt-3 h-4 w-2/3" /></Card></div></Container>;
+  if(!itinerary)return <div className="py-10"><Container><FeedbackMessage tone="error" title="Public itinerary unavailable" action={<Button variant="outline" onClick={()=>{setLoading(true);setRetry((value)=>value+1);}}>Try again</Button>}>{error||'This trip could not be loaded. It may have been made private or removed.'}</FeedbackMessage><Link href="/itineraries/explore" className="mt-5 inline-flex min-h-11 items-center underline">Back to explore</Link></Container></div>;
   return <div className="py-10"><Container><PageHeader title={itinerary.title} description={`${itinerary.countries.map((country)=>country.name).join(', ')} · ${itinerary.numberOfDays} ${itinerary.numberOfDays===1?'day':'days'} · shared by ${itinerary.author.name}`} actions={<><Link href="/itineraries/explore" className="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700">Explore trips</Link><Button onClick={()=>void clone()} isLoading={cloning}>{user?'Clone to my itineraries':'Log in to clone'}</Button></>} />
     {cloneError&&<div className="mb-5"><FeedbackMessage tone="error" title="Clone not completed">{cloneError}</FeedbackMessage></div>}
     <FeedbackMessage tone="info" title="Public read-only itinerary">This is a snapshot for viewing. Cloning creates a separate private copy; it does not grant edit access to this itinerary.</FeedbackMessage>

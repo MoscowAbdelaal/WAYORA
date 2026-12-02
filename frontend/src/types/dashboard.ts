@@ -9,6 +9,7 @@ export interface DashboardUser {
   name: string;
   role: string;
   mustChangePassword: boolean;
+  assignedProviderId?: string | null;
 }
 export type DashboardSection =
   | "overview"
@@ -77,6 +78,11 @@ export interface ModeratorCreated {
   role: string;
   assignedProviderId: string;
   mustChangePassword: boolean;
+}
+export interface AdminSelectionOptions {
+  accounts: Array<{ id: string; name: string; email: string; role: string; status: string }>;
+  airlines: Array<{ id: string; name: string; code: string; status: string }>;
+  hotels: Array<{ id: string; name: string; cityId: string; cityName: string | null; countryCode: string; status: string }>;
 }
 export interface FlightManifest {
   flight: {

@@ -22,8 +22,8 @@ vi.mock('../../../components/auth/auth-provider', () => ({ useAuth: () => ({ use
 
 const search = vi.mocked(searchFlights);
 const details = vi.mocked(getFlightDetails);
-const oneWay = { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '2' };
-const roundTrip = { ...oneWay, tripType: 'round-trip', returnDate: '2030-12-05' };
+const oneWay = { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2' };
+const roundTrip = { ...oneWay, tripType: 'round-trip', returnDate: '2027-12-05' };
 const renderPage = async (params: Record<string, string> = {}) =>
   render(await FlightSearchPage({ searchParams: Promise.resolve(params) }));
 const query = (href: string | null) => Object.fromEntries(new URL(href ?? '', 'http://x').searchParams);
@@ -51,7 +51,7 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
   it('searches with the exact backend parameters', async () => {
     search.mockResolvedValue(oneWayResponseFixture());
     await renderPage({ ...oneWay, sort: 'price', order: 'desc', page: '2' });
-    expect(search).toHaveBeenCalledWith({ tripType: 'one-way', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2, sort: 'price', order: 'desc', page: 2 });
+    expect(search).toHaveBeenCalledWith({ tripType: 'one-way', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: 2, sort: 'price', order: 'desc', page: 2 });
   });
 
   describe('one-way results', () => {
@@ -113,6 +113,16 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
     expect(query(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href'))).toEqual(oneWay);
   });
 
+  it('offers nearby dates only when a live search confirms availability', async () => {
+    search.mockResolvedValueOnce(oneWayResponseFixture({ items: [], total: 0, totalPages: 0 }));
+    search.mockResolvedValue(oneWayResponseFixture());
+    await renderPage(oneWay);
+    const section = screen.getByRole('region', { name: 'Nearby dates with flights' });
+    expect(within(section).getAllByRole('link')).toHaveLength(3);
+    expect(within(section).getByRole('link', { name: 'Dec 4' })).toHaveAttribute('href', expect.stringContaining('departureDate=2027-12-04'));
+    expect(search).toHaveBeenCalledTimes(5);
+  });
+
   it('maps backend field errors onto the form fields (GEN-02)', async () => {
     search.mockRejectedValue({ statusCode: 400, message: ['departureDate cannot be in the past'], errors: [{ field: 'departureDate', messages: ['departureDate cannot be in the past'] }] });
     await renderPage(oneWay);
@@ -166,7 +176,7 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
       await renderPage({ ...roundTrip, outboundFlightId: 'f-out-1', outboundCabinId: 'c-eco', sort: 'price', returnPage: '1' });
       const next = within(screen.getByRole('navigation', { name: 'Outbound result pages' })).getByRole('link', { name: 'Next page' });
       expect(query(next.getAttribute('href'))).toEqual({ ...roundTrip, sort: 'price', page: '2', outboundFlightId: 'f-out-1', outboundCabinId: 'c-eco' });
-      expect(search).toHaveBeenCalledWith(expect.objectContaining({ tripType: 'round-trip', returnDate: '2030-12-05', sort: 'price' }));
+      expect(search).toHaveBeenCalledWith(expect.objectContaining({ tripType: 'round-trip', returnDate: '2027-12-05', sort: 'price' }));
     });
 
     it('explains a stale outbound choice and offers to choose again', async () => {

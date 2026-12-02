@@ -6,7 +6,7 @@ import { SearchRefinements } from './search-refinements';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
-const criteria: FlightSearchValues = { ...emptyFlightSearch(), departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '2', page: '3' };
+const criteria: FlightSearchValues = { ...emptyFlightSearch(), departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2', page: '3' };
 const renderPanel = (values: Partial<FlightSearchValues> = {}) =>
   render(<SearchRefinements values={{ ...criteria, ...values }} errors={{}} currency="EGP" />);
 const params = () => Object.fromEntries(new URL(push.mock.calls[0][0], 'http://x').searchParams);
@@ -29,7 +29,7 @@ describe('filters and sorting (FLT-12(c), FLT-15)', () => {
     fireEvent.change(screen.getByLabelText('Maximum price'), { target: { value: '1000' } });
     expect(screen.getByText('= EGP 10.00 per passenger', { selector: '#flight-refine-maxPrice-hint' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(params()).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '2', minPrice: '1000', maxPrice: '1000' });
+    expect(params()).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2', minPrice: '1000', maxPrice: '1000' });
   });
 
   it.each([
@@ -39,22 +39,25 @@ describe('filters and sorting (FLT-12(c), FLT-15)', () => {
   ])('offers sorting by %s in both directions', (value, label) => {
     renderPanel();
     expect(screen.getByLabelText('Order')).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value } });
-    expect(screen.getByRole('option', { name: label })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'desc' } });
+    pick('Sort by', label);
+    pick('Order', 'Descending');
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(params()).toMatchObject({ sort: value, order: 'desc', departureAirport: 'CAI', passengers: '2' });
   });
 
   it('offers exactly the backend sort options', () => {
     renderPanel();
-    const options = Array.from((screen.getByLabelText('Sort by') as HTMLSelectElement).options).map((option) => option.value);
-    expect(options).toEqual(['', 'price', 'duration', 'departureTime']);
+    fireEvent.focus(screen.getByLabelText('Sort by'));
+    expect(screen.getByRole('listbox', { name: 'Sort by choices' }).querySelectorAll('[role="option"]')).toHaveLength(4);
+    expect(screen.getByRole('option', { name: 'Default (earliest departure)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Price' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Duration' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Departure time' })).toBeInTheDocument();
   });
 
   it('filters by cabin class', () => {
     renderPanel();
-    fireEvent.change(screen.getByLabelText('Cabin class'), { target: { value: 'Premium Economy' } });
+    pick('Cabin class', 'Premium Economy');
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(params()).toMatchObject({ cabinType: 'Premium Economy' });
   });
@@ -62,6 +65,13 @@ describe('filters and sorting (FLT-12(c), FLT-15)', () => {
   it('clears every refinement but keeps the criteria', () => {
     renderPanel({ cabinType: 'First', minPrice: '1', sort: 'price', order: 'asc' });
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(params()).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '2' });
+    expect(params()).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2' });
   });
 });
+
+function pick(label: string, choice: string) {
+  const input = screen.getByLabelText(label);
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: choice } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+}
