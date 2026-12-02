@@ -433,6 +433,8 @@ describe("Administrative operations and confirmation", () => {
   it("requires confirmation for direct content deletion and never creates booking mutations", async () => {
     vi.mocked(api.moderateContent).mockResolvedValue({});
     await open("moderation");
+    fireEvent.focus(screen.getByRole("combobox", { name: "Open reported content" }));
+    await screen.findByRole("option", { name: /Reported test content/ });
     fill("Content ID", target);
     fill("Moderation action", "delete");
     review();
