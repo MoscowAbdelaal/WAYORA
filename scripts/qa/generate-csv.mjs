@@ -25,6 +25,28 @@ function literals(expression) {
   return [...expression.matchAll(/['"]([^'"]*)['"]/g)].map((match) => match[1]);
 }
 
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quoted && char === '"' && text[index + 1] === '"') { cell += '"'; index += 1; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === ',' && !quoted) { row.push(cell); cell = ''; }
+    else if ((char === '\n' || char === '\r') && !quoted) {
+      if (char === '\r' && text[index + 1] === '\n') index += 1;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += char;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+async function previousRows(file) {
+  try { return parseCsv(await readFile(file, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+
 function readApiRoutes(file, source) {
   const controllerMatch = source.match(/@Controller(?:\(([^)]*)\))?/s);
   if (!controllerMatch) return [];
@@ -233,9 +255,61 @@ for (const endpoint of api) {
 }
 
 const qaMembers = ['Moscow', 'Sarah', 'Sokkary', 'Azzazy', 'Abu Arab', 'Mesbah', 'Maleeka', 'Ritaj'];
-const assignedCases = cases.map((testCase, index) => [...testCase, qaMembers[index % qaMembers.length]]);
+const pickerCases = [
+  ['Search choices', '/flights/search', 'airport origin and destination pickers', 'Guest', 'Canonical airports are seeded; start on a fresh search.', 'Search origin by city, airport name, and IATA code; choose a destination in a different city; try the same city.', 'Readable city/airport labels are shown, the selected IATA code is submitted, same-city destination is disabled, and no ID is typed.'],
+  ['Search choices', '/hotels/search', 'city and country destination pickers', 'Guest', `Use seeded Cairo city ID ${id('city', 'cairo')} and country code EG.`, 'Choose Cairo from the city picker; switch to Egypt in the country picker; search.', 'Changing destination mode clears the other value; API query uses canonical IDs/codes and results match the selected place.'],
+  ['Search choices', '/itineraries/new', 'country multi-picker', 'Registered User', 'Use traveler001@example.com.', 'Add Egypt and Germany from the searchable country picker; remove Egypt; submit.', 'Selected names are visible, codes are not typed, and only remaining country codes are sent.'],
+  ['Search choices', '/itineraries/explore', 'dependent public itinerary country and city pickers', 'Guest', 'Public itineraries exist for Cairo.', 'Choose Egypt, then Cairo; change country and inspect the city selection.', 'Only cities in the chosen country appear; changing country clears the old city filter.'],
+  ['Search choices', '/itineraries/:id', 'itinerary day and activity city picker', 'Registered User', `Use a seeded owned itinerary such as ${itineraryId}.`, 'Add or edit a day and activity; select its city from the picker.', 'City labels include country; the canonical city ID is submitted, and no free-text city ID field remains.'],
+  ['Search choices', '/itineraries/:id', 'transport origin and destination cities', 'Registered User', `Use a seeded owned itinerary such as ${itineraryId}.`, 'Add transport cost and select both cities; try setting the same city.', 'Both cities are chosen by readable names; validation prevents the same city where applicable.'],
+  ['Search choices', '/account', 'preferred currency picker', 'Registered User', 'Use traveler001@example.com.', 'Edit profile; search and select a supported currency; save.', 'Only currencies in the canonical country reference data are selectable and saved.'],
+  ['Search choices', '/hotels/manage', 'hotel profile country and dependent city pickers', 'Hotel Moderator', 'Use hotel.moderator@example.com.', 'Edit assigned hotel location, choose a country and a city, then save.', 'Only cities in the selected country are offered; assigned hotel authorization remains enforced.'],
+  ['Search choices', '/dashboard/accounts', 'administrator account target picker', 'Administrator', 'Use admin@example.com; seeded target traveler001@example.com.', 'Find the traveler by name/email and select it before a status action.', 'The chosen account is identified by label; no raw account ID field is exposed.'],
+  ['Search choices', '/dashboard/providers', 'hotel and airline target picker', 'Administrator', `Use admin@example.com; select hotel ${seedHotel} and the seeded airline.`, 'Switch between Hotel and Airline; search and select a provider.', 'The provider selector follows provider type, displays a readable name/status, and submits the selected provider ID.'],
+  ['Search choices', '/dashboard/moderators', 'assigned hotel and airline picker', 'Administrator', 'Use admin@example.com.', 'Create test moderators for each role and search the matching provider.', 'Only provider of the selected type can be selected; moderator assignment uses its ID without exposing a text input.'],
+  ['Search choices', '/dashboard/moderation', 'reported content picker', 'Administrator', 'Use admin@example.com with an open report.', 'Select an open report and hide or delete the reported item.', 'Content target ID and type come from the selected report; no raw ID is typed.'],
+  ['Search choices', '/flights/search', 'cabin and sort pickers', 'Guest', 'A flight search can return options.', 'Choose cabin, sort, and order using keyboard only.', 'Only supported classes/sorts are selectable; filtering and order are reflected in the URL.'],
+  ['Search choices', '/hotels/search', 'sort and order pickers', 'Guest', 'Hotel search returns one or more hotels.', 'Choose price or rating sort and ascending/descending order.', 'Order is disabled until a sort field is selected; URL parameters and result order match.'],
+  ['Search choices', '/flights/manage', 'cabin class picker', 'Airline Moderator', 'Use airline.moderator@example.com.', 'Add a cabin to an assigned flight using the supported cabin choice list.', 'Only supported cabin names are accepted; backend remains authoritative.'],
+  ['Search choices', '/hotels/manage', 'room type choice control', 'Hotel Moderator', 'Use hotel.moderator@example.com.', 'Create and edit a room type using available hotel room types.', 'Room type comes from a choice control; existing arbitrary stored values remain readable/editable.'],
+  ['Hotel search', '/hotels/search', 'dates through 2027-12-31', 'Guest', 'Seeded Hotel 001 has availability inside the window.', 'Search an available stay ending by 2027-12-31, then submit a stay extending to 2028-01-01.', 'Last supported date is accepted; a date beyond the limit is blocked with a clear field message and no request.'],
+  ['Hotel search', '/hotels/search', 'guest and room steppers', 'Guest', 'Open hotel search at a 360px viewport.', 'Adjust guests and rooms with buttons and keyboard; try below minimum and above maximum.', 'Values stay within limits, have accessible labels, and keep the results layout usable.'],
+  ['Hotel search', '/hotels/search', 'price, rating, sort and filter chips', 'Guest', `Use seed hotel ${seedHotel} and reviewed hotel ${reviewedHotel}.`, 'Filter by minimum and maximum price and rating; sort ascending/descending; clear filters.', 'Only matching active hotels with date availability appear; clear filters preserve destination and dates.'],
+  ['Flight search', '/flights/search', 'swap and same-city route validation', 'Guest', 'Airports CAI and LHR are seeded.', 'Select Cairo to London, swap, submit; then select two airports in the same city.', 'Swap exchanges selected IATA codes; same-city routes are rejected before navigation.'],
+  ['Flight search', '/flights/search', 'no-result nearby-date recovery', 'Guest', 'Use a route/date with no available flights near the seeded search window.', 'Search empty dates and inspect the result state and nearby-date suggestions.', 'No flights state is clear; suggested dates are only shown if an availability source verifies them.'],
+  ['Recommendations', '/', 'home recommendations as a guest', 'Guest', 'No session; seed data is loaded.', 'Open home and inspect destinations, top-rated stays, and lowest returned prices.', 'Public recommendations render from public itineraries and current available hotel/review data; no fabricated discounts or popularity are shown.'],
+  ['Recommendations', '/', 'new traveler fallback', 'Registered User', 'Use traveler.zero@example.com with no activity.', 'Sign in and inspect home recommendations.', 'Public fallback recommendations appear; personal sections do not stay empty or spin indefinitely.'],
+  ['Recommendations', '/', 'heavy traveler personalization and privacy', 'Registered User', 'Use traveler.heavy@example.com.', 'Sign in and inspect the destination recommendation; sign out and reload.', 'Personalization uses only this account’s itinerary/bookings; the guest view contains no private activity.'],
+  ['Recommendations', '/', 'recommendation dismiss and explanation', 'Guest', 'At least one recommendation appears.', 'Open “Why am I seeing this?”; dismiss a card; reload the page.', 'Reason text matches the displayed data; dismissal works for the current view without persistent user tracking.'],
+  ['Recommendations', '/', 'recommendation empty/error/retry states', 'Guest', 'Use an empty catalog or temporarily unavailable API in a controlled test environment.', 'Inspect empty and error surfaces; retry after restoring the API.', 'Empty and retry messages are clear and recover without an endless spinner.'],
+  ['Recommendations', '/itineraries/:id', 'attraction suggestions for a trip day', 'Registered User', 'Use an owned itinerary day in Cairo with reference attractions available.', 'Open the day; choose a suggested attraction and add the activity.', 'Only attractions for that day city appear; planned attractions are excluded and selecting one fills the activity draft without saving until submitted.'],
+  ['Loading and feedback', '/flights/search and /hotels/search', 'content-shaped search skeletons and submit feedback', 'Guest', 'Use network throttling in browser devtools.', 'Submit a valid flight and hotel search and observe the pending state.', 'Skeletons resemble the search form and result cards while routes load; submit buttons show Searching… and do not shift position.'],
+  ['Loading and feedback', '/hotels/manage and /itineraries', 'retry after loading failure', 'Hotel Moderator / Registered User', 'Temporarily make the API or reference catalog unavailable in a controlled test environment.', 'Open the hotel manager or itinerary list/create screen, then restore the API and use Retry.', 'A readable error explains what failed, user input stays intact where applicable, and retry loads the content without a blank or stuck spinner.'],
+  ['Responsive and accessibility', '/flights/search and /hotels/search', 'mobile pickers and keyboard accessibility', 'Guest', 'Viewport 360px; keyboard only; screen reader if available.', 'Open each picker, search, move with arrows, select with Enter, close with Escape, click outside, and test focus return.', 'No horizontal overflow; menu/sheet is operable and focus remains understandable; controls have visible focus and 44px targets.'],
+];
+for (const [area, route, feature, role, preconditions, steps, expected] of pickerCases) {
+  add(area, route, feature, role, preconditions, steps, expected, 'manual', 'P1', 'Added for recommendations and searchable choice controls.');
+}
+
+const existingCaseRows = await previousRows(join(qaDir, 'test-cases.csv'));
+const existingCases = new Map(existingCaseRows.slice(1).map((row) => [row[0], row]));
+const preserveFields = ['Status', 'Actual Result', 'Tester', 'Date Tested', 'Bug ID', 'Notes', 'Assigned Member'];
+const assignedCases = cases.map((testCase, index) => {
+  const generated = [...testCase, qaMembers[index % qaMembers.length]];
+  const previous = existingCases.get(testCase[0]);
+  if (!previous) return generated;
+  const previousByHeader = Object.fromEntries(existingCaseRows[0].map((field, fieldIndex) => [field, previous[fieldIndex] ?? '']));
+  for (const field of preserveFields) {
+    const value = previousByHeader[field];
+    if (value) generated[caseHeader.indexOf(field)] = value;
+  }
+  return generated;
+});
 await writeFile(join(qaDir, 'test-cases.csv'), csv([caseHeader, ...assignedCases]), 'utf8');
-await writeFile(join(qaDir, 'automated-results.csv'), csv([['Test ID', 'Result', 'Duration', 'Error message', 'Screenshot/trace path'], ...[
+const automatedHeader = ['Test ID', 'Result', 'Duration', 'Error message', 'Screenshot/trace path'];
+const existingAutomatedRows = await previousRows(join(qaDir, 'automated-results.csv'));
+const oldAutomated = new Map(existingAutomatedRows.slice(1).map((row) => [row[0], row]));
+const automatedCases = [
   ...apiCaseMap.map(({ id: testId, endpoint }) => [testId, 'SKIPPED', '', 'No executable HTTP scenario runner is configured; use the QA test cases with Swagger or add an API runner.', `${endpoint.method} ${endpoint.path}`]),
   [safetyCaseId, 'SKIPPED', '', 'Run the seed safety Jest suite to produce an actual result.', ''],
   [seedCaseId, 'SKIPPED', '', 'Run the demo seeder Jest suite to produce an actual result.', ''],
@@ -249,7 +323,11 @@ await writeFile(join(qaDir, 'automated-results.csv'), csv([['Test ID', 'Result',
   [frontendDefaultBuildCaseId, 'SKIPPED', '', 'Run the default Turbopack build to produce an actual result.', ''],
   [frontendBuildCaseId, 'SKIPPED', '', 'Run the documented Webpack build to produce an actual result.', ''],
   [typecheckCaseId, 'SKIPPED', '', 'Run the ad hoc full-project typecheck to produce an actual result.', ''],
-]]), 'utf8');
+];
+const newAutomated = automatedCases.map((row) => oldAutomated.get(row[0]) ?? row);
+const knownAutomated = new Set(newAutomated.map((row) => row[0]));
+const manualAutomated = existingAutomatedRows.slice(1).filter((row) => row[0] && !knownAutomated.has(row[0]));
+await writeFile(join(qaDir, 'automated-results.csv'), csv([automatedHeader, ...newAutomated, ...manualAutomated]), 'utf8');
 
 const accountRows = [
   ['Email', 'Role', 'Password Reference', 'Account Status/Edge Case', 'Which Tests Use It'],
@@ -274,8 +352,8 @@ const accountRows = [
   }),
 ];
 await writeFile(join(qaDir, 'seeded-accounts.csv'), csv(accountRows), 'utf8');
-await writeFile(join(qaDir, 'bugs-found.csv'), csv([
-  ['ID', 'Severity', 'Area', 'Description', 'Steps to reproduce', 'Expected', 'Actual', 'Suggested fix', 'Status'],
+const bugHeader = ['ID', 'Severity', 'Area', 'Description', 'Steps to reproduce', 'Expected', 'Actual', 'Suggested fix', 'Status'];
+const generatedBugs = [
   ['BUG-QA-001', 'P1', 'Account deactivation', 'AccountDeactivationService reports service unavailable when booking checker integration is not registered in AppModule (existing finding).', 'Call DELETE /api/users/me in the configured application.', 'Booking eligibility is checked and the deactivation result follows the documented contract.', 'Service responds 503 when the integration provider is missing.', 'Register the booking checker in AppModule or document the intended unavailable dependency.', 'Open'],
   ['BUG-QA-002', 'P2', 'Reference data / maps', 'Current canonical reference schemas do not include coordinates, so map pin accuracy cannot be seeded or verified.', 'Inspect City/Airport/Attraction schemas and reference CSV columns.', 'Map coordinates come from a canonical source if the UI requires a map.', 'No supported coordinate fields were found in the inspected reference model.', 'Keep map behavior out of this seed scope; define an authoritative coordinate source before adding it.', 'Finding (schema limitation)'],
   ['BUG-QA-003', 'P2', 'Support messages', 'No support-message collection/schema was found in the reviewed NestJS module schemas.', 'Search backend schemas and registered models for support messages.', 'Seed support conversations if the product has that feature.', 'No support-message model found.', 'Skip this feature until a backend schema exists.', 'Finding (not implemented)'],
@@ -283,6 +361,10 @@ await writeFile(join(qaDir, 'bugs-found.csv'), csv([
   ['BUG-QA-005', 'P2', 'Backend Mongoose usage', 'The full test run emits deprecation warnings for findOneAndUpdate/findOneAndReplace using the `new` option.', 'Run the backend Jest suite and inspect the Mongoose warnings.', 'Use the current Mongoose returnDocument option.', 'Multiple existing call sites still use the deprecated option.', 'Migrate the affected service calls in a separate focused maintenance change.', 'Open (pre-existing)'],
   ['BUG-QA-006', 'P2', 'Hotel seasonal pricing / minimum stay', 'HotelRoom stores one static pricePerNight and has no minimum-stay field, so seasonal/nightly rates and minimum stays cannot be represented by the current contract.', 'Inspect HotelRoom schema and compare it with requested seasonal rate/minimum-stay fixtures.', 'Seed data can expose date-specific rates and minimum-stay requirements if the product contract supports them.', 'No corresponding schema fields or pricing service rule were found.', 'Define the feature contract before adding fields or changing pricing behavior; current seed uses a documented static room rate.', 'Finding (schema limitation)'],
   ['BUG-QA-007', 'P2', 'Timed hotel closure', 'Hotel has only Active/Deactivated provider status. There is no property-level renovation date window; the seed represents a temporary closure through room-level blocked periods.', 'Inspect Hotel and HotelRoom schemas and search a date inside the fixture closure window.', 'Search respects an explicit property closure window if one is a product requirement.', 'No timed closure field was found on Hotel; room blocks are supported.', 'Keep the fixture at room-block level until a property closure contract exists.', 'Finding (schema limitation)'],
-]), 'utf8');
+];
+const priorBugs = await previousRows(join(qaDir, 'bugs-found.csv'));
+const priorBugIds = new Set(priorBugs.slice(1).map((row) => row[0]));
+const mergedBugs = [...priorBugs.slice(1), ...generatedBugs.slice(1).filter((row) => !priorBugIds.has(row[0]))];
+await writeFile(join(qaDir, 'bugs-found.csv'), csv([bugHeader, ...mergedBugs]), 'utf8');
 
 console.log(`Generated ${api.length} API endpoint rows and ${cases.length} QA test cases from ${routes.length} frontend routes.`);

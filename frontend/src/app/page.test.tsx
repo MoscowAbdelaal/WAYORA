@@ -6,6 +6,7 @@ import { StatusBadge } from '../components/ui/status-badge';
 import { EmptyState } from '../components/ui/empty-state';
 
 vi.mock('../features/itineraries/home-featured-itineraries', () => ({ HomeFeaturedItineraries: () => <div data-testid="featured-itineraries" /> }));
+vi.mock('../features/recommendations/home-recommendations', () => ({ HomeRecommendations: () => <div data-testid="home-recommendations" /> }));
 
 describe('Platform usability & principal workflows (GEN-15)', () => {
   it('renders the travel landing page with current routes and real-data section', () => {
@@ -21,6 +22,7 @@ describe('Platform usability & principal workflows (GEN-15)', () => {
     expect(screen.getByRole('link', { name: 'Explore itineraries' })).toHaveAttribute('href', '/itineraries/explore');
     expect(screen.getByRole('heading', { level: 2, name: 'Start with the piece you know.' })).toBeInTheDocument();
     expect(screen.getByTestId('featured-itineraries')).toBeInTheDocument();
+    expect(screen.getByTestId('home-recommendations')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Know what happens at each step.' })).toBeInTheDocument();
   });
 

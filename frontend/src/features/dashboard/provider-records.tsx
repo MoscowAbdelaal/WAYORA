@@ -3,17 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "../../components/ui/button";
+import { Combobox } from "../../components/ui/combobox";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import {
   listFlightBookings,
   listHotelReservations,
-  requireResourceId,
 } from "../../lib/api/dashboard";
+import { listMyFlights } from "../../lib/api/flight-management";
+import type { ManagedFlight } from "../../types/flights";
 import type { FlightManifest, HotelReservations } from "../../types/dashboard";
 import { dashboardMessage } from "./access";
 import {
   Cell,
-  Field,
   formValues,
   Pager,
   Select,
@@ -24,9 +25,11 @@ import {
 export function ProviderRecords({
   kind,
   session,
+  assignedProviderId,
 }: {
   kind: "airline" | "hotel";
   session: StaffSession;
+  assignedProviderId?: string;
 }) {
   const [selection, setSelection] = useState<{
     id: string;
@@ -40,6 +43,15 @@ export function ProviderRecords({
     [error, setError] = useState("");
   const [flight, setFlight] = useState<FlightManifest>(),
     [hotel, setHotel] = useState<HotelReservations>();
+  const [myFlights, setMyFlights] = useState<ManagedFlight[]>([]);
+  const [selectedFlightId, setSelectedFlightId] = useState("");
+  const [flightsError, setFlightsError] = useState("");
+  useEffect(() => {
+    if (kind !== "airline") return;
+    let active = true;
+    listMyFlights().then((page) => { if (active) setMyFlights(page.items); }).catch(() => { if (active) setFlightsError("Assigned flights could not be loaded."); });
+    return () => { active = false; };
+  }, [kind]);
   const requestKey = JSON.stringify({ kind, selection, page, revision });
   const busy = !!selection && completed !== requestKey;
   useEffect(() => {
@@ -95,10 +107,9 @@ export function ProviderRecords({
         title="Provider assignment is checked by the backend"
       >
         {kind === "airline"
-          ? "Enter a flight ID supplied by your assigned airline. The backend verifies the flight belongs to your assignment before returning any bookings or passengers."
-          : "Enter your assigned hotel ID supplied by your administrator. The backend verifies the assignment before returning reservations."}{" "}
-        The current profile API does not expose your provider assignment; IDs
-        are not saved in browser storage.
+          ? "Choose one of your assigned airline's flights. The backend verifies the flight belongs to your assignment before returning any bookings or passengers."
+          : "Reservations are loaded for the hotel assigned to your signed-in account. The backend verifies the assignment."}{" "}
+        IDs are submitted only from the selected resource and are not saved in browser storage.
       </FeedbackMessage>
       <form
         className="grid items-end gap-4 sm:grid-cols-3"
@@ -107,7 +118,8 @@ export function ProviderRecords({
           if (submitting.current || busy) return;
           const values = formValues(event.currentTarget);
           try {
-            const id = requireResourceId(values.id);
+            const id = kind === "hotel" ? assignedProviderId ?? "" : values.id;
+            if (!id) throw { message: kind === "hotel" ? "No hotel is assigned to this account." : "Choose one of your assigned flights." };
             submitting.current = true;
             setSelection((previous) => ({
               id,
@@ -121,16 +133,7 @@ export function ProviderRecords({
           }
         }}
       >
-        <Field
-          label={
-            kind === "airline"
-              ? "Assigned-airline flight ID"
-              : "Assigned hotel ID"
-          }
-          name="id"
-          required
-          pattern="[a-fA-F0-9]{24}"
-        />
+        {kind === "airline" ? <Combobox id="provider-flight-target" label="Assigned flight" name="id" value={selectedFlightId} onChange={setSelectedFlightId} options={myFlights.map((item) => ({ value: item.id, label: `${item.flightNumber} · ${item.departureAirport} to ${item.arrivalAirport}`, description: item.status }))} required loading={!myFlights.length && !flightsError} loadError={flightsError} placeholder="Choose a flight" searchPlaceholder="Search your flights" /> : <p className="text-sm text-muted">Assigned hotel: selected from your account.</p>}
         {kind === "airline" && (
           <Select
             label="Flight booking status"

@@ -39,6 +39,7 @@ export interface ParsedHotelSearch {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const MAX_HOTEL_SEARCH_DATE = '2027-12-31';
 
 export function emptyHotelSearch(): HotelSearchValues {
   return {
@@ -79,10 +80,12 @@ export function parseHotelSearch(raw: Record<string, string | undefined>): Parse
 
   if (!values.checkIn) errors.checkIn = 'checkIn is required';
   else if (!isCalendarDate(values.checkIn)) errors.checkIn = 'checkIn must be a calendar date (YYYY-MM-DD)';
+  else if (values.checkIn > MAX_HOTEL_SEARCH_DATE) errors.checkIn = 'checkIn must be on or before 2027-12-31';
   else if (values.checkIn < todayUtc()) errors.checkIn = 'checkIn must not be before today (UTC)';
 
   if (!values.checkOut) errors.checkOut = 'checkOut is required';
   else if (!isCalendarDate(values.checkOut)) errors.checkOut = 'checkOut must be a calendar date (YYYY-MM-DD)';
+  else if (values.checkOut > MAX_HOTEL_SEARCH_DATE) errors.checkOut = 'checkOut must be on or before 2027-12-31';
   else if (!errors.checkIn && values.checkOut <= values.checkIn) errors.checkOut = 'checkOut must be after checkIn';
 
   const guests = wholeNumber(values.guests);

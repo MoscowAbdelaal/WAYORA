@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { connection } from 'next/server';
 import { Container } from '../../../components/layout/container';
 import { PageHeader } from '../../../components/layout/page-header';
@@ -8,7 +9,7 @@ import { OneWayResults, RoundTripResults, type OutboundChoice } from '../../../f
 import { SearchRefinements } from '../../../features/flights/search-refinements';
 import { getFlightDetails, isRoundTripResponse, listAirports, searchFlights } from '../../../lib/api/flights';
 import { apiFieldErrors, apiStatus, flightErrorText } from '../../../lib/flights/api-errors';
-import { parseFlightSearch, type FlightSearchField } from '../../../lib/flights/search-query';
+import { flightSearchHref, MAX_SEARCH_DATE, parseFlightSearch, type FlightSearchField } from '../../../lib/flights/search-query';
 import type { Airport, FlightSearchResponse } from '../../../types/flights';
 
 export const metadata: Metadata = {
@@ -41,6 +42,7 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
 
   let result: FlightSearchResponse | undefined;
   let apiError: string | undefined;
+  let nearbyDates: string[] = [];
   const errors: Partial<Record<FlightSearchField, string>> = { ...parsed.errors };
   if (parsed.ready && parsed.query) {
     try {
@@ -52,6 +54,9 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
       if (apiStatus(error) !== 400 || Object.keys(fieldErrors).length === 0) {
         apiError = flightErrorText(error, 'The flight search service did not respond. Try again.');
       }
+    }
+    if (result && (isRoundTripResponse(result) ? result.outbound.total === 0 || result.return.total === 0 : result.total === 0)) {
+      nearbyDates = await findNearbyDates(parsed.query);
     }
   }
 
@@ -73,8 +78,8 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
       />
       <div id="flight-search">
         {airportsError ? (
-          <FeedbackMessage tone="error" title="Flight search is unavailable">
-            {airportsError} Refresh the page to try again.
+          <FeedbackMessage tone="error" title="Flight search is unavailable" action={<Link href={flightSearchHref(parsed.values)} className="inline-flex min-h-11 items-center font-medium underline">Try loading flights again</Link>}>
+            {airportsError} Your search details are kept in the address bar.
           </FeedbackMessage>
         ) : (
           <FlightSearchForm key={JSON.stringify(parsed.values)} airports={airports} values={parsed.values} errors={errors} />
@@ -86,15 +91,15 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
       )}
 
       {apiError && (
-        <FeedbackMessage tone="error" title="Search could not be completed" action={<a href="#flight-search" className="text-sm font-medium underline">Review your search</a>}>
+        <FeedbackMessage tone="error" title="Search could not be completed" action={<><a href="#flight-search" className="inline-flex min-h-11 items-center text-sm font-medium underline">Review your search</a><Link href={flightSearchHref(parsed.values)} className="inline-flex min-h-11 items-center text-sm font-medium underline">Try again</Link></>}>
           {apiError}
         </FeedbackMessage>
       )}
 
       {result && (isRoundTripResponse(result) ? (
-        <RoundTripResults result={result} values={parsed.values} airports={airportsByCode} outbound={outbound} />
+        <RoundTripResults result={result} values={parsed.values} airports={airportsByCode} outbound={outbound} nearbyDates={nearbyDates} />
       ) : (
-        <OneWayResults result={result} values={parsed.values} airports={airportsByCode} />
+        <OneWayResults result={result} values={parsed.values} airports={airportsByCode} nearbyDates={nearbyDates} />
       ))}
 
       {!parsed.attempted && !airportsError && (
@@ -102,6 +107,28 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
       )}
     </Container>
   );
+}
+
+async function findNearbyDates(query: NonNullable<ReturnType<typeof parseFlightSearch>['query']>): Promise<string[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const base = new Date(`${query.departureDate}T12:00:00Z`);
+  const offsets = [-1, 1, -2, 2];
+  const checked = await Promise.all(offsets.map(async (offset) => {
+    const departure = new Date(base.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+    if (departure < today || departure > MAX_SEARCH_DATE) return undefined;
+    const returnDate = query.returnDate
+      ? new Date(new Date(`${query.returnDate}T12:00:00Z`).getTime() + offset * 86_400_000).toISOString().slice(0, 10)
+      : undefined;
+    if (returnDate && returnDate > MAX_SEARCH_DATE) return undefined;
+    try {
+      const result = await searchFlights({ ...query, departureDate: departure, ...(returnDate ? { returnDate } : {}), page: 1, returnPage: 1 });
+      const available = isRoundTripResponse(result)
+        ? result.outbound.total > 0 && result.return.total > 0
+        : result.total > 0;
+      return available ? departure : undefined;
+    } catch { return undefined; }
+  }));
+  return checked.filter((date): date is string => Boolean(date)).slice(0, 3);
 }
 
 /** Re-reads the chosen outbound flight so its arrival time, cabin and seats are current (stale-data guard). */

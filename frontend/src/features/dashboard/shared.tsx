@@ -27,11 +27,15 @@ export function Select({
   name,
   options,
   defaultValue = "",
+  value,
+  onChange,
 }: {
   label: string;
   name: string;
   options: readonly string[];
   defaultValue?: string;
+  value?: string;
+  onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
 }) {
   const id = useId();
   const errors = useContext(ValidationContext);
@@ -42,7 +46,8 @@ export function Select({
       <select
         id={id}
         name={name}
-        defaultValue={defaultValue}
+        {...(value === undefined ? { defaultValue } : { value })}
+        onChange={onChange}
         className={inputStyle}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}

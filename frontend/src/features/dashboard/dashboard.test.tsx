@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api/dashboard";
+import * as flightManagement from "../../lib/api/flight-management";
 import { Dashboard } from "./dashboard";
 import type {
   DashboardUser,
@@ -30,7 +31,9 @@ vi.mock("../../lib/api/dashboard", async (original) => ({
   moderateContent: vi.fn(),
   listFlightBookings: vi.fn(),
   listHotelReservations: vi.fn(),
+  getAdminSelectionOptions: vi.fn(),
 }));
+vi.mock("../../lib/api/flight-management", () => ({ listMyFlights: vi.fn() }));
 const owner = "6712f8a64ed426807929a123",
   target = "6712f8a64ed426807929a456";
 const admin: DashboardUser = {
@@ -38,6 +41,7 @@ const admin: DashboardUser = {
   name: "Admin test",
   role: "Administrator",
   mustChangePassword: false,
+  assignedProviderId: target,
 };
 const pagination = { page: 1, limit: 10, total: 0, totalPages: 0 };
 // Exact HttpExceptionFilter response from AccessTokenGuard, including /auth/me.
@@ -60,7 +64,7 @@ const report: ReportRow = {
   id: target,
   reporterId: owner,
   contentType: "post",
-  contentId: owner,
+  contentId: target,
   reason: "Reported test content",
   status: "Open",
   createdAt: "2026-11-27T10:00:00Z",
@@ -80,12 +84,45 @@ beforeEach(() => {
   });
   vi.mocked(api.getReport).mockResolvedValue(report);
   vi.mocked(api.listAuditLogs).mockResolvedValue({ auditLogs: [], pagination });
+  vi.mocked(api.getAdminSelectionOptions).mockResolvedValue({
+    accounts: [{ id: target, name: "Traveler target", email: "traveler.target@example.com", role: "Registered User", status: "Active" }],
+    airlines: [{ id: target, name: "Target Airline", code: "TA", status: "Active" }],
+    hotels: [{ id: target, name: "Target Hotel", cityId: "cairo", cityName: "Cairo", countryCode: "EG", status: "Active" }],
+  });
+  vi.mocked(flightManagement.listMyFlights).mockResolvedValue({
+    items: [{ id: target, flightNumber: "TA100", airlineId: owner, departureAirport: "CAI", arrivalAirport: "LHR", schedule: { departure: { utc: "2027-01-01T10:00:00.000Z", local: "2027-01-01T12:00+02:00", timeZone: "Africa/Cairo" }, arrival: { utc: "2027-01-01T14:00:00.000Z", local: "2027-01-01T14:00+00:00", timeZone: "Europe/London" }, durationMinutes: 240 }, status: "Scheduled", cancelledAt: null, cabins: [] }],
+    total: 1, page: 1, limit: 10, totalPages: 1,
+  });
 });
 async function open(section: string) {
   render(<Dashboard section={section} />);
   await screen.findByRole("navigation", { name: "Dashboard navigation" });
+  if (section === "accounts" || section === "providers" || section === "moderators") {
+    try {
+      const label = section === "accounts" ? "Account" : section === "providers" ? "Airline" : "Assigned airline";
+      const picker = await screen.findByRole("combobox", { name: label });
+      fireEvent.focus(picker);
+      await screen.findByRole("option", { name: section === "accounts" ? /Traveler target/ : /Target Airline/ });
+    } catch { /* A backend permission failure intentionally renders no selector. */ }
+  }
 }
 function fill(label: string, value: string) {
+  const selectorLabels: Record<string, [string, string]> = {
+    "Verified account ID": ["Account", "Traveler target"],
+    "Verified provider ID": ["Hotel", "Target Hotel"],
+    "Assigned provider ID": ["Assigned hotel", "Target Hotel"],
+    "Assigned-airline flight ID": ["Assigned flight", "TA100"],
+    "Content ID": ["Open reported content", "Reported test content"],
+  };
+  const selector = selectorLabels[label];
+  if (selector) {
+    const input = screen.getByRole("combobox", { name: selector[0] });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: selector[1] } });
+    fireEvent.click(screen.getByRole("option", { name: new RegExp(selector[1]) }));
+    return;
+  }
+  if (label === "Assigned hotel ID") return;
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 function review() {
@@ -349,8 +386,8 @@ describe("Administrative operations and confirmation", () => {
       status: "Deactivated",
     });
     await open("providers");
-    fill("Verified provider ID", target);
     fill("Provider type", "hotel");
+    fill("Verified provider ID", target);
     review();
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       "separate from account suspension",
@@ -388,7 +425,7 @@ describe("Administrative operations and confirmation", () => {
       name: "Moderator",
       email: "mod@example.com",
       role: "Hotel Moderator",
-      providerId: owner,
+      providerId: target,
       temporaryPassword: " SafePass123 ",
     });
     expect(screen.getByLabelText("Temporary password")).toHaveValue("");

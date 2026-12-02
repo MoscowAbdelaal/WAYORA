@@ -1434,3 +1434,33 @@ Used to:
 - Add seed safety and in-memory idempotency/integrity tests plus generated route, API, account, and QA CSVs.
 - Document schema gaps, safe local setup, test commands, and unverified API coverage without running against a configured database.
 ================================================
+
+================================================
+
+Date: 2026-12-02
+Student: Moscow
+Tool: Codex
+Related Requirement: Frontend recommendations and booking-style search UX
+Prompt:
+Implement data-backed travel recommendations and accessible searchable choice controls across WAYORA's existing frontend. First inspect the repository, current requirements, APIs, seed data, and every free-typed city, country, airport, provider, room type, cabin, currency, role, status, and resource-ID field. Use an isolated feature branch, preserve existing contracts, and add only minimal read-only backend endpoints where available data is insufficient.
+
+Build one keyboard-accessible combobox with filtering, clear, loading, empty and retry states, dependent city/country choices, a mobile-friendly panel, and variants for the existing canonical choices. Replace free-text reference IDs with readable selections while keeping backend validation authoritative. Improve the existing hotel and flight search flows using only real seed and API data; respect the 2027-12-31 data boundary, availability, role access, shareable URL state, and honest empty/error states. Add explainable, unit-tested recommendations using only public and the signed-in user's own data. Do not fabricate discounts, popularity, urgency, reviews, maps, or analytics. Keep the existing WAYORA visual system and avoid new dependencies.
+
+Add automated coverage for picker behavior, search boundaries, recommendations and authorization. Update the QA generator and CSV documentation with reproducible cases, preserving manual results and leaving new cases Not Run. Document added endpoints and known data gaps. Run frontend and backend lint, typecheck, build and tests, then report changes, limitations and manual verification steps. Never modify secrets or live databases, and do not stage skill or agent configuration.
+
+How the output was used:
+Used to inspect available APIs and seed data; add read-only reference and administrator selector endpoints; implement searchable choice controls for destinations, airports, providers, cabins, currencies, and related fields; add honest home recommendations and date-aware search handling; expand unit and service tests; and update API/QA documentation. Unsupported analytics and map recommendations were kept out because their source data is absent.
+================================================
+
+================================================
+
+Date: 2026-12-02
+Student: Moscow
+Tool: Codex
+Related Requirement: Recommendations and search UX loading feedback
+Prompt:
+Polish loading, error, and action feedback across the existing search and management flows. Replace generic search spinners and blocks with accessible skeletons shaped like the forms and result cards they stand in for. Keep skeleton dimensions stable, respect reduced motion, align primary actions consistently, show pending labels immediately, and give recoverable failures clear, user-friendly retry actions without clearing form input. Add reproducible QA cases and verify the frontend.
+
+How the output was used:
+Used to build content-shaped skeleton states for flight and hotel search, itineraries, dashboards, and flight/hotel management; align primary form actions; add pending search labels and retry controls for failed requests and reference data; and extend the QA generator with loading, retry, and layout checks.
+================================================

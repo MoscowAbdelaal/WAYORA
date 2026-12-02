@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { EmptyState } from '../../components/ui/empty-state';
@@ -10,9 +10,10 @@ import { Spinner } from '../../components/ui/spinner';
 import { TextField } from '../../components/ui/text-field';
 import { Container } from '../../components/layout/container';
 import { PageHeader } from '../../components/layout/page-header';
-import { listAirports } from '../../lib/api/flights';
+import { getReferenceCatalog } from '../../lib/api/reference-data';
 import { searchPublicItineraries } from '../../lib/api/itineraries';
-import type { Airport } from '../../types/flights';
+import { CityPicker, CountryPicker } from '../../components/ui/reference-pickers';
+import type { ReferenceCatalog } from '../../types/reference-data';
 import type { Itinerary } from '../../types/itineraries';
 
 export function PublicItinerariesView() {
@@ -20,11 +21,9 @@ export function PublicItinerariesView() {
   const [country,setCountry]=useState(''); const [cityId,setCityId]=useState('');
   const [minDuration,setMinDuration]=useState(''); const [maxDuration,setMaxDuration]=useState('');
   const [page,setPage]=useState(1); const [items,setItems]=useState<Itinerary[]>([]); const [total,setTotal]=useState(0); const [totalPages,setTotalPages]=useState(0);
-  const [airports,setAirports]=useState<Airport[]>([]); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [retry,setRetry]=useState(0);
-  const countries=useMemo(()=>[...new Map(airports.map((item)=>[item.country.code,item.country])).values()].sort((a,b)=>a.name.localeCompare(b.name)),[airports]);
-  const cities=useMemo(()=>[...new Map(airports.filter((item)=>!country||item.country_code===country).map((item)=>[item.city_id,item.city])).values()].sort((a,b)=>a.name.localeCompare(b.name)),[airports,country]);
+  const [catalog,setCatalog]=useState<ReferenceCatalog>(); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [retry,setRetry]=useState(0);
 
-  useEffect(()=>{let active=true;listAirports().then((result)=>{if(active)setAirports(result);}).catch(()=>{});return()=>{active=false;};},[]);
+  useEffect(()=>{let active=true;getReferenceCatalog().then((result)=>{if(active)setCatalog(result);}).catch(()=>{if(active)setError('Destination options could not be loaded.');});return()=>{active=false;};},[]);
   useEffect(() => {
     let active = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading represents this search request.
@@ -50,8 +49,7 @@ export function PublicItinerariesView() {
   return <div className="py-10"><Container><PageHeader title="Explore itineraries" description="Find public trip plans shared by the WAYORA community. Private itineraries do not appear here." actions={<Link href="/itineraries"><Button variant="outline">My itineraries</Button></Link>} />
     <Card className="mb-6"><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <TextField id="public-itinerary-search" label="Search public trips" value={keywordInput} onChange={(event)=>setKeywordInput(event.target.value)} maxLength={100} />
-      <label className="block text-sm font-medium" htmlFor="public-country-filter">Country<select id="public-country-filter" className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-3 dark:border-zinc-700 dark:bg-zinc-950" value={country} onChange={(event)=>{setCountry(event.target.value);setCityId('');setPage(1);}}><option value="">All countries</option>{countries.map((item)=><option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
-      <label className="block text-sm font-medium" htmlFor="public-city-filter">City<select id="public-city-filter" className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-surface px-3 dark:border-zinc-700 dark:bg-zinc-950" value={cityId} onChange={(event)=>{setCityId(event.target.value);setPage(1);}}><option value="">All cities</option>{cities.map((item)=><option key={item.city_id} value={item.city_id}>{item.name}</option>)}</select></label>
+      {catalog && <><CountryPicker id="public-country-filter" label="Country" catalog={catalog} value={country} onChange={(value)=>{setCountry(value);setCityId('');setPage(1);}} /><CityPicker id="public-city-filter" label="City" catalog={catalog} countryCode={country || undefined} value={cityId} onChange={(value)=>{setCityId(value);setPage(1);}} /></>}
       <TextField id="public-min-days" label="Minimum days" type="number" min="0" max="60" value={minDuration} onChange={(event)=>{setMinDuration(event.target.value);setPage(1);}} />
       <TextField id="public-max-days" label="Maximum days" type="number" min="0" max="60" value={maxDuration} onChange={(event)=>{setMaxDuration(event.target.value);setPage(1);}} />
       <div className="flex items-end gap-2"><Button type="submit">Search</Button><Button type="button" variant="outline" onClick={clear}>Clear</Button></div>

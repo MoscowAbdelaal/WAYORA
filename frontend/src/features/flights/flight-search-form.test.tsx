@@ -25,12 +25,12 @@ describe('flight search form (FLT-11, FLT-12(a), GEN-02, GEN-16)', () => {
     const input = screen.getByRole('combobox', { name: 'From' });
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'heath' } });
-    expect(screen.getByRole('option', { name: /LHR Heathrow Airport/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /London \(LHR\).*Heathrow Airport/ })).toBeInTheDocument();
     fireEvent.change(input, { target: { value: 'new york' } });
     expect(screen.getByRole('option', { name: /JFK/ })).toBeInTheDocument();
     fireEvent.change(input, { target: { value: 'cai' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(input).toHaveValue('Cairo (CAI) – Cairo International Airport');
+    expect(input).toHaveValue('Cairo (CAI)');
     expect(input).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -38,10 +38,10 @@ describe('flight search form (FLT-11, FLT-12(a), GEN-02, GEN-16)', () => {
     renderForm();
     pickAirport('From', 'CAI');
     pickAirport('To', 'london');
-    fireEvent.change(screen.getByLabelText('Departure date'), { target: { value: '2030-12-05' } });
+    fireEvent.change(screen.getByLabelText('Departure date'), { target: { value: '2027-12-05' } });
     fireEvent.change(screen.getByLabelText('Passengers (seats)'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));
-    expect(push).toHaveBeenCalledWith('/flights/search?departureAirport=CAI&arrivalAirport=LHR&departureDate=2030-12-05&passengers=3');
+    expect(push).toHaveBeenCalledWith('/flights/search?departureAirport=CAI&arrivalAirport=LHR&departureDate=2027-12-05&passengers=3');
   });
 
   it('labels the departure date as the local date at the chosen departure airport', () => {
@@ -60,9 +60,9 @@ describe('flight search form (FLT-11, FLT-12(a), GEN-02, GEN-16)', () => {
   });
 
   it('switches to round trip and rejects a return before the departure', () => {
-    renderForm({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '1' });
+    renderForm({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '1' });
     fireEvent.click(screen.getByLabelText('Round trip'));
-    fireEvent.change(screen.getByLabelText('Return date'), { target: { value: '2030-12-01' } });
+    fireEvent.change(screen.getByLabelText('Return date'), { target: { value: '2027-12-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByText('The return date cannot be earlier than the departure date.')).toBeInTheDocument();
@@ -76,14 +76,14 @@ describe('flight search form (FLT-11, FLT-12(a), GEN-02, GEN-16)', () => {
 
   it('a new search keeps active refinements but resets pages and the outbound choice', () => {
     renderForm({
-      tripType: 'round-trip', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-09', passengers: '1',
+      tripType: 'round-trip', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', returnDate: '2027-12-09', passengers: '1',
       sort: 'price', cabinType: 'Economy', page: '3', returnPage: '2', outboundFlightId: 'f1', outboundCabinId: 'c1',
     });
     fireEvent.change(screen.getByLabelText('Passengers (seats)'), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));
     const url = new URL(push.mock.calls[0][0], 'http://x');
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      tripType: 'round-trip', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-09', passengers: '2',
+      tripType: 'round-trip', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', returnDate: '2027-12-09', passengers: '2',
       cabinType: 'Economy', sort: 'price',
     });
   });
@@ -91,6 +91,6 @@ describe('flight search form (FLT-11, FLT-12(a), GEN-02, GEN-16)', () => {
   it('explains that passenger types are not offered rather than faking them (FLT-12(b))', () => {
     renderForm();
     expect(screen.queryByLabelText(/infant/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Separate adult, child and infant fares are not offered/)).toBeInTheDocument();
+    expect(screen.getByText(/Every passenger needs a seat; separate child and infant fares are not offered/)).toBeInTheDocument();
   });
 });

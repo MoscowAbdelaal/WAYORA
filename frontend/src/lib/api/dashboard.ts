@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import type {
   AccountRow,
+  AdminSelectionOptions,
   AuditRow,
   BookingRow,
   DashboardUser,
@@ -30,6 +31,8 @@ export const listAccounts = (params: DashboardFilters, signal?: AbortSignal) =>
     params,
     { signal, cache: "no-store" },
   );
+export const getAdminSelectionOptions = (signal?: AbortSignal) =>
+  apiClient.get<AdminSelectionOptions>("/admin/selection-options", undefined, { signal, cache: "no-store" });
 export const listAdminBookings = (
   params: DashboardFilters,
   signal?: AbortSignal,

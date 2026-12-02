@@ -26,6 +26,10 @@ import { Itinerary, ItinerarySchema } from '../../itineraries/schemas/itinerary.
 import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
 import { AdminBookingAnalyticsController } from './admin-booking-analytics.controller';
 import { AdminBookingAnalyticsService } from './admin-booking-analytics.service';
+import { Hotel, HotelSchema } from '../hotels/schemas/hotel.schema';
+import { City, CitySchema } from '../../common/reference/city.schema';
+import { AdminSelectionOptionsController } from './admin-selection-options.controller';
+import { AdminSelectionOptionsService } from './admin-selection-options.service';
 
 @Module({})
 export class AdminModule {
@@ -39,6 +43,8 @@ export class AdminModule {
               { name: User.name, schema: UserSchema },
               { name: AuthSession.name, schema: AuthSessionSchema },
               { name: Airline.name, schema: AirlineSchema },
+              { name: Hotel.name, schema: HotelSchema },
+              { name: City.name, schema: CitySchema },
               { name: AdminAuditLog.name, schema: AdminAuditLogSchema },
               { name: BlogPost.name, schema: BlogPostSchema },
               { name: BlogComment.name, schema: BlogCommentSchema },
@@ -53,6 +59,7 @@ export class AdminModule {
         AdminAccountsController,
         AdminBookingsController,
         AdminBookingAnalyticsController,
+        AdminSelectionOptionsController,
         AdminModeratorsController,
         AdminPasswordResetController,
         AdminProviderStatusController,
@@ -63,6 +70,7 @@ export class AdminModule {
         AdminAccountsService,
         AdminBookingsService,
         AdminBookingAnalyticsService,
+        AdminSelectionOptionsService,
         AdminModeratorsService,
         AdminPasswordResetService,
         AdminProviderStatusService,

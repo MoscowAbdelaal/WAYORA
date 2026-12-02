@@ -15,7 +15,7 @@ describe('round-trip details (FLT-12(a), FLT-17)', () => {
 
   it('shows both segments and returns to the results', async () => {
     load.mockImplementation(async (id) => ({ status: 'found', flight: { ...flightDetailsFixture(), flightId: id, flightNumber: id === 'out' ? 'MS777' : 'MS780' } }));
-    await renderPage({ outboundFlightId: 'out', returnFlightId: 'ret', tripType: 'round-trip', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-09', passengers: '1' });
+    await renderPage({ outboundFlightId: 'out', returnFlightId: 'ret', tripType: 'round-trip', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', returnDate: '2027-12-09', passengers: '1' });
     expect(load).toHaveBeenCalledWith('out');
     expect(load).toHaveBeenCalledWith('ret');
     expect(screen.getByText('Outbound flight')).toBeInTheDocument();
