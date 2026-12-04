@@ -426,3 +426,29 @@ https://github.com/MoscowAbdelaal/WAYORA/issues/243
 How the output was used:
 Used to connect the hotel discovery handoff and shared sign-in to room selection, held pricing, policy acceptance, Stripe payment and reservation management. Added idempotent hold retries and extended the owner detail response with payment status, accepted policies and review eligibility. Added regression coverage for guest validation, interrupted holds, payment verification after expiration, ownership, refund confirmation and review eligibility.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: WAYORA QA case assignments
+Prompt:
+i need to make this 178 test cases and if any one of them failed put it in the bugs found csv
+make too me each case then tell me okay it passes or not
+now i will go continue and make all test cases for me and if there any bugs put it in the bugs found csv by the same format like the other in the csv file of bugs found okay?
+
+How the output was used:
+Ran the assigned cases against disposable local fixtures and recorded 153 passes, 23 failures, and 2 blocked cases. Linked failed cases to existing and new findings in the QA tracker.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Mesbah
+Tool: Codex (GPT-6)
+Related Requirement: WAYORA QA case assignments
+Prompt:
+yes plz with the tem[;ate of pr
+
+How the output was used:
+Applied the QA results to the current develop baseline, preserved the team results, retained the existing homepage recommendations bug ID, and prepared the submission using the repository pull request template.
+================================================
