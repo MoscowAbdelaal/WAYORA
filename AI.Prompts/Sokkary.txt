@@ -3178,3 +3178,28 @@ Used to:
 - Move the hotel moderator page's session check to the browser so the httpOnly cookie is sent (coordinate with Abu Arab), and document the rendering strategy, the hand-off contract and the unsupported clauses in docs/architecture/m2-ui-02-flights-frontend.md.
 - Add Vitest and React Testing Library tests for every flow; run lint, tests, tsc --noEmit and the production build.
 ================================================
+
+Date: 2026-12-05
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: QA pass for docs/qa/test-cases.csv rows assigned to Sokkary (seed data and QA checklist, docs/qa/README.md)
+Prompt:
+follow the steps thats in the read me and seed the database then see what test is assigned to me an we will go through each test one by one i have to test them manually on the ui and if any bugs are found i tell u and you add them to bugs-found
+
+Follow-up prompts:
+- give me an example to try
+- okay they all passed and from now on give me a detailed way to test all
+- they both pass and if the backend needs testing you can do it but in the ui part i have to do it
+- before i do this one how many tests are backend test from the ones assigned to me?
+- yes start with the backend ones and whenever u finish one if it passes mark it as pass if it fails do the steps of a failing test from the read me and make sure of everything because we are gonna need to pr after am done with like 5 more tests
+- how did u fill bugs found . csv for the failling tests?
+- lets stop here look where i stoped in ui part too and tell me how much is left then start with pr and do add yourself in anything in the pr
+
+How the output was used:
+Used to:
+- Follow docs/qa/README.md: point the seed at a dedicated local wayora_seed database (the seed URI had pointed at the shared Atlas cluster, so seeding was stopped until it was corrected), run seed and seed:verify (PASS), point the local app at the seed database and run the backend and frontend.
+- Walk through the UI route-access and page cases one at a time with concrete URLs, seeded accounts and expected outcomes. Sokkary performed every UI step and reported the result; the assistant ran the backend part of each case.
+- Run the 131 automated API cases assigned to Sokkary against the local API (authorization, ownership, validation, resource handling and success paths), using disposable records and restoring any changed state, and record the results in test-cases.csv.
+- Reference the existing BUG-QA-024 and BUG-QA-025 test-case mismatches for the matching failures, and add BUG-QA-035: the local standalone MongoDB cannot run the transactions that flight holds use, so booking and payment cases cannot run locally.
+- Commit the QA results and open the pull request to develop.
+================================================
