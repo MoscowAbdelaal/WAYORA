@@ -3203,3 +3203,28 @@ Used to:
 - Reference the existing BUG-QA-024 and BUG-QA-025 test-case mismatches for the matching failures, and add BUG-QA-035: the local standalone MongoDB cannot run the transactions that flight holds use, so booking and payment cases cannot run locally.
 - Commit the QA results and open the pull request to develop.
 ================================================
+
+Date: 2026-12-07
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: QA pass for docs/qa/test-cases.csv rows assigned to Sokkary (continued; seed data and QA checklist, docs/qa/README.md)
+Prompt:
+cd to develope and make sure we arent behind then tell me how many test case are left for me to do then lets go through them one by one
+
+Follow-up prompts:
+- go one by one wait for me to tell it passed then move on to the next
+- passes and tell me how many are left after each test from now on
+- in step 6 when u log back in it doesnt send you to that page it sends you to profile page every other thing passes
+- 6 didnt end up on forbidden i landed on dashboard but all other pass you should state that most logged out checks doesnt send you to the page you want to be directed to
+- they all pass correctly but whenever you login into any account you get directed to dashboard or account or anything deppending which account you used but theyre all supposed to put you on the main page
+- 2 its empty everything else passes
+- lets stop here and make the branch with all of that the make the pr
+
+How the output was used:
+Used to:
+- Fast-forward local develop to origin/develop and count the remaining assigned cases (33 Not Run).
+- Walk through the remaining UI cases one at a time with concrete URLs, seeded accounts, seeded record IDs and expected outcomes. Sokkary performed every UI step and reported the result; the assistant ran the API part of each case against the local API and checked the seed database.
+- Record 18 more cases in test-cases.csv (14 Pass, 4 Fail): the 15 P0 route-access cases plus QA-0035, QA-0043 and QA-0051.
+- Add BUG-QA-036 (login ignores next/returnTo and opens the role's default home), BUG-QA-037 (owner itinerary APIs accept staff roles) and BUG-QA-038 (editing your own draft loads an empty body and tags). Link the existing BUG-QA-011 for the post-login default page.
+- Commit the QA results and open the pull request to develop.
+================================================
