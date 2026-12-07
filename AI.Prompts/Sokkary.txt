@@ -3225,6 +3225,6 @@ Used to:
 - Fast-forward local develop to origin/develop and count the remaining assigned cases (33 Not Run).
 - Walk through the remaining UI cases one at a time with concrete URLs, seeded accounts, seeded record IDs and expected outcomes. Sokkary performed every UI step and reported the result; the assistant ran the API part of each case against the local API and checked the seed database.
 - Record 18 more cases in test-cases.csv (14 Pass, 4 Fail): the 15 P0 route-access cases plus QA-0035, QA-0043 and QA-0051.
-- Add BUG-QA-036 (login ignores next/returnTo and opens the role's default home), BUG-QA-037 (owner itinerary APIs accept staff roles) and BUG-QA-038 (editing your own draft loads an empty body and tags). Link the existing BUG-QA-011 for the post-login default page.
-- Commit the QA results and open the pull request to develop.
+- Add BUG-QA-046 (login ignores next/returnTo and opens the role's default home), BUG-QA-047 (owner itinerary APIs accept staff roles) and BUG-QA-048 (editing your own draft loads an empty body and tags). Link the existing BUG-QA-011 for the post-login default page.
+- Commit the QA results and open the pull request to develop; after develop gained BUG-QA-036 to BUG-QA-045, merge develop and renumber these bugs to BUG-QA-046 to BUG-QA-048.
 ================================================
