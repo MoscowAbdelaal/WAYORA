@@ -3228,3 +3228,29 @@ Used to:
 - Add BUG-QA-046 (login ignores next/returnTo and opens the role's default home), BUG-QA-047 (owner itinerary APIs accept staff roles) and BUG-QA-048 (editing your own draft loads an empty body and tags). Link the existing BUG-QA-011 for the post-login default page.
 - Commit the QA results and open the pull request to develop; after develop gained BUG-QA-036 to BUG-QA-045, merge develop and renumber these bugs to BUG-QA-046 to BUG-QA-048.
 ================================================
+
+Date: 2026-12-08
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: QA pass for docs/qa/test-cases.csv rows assigned to Sokkary (final batch; seed data and QA checklist, docs/qa/README.md)
+Prompt:
+cd to dev and make sure we are on the same point with it
+
+Follow-up prompts:
+- in step 2 what do i do next
+- nothing happens stays 0 affected
+- mark them as blocked and leave a note saying why
+- how is it a miss match this what happens when i reload
+- QA-0147 why is it a fail it all worked correctly
+- yess mark it as blocked and lets move on to QA-0203
+- 4 it hides it but still show in the picker and when i pick it again i get this message The resource was not found or is not available to your account. all other work fine
+- yes and yes
+
+How the output was used:
+Used to:
+- Fast-forward local develop after PR #284 merged and walk through the last 15 assigned UI cases one at a time, with concrete URLs, seeded accounts and IDs. Sokkary performed every UI step and reported the result; the assistant ran the API part of each case and checked the seed database.
+- Use DevTools request blocking and offline mode to exercise the error and retry states, and add disposable itineraries to exercise pagination. The disposable records were deleted and the hidden post was restored afterwards.
+- Record 15 cases (9 Pass, 2 Fail, 4 Blocked). Mark QA-0083 and QA-0331 Blocked because the local frontend has no Stripe publishable key, and QA-0147 and QA-0235 Blocked because a Registered User cannot open management pages (BUG-QA-026).
+- Add BUG-QA-051 (QA-0107 asks for a search the flight bookings page does not have) and BUG-QA-052 (the moderation picker hides content without resolving the report). Narrow BUG-QA-047 to the itinerary create endpoint.
+- Commit the QA results and open the pull request to develop.
+================================================
