@@ -166,7 +166,7 @@ export class AuthSessionService {
           lastActivityAt: now,
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!session) throw new UnauthorizedException('Invalid or expired refresh token');
 
@@ -239,7 +239,7 @@ export class AuthSessionService {
         lastActivityAt: { $gt: new Date(now.getTime() - IDLE_TIMEOUT_MS) },
       },
       { $set: { lastActivityAt: now } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!session) throw new UnauthorizedException('Invalid or expired session');
 
@@ -275,7 +275,7 @@ export class AuthSessionService {
     const updated = await this.users.findOneAndUpdate(
       { _id: userId },
       { $inc: { failedLoginAttempts: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     ).select('+failedLoginAttempts');
 
     if (updated && updated.failedLoginAttempts >= MAX_LOGIN_FAILURES) {

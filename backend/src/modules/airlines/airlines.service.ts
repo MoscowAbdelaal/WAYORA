@@ -109,7 +109,7 @@ export class AirlinesService {
       const updated = await airlines.findByIdAndUpdate(
         airline._id,
         { $set: updates },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       );
       if (!updated) throw airlineNotFound();
       return toAirlineResponse(updated);
