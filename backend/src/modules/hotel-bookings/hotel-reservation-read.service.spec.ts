@@ -26,16 +26,22 @@ describe('HotelReservationReadService (HTL-20)', () => {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotel-reads' }).asPromise();
-    hotels = connection.model(Hotel.name, HotelSchema) as Model<Hotel>;
-    reservations = connection.model(HotelReservation.name, HotelReservationSchema) as Model<HotelReservation>;
-    payments = connection.model(Payment.name, PaymentSchema);
-    acceptances = connection.model(PolicyAcceptance.name, PolicyAcceptanceSchema);
-    reviews = connection.model(HotelReview.name, HotelReviewSchema);
+    hotels = connection.model<Hotel>(Hotel.name, HotelSchema) as unknown as Model<Hotel>;
+    reservations = connection.model<HotelReservation>(HotelReservation.name, HotelReservationSchema) as unknown as Model<HotelReservation>;
+    payments = connection.model<Payment>(Payment.name, PaymentSchema) as unknown as Model<Payment>;
+    acceptances = connection.model<PolicyAcceptance>(PolicyAcceptance.name, PolicyAcceptanceSchema) as unknown as Model<PolicyAcceptance>;
+    reviews = connection.model<HotelReview>(HotelReview.name, HotelReviewSchema) as unknown as Model<HotelReview>;
     service = new HotelReservationReadService(reservations, hotels, clock, undefined, payments, acceptances, reviews);
   });
 
   beforeEach(async () => {
-    await Promise.all([hotels, reservations, payments, acceptances, reviews].map((model) => model.deleteMany({})));
+    await Promise.all([
+      hotels.deleteMany({}),
+      reservations.deleteMany({}),
+      payments.deleteMany({}),
+      acceptances.deleteMany({}),
+      reviews.deleteMany({}),
+    ]);
   });
 
   afterAll(async () => {

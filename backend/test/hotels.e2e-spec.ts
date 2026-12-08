@@ -28,6 +28,7 @@ import { HotelModeratorReservationService } from '../src/modules/hotel-bookings/
 import { HotelReservationReadService } from '../src/modules/hotel-bookings/hotel-reservation-read.service';
 import { HotelReservationService } from '../src/modules/hotel-bookings/hotel-reservation.service';
 import { HotelReservation, HotelReservationSchema } from '../src/modules/hotel-bookings/schemas/hotel-reservation.schema';
+import { HotelReservationStatus } from '../src/modules/hotel-bookings/hotel-reservation-status';
 import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
@@ -536,7 +537,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       name: string,
       maxOccupancy: number,
       periods: Array<{ startDate: string; endDate: string }>,
-      extra: { status?: string; blockedPeriods?: Array<{ startDate: string; endDate: string }>; pricePerNight?: number } = {},
+      extra: { status?: ProviderStatus; blockedPeriods?: Array<{ startDate: string; endDate: string }>; pricePerNight?: number } = {},
     ) {
       await rooms.create({
         hotelId: new Types.ObjectId(hotelId),
@@ -740,7 +741,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
           roomId: new Types.ObjectId(), name: '201', type: 'Double', beds: 1, maxOccupancy: 2,
           adults: 2, children: [], pricePerNight: 10000, currency: 'EGP', totalStayPrice: 30000,
         }],
-        status: 'Confirmed',
+        status: HotelReservationStatus.Confirmed,
         totalAmount: { value: 30000, currency: 'EGP' },
         holdExpiresAt: new Date('2026-11-20T12:10:00.000Z'),
       });
@@ -789,7 +790,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
           roomId: new Types.ObjectId(), name: '201', type: 'Double', beds: 1, maxOccupancy: 2,
           adults: 2, children: [7], pricePerNight: 10000, currency: 'EGP', totalStayPrice: 30000,
         }],
-        status: 'Confirmed',
+        status: HotelReservationStatus.Confirmed,
         totalAmount: { value: 30000, currency: 'EGP' },
         holdExpiresAt: new Date('2026-11-20T12:10:00.000Z'),
       });
@@ -822,9 +823,9 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       const cookie = await login(UserRole.RegisteredUser);
       const userId = cookie.replace('access_token=token-', '');
       const hotel = await createHotel('Nile View');
-      const future = await reservations.create(reviewReservation('NPQR2345', userId, hotel.id, 'Confirmed', '2026-12-01', '2026-12-04'));
-      const unpaid = await reservations.create(reviewReservation('STUV2345', userId, hotel.id, 'Pending Payment', '2026-11-01', '2026-11-10'));
-      const other = await reservations.create(reviewReservation('WXYZ2345', new Types.ObjectId().toString(), hotel.id, 'Completed', '2026-11-01', '2026-11-10'));
+      const future = await reservations.create(reviewReservation('NPQR2345', userId, hotel.id, HotelReservationStatus.Confirmed, '2026-12-01', '2026-12-04'));
+      const unpaid = await reservations.create(reviewReservation('STUV2345', userId, hotel.id, HotelReservationStatus.PendingPayment, '2026-11-01', '2026-11-10'));
+      const other = await reservations.create(reviewReservation('WXYZ2345', new Types.ObjectId().toString(), hotel.id, HotelReservationStatus.Completed, '2026-11-01', '2026-11-10'));
 
       await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).send({ rating: 5 }).expect(401);
       await request(app.getHttpServer()).post(`/api/hotel-bookings/${future.id}/review`).set('Cookie', await login(UserRole.HotelModerator)).send({ rating: 5 }).expect(403);
@@ -922,7 +923,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
   });
 });
 
-function reviewReservation(bookingReference: string, userId: string, hotelId: string, status: string, checkIn: string, checkOut: string) {
+function reviewReservation(bookingReference: string, userId: string, hotelId: string, status: HotelReservationStatus, checkIn: string, checkOut: string) {
   return {
     bookingReference,
     userId: new Types.ObjectId(userId),

@@ -19,6 +19,8 @@ import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { ListPublishedPostsQueryDto } from './dto/list-published-posts-query.dto';
 import { BlogCommentsController, BlogController } from './blog.controller';
 import { BlogPost, BlogPostStatus } from './schemas/blog-post.schema';
+import { BlogComment } from './schemas/blog-comment.schema';
+import { User } from '../auth/schemas/user.schema';
 import { BlogService } from './blog.service';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
@@ -85,9 +87,9 @@ describe('BlogService (BLG-01)', () => {
     service = new BlogService(
       media as unknown as MediaUploadService,
       posts as unknown as Model<BlogPost>,
-      comments as unknown as Model,
+      comments as unknown as Model<BlogComment>,
       likes as unknown as Model<BlogLike>,
-      users as unknown as Model,
+      users as unknown as Model<User>,
       itineraries as unknown as Model<ItineraryDocument>,
     );
   });

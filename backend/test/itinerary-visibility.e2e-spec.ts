@@ -29,8 +29,8 @@ describe('ITN-20 visibility with HTTP and isolated MongoDB', () => {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-visibility-test' }).asPromise();
-    itineraries = connection.model(Itinerary.name, ItinerarySchema);
-    users = connection.model(User.name, UserSchema);
+    itineraries = connection.model<Itinerary>(Itinerary.name, ItinerarySchema) as unknown as Model<Itinerary>;
+    users = connection.model<User>(User.name, UserSchema) as unknown as Model<User>;
     const countries = connection.model(Country.name, CountrySchema);
     const cities = connection.model(City.name, CitySchema);
     await countries.create({ code: 'EG', name: 'Egypt' });
@@ -133,7 +133,14 @@ describe('ITN-20 visibility with HTTP and isolated MongoDB', () => {
   });
 
   it('paginates public-only rows and counts and rejects private visibility query overrides', async () => {
-    await itineraries.create(Array.from({ length: 12 }, (_, index) => ({ ...input, ownerId, title: `Public ${index}`, visibility: 'Public' })));
+    const publicTrips: Partial<Itinerary>[] = Array.from({ length: 12 }, (_, index) => ({
+      ...input,
+      startDate: new Date(input.startDate),
+      ownerId,
+      title: `Public ${index}`,
+      visibility: 'Public',
+    }));
+    await itineraries.create(publicTrips);
     await itineraries.create({ ...input, ownerId });
     const response = await request(app.getHttpServer()).get('/api/itineraries/public/search?page=2').expect(200);
     expect(response.body).toMatchObject({ total: 12, page: 2, limit: 10, totalPages: 2 });
