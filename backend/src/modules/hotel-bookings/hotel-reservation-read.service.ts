@@ -51,6 +51,16 @@ export class HotelReservationReadService {
     @Optional() @InjectModel(HotelReview.name) private readonly reviews?: Model<HotelReview>,
   ) {}
 
+  async hasUpcomingConfirmedBooking(userId: string, asOf: Date): Promise<boolean> {
+    return Boolean(await this.requireReservations()
+      .exists({
+        userId: ownerId(userId),
+        status: HotelReservationStatus.Confirmed,
+        checkOut: { $gt: utcCalendarDate(asOf) },
+      })
+      .exec());
+  }
+
   async listOwn(actor: AuthenticatedUser): Promise<HotelReservationGroupsDto> {
     const records = await this.requireReservations()
       .find({ userId: ownerId(actor.id) })

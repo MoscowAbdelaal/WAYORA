@@ -61,7 +61,7 @@ const flightsModule = FlightsModule.forRoot({
     ScheduleModule.forRoot(),
     PlatformCurrencyModule.forRoot(),
     ReferenceDataModule.forRoot(),
-    AuthModule.forRoot(),
+    AuthModule.forRoot([flightsModule, hotelsModule]),
     AuthorizationModule,
     AdminModule.forRoot(),
     MediaModule.forRoot(),

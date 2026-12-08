@@ -46,6 +46,26 @@ export class FlightBookingReadService {
     @Optional() private readonly refunds?: RefundService,
   ) {}
 
+  async hasUpcomingConfirmedBooking(userId: string, asOf: Date): Promise<boolean> {
+    const bookings = await this.requireBookings()
+      .find({
+        userId: new Types.ObjectId(userId),
+        status: FlightBookingStatus.Confirmed,
+      })
+      .select('flightId returnFlightId')
+      .lean<Array<Pick<StoredBooking, 'flightId' | 'returnFlightId'>>>()
+      .exec();
+    const flightIds = [...new Set(bookings.flatMap(({ flightId, returnFlightId }) => [
+      flightId.toString(),
+      ...(returnFlightId ? [returnFlightId.toString()] : []),
+    ]))].map((id) => new Types.ObjectId(id));
+    if (flightIds.length === 0) return false;
+
+    return Boolean(await this.requireFlights()
+      .exists({ _id: { $in: flightIds }, arrivalTime: { $gt: asOf } })
+      .exec());
+  }
+
   async listOwnBookings(
     actor: AuthenticatedUser,
   ): Promise<FlightBookingGroupsResponseDto> {

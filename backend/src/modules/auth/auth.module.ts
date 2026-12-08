@@ -11,10 +11,12 @@ import { UserProfileService } from '../users/user-profile.service';
 import { AccountDeactivationService } from '../users/account-deactivation.service';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
 import { NotificationModule } from '../notifications/notification.module';
+import { AccountDeactivationBookingChecker } from '../users/account-deactivation-booking-checker';
+import { UPCOMING_CONFIRMED_BOOKING_CHECKER } from '../users/deactivation-integration';
 
 @Module({})
 export class AuthModule {
-  static forRoot(): DynamicModule {
+  static forRoot(bookingModules: DynamicModule[] = []): DynamicModule {
     const imports = process.env.MONGODB_URI
       ? [
           MongooseModule.forFeature([
@@ -28,7 +30,7 @@ export class AuthModule {
     return {
       module: AuthModule,
       global: true,
-      imports: [...imports, NotificationModule.forRoot()],
+      imports: [...imports, NotificationModule.forRoot(), ...bookingModules],
       controllers: [AuthController, UserProfileController],
       providers: [
         AuthService,
@@ -36,6 +38,11 @@ export class AuthModule {
         AccessTokenGuard,
         UserProfileService,
         AccountDeactivationService,
+        AccountDeactivationBookingChecker,
+        {
+          provide: UPCOMING_CONFIRMED_BOOKING_CHECKER,
+          useExisting: AccountDeactivationBookingChecker,
+        },
       ],
       exports: [AccessTokenGuard, AuthSessionService],
     };
