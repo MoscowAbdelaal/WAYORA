@@ -79,6 +79,20 @@ describe('HotelReservationReadService (HTL-20)', () => {
     expect(JSON.stringify(groups)).not.toContain('OTHR2345');
   });
 
+  it('detects only the caller’s confirmed stays that have not checked out', async () => {
+    await reservations.create([
+      stored(owner, new Types.ObjectId(), 'UPCA2345', HotelReservationStatus.Confirmed, '2026-12-01', '2026-12-04'),
+      stored(owner, new Types.ObjectId(), 'PAST3456', HotelReservationStatus.Confirmed, '2026-11-18', '2026-11-20'),
+      stored(owner, new Types.ObjectId(), 'PEND2345', HotelReservationStatus.PendingPayment, '2026-12-01', '2026-12-04'),
+      stored(new Types.ObjectId(), new Types.ObjectId(), 'XTHR2345', HotelReservationStatus.Confirmed, '2026-12-01', '2026-12-04'),
+    ]);
+
+    await expect(service.hasUpcomingConfirmedBooking(owner.toString(), clock())).resolves.toBe(true);
+    await reservations.deleteMany({ userId: owner });
+    await reservations.create(stored(owner, new Types.ObjectId(), 'PAST5678', HotelReservationStatus.Confirmed, '2026-11-18', '2026-11-20'));
+    await expect(service.hasUpcomingConfirmedBooking(owner.toString(), clock())).resolves.toBe(false);
+  });
+
   it('returns empty groups and keeps a stored total after the room price changes', async () => {
     await expect(service.listOwn(actor)).resolves.toEqual({ upcoming: [], past: [], cancelled: [] });
     const hotel = await hotels.create(hotelRecord('Nile View'));

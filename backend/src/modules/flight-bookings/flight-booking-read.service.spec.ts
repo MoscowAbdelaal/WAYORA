@@ -90,6 +90,21 @@ describe('FlightBookingReadService (FLT-25)', () => {
     });
   });
 
+  it('detects only the caller’s upcoming confirmed flight segments', async () => {
+    const future = await makeFlight('WA200', '2040-02-01T10:00:00.000Z', '2040-02-01T14:00:00.000Z');
+    const past = await makeFlight('WA201', '2039-12-30T10:00:00.000Z', '2039-12-30T14:00:00.000Z');
+    const futureReturn = await makeFlight('WA202', '2040-01-02T10:00:00.000Z', '2040-01-02T14:00:00.000Z');
+    await makeBooking(ownerId, future, FlightBookingStatus.Confirmed);
+    await makeBooking(ownerId, past, FlightBookingStatus.Cancelled);
+    await makeBooking(otherUserId, future, FlightBookingStatus.Confirmed);
+    await makeBooking(ownerId, past, FlightBookingStatus.Confirmed, futureReturn);
+
+    await expect(service.hasUpcomingConfirmedBooking(ownerId.toString(), now)).resolves.toBe(true);
+    await bookings.deleteMany({ userId: ownerId });
+    await makeBooking(ownerId, past, FlightBookingStatus.Confirmed);
+    await expect(service.hasUpcomingConfirmedBooking(ownerId.toString(), now)).resolves.toBe(false);
+  });
+
   it('groups own bookings by persisted status and the arrival time of the final segment', async () => {
     const future = await makeFlight(
       'WA100',

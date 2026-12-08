@@ -58,6 +58,7 @@ export class FlightBookingsModule {
         { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
       ],
       exports: [
+        FlightBookingReadService,
         FlightBookingCancellationService,
         FlightBookingService,
         FlightBookingSummaryService,
