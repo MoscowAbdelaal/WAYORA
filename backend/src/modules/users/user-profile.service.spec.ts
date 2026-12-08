@@ -61,7 +61,7 @@ describe('UserProfileService', () => {
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       userId,
       { $set: { name: 'New Name', phoneNumber: '+201055512345', preferredCurrency: 'USD' } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     expect(countries.distinct).toHaveBeenCalledWith('currency', {
       currency: { $type: 'string', $ne: '' },
@@ -82,7 +82,7 @@ describe('UserProfileService', () => {
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       userId,
       { $set: { preferredCurrency: 'EUR' } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
   });
 

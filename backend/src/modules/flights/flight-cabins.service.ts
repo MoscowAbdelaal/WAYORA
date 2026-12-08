@@ -166,7 +166,7 @@ export class FlightCabinsService {
         'cabins.type': { $nin: types },
       },
       { $push: { cabins: { $each: cabins } } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     if (!updated) {
       const current = await this.findFlight(flightId);
