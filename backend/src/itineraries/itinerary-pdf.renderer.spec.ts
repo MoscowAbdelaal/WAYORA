@@ -6,7 +6,7 @@ import { ItineraryPdfData, ItineraryPdfRenderer } from './itinerary-pdf.renderer
 const fixture = (): ItineraryPdfData => JSON.parse(readFileSync(join(__dirname, '../../test/fixtures/itinerary-pdf.json'), 'utf8'));
 async function parse(bytes: Buffer) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false });
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: false });
   const pdf = await task.promise;
   const pages: string[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {

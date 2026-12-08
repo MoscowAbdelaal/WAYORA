@@ -1,4 +1,4 @@
-import mongoose, { Connection, Model, Types } from 'mongoose';
+import mongoose, { Connection, HydratedDocument, Model, Types } from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
 import { ProviderStatus } from '../../common/provider-status';
@@ -6,6 +6,7 @@ import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { FlightClock } from '../flights/flight-clock';
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
+import { FlightStatus } from '../flights/flight-status';
 import { CabinType } from '../flights/cabin-type';
 import { TripType } from '../flights/round-trip';
 import { FlightBookingStatus } from './flight-booking-status';
@@ -119,7 +120,7 @@ describe('FlightBookingService (FLT-22)', () => {
       new Date(now.getTime() + 10 * 60_000).toISOString(),
     );
     expect(
-      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(1);
     expect(await bookings.countDocuments()).toBe(1);
   });
@@ -133,7 +134,7 @@ describe('FlightBookingService (FLT-22)', () => {
     expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect(replay.bookingReference).toBe(first.bookingReference);
     expect(second.bookingReference).not.toBe(first.bookingReference);
-    expect((await bookings.findById(first.id).lean())!.bookingReference).toBe(first.bookingReference);
+    expect((await bookings.findById(first.id).lean<FlightBooking>())!.bookingReference).toBe(first.bookingReference);
   });
 
   it('retries with a new booking reference when the generated one already exists (FLT-29)', async () => {
@@ -146,7 +147,7 @@ describe('FlightBookingService (FLT-22)', () => {
     try {
       const created = await service.create(owner, input(flight), 'reference-retry');
       expect(created.bookingReference).toBe('ZZZZ2222');
-      expect((await flights.findById(input(flight).flightId).lean())!.cabins[0].heldSeats).toBe(2);
+      expect((await flights.findById(input(flight).flightId).lean<Flight>())!.cabins[0].heldSeats).toBe(2);
     } finally {
       bookingReferences.next = generate;
     }
@@ -168,7 +169,7 @@ describe('FlightBookingService (FLT-22)', () => {
       'Round-trip bookings require both returnFlightId and returnCabinId',
     );
     expect(
-      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(0);
     expect(await bookings.countDocuments()).toBe(0);
   });
@@ -185,7 +186,7 @@ describe('FlightBookingService (FLT-22)', () => {
     );
     expect(second.status).toBe(FlightBookingStatus.PendingPayment);
     expect(
-      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(1);
     expect(
       await bookings.countDocuments({ status: FlightBookingStatus.Expired }),
@@ -206,7 +207,7 @@ describe('FlightBookingService (FLT-22)', () => {
       'This Idempotency-Key was already used for a different booking request',
     );
     expect(
-      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(1);
     expect(await bookings.countDocuments()).toBe(1);
   });
@@ -221,7 +222,7 @@ describe('FlightBookingService (FLT-22)', () => {
       service.create(owner, input(flight), 'x'.repeat(129)),
     ).rejects.toThrow('A valid Idempotency-Key header is required');
     expect(
-      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(0);
   });
 
@@ -239,7 +240,7 @@ describe('FlightBookingService (FLT-22)', () => {
       results.filter((result) => result.status === 'rejected'),
     ).toHaveLength(1);
     expect(
-      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(1);
     expect(
       await bookings.countDocuments({
@@ -268,7 +269,7 @@ describe('FlightBookingService (FLT-22)', () => {
       ),
     ).rejects.toThrow('Not enough seats are available in this cabin');
     expect(
-      (await flights.findById(outbound._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(outbound._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(0);
     expect(await bookings.countDocuments()).toBe(0);
   });
@@ -291,14 +292,14 @@ describe('FlightBookingService (FLT-22)', () => {
     expect(await bookings.countDocuments()).toBe(1);
     now = new Date(now.getTime() + 10 * 60_000);
     expect(await holds.expireDueHolds()).toBe(1);
-    expect(await bookings.findById(booking.id).lean()).toMatchObject({
+    expect(await bookings.findById(booking.id).lean<FlightBooking>()).toMatchObject({
       status: FlightBookingStatus.Expired,
     });
     expect(
-      (await flights.findById(outbound._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(outbound._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(0);
     expect(
-      (await flights.findById(inbound._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(inbound._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(0);
   });
 
@@ -316,7 +317,7 @@ describe('FlightBookingService (FLT-22)', () => {
       ),
     ).rejects.toThrow('This flight is Cancelled and cannot be booked');
     expect(
-      (await flights.findById(flight._id).lean())!.cabins[0].heldSeats,
+      (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(0);
   });
 
@@ -324,7 +325,7 @@ describe('FlightBookingService (FLT-22)', () => {
     flightNumber: string,
     totalSeats: number,
     departure = '2040-01-01T12:00:00.000Z',
-  ) {
+  ): Promise<HydratedDocument<Flight>> {
     return flights.create({
       flightNumber,
       airlineId,
@@ -333,7 +334,7 @@ describe('FlightBookingService (FLT-22)', () => {
       departureTime: new Date(departure),
       arrivalTime: new Date(new Date(departure).getTime() + 4 * 60 * 60_000),
       departureLocalDate: '2040-01-01',
-      status: 'Scheduled',
+      status: FlightStatus.Scheduled,
       cabins: [
         {
           type: CabinType.Economy,
@@ -349,7 +350,7 @@ describe('FlightBookingService (FLT-22)', () => {
     });
   }
 
-  function input(flight: Flight): CreateFlightBookingDto {
+  function input(flight: HydratedDocument<Flight>): CreateFlightBookingDto {
     return {
       flightId: flight._id.toString(),
       cabinId: flight.cabins[0]._id.toString(),

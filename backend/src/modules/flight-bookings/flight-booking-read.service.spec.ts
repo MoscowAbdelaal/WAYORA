@@ -1,9 +1,11 @@
-import mongoose, { Connection, Model, Types } from 'mongoose';
+import mongoose, { Connection, HydratedDocument, Model, Types } from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { ProviderStatus } from '../../common/provider-status';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { UserRole } from '../auth/schemas/user.schema';
 import { FlightClock } from '../flights/flight-clock';
+import { FlightStatus } from '../flights/flight-status';
+import { TripType } from '../flights/round-trip';
 import { CabinType } from '../flights/cabin-type';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
 import { FlightBookingStatus } from './flight-booking-status';
@@ -223,7 +225,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(result).toMatchObject({
       id: stored._id.toString(),
       bookingReference: expect.stringMatching(/^[A-HJ-NP-Z2-9]{8}$/),
-      tripType: 'round-trip',
+          tripType: TripType.RoundTrip,
       status: FlightBookingStatus.PendingPayment,
       totalAmount: { value: 50000, currency: 'EGP' },
       segments: [
@@ -282,7 +284,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect(second.bookingReference).toBe(first.bookingReference);
     expect(
-      (await bookings.findById(booking._id).lean())?.bookingReference,
+      (await bookings.findById(booking._id).lean<FlightBooking>())?.bookingReference,
     ).toBe(first.bookingReference);
   });
 
@@ -335,7 +337,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     flightNumber: string,
     departure: string,
     arrival: string,
-  ) {
+  ): Promise<HydratedDocument<Flight>> {
     return flights.create({
       flightNumber,
       airlineId,
@@ -344,7 +346,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
       departureTime: new Date(departure),
       arrivalTime: new Date(arrival),
       departureLocalDate: departure.slice(0, 10),
-      status: 'Scheduled',
+      status: FlightStatus.Scheduled,
       cabins: [
         {
           type: CabinType.Economy,
@@ -365,14 +367,14 @@ describe('FlightBookingReadService (FLT-25)', () => {
     flight: Flight & { _id: Types.ObjectId },
     status: FlightBookingStatus,
     returnFlight?: Flight & { _id: Types.ObjectId },
-  ) {
+  ): Promise<HydratedDocument<FlightBooking>> {
     return bookings.create({
       userId,
       flightId: flight._id,
       cabinId: flight.cabins[0]._id,
       ...(returnFlight
         ? {
-            tripType: 'round-trip',
+            tripType: TripType.RoundTrip,
             returnFlightId: returnFlight._id,
             returnCabinId: returnFlight.cabins[0]._id,
           }
