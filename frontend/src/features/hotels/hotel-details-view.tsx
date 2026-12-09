@@ -111,7 +111,7 @@ export function HotelDetailsView({
       </Card>
 
       <Card title="Available rooms" subtitle="Rooms are listed only when they are free for every night of the stay.">
-        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {preserved &&
             (Object.keys(preserved) as Array<keyof HotelSearchValues>)
               .filter((key) => key !== 'checkIn' && key !== 'checkOut' && key !== 'guests' && key !== 'rooms' && preserved[key])
@@ -136,7 +136,7 @@ export function HotelDetailsView({
           <TextField id="hotel-rooms" label="Rooms" type="number" name="rooms" min={1} defaultValue={preserved?.rooms ?? ''} hint="Kept for the reservation step." />
           <button
             type="submit"
-            className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="inline-flex min-h-11 items-center justify-center justify-self-end rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 sm:col-span-2 lg:col-span-4"
           >
             Show rooms
           </button>
