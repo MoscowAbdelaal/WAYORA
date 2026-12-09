@@ -55,6 +55,19 @@ describe('filters and sorting (FLT-12(c), FLT-15)', () => {
     expect(screen.getByRole('option', { name: 'Departure time' })).toBeInTheDocument();
   });
 
+  it('uses aligned responsive columns and a clear action footer', () => {
+    renderPanel({ cabinType: 'Economy', minPrice: '1000', sort: 'price' });
+    const form = screen.getByRole('form', { name: 'Filter and sort flights' });
+    const grid = form.querySelector('.grid');
+    expect(grid).toHaveClass('items-start', 'sm:grid-cols-2', 'xl:grid-cols-3', '2xl:grid-cols-5');
+
+    const apply = screen.getByRole('button', { name: 'Apply' });
+    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    expect(apply.parentElement).toHaveClass('w-full', 'justify-end', 'sm:w-auto');
+    expect(clear.parentElement).toBe(apply.parentElement);
+    expect(apply.parentElement?.parentElement).toHaveClass('sm:items-center', 'sm:justify-between');
+  });
+
   it('filters by cabin class', () => {
     renderPanel();
     pick('Cabin class', 'Premium Economy');

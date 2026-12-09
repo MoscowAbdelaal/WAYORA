@@ -63,19 +63,21 @@ export function SearchRefinements({
   return (
     <form onSubmit={apply} noValidate aria-label="Filter and sort flights" className="space-y-4 rounded-xl border border-zinc-200 bg-surface p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">Filter and sort</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <CabinClassSelect id="flight-refine-cabinType" label="Cabin class" includeAny value={form.cabinType} onChange={(value) => update('cabinType', value)} error={errors.cabinType} />
         <TextField id="flight-refine-minPrice" label="Minimum price" type="number" min={0} inputMode="numeric" value={form.minPrice} onChange={(event) => update('minPrice', event.target.value)} error={errors.minPrice} hint={hint(form.minPrice)} />
         <TextField id="flight-refine-maxPrice" label="Maximum price" type="number" min={0} inputMode="numeric" value={form.maxPrice} onChange={(event) => update('maxPrice', event.target.value)} error={errors.maxPrice} hint={hint(form.maxPrice)} />
         <Combobox id="flight-refine-sort" label="Sort by" value={form.sort} onChange={(value) => update('sort', value)} options={[{ value: '', label: 'Default (earliest departure)' }, { value: 'price', label: 'Price' }, { value: 'duration', label: 'Duration' }, { value: 'departureTime', label: 'Departure time' }]} error={errors.sort} clearable={false} />
         <Combobox id="flight-refine-order" label="Order" value={form.order} onChange={(value) => update('order', value)} options={[{ value: '', label: 'Ascending (default)' }, { value: 'asc', label: 'Ascending' }, { value: 'desc', label: 'Descending' }]} disabled={!form.sort} error={errors.order} clearable={false} />
       </div>
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">
-        The price range is inclusive and applies to the price per passenger. In a round trip the same filters and order apply to both legs.
-      </p>
-      <div className="flex flex-wrap justify-end gap-3">
-        <Button type="submit" size="sm">Apply</Button>
-        {active && <Button type="button" variant="outline" size="sm" onClick={clear}>Clear filters</Button>}
+      <div className="flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="min-w-0 flex-1 text-xs text-zinc-500 dark:text-zinc-400">
+          The price range is inclusive and applies to the price per passenger. In a round trip the same filters and order apply to both legs.
+        </p>
+        <div className="flex w-full flex-wrap justify-end gap-3 sm:w-auto">
+          <Button type="submit" size="sm">Apply</Button>
+          {active && <Button type="button" variant="outline" size="sm" onClick={clear}>Clear filters</Button>}
+        </div>
       </div>
     </form>
   );
