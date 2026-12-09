@@ -129,20 +129,29 @@ export function BlogFeedView({
           title="Travel Blog & Community"
           description="Explore published travel stories, filter by destination tags, search ranked community guides, and discover public author profiles."
           actions={
-            <>
+            isCurrentUserLoading ? null : isRegisteredUser ? (
+              <>
+                <Link
+                  href="/blog/mine"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  My posts
+                </Link>
+                <Link
+                  href="/blog/new"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
+                >
+                  Write a post
+                </Link>
+              </>
+            ) : currentUser === null ? (
               <Link
-                href="/blog/mine"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                My posts
-              </Link>
-              <Link
-                href="/blog/new"
+                href={`/login?next=${encodeURIComponent('/blog/new')}`}
                 className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
               >
-                Write a post
+                Sign in to write a post
               </Link>
-            </>
+            ) : null
           }
         />
 

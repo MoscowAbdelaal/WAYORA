@@ -50,6 +50,12 @@ describe('BlogFeedView (M2-UI-06)', () => {
     expect(screen.getByText('Ritaj Traveler')).toBeInTheDocument();
     expect(screen.getByText('#luxor')).toBeInTheDocument();
     expect(await screen.findByText(/Browsing as a guest/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in to write a post' })).toHaveAttribute(
+      'href',
+      '/login?next=%2Fblog%2Fnew',
+    );
+    expect(screen.queryByRole('link', { name: 'My posts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Write a post' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -88,6 +94,9 @@ describe('BlogFeedView (M2-UI-06)', () => {
       expect(
         screen.getByText(/Publishing, liking, commenting, and reporting are available to registered users/i),
       ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'My posts' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Write a post' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Sign in to write a post' })).not.toBeInTheDocument();
     },
   );
 
@@ -111,6 +120,14 @@ describe('BlogFeedView (M2-UI-06)', () => {
 
     expect(screen.queryByText('Browsing as a guest')).not.toBeInTheDocument();
     expect(screen.queryByText('Browsing with read-only access')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My posts' })).toHaveAttribute(
+      'href',
+      '/blog/mine',
+    );
+    expect(screen.getByRole('link', { name: 'Write a post' })).toHaveAttribute(
+      'href',
+      '/blog/new',
+    );
   });
 
   it('supports search with interaction score display and tag filtering', async () => {
