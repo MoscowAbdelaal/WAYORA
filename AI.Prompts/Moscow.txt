@@ -1497,3 +1497,14 @@ Fix the blog feed actions that expose “My posts” and “Write a post” to r
 How the output was used:
 Used to gate “My posts” and “Write a post” behind the Registered User role, add a guest sign-in link that routes through the existing safe `next=/blog/new` allowlist, hide these actions from signed-in staff, and cover guest, staff, and registered-user cases in the blog feed tests. Frontend lint, all 385 tests, and the production build passed.
 ================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-010 — Forbidden-page divider alignment
+Prompt:
+Audit the shared dashed PageHeader divider across every page that uses it, including the centered /forbidden page. Keep one consistent short divider length independent of heading length, align it with each page's heading block, and center it on /forbidden. Preserve route and access behavior. Add focused tests for default and centered alignment, run frontend lint, all tests, and the production build, then provide every affected route for visual review before committing.
+
+How the output was used:
+Audited all PageHeader call sites. The divider remains a compact, consistent 6rem accent aligned with the title block by default; /forbidden opts into centered alignment. Added focused tests for both alignment modes and the forbidden page. Frontend lint and all 388 tests passed. The default Turbopack build was blocked by sandbox port-binding restrictions; the production build passed with Next.js Webpack mode. Manual visual review of affected routes is pending.
+================================================
