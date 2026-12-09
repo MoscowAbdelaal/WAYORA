@@ -7,6 +7,7 @@ export interface SeedTarget {
 }
 
 const SAFE_DATABASE_MARKER = /(?:^|[-_])(seed|dev|development|test)(?:[-_]|$)/i;
+const LOCAL_MONGO_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 /** Fails closed unless the URI unambiguously targets a separate development/seed database. */
 export function validateSeedTarget(
@@ -25,6 +26,9 @@ export function validateSeedTarget(
   }
 
   const parsed = parseMongoUri(uri);
+  if (mode !== 'verify' && !LOCAL_MONGO_HOSTS.has(parsed.host.toLowerCase())) {
+    throw new Error('Seed and reset commands require a local MongoDB host (localhost or 127.0.0.1)');
+  }
   const primaryUri = env.MONGODB_URI?.trim();
   if (primaryUri) {
     let primaryDatabaseName: string | undefined;
@@ -58,7 +62,7 @@ export function validateSeedTarget(
   return { uri, databaseName: parsed.databaseName, mode };
 }
 
-function parseMongoUri(uri: string): { databaseName: string } {
+function parseMongoUri(uri: string): { databaseName: string; host: string } {
   let parsed: URL;
   try {
     parsed = new URL(uri);
@@ -68,5 +72,8 @@ function parseMongoUri(uri: string): { databaseName: string } {
   if (parsed.protocol !== 'mongodb:' && parsed.protocol !== 'mongodb+srv:') {
     throw new Error('MONGODB_URI_SEED must use mongodb:// or mongodb+srv://');
   }
-  return { databaseName: decodeURIComponent(parsed.pathname.replace(/^\//, '').split('/')[0] ?? '') };
+  return {
+    databaseName: decodeURIComponent(parsed.pathname.replace(/^\//, '').split('/')[0] ?? ''),
+    host: parsed.hostname,
+  };
 }

@@ -125,6 +125,43 @@ describe('FlightBookingService (FLT-22)', () => {
     expect(await bookings.countDocuments()).toBe(1);
   });
 
+  it('accepts an available flight and creates a pending booking with a seat hold', async () => {
+    const flight = await makeFlight('WA111', 2);
+
+    const created = await service.create(
+      new Types.ObjectId().toString(),
+      input(flight),
+      'available-flight',
+    );
+
+    expect(created.status).toBe(FlightBookingStatus.PendingPayment);
+    expect(await bookings.countDocuments()).toBe(1);
+    expect(
+      (await flights.findById(flight._id).lean())!.cabins[0],
+    ).toMatchObject({ totalSeats: 2, bookedSeats: 0, heldSeats: 1 });
+  });
+
+  it('rejects a sold-out Economy cabin without creating a booking or holding seats', async () => {
+    const flight = await makeFlight('WA112', 1);
+    await flights.updateOne(
+      { _id: flight._id },
+      { $set: { 'cabins.0.bookedSeats': 1 } },
+    );
+
+    await expect(
+      service.create(
+        new Types.ObjectId().toString(),
+        input(flight),
+        'sold-out-economy',
+      ),
+    ).rejects.toThrow('Not enough seats are available in this cabin');
+
+    expect(
+      (await flights.findById(flight._id).lean())!.cabins[0],
+    ).toMatchObject({ totalSeats: 1, bookedSeats: 1, heldSeats: 0 });
+    expect(await bookings.countDocuments()).toBe(0);
+  });
+
   it('gives every new booking a unique booking reference, also on retries (FLT-29)', async () => {
     const flight = await makeFlight('WA101', 3);
     const owner = new Types.ObjectId().toString();
@@ -319,6 +356,41 @@ describe('FlightBookingService (FLT-22)', () => {
     expect(
       (await flights.findById(flight._id).lean<Flight>())!.cabins[0].heldSeats,
     ).toBe(0);
+  });
+
+  it('leaves an existing confirmed booking unchanged when a sold-out booking is rejected', async () => {
+    const flight = await makeFlight('WA113', 1);
+    const owner = new Types.ObjectId().toString();
+    const existing = await service.create(
+      owner,
+      input(flight),
+      'existing-confirmed-booking',
+    );
+    await bookings.updateOne(
+      { _id: new Types.ObjectId(existing.id) },
+      { $set: { status: FlightBookingStatus.Confirmed } },
+    );
+    await flights.updateOne(
+      { _id: flight._id },
+      { $set: { 'cabins.0.bookedSeats': 1, 'cabins.0.heldSeats': 0 } },
+    );
+    const confirmedBefore = await bookings.findById(existing.id).lean();
+
+    await expect(
+      service.create(
+        new Types.ObjectId().toString(),
+        input(flight),
+        'rejected-after-confirmation',
+      ),
+    ).rejects.toThrow('Not enough seats are available in this cabin');
+
+    expect(await bookings.findById(existing.id).lean()).toEqual(confirmedBefore);
+    expect(
+      await bookings.countDocuments({ status: FlightBookingStatus.Confirmed }),
+    ).toBe(1);
+    expect(
+      (await flights.findById(flight._id).lean())!.cabins[0],
+    ).toMatchObject({ totalSeats: 1, bookedSeats: 1, heldSeats: 0 });
   });
 
   async function makeFlight(
