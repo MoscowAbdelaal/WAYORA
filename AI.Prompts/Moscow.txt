@@ -1486,3 +1486,14 @@ Fix blog messaging that incorrectly presents authenticated hotel and airline mod
 How the output was used:
 Used to show separate guest and authenticated read-only messaging on the blog feed and post comment area, defer the feed message until session restoration completes, and add role coverage in the blog UI tests. Frontend lint, all 385 tests, and the production build passed with dependencies installed from the existing lockfile.
 ================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-009 — Blog role-appropriate navigation
+Prompt:
+Fix the blog feed actions that expose “My posts” and “Write a post” to roles forbidden from those routes. Inspect existing role rules and safe login-next handling first. Show authoring links only to registered users, provide guests a sign-in path only if the existing safe destination allowlist accepts it, and hide authoring actions from signed-in administrators and moderators. Do not broaden backend permissions or modify route behavior. Add role-based tests, update the QA record, and run frontend lint, the full test suite, and the production build. Give manual verification steps before committing.
+
+How the output was used:
+Used to gate “My posts” and “Write a post” behind the Registered User role, add a guest sign-in link that routes through the existing safe `next=/blog/new` allowlist, hide these actions from signed-in staff, and cover guest, staff, and registered-user cases in the blog feed tests. Frontend lint, all 385 tests, and the production build passed.
+================================================
