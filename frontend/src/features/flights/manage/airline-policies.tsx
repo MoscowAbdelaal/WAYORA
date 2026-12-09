@@ -106,7 +106,7 @@ function CancellationTiers({ airlineId, policy, onSaved }: { airlineId: string; 
 
   const preview = describeCancellationTiers(policy.tiers);
   return (
-    <Card title="Cancellation policy (FLT-09)" subtitle="Days are calendar days before departure at the departure airport. Below the lowest tier the refund is 0%.">
+    <Card title="Cancellation policy" subtitle="Days are calendar days before departure at the departure airport. Below the lowest tier the refund is 0%.">
       <p className="mb-3 text-sm text-zinc-700 dark:text-zinc-300">
         {policy.configured ? `Current policy (version ${policy.version}):` : 'No policy is saved yet, so cancellations are not refunded.'}
       </p>
@@ -160,7 +160,7 @@ function BaggageDefault({ airlineId, policy, onSaved }: { airlineId: string; pol
   }
 
   return (
-    <Card title="Extra baggage default (FLT-08)" subtitle="Cabins can override this on the flight screen.">
+    <Card title="Extra baggage default" subtitle="Cabins can override this on the flight screen.">
       <p className="mb-3 text-sm text-zinc-700 dark:text-zinc-300">
         {policy.configured && policy.extraBagPrice !== null && policy.currency
           ? `Current default: ${formatMinorUnits(policy.extraBagPrice, policy.currency)} per extra bag, up to ${policy.maxExtraBagsPerPassenger} per passenger.`

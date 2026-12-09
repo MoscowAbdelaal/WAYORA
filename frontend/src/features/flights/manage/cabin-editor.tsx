@@ -159,7 +159,7 @@ function BaggageOverride({ flightId, cabin, editable, onSaved }: { flightId: str
 
   return (
     <details className="rounded-lg bg-zinc-50 p-3 dark:bg-zinc-950">
-      <summary className="cursor-pointer text-sm font-medium text-zinc-800 dark:text-zinc-200">Extra baggage (FLT-08)</summary>
+      <summary className="cursor-pointer text-sm font-medium text-zinc-800 dark:text-zinc-200">Extra baggage</summary>
       <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{inForce}</p>
       <form onSubmit={save} noValidate aria-label={`${cabin.type} extra-baggage override`} className="mt-3 space-y-3">
         <fieldset disabled={!editable || saving} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
@@ -230,7 +230,7 @@ function AddCabin({ flightId, types, onSaved }: { flightId: string; types: Cabin
 
   return (
     <form onSubmit={submit} noValidate aria-label="Add a cabin" className="space-y-4 rounded-lg border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
-      <h4 className="font-semibold text-zinc-900 dark:text-zinc-50">Add a cabin (FLT-04)</h4>
+      <h4 className="font-semibold text-zinc-900 dark:text-zinc-50">Add a cabin</h4>
       <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Combobox id="add-cabin-type" label="Category" value={form.type} onChange={(type) => setForm({ ...form, type: type as CabinType })} options={types.map((type) => ({ value: type, label: type }))} error={errors.type} disabled={saving} clearable={false} />
         <TextField id="add-cabin-totalSeats" label="Seats" type="number" min={1} inputMode="numeric" value={form.totalSeats} onChange={(event) => setForm({ ...form, totalSeats: event.target.value })} error={errors.totalSeats} />

@@ -1508,3 +1508,25 @@ Audit the shared dashed PageHeader divider across every page that uses it, inclu
 How the output was used:
 Audited all PageHeader call sites. The divider remains a compact, consistent 6rem accent aligned with the title block by default; /forbidden opts into centered alignment. Added focused tests for both alignment modes and the forbidden page. Frontend lint and all 388 tests passed. The default Turbopack build was blocked by sandbox port-binding restrictions; the production build passed with Next.js Webpack mode. Manual visual review of affected routes is pending.
 ================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-011 — Login redirect
+Prompt:
+Fix the login fallback so successful authentication without a valid destination navigates to `/`. Preserve safe frontend `next` destinations, existing safe backend `returnTo` booking flows, and the forced password-change destination. Do not change the role-specific home used by the route-access boundary. Add tests for registered users, staff, unsafe `next`, safe booking `returnTo`, forced password change, and failed login. Update the QA record and run frontend lint, the full test suite, and the production build before manual verification.
+
+How the output was used:
+Changed the successful-login fallback to `/` and added a shared-session navigation signal so the route boundary does not override the login page's destination during authentication. The role-specific route-access fallback remains intact for direct authenticated visits to `/login` and forbidden-page navigation. Frontend lint, all 394 tests, the default production build, and Moscow's manual retest passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-012 — User-facing requirement identifiers
+Prompt:
+Audit user-facing frontend copy for internal requirement IDs, including codes similar to `FLT-09`. Remove IDs only from rendered labels/headings, preserve source traceability comments, and avoid behavior or route changes. Add regression tests that assert no requirement-code patterns appear in the affected rendered screens. Run frontend lint, all tests, and the production build, then provide manual verification steps before committing.
+
+How the output was used:
+Removed requirement IDs from four visible flight-moderator labels: cancellation policy, baggage default, baggage override, and add-cabin heading. Added page-level assertions against generic uppercase-code patterns. Frontend lint, all 395 tests, the standard production build, and Moscow's manual verification passed. Seeded scheduled flights already contain every cabin category, so the conditional add-cabin form is only visible on a new flight or one missing a category.
+================================================

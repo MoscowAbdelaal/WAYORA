@@ -40,7 +40,15 @@ function record(overrides: Partial<HotelReservation> = {}): HotelReservation {
 
 const user = { id: "traveler", name: "Traveler", email: "traveler@example.com", role: "Registered User", emailVerified: true };
 function authAs(account: typeof user | null) {
-  vi.mocked(useAuth).mockReturnValue({ user: account, loading: false, refresh: vi.fn(), login: vi.fn(), logout: vi.fn() });
+  vi.mocked(useAuth).mockReturnValue({
+    user: account,
+    loading: false,
+    loginRedirectPending: false,
+    clearLoginRedirectPending: vi.fn(),
+    refresh: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+  });
 }
 
 describe("hotel reservation workflow", () => {
