@@ -8,6 +8,8 @@ import type { AuthUser, LoginInput } from '../../lib/api/auth';
 type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
+  loginRedirectPending: boolean;
+  clearLoginRedirectPending: () => void;
   refresh: () => Promise<AuthUser | null>;
   login: (input: LoginInput) => Promise<AuthUser>;
   logout: () => Promise<void>;
@@ -18,6 +20,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loginRedirectPending, setLoginRedirectPending] = useState(false);
 
   async function refresh() {
     try {
@@ -41,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function login(input: LoginInput) {
     const current = await loginRequest(input);
     setUser(current);
+    setLoginRedirectPending(true);
     setLoading(false);
     return current;
   }
@@ -50,10 +54,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logoutRequest();
     } finally {
       setUser(null);
+      setLoginRedirectPending(false);
     }
   }
 
-  const value = useMemo(() => ({ user, loading, refresh, login, logout }), [user, loading]);
+  const value = useMemo(() => ({
+    user,
+    loading,
+    loginRedirectPending,
+    clearLoginRedirectPending: () => setLoginRedirectPending(false),
+    refresh,
+    login,
+    logout,
+  }), [user, loading, loginRedirectPending]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
