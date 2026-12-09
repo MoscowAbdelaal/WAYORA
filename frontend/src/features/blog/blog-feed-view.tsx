@@ -38,6 +38,7 @@ export function BlogFeedView({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isCurrentUserLoading, setIsCurrentUserLoading] = useState(true);
 
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -80,7 +81,17 @@ export function BlogFeedView({
   }
 
   useEffect(() => {
-    void getCurrentUser().then(setCurrentUser);
+    let cancelled = false;
+    void getCurrentUser()
+      .then((user) => {
+        if (!cancelled) setCurrentUser(user);
+      })
+      .finally(() => {
+        if (!cancelled) setIsCurrentUserLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function handleSearchSubmit(event: FormEvent) {
@@ -199,10 +210,18 @@ export function BlogFeedView({
           )}
         </Card>
 
-        {!isRegisteredUser && (
+        {!isCurrentUserLoading && currentUser === null && (
           <div className="mb-6">
             <FeedbackMessage tone="info" title="Browsing as a guest">
               You can read published posts, browse tags, and view public author profiles. Sign in with a registered user account to publish posts, like, comment, or report content.
+            </FeedbackMessage>
+          </div>
+        )}
+
+        {!isCurrentUserLoading && currentUser !== null && !isRegisteredUser && (
+          <div className="mb-6">
+            <FeedbackMessage tone="info" title="Browsing with read-only access">
+              You can read published posts, browse tags, and view public author profiles. Publishing, liking, commenting, and reporting are available to registered users.
             </FeedbackMessage>
           </div>
         )}
