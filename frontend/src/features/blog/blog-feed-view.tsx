@@ -158,7 +158,7 @@ export function BlogFeedView({
         <Card className="mb-8">
           <form
             onSubmit={handleSearchSubmit}
-            className="grid gap-4 md:grid-cols-[1fr_220px_auto] md:items-end"
+            className="grid gap-4 md:grid-cols-2"
           >
             <TextField
               id="blog-search-input"
@@ -178,7 +178,7 @@ export function BlogFeedView({
               onChange={(e) => setTagInput(e.target.value)}
               maxLength={30}
             />
-            <div className="flex flex-wrap gap-2 md:pb-5">
+            <div className="flex flex-wrap justify-end gap-2 md:col-span-2">
               <Button type="submit" isLoading={isLoading}>
                 Apply
               </Button>

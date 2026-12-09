@@ -22,4 +22,11 @@ describe('NumberStepper', () => {
     expect(input).toHaveValue(3);
     expect(screen.getByRole('button', { name: 'Increase guests' })).toBeDisabled();
   });
+
+  it('uses the same full-width control height as text fields and pickers', () => {
+    render(<Harness />);
+    const input = screen.getByRole('spinbutton', { name: 'Guests' });
+    const control = input.parentElement;
+    expect(control).toHaveClass('h-11', 'w-full', 'min-w-0');
+  });
 });

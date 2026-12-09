@@ -342,7 +342,7 @@ export function AdminRecords({
     <section className="space-y-5" aria-label={`${section} records`}>
       <ValidationContext.Provider value={filterErrors}>
         <form
-          className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
           onSubmit={(event) => {
             event.preventDefault();
             const values = formValues(event.currentTarget);
@@ -365,7 +365,7 @@ export function AdminRecords({
           }}
         >
           <Filters section={section} />
-          <Button type="submit">Apply filters</Button>
+          <div className="flex justify-end sm:col-span-2 xl:col-span-4"><Button type="submit">Apply filters</Button></div>
         </form>
       </ValidationContext.Provider>
       {filterError && (

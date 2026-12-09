@@ -159,6 +159,14 @@ describe('BlogFeedView (M2-UI-06)', () => {
     expect(await screen.findByText('Score: 16')).toBeInTheDocument();
   });
 
+  it('places filter actions on a separate full-width row beneath fields with helper text', async () => {
+    mockListPublishedPosts.mockResolvedValue({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+    render(<BlogFeedView />);
+    const applyButton = await screen.findByRole('button', { name: 'Apply' });
+    expect(applyButton.parentElement).toHaveClass('md:col-span-2', 'justify-end');
+    expect(applyButton.parentElement).not.toHaveClass('md:pb-5');
+  });
+
   it('shows error state and recovers on retry', async () => {
     mockListPublishedPosts
       .mockRejectedValueOnce({ statusCode: 500, message: 'Server unavailable' })

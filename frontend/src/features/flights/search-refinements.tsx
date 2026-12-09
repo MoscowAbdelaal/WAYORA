@@ -73,7 +73,7 @@ export function SearchRefinements({
       <p className="text-xs text-zinc-500 dark:text-zinc-400">
         The price range is inclusive and applies to the price per passenger. In a round trip the same filters and order apply to both legs.
       </p>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap justify-end gap-3">
         <Button type="submit" size="sm">Apply</Button>
         {active && <Button type="button" variant="outline" size="sm" onClick={clear}>Clear filters</Button>}
       </div>

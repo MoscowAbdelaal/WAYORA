@@ -1530,3 +1530,14 @@ Audit user-facing frontend copy for internal requirement IDs, including codes si
 How the output was used:
 Removed requirement IDs from four visible flight-moderator labels: cancellation policy, baggage default, baggage override, and add-cabin heading. Added page-level assertions against generic uppercase-code patterns. Frontend lint, all 395 tests, the standard production build, and Moscow's manual verification passed. Seeded scheduled flights already contain every cabin category, so the conditional add-cabin form is only visible on a new flight or one missing a category.
 ================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-013 — Form and filter field alignment
+Prompt:
+Review form and filter alignment across flight search/refinements, hotel search/availability, public itineraries, blog filters, and administrative/provider record filters. Standardize shared text, picker, and number controls so they fill and shrink within grid columns and use consistent control heights. Align actions on their own rows so hints and validation messages do not shift button placement; align the flight route-swap action with its airport fields. Preserve behavior, routes, and data handling. Add regression tests for shared control sizing and filter action placement. Run frontend lint, all tests, and a production build, then provide manual review steps before committing.
+
+How the output was used:
+Standardized shared field wrappers and fixed text, picker, and stepper controls to 44px, moved filter actions to predictable aligned rows, and aligned the flight swap button to the picker controls. After Moscow reported the Cabin class control aligned, frontend lint and all 399 tests passed; the Next.js Webpack production build passed after the final sizing adjustment.
+================================================

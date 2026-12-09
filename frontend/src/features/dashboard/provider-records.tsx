@@ -112,7 +112,7 @@ export function ProviderRecords({
         IDs are submitted only from the selected resource and are not saved in browser storage.
       </FeedbackMessage>
       <form
-        className="grid items-end gap-4 sm:grid-cols-3"
+        className="grid gap-4 sm:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (submitting.current || busy) return;
@@ -141,9 +141,9 @@ export function ProviderRecords({
             options={["", "Confirmed", "Cancelled", "Completed"]}
           />
         )}
-        <Button type="submit" disabled={busy}>
+        <div className="flex justify-end sm:col-span-3"><Button type="submit" disabled={busy}>
           Load {kind === "airline" ? "flight bookings" : "hotel reservations"}
-        </Button>
+        </Button></div>
       </form>
       {busy && <p role="status">Loading provider records…</p>}
       {!busy && error && (
