@@ -1541,3 +1541,14 @@ Review form and filter alignment across flight search/refinements, hotel search/
 How the output was used:
 Standardized shared field wrappers and fixed text, picker, and stepper controls to 44px, moved filter actions to predictable aligned rows, and aligned the flight swap button to the picker controls. Moscow's follow-up review found remaining misalignment in the flight refinement grid and its Clear filters action. Changed that grid to responsive 2/3/5-column breakpoints and grouped Apply/Clear with guidance in a footer. Added a regression test for the responsive layout and footer grouping. Moscow confirmed the updated alignment. Frontend lint, all 400 tests, and the Next.js Webpack production build passed.
 ================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-014 — Flight filter scroll position
+Prompt:
+Fix the flight-results refinement form so applying or clearing filters keeps the user at the current scroll position instead of jumping to the top. Inspect the existing Next.js navigation and preserve the URL query state, page reset behavior, and browser history. Add tests for both Apply and Clear navigation options. Do not change flight filtering logic or unrelated routes. Run frontend lint, all tests, and the production build, then provide manual verification steps before committing.
+
+How the output was used:
+Set Next.js router navigation to preserve scroll for both applying and clearing flight refinements, while retaining query-string state and push-based browser history. Added assertions for the scroll option in both flows. Frontend lint, all 400 tests, and the Webpack production build passed on the branch after BUG-QA-013 merged. Manual verification is pending.
+================================================

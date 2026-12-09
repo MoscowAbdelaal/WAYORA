@@ -50,11 +50,11 @@ export function SearchRefinements({
     ) as RefinementErrors;
     setErrors(refinementErrors);
     if (Object.keys(refinementErrors).length > 0) return;
-    router.push(refineFlightSearchHref(values, form));
+    router.push(refineFlightSearchHref(values, form), { scroll: false });
   }
 
   function clear() {
-    router.push(refineFlightSearchHref(values, { cabinType: '', minPrice: '', maxPrice: '', sort: '', order: '' }));
+    router.push(refineFlightSearchHref(values, { cabinType: '', minPrice: '', maxPrice: '', sort: '', order: '' }), { scroll: false });
   }
 
   const hint = (amount: string) =>
