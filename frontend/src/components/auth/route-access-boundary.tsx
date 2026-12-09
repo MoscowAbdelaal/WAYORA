@@ -12,11 +12,14 @@ import { Button } from '../ui/button';
 export function RouteAccessBoundary({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, loginRedirectPending, clearLoginRedirectPending } = useAuth();
   const decision = decideRouteAccess(user, pathname, loading);
 
   useEffect(() => {
-    if (decision === 'authenticated-home' && user) {
+    if (loginRedirectPending && pathname !== '/login' && pathname !== '/register') {
+      clearLoginRedirectPending();
+    }
+    if (decision === 'authenticated-home' && user && !loginRedirectPending) {
       router.replace(getDefaultAuthenticatedPath(user));
       return;
     }
@@ -32,7 +35,7 @@ export function RouteAccessBoundary({ children }: { children: ReactNode }) {
       return;
     }
     if (decision === 'forbidden') router.replace('/forbidden');
-  }, [decision, pathname, router, user]);
+  }, [decision, pathname, router, user, loginRedirectPending, clearLoginRedirectPending]);
 
   if (decision === 'loading') return <Container className="grid min-h-[52vh] place-items-center"><Spinner label="Restoring your session…" /></Container>;
   if (decision === 'login') return <Container className="grid min-h-[52vh] place-items-center"><Spinner label="Taking you to sign in…" /></Container>;
