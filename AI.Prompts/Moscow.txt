@@ -23,8 +23,6 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
-================================================
-
 Date: 2026-10-16
 Student: Moscow
 Tool: Antigravity (Gemini 3.8 Flash)
@@ -1476,4 +1474,15 @@ Diagnose the backend startup output from the repository and identify the causes 
 
 How the output was used:
 Used to mark expired payments without a Stripe intent as cancelled without calling Stripe, add a payment e2e regression test, and document that local transactional booking flows require MongoDB replica-set mode. The database connection failure was traced to a stopped MongoDB process and resolved by starting the existing local database with replica-set mode. The dashboard test was stabilized by waiting for the report picker option; all 377 frontend tests and frontend lint passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-008 — Blog role-specific messaging
+Prompt:
+Fix blog messaging that incorrectly presents authenticated hotel and airline moderators as guests. Inspect the existing auth role model and blog UI before editing. Keep guest sign-in guidance for unauthenticated visitors, provide accurate read-only guidance to authenticated non-registered roles, and preserve registered-user-only comment/report permissions. Avoid backend, API, route, and unrelated UI changes. Add tests for guests, registered users, administrators, and both moderator roles. Run frontend lint, all tests, and the production build, then provide manual verification steps.
+
+How the output was used:
+Used to show separate guest and authenticated read-only messaging on the blog feed and post comment area, defer the feed message until session restoration completes, and add role coverage in the blog UI tests. Frontend lint, all 385 tests, and the production build passed with dependencies installed from the existing lockfile.
 ================================================

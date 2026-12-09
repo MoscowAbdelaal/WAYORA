@@ -191,9 +191,13 @@ export function PostCommentsSection({
               </p>
             )}
           </form>
-        ) : (
-          <FeedbackMessage tone="info" title="Sign in to join the conversation" action={currentUser ? undefined : <Link href={`/login?next=${encodeURIComponent(`/blog/${postId}#comments-heading`)}`} className="font-semibold underline underline-offset-4">Sign in and return to this post</Link>}>
+        ) : currentUser === null ? (
+          <FeedbackMessage tone="info" title="Sign in to join the conversation" action={<Link href={`/login?next=${encodeURIComponent(`/blog/${postId}#comments-heading`)}`} className="font-semibold underline underline-offset-4">Sign in and return to this post</Link>}>
             Registered users can comment on published posts and report inappropriate content.
+          </FeedbackMessage>
+        ) : (
+          <FeedbackMessage tone="info" title="Comments are for registered users">
+            You can read this conversation. Commenting and reporting are available to registered users.
           </FeedbackMessage>
         )}
       </Card>
