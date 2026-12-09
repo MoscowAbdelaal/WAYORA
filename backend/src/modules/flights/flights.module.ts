@@ -7,6 +7,7 @@ import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
+import { FlightBookingsModule } from '../flight-bookings/flight-bookings.module';
 import { AirlineFlightsController } from './airline-flights.controller';
 import { AirlineFlightsService } from './airline-flights.service';
 import { AirportReferenceService } from './airport-reference.service';
@@ -95,6 +96,10 @@ export class FlightsModule {
         FlightDetailsService,
         FlightSeatsService,
         FLIGHT_CLOCK,
+        ...(options.imports?.some((moduleRef) =>
+          typeof moduleRef === 'object' && moduleRef !== null &&
+          'module' in moduleRef && moduleRef.module === FlightBookingsModule,
+        ) ? [FlightBookingsModule] : []),
       ],
     };
   }

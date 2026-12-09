@@ -204,7 +204,7 @@ describe('AuthSessionService', () => {
     expect(sessions.findOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ _id: firstPayload.sid, userId: accountId }),
       expect.objectContaining({ $set: expect.objectContaining({ refreshTokenHash: expect.any(String) }) }),
-      { new: true },
+      { returnDocument: 'after' },
     );
 
     sessions.findOneAndUpdate.mockResolvedValueOnce(null);
@@ -275,7 +275,7 @@ describe('AuthSessionService', () => {
         lastActivityAt: { $gt: expect.any(Date) },
       }),
       { $set: { lastActivityAt: expect.any(Date) } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     const idleCutoff = sessions.findOneAndUpdate.mock.calls[0][0].lastActivityAt.$gt as Date;
     expect(Date.now() - idleCutoff.getTime()).toBeGreaterThanOrEqual(30 * 60 * 1000);
@@ -294,7 +294,7 @@ describe('AuthSessionService', () => {
     expect(sessions.findOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ userId: accountId, revokedAt: null }),
       { $set: { lastActivityAt: expect.any(Date) } },
-      { new: true },
+      { returnDocument: 'after' },
     );
   });
 

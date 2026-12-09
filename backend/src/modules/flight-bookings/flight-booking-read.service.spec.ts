@@ -1,9 +1,11 @@
-import mongoose, { Connection, Model, Types } from 'mongoose';
+import mongoose, { Connection, HydratedDocument, Model, Types } from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { ProviderStatus } from '../../common/provider-status';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { UserRole } from '../auth/schemas/user.schema';
 import { FlightClock } from '../flights/flight-clock';
+import { FlightStatus } from '../flights/flight-status';
+import { TripType } from '../flights/round-trip';
 import { CabinType } from '../flights/cabin-type';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
 import { FlightBookingStatus } from './flight-booking-status';
@@ -88,6 +90,21 @@ describe('FlightBookingReadService (FLT-25)', () => {
       past: [],
       cancelled: [],
     });
+  });
+
+  it('detects only the caller’s upcoming confirmed flight segments', async () => {
+    const future = await makeFlight('WA200', '2040-02-01T10:00:00.000Z', '2040-02-01T14:00:00.000Z');
+    const past = await makeFlight('WA201', '2039-12-30T10:00:00.000Z', '2039-12-30T14:00:00.000Z');
+    const futureReturn = await makeFlight('WA202', '2040-01-02T10:00:00.000Z', '2040-01-02T14:00:00.000Z');
+    await makeBooking(ownerId, future, FlightBookingStatus.Confirmed);
+    await makeBooking(ownerId, past, FlightBookingStatus.Cancelled);
+    await makeBooking(otherUserId, future, FlightBookingStatus.Confirmed);
+    await makeBooking(ownerId, past, FlightBookingStatus.Confirmed, futureReturn);
+
+    await expect(service.hasUpcomingConfirmedBooking(ownerId.toString(), now)).resolves.toBe(true);
+    await bookings.deleteMany({ userId: ownerId });
+    await makeBooking(ownerId, past, FlightBookingStatus.Confirmed);
+    await expect(service.hasUpcomingConfirmedBooking(ownerId.toString(), now)).resolves.toBe(false);
   });
 
   it('groups own bookings by persisted status and the arrival time of the final segment', async () => {
@@ -208,7 +225,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(result).toMatchObject({
       id: stored._id.toString(),
       bookingReference: expect.stringMatching(/^[A-HJ-NP-Z2-9]{8}$/),
-      tripType: 'round-trip',
+          tripType: TripType.RoundTrip,
       status: FlightBookingStatus.PendingPayment,
       totalAmount: { value: 50000, currency: 'EGP' },
       segments: [
@@ -267,7 +284,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect(second.bookingReference).toBe(first.bookingReference);
     expect(
-      (await bookings.findById(booking._id).lean())?.bookingReference,
+      (await bookings.findById(booking._id).lean<FlightBooking>())?.bookingReference,
     ).toBe(first.bookingReference);
   });
 
@@ -320,7 +337,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     flightNumber: string,
     departure: string,
     arrival: string,
-  ) {
+  ): Promise<HydratedDocument<Flight>> {
     return flights.create({
       flightNumber,
       airlineId,
@@ -329,7 +346,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
       departureTime: new Date(departure),
       arrivalTime: new Date(arrival),
       departureLocalDate: departure.slice(0, 10),
-      status: 'Scheduled',
+      status: FlightStatus.Scheduled,
       cabins: [
         {
           type: CabinType.Economy,
@@ -350,14 +367,14 @@ describe('FlightBookingReadService (FLT-25)', () => {
     flight: Flight & { _id: Types.ObjectId },
     status: FlightBookingStatus,
     returnFlight?: Flight & { _id: Types.ObjectId },
-  ) {
+  ): Promise<HydratedDocument<FlightBooking>> {
     return bookings.create({
       userId,
       flightId: flight._id,
       cabinId: flight.cabins[0]._id,
       ...(returnFlight
         ? {
-            tripType: 'round-trip',
+            tripType: TripType.RoundTrip,
             returnFlightId: returnFlight._id,
             returnCabinId: returnFlight.cabins[0]._id,
           }

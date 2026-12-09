@@ -13,9 +13,10 @@ const now = new Date('2030-01-01T00:00:00.000Z');
 
 function query<T>(result: T) {
   const chain = {
-    select: jest.fn(() => chain),
+    select: jest.fn(),
     exec: jest.fn(async () => result),
   };
+  chain.select.mockReturnValue(chain);
   return chain;
 }
 

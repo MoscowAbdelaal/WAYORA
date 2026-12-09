@@ -23,8 +23,6 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
-================================================
-
 Date: 2026-10-16
 Student: Moscow
 Tool: Antigravity (Gemini 3.8 Flash)
@@ -1476,4 +1474,37 @@ Diagnose the backend startup output from the repository and identify the causes 
 
 How the output was used:
 Used to mark expired payments without a Stripe intent as cancelled without calling Stripe, add a payment e2e regression test, and document that local transactional booking flows require MongoDB replica-set mode. The database connection failure was traced to a stopped MongoDB process and resolved by starting the existing local database with replica-set mode. The dashboard test was stabilized by waiting for the report picker option; all 377 frontend tests and frontend lint passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-008 — Blog role-specific messaging
+Prompt:
+Fix blog messaging that incorrectly presents authenticated hotel and airline moderators as guests. Inspect the existing auth role model and blog UI before editing. Keep guest sign-in guidance for unauthenticated visitors, provide accurate read-only guidance to authenticated non-registered roles, and preserve registered-user-only comment/report permissions. Avoid backend, API, route, and unrelated UI changes. Add tests for guests, registered users, administrators, and both moderator roles. Run frontend lint, all tests, and the production build, then provide manual verification steps.
+
+How the output was used:
+Used to show separate guest and authenticated read-only messaging on the blog feed and post comment area, defer the feed message until session restoration completes, and add role coverage in the blog UI tests. Frontend lint, all 385 tests, and the production build passed with dependencies installed from the existing lockfile.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-009 — Blog role-appropriate navigation
+Prompt:
+Fix the blog feed actions that expose “My posts” and “Write a post” to roles forbidden from those routes. Inspect existing role rules and safe login-next handling first. Show authoring links only to registered users, provide guests a sign-in path only if the existing safe destination allowlist accepts it, and hide authoring actions from signed-in administrators and moderators. Do not broaden backend permissions or modify route behavior. Add role-based tests, update the QA record, and run frontend lint, the full test suite, and the production build. Give manual verification steps before committing.
+
+How the output was used:
+Used to gate “My posts” and “Write a post” behind the Registered User role, add a guest sign-in link that routes through the existing safe `next=/blog/new` allowlist, hide these actions from signed-in staff, and cover guest, staff, and registered-user cases in the blog feed tests. Frontend lint, all 385 tests, and the production build passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-010 — Forbidden-page divider alignment
+Prompt:
+Audit the shared dashed PageHeader divider across every page that uses it, including the centered /forbidden page. Keep one consistent short divider length independent of heading length, align it with each page's heading block, and center it on /forbidden. Preserve route and access behavior. Add focused tests for default and centered alignment, run frontend lint, all tests, and the production build, then provide every affected route for visual review before committing.
+
+How the output was used:
+Audited all PageHeader call sites. The divider remains a compact, consistent 6rem accent aligned with the title block by default; /forbidden opts into centered alignment. Added focused tests for both alignment modes and the forbidden page. Frontend lint and all 388 tests passed. The default Turbopack build was blocked by sandbox port-binding restrictions; the production build passed with Next.js Webpack mode. Manual visual review of affected routes is pending.
 ================================================

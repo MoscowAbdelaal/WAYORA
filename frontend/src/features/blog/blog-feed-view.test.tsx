@@ -49,7 +49,13 @@ describe('BlogFeedView (M2-UI-06)', () => {
     expect(await screen.findByText('Sunrise over Luxor Temples')).toBeInTheDocument();
     expect(screen.getByText('Ritaj Traveler')).toBeInTheDocument();
     expect(screen.getByText('#luxor')).toBeInTheDocument();
-    expect(screen.getByText(/Browsing as a guest/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Browsing as a guest/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in to write a post' })).toHaveAttribute(
+      'href',
+      '/login?next=%2Fblog%2Fnew',
+    );
+    expect(screen.queryByRole('link', { name: 'My posts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Write a post' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -58,6 +64,70 @@ describe('BlogFeedView (M2-UI-06)', () => {
         expect.objectContaining({ page: 2, limit: 10 }),
       );
     });
+  });
+
+  it.each(['Hotel Moderator', 'Airline Moderator', 'Administrator'])(
+    'shows accurate read-only messaging for a signed-in %s',
+    async (role) => {
+      mockListPublishedPosts.mockResolvedValue({
+        items: [samplePost],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      });
+      mockGetCurrentUser.mockResolvedValue({
+        id: 'staff-1',
+        name: 'Staff Member',
+        email: 'staff@example.com',
+        role,
+      });
+
+      render(<BlogFeedView />);
+
+      expect(
+        await screen.findByText('Browsing with read-only access'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Browsing as a guest'),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/Publishing, liking, commenting, and reporting are available to registered users/i),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'My posts' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Write a post' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Sign in to write a post' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('does not show guest messaging to a registered user', async () => {
+    mockListPublishedPosts.mockResolvedValue({
+      items: [samplePost],
+      total: 1,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+    });
+    mockGetCurrentUser.mockResolvedValue({
+      id: 'traveler-1',
+      name: 'Traveler',
+      email: 'traveler@example.com',
+      role: 'Registered User',
+    });
+
+    render(<BlogFeedView />);
+    await screen.findByText('Sunrise over Luxor Temples');
+
+    expect(screen.queryByText('Browsing as a guest')).not.toBeInTheDocument();
+    expect(screen.queryByText('Browsing with read-only access')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My posts' })).toHaveAttribute(
+      'href',
+      '/blog/mine',
+    );
+    expect(screen.getByRole('link', { name: 'Write a post' })).toHaveAttribute(
+      'href',
+      '/blog/new',
+    );
   });
 
   it('supports search with interaction score display and tag filtering', async () => {
