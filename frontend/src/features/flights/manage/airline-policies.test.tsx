@@ -25,6 +25,9 @@ describe('airline policies (FLT-08, FLT-09)', () => {
 
   it("loads the assigned airline's policies and shows them readably", async () => {
     render(<AirlinePolicies />);
+    expect(await screen.findByRole('heading', { name: 'Cancellation policy' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Extra baggage default' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\b[A-Z]{2,5}-\d{2,3}\b/);
     expect(await screen.findByText('30 or more days before departure: 100% refund')).toBeInTheDocument();
     expect(screen.getByText('Less than 7 days before departure: no refund')).toBeInTheDocument();
     expect(screen.getByText('Current default: EGP 150.00 per extra bag, up to 2 per passenger.')).toBeInTheDocument();
