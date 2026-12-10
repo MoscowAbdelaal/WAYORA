@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addCabins,
@@ -62,7 +62,7 @@ describe('flight editor (FLT-04, FLT-05, FLT-08, FLT-30)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
     expect(await screen.findByText('3 passengers were notified.')).toBeInTheDocument();
     expect(updateFlightSchedule).toHaveBeenCalledWith('f1', { arrivalTime: '2030-12-05T16:00' });
-    expect(load).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
   });
 
   it('shows the backend error on the time field', async () => {
