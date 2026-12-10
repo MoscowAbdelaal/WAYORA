@@ -7,6 +7,9 @@ import { join } from 'node:path';
 import { MediaEntityType, MAX_IMAGE_SIZE_BYTES, UploadedMediaFile } from './media.constants';
 import { MediaUploadService } from './media-upload.service';
 import { MediaAsset } from './schemas/media-asset.schema';
+import { UserRole } from '../auth/schemas/user.schema';
+import type { AuthenticatedUser } from '../auth/auth-session.service';
+import type { BlogPost } from '../blog/schemas/blog-post.schema';
 
 describe('MediaUploadService', () => {
   let service: MediaUploadService;
@@ -71,6 +74,57 @@ describe('MediaUploadService', () => {
     const storageName = image.url.split('/').at(-1)!;
     expect((await service.read(storageName)).mimeType).toBe('image/png');
     expect(await readFile(join(storageDir, storageName))).toEqual(pngFile().buffer);
+  });
+
+  it('rejects a registered user from associating uploads with a hotel before reserving media', async () => {
+    const actor: AuthenticatedUser = {
+      id: 'traveler-1', name: 'Traveler', email: 'traveler@example.com',
+      role: UserRole.RegisteredUser, mustChangePassword: false,
+    };
+
+    await expect(service.uploadForActor(MediaEntityType.Hotel, 'hotel-1', actor, [pngFile()]))
+      .rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(assets.create).not.toHaveBeenCalled();
+  });
+
+  it('allows only the assigned hotel moderator to use the generic hotel upload route', async () => {
+    const actor: AuthenticatedUser = {
+      id: 'moderator-1', name: 'Hotel Moderator', email: 'moderator@example.com',
+      role: UserRole.HotelModerator, mustChangePassword: false, assignedProviderId: 'hotel-1',
+    };
+    const result = await service.uploadForActor(MediaEntityType.Hotel, 'hotel-1', actor, [pngFile()]);
+
+    expect(result.images).toHaveLength(1);
+    expect(stored[0]).toEqual(expect.objectContaining({ ownerId: 'moderator-1', entityId: 'hotel-1' }));
+    await expect(service.uploadForActor(MediaEntityType.Hotel, 'another-hotel', actor, [pngFile()]))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.uploadForActor(MediaEntityType.Hotel, 'hotel-1', {
+      id: 'airline-moderator-1', name: 'Airline Moderator', email: 'airline@example.com',
+      role: UserRole.AirlineModerator, mustChangePassword: false, assignedProviderId: 'hotel-1',
+    }, [pngFile()])).rejects.toBeInstanceOf(ForbiddenException);
+    expect(assets.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires a registered user to own a blog post before generic image upload', async () => {
+    const postExists = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    const posts = { exists: postExists } as unknown as Model<BlogPost>;
+    const guardedService = new MediaUploadService(
+      { get: jest.fn((key: string) => key === 'media.storageDir' ? storageDir : 'http://localhost:4000') } as unknown as ConfigService,
+      assets as unknown as Model<MediaAsset>,
+      undefined,
+      posts,
+    );
+    const actor: AuthenticatedUser = {
+      id: 'traveler-1', name: 'Traveler', email: 'traveler@example.com',
+      role: UserRole.RegisteredUser, mustChangePassword: false,
+    };
+
+    await expect(guardedService.uploadForActor(MediaEntityType.BlogPost, new Types.ObjectId().toString(), actor, [pngFile()]))
+      .rejects.toBeInstanceOf(NotFoundException);
+
+    expect(postExists).toHaveBeenCalledWith(expect.objectContaining({ authorId: actor.id, deletedAt: null }));
+    expect(assets.create).not.toHaveBeenCalled();
   });
 
   it('accepts JPEG signature data and stores it with a server-selected JPG extension', async () => {

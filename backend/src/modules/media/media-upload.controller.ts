@@ -46,7 +46,10 @@ export class MediaUploadController {
   @UseGuards(AccessTokenGuard)
   @UseInterceptors(new MediaFilesInterceptor())
   @ApiCookieAuth('accessCookie')
-  @ApiOperation({ summary: 'Upload images for a supported entity (GEN-08)' })
+  @ApiOperation({
+    summary: 'Upload images for an entity the authenticated user may manage (GEN-08)',
+    description: 'Hotel and airline uploads require an administrator or the assigned provider moderator. Blog-post uploads require ownership of the post. Itinerary-activity uploads require ownership of the containing itinerary.',
+  })
   @ApiParam({ name: 'entityType', enum: MediaEntityType })
   @ApiParam({ name: 'entityId', description: 'Identifier used by the owning feature for the associated entity.' })
   @ApiConsumes('multipart/form-data')
@@ -82,6 +85,8 @@ export class MediaUploadController {
   @ApiBadRequestResponse({ description: 'Missing images, unsupported image content, entity limit exceeded, or invalid entity ID.' })
   @ApiPayloadTooLargeResponse({ description: 'An image exceeds the 5 MB limit.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'The authenticated user does not have permission to upload media for this entity.' })
+  @ApiNotFoundResponse({ description: 'The blog post or itinerary activity is unavailable to the authenticated user.' })
   @ApiServiceUnavailableResponse({ description: 'Database or server-side media storage is unavailable.' })
   upload(
     @Param('entityType', new ParseEnumPipe(MediaEntityType)) entityType: MediaEntityType,
@@ -89,7 +94,7 @@ export class MediaUploadController {
     @UploadedFiles() files: UploadedMediaFile[],
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.media.upload(entityType, entityId, request.authUser.id, files);
+    return this.media.uploadForActor(entityType, entityId, request.authUser, files);
   }
 
   @Get('files/:storageName')

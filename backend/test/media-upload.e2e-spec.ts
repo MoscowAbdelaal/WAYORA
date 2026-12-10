@@ -17,7 +17,7 @@ describe('Media upload endpoint (e2e)', () => {
 
   beforeEach(async () => {
     media = {
-      upload: jest.fn().mockResolvedValue({ images: [{ id: 'asset-1', url: 'http://localhost/media/file.png' }] }),
+      uploadForActor: jest.fn().mockResolvedValue({ images: [{ id: 'asset-1', url: 'http://localhost/media/file.png' }] }),
       remove: jest.fn().mockResolvedValue({ message: 'Image removed successfully' }),
       read: jest.fn(),
     };
@@ -53,6 +53,10 @@ describe('Media upload endpoint (e2e)', () => {
       .attach('files', image, { filename: 'hotel.png', contentType: 'image/png' })
       .expect(401);
 
+    authSessions.authenticateAccessToken.mockResolvedValueOnce({
+      id: 'user-1', name: 'Test User', email: 'user@example.com',
+      role: 'Hotel Moderator', assignedProviderId: 'hotel-1', mustChangePassword: false,
+    });
     const response = await request(app.getHttpServer())
       .post('/api/media/hotel/hotel-1')
       .set('Cookie', 'access_token=valid.jwt.token')
@@ -60,10 +64,10 @@ describe('Media upload endpoint (e2e)', () => {
       .expect(201);
 
     expect(response.body.images[0].url).toBe('http://localhost/media/file.png');
-    expect(media.upload).toHaveBeenCalledWith(
+    expect(media.uploadForActor).toHaveBeenCalledWith(
       MediaEntityType.Hotel,
       'hotel-1',
-      'user-1',
+      expect.objectContaining({ role: 'Hotel Moderator', assignedProviderId: 'hotel-1' }),
       expect.arrayContaining([expect.objectContaining({ mimetype: 'image/png' })]),
     );
   });
@@ -77,7 +81,7 @@ describe('Media upload endpoint (e2e)', () => {
       .expect(413);
 
     expect(response.body.message).toEqual(['Each image must be 5 MB or smaller']);
-    expect(media.upload).not.toHaveBeenCalled();
+    expect(media.uploadForActor).not.toHaveBeenCalled();
   });
 
   it('rejects multipart requests containing more than five files', async () => {
@@ -93,7 +97,7 @@ describe('Media upload endpoint (e2e)', () => {
     expect(response.body.message).toEqual([
       'Upload no more than five image files at a time using the files field',
     ]);
-    expect(media.upload).not.toHaveBeenCalled();
+    expect(media.uploadForActor).not.toHaveBeenCalled();
   });
 
   afterEach(async () => app.close());

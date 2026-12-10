@@ -12,6 +12,9 @@ import { HydratedDocument, Model, Types } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
+import type { AuthenticatedUser } from '../auth/auth-session.service';
+import { UserRole } from '../auth/schemas/user.schema';
+import { BlogPost } from '../blog/schemas/blog-post.schema';
 import { MediaEntityType, MEDIA_ENTITY_LIMITS, MAX_IMAGE_SIZE_BYTES, UploadedMediaFile, ValidatedMediaFile } from './media.constants';
 import { MediaAsset, MediaAssetStatus } from './schemas/media-asset.schema';
 import { Itinerary } from '../../itineraries/schemas/itinerary.schema';
@@ -36,7 +39,53 @@ export class MediaUploadService {
     private readonly config: ConfigService,
     @Optional() @InjectModel(MediaAsset.name) private readonly assets?: Model<MediaAsset>,
     @Optional() @InjectModel(Itinerary.name) private readonly itineraries?: Model<Itinerary>,
+    @Optional() @InjectModel(BlogPost.name) private readonly posts?: Model<BlogPost>,
   ) {}
+
+  /**
+   * Entry point used by the generic authenticated upload endpoint. Feature services may call
+   * upload() directly only after their own resource authorization has succeeded.
+   */
+  async uploadForActor(
+    entityType: MediaEntityType,
+    entityId: string,
+    actor: AuthenticatedUser,
+    files: UploadedMediaFile[],
+  ): Promise<{ images: UploadedMediaAsset[] }> {
+    const normalizedEntityId = this.normalizeEntityId(entityType, entityId);
+    switch (entityType) {
+      case MediaEntityType.Hotel:
+        if (actor.role !== UserRole.Administrator &&
+            (actor.role !== UserRole.HotelModerator || actor.assignedProviderId !== normalizedEntityId)) {
+          throw new ForbiddenException('Only administrators or the assigned hotel moderator may upload hotel images');
+        }
+        break;
+      case MediaEntityType.AirlineLogo:
+        if (actor.role !== UserRole.Administrator &&
+            (actor.role !== UserRole.AirlineModerator || actor.assignedProviderId !== normalizedEntityId)) {
+          throw new ForbiddenException('Only administrators or the assigned airline moderator may upload airline logos');
+        }
+        break;
+      case MediaEntityType.BlogPost:
+        if (actor.role !== UserRole.RegisteredUser) {
+          throw new ForbiddenException('Only registered users may upload blog post images');
+        }
+        if (!Types.ObjectId.isValid(normalizedEntityId)) throw new NotFoundException('Post not found');
+        if (!this.posts) throw new ServiceUnavailableException('Blog post ownership persistence is unavailable');
+        if (!await this.posts.exists({
+          _id: new Types.ObjectId(normalizedEntityId),
+          authorId: actor.id,
+          deletedAt: null,
+        }).exec()) {
+          throw new NotFoundException('Post not found or not owned by the authenticated user');
+        }
+        break;
+      case MediaEntityType.ItineraryActivity:
+        // upload() verifies persisted activity and itinerary ownership before reserving a slot.
+        break;
+    }
+    return this.upload(entityType, normalizedEntityId, actor.id, files);
+  }
 
   async upload(
     entityType: MediaEntityType,
@@ -193,7 +242,8 @@ export class MediaUploadService {
 
   private normalizeEntityId(entityType: MediaEntityType, entityId: string): string {
     const id = entityId.trim();
-    return entityType === MediaEntityType.ItineraryActivity && Types.ObjectId.isValid(id)
+    return [MediaEntityType.ItineraryActivity, MediaEntityType.Hotel, MediaEntityType.AirlineLogo, MediaEntityType.BlogPost]
+      .includes(entityType) && Types.ObjectId.isValid(id)
       ? new Types.ObjectId(id).toHexString() : id;
   }
 
