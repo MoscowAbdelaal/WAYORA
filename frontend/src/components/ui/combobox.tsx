@@ -98,9 +98,9 @@ export function Combobox({
 
   const activeOption = enabled[active];
   return (
-    <div ref={wrapper} className={`relative grid min-w-0 gap-1.5 ${className}`}>
+    <div ref={wrapper} className={`relative grid w-full min-w-0 gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-semibold text-foreground">{label}{required && <span aria-hidden="true"> *</span>}</label>
-      <div className="relative">
+      <div className="relative min-w-0">
         <input
           ref={inputRef}
           id={id}
@@ -130,7 +130,7 @@ export function Combobox({
             if (value) onChange('');
           }}
           onKeyDown={onKeyDown}
-          className="min-h-11 w-full rounded-control border border-line bg-surface px-3.5 py-2.5 pr-11 text-base text-foreground shadow-sm outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:bg-surface-muted sm:text-sm"
+          className="h-11 w-full min-w-0 rounded-control border border-line bg-surface px-3.5 py-2.5 pr-11 text-sm text-foreground shadow-sm outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:bg-surface-muted"
         />
         {clearable && value && !disabled && (
           <button type="button" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { onChange(''); setText(''); setQuery(''); setOpen(true); inputRef.current?.focus(); }} className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">

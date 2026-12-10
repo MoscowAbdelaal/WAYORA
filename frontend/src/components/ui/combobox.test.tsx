@@ -8,6 +8,13 @@ const options = [
 ];
 
 describe('Combobox', () => {
+  it('uses the shared full-width control height and prevents grid overflow', () => {
+    render(<Combobox id="city" label="City" value="" onChange={vi.fn()} options={options} />);
+    const input = screen.getByRole('combobox', { name: 'City' });
+    expect(input).toHaveClass('h-11', 'w-full', 'min-w-0', 'text-sm');
+    expect(input.parentElement?.parentElement).toHaveClass('w-full', 'min-w-0');
+  });
+
   it('shows labels and submits the selected ID through its hidden field', () => {
     const onChange = vi.fn();
     const { rerender } = render(<Combobox id="city" label="City" name="cityId" value="" onChange={onChange} options={options} />);

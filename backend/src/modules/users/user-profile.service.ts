@@ -45,7 +45,7 @@ export class UserProfileService {
     }
 
     const user = await this.requireUsers()
-      .findByIdAndUpdate(userId, { $set: updates }, { new: true, runValidators: true })
+      .findByIdAndUpdate(userId, { $set: updates }, { returnDocument: 'after', runValidators: true })
       .select('name email phoneNumber preferredCurrency role');
     if (!user) throw new NotFoundException('User profile not found');
     return toPublicProfile(user);

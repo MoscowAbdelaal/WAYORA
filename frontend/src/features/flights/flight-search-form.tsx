@@ -95,7 +95,7 @@ export function FlightSearchForm({
         ))}
       </fieldset>
 
-      <div className="grid items-end gap-4 md:grid-cols-[1fr_auto_1fr]">
+      <div className="grid items-start gap-4 md:grid-cols-[1fr_auto_1fr]">
         <AirportPicker
           id="flight-search-departureAirport"
           name="departureAirport"
@@ -105,7 +105,7 @@ export function FlightSearchForm({
           onChange={(code) => update('departureAirport', code)}
           error={errors.departureAirport}
         />
-        <Button type="button" variant="outline" aria-label="Swap departure and arrival" onClick={() => { const from = form.departureAirport; const to = form.arrivalAirport; update('departureAirport', to); update('arrivalAirport', from); }} className="min-h-11">⇄<span className="sr-only">Swap route</span></Button>
+        <Button type="button" variant="outline" aria-label="Swap departure and arrival" onClick={() => { const from = form.departureAirport; const to = form.arrivalAirport; update('departureAirport', to); update('arrivalAirport', from); }} className="min-h-11 md:mt-[26px]">⇄<span className="sr-only">Swap route</span></Button>
         <AirportPicker
           id="flight-search-arrivalAirport"
           name="arrivalAirport"
@@ -118,7 +118,7 @@ export function FlightSearchForm({
         />
       </div>
 
-      <div className={`grid gap-4 sm:grid-cols-2 ${roundTrip ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+      <div className={`grid items-start gap-4 sm:grid-cols-2 ${roundTrip ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <TextField
           id="flight-search-departureDate"
           name="departureDate"

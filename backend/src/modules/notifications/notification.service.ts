@@ -102,7 +102,7 @@ export class NotificationService {
     const notification = await notifications.findOneAndUpdate(
       { _id: notificationId, userId },
       { $set: { readAt: new Date() } },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
     if (!notification) throw new NotFoundException('Notification not found');
     return this.toResponse(notification);

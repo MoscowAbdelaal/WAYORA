@@ -90,7 +90,7 @@ export class HotelRoomsService implements HotelRoomAvailability {
     const room = await rooms.findOneAndUpdate(
       { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) },
       { $set: updates },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).exec();
     if (!room) throw new NotFoundException('Room not found');
     return toResponse(room);
@@ -188,7 +188,7 @@ export class HotelRoomsService implements HotelRoomAvailability {
       const updated = await this.requireRooms().findOneAndUpdate(
         { _id: room._id, hotelId: new Types.ObjectId(hotelId), status: ProviderStatus.Active },
         { $set: { status: ProviderStatus.Deactivated } },
-        { new: true },
+        { returnDocument: 'after' },
       ).exec();
       if (!updated) throw new ConflictException('The room changed while it was being deactivated');
       return toResponse(updated);

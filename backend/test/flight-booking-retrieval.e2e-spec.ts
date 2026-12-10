@@ -26,6 +26,7 @@ import { RoleGuard } from '../src/modules/authorization/role.guard';
 import { FlightBookingSummaryService } from '../src/modules/flight-bookings/flight-booking-summary.service';
 import { FlightBookingService } from '../src/modules/flight-bookings/flight-booking.service';
 import { FlightBookingStatus } from '../src/modules/flight-bookings/flight-booking-status';
+import { FlightStatus } from '../src/modules/flights/flight-status';
 import { FlightBookingReadService } from '../src/modules/flight-bookings/flight-booking-read.service';
 import { FlightBookingChangeService } from '../src/modules/payments/flight-booking-change.service';
 import { FlightBookingsController } from '../src/modules/flight-bookings/flight-bookings.controller';
@@ -179,7 +180,7 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
       departureTime: new Date('2040-02-01T10:00:00.000Z'),
       arrivalTime: new Date('2040-02-01T14:00:00.000Z'),
       departureLocalDate: '2040-02-01',
-      status: 'Scheduled',
+      status: FlightStatus.Scheduled,
       cabins: [
         {
           type: CabinType.Economy,

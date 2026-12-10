@@ -30,6 +30,7 @@ describe('filters and sorting (FLT-12(c), FLT-15)', () => {
     expect(screen.getByText('= EGP 10.00 per passenger', { selector: '#flight-refine-maxPrice-hint' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(params()).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2', minPrice: '1000', maxPrice: '1000' });
+    expect(push).toHaveBeenCalledWith(expect.any(String), { scroll: false });
   });
 
   it.each([
@@ -55,6 +56,19 @@ describe('filters and sorting (FLT-12(c), FLT-15)', () => {
     expect(screen.getByRole('option', { name: 'Departure time' })).toBeInTheDocument();
   });
 
+  it('uses aligned responsive columns and a clear action footer', () => {
+    renderPanel({ cabinType: 'Economy', minPrice: '1000', sort: 'price' });
+    const form = screen.getByRole('form', { name: 'Filter and sort flights' });
+    const grid = form.querySelector('.grid');
+    expect(grid).toHaveClass('items-start', 'sm:grid-cols-2', 'xl:grid-cols-3', '2xl:grid-cols-5');
+
+    const apply = screen.getByRole('button', { name: 'Apply' });
+    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    expect(apply.parentElement).toHaveClass('w-full', 'justify-end', 'sm:w-auto');
+    expect(clear.parentElement).toBe(apply.parentElement);
+    expect(apply.parentElement?.parentElement).toHaveClass('sm:items-center', 'sm:justify-between');
+  });
+
   it('filters by cabin class', () => {
     renderPanel();
     pick('Cabin class', 'Premium Economy');
@@ -66,6 +80,7 @@ describe('filters and sorting (FLT-12(c), FLT-15)', () => {
     renderPanel({ cabinType: 'First', minPrice: '1', sort: 'price', order: 'asc' });
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(params()).toEqual({ departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2' });
+    expect(push).toHaveBeenCalledWith(expect.any(String), { scroll: false });
   });
 });
 

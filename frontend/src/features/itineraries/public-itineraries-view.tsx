@@ -52,7 +52,7 @@ export function PublicItinerariesView() {
       {catalog && <><CountryPicker id="public-country-filter" label="Country" catalog={catalog} value={country} onChange={(value)=>{setCountry(value);setCityId('');setPage(1);}} /><CityPicker id="public-city-filter" label="City" catalog={catalog} countryCode={country || undefined} value={cityId} onChange={(value)=>{setCityId(value);setPage(1);}} /></>}
       <TextField id="public-min-days" label="Minimum days" type="number" min="0" max="60" value={minDuration} onChange={(event)=>{setMinDuration(event.target.value);setPage(1);}} />
       <TextField id="public-max-days" label="Maximum days" type="number" min="0" max="60" value={maxDuration} onChange={(event)=>{setMaxDuration(event.target.value);setPage(1);}} />
-      <div className="flex items-end gap-2"><Button type="submit">Search</Button><Button type="button" variant="outline" onClick={clear}>Clear</Button></div>
+      <div className="flex flex-wrap justify-end gap-2 sm:col-span-2 lg:col-span-3"><Button type="submit">Search</Button><Button type="button" variant="outline" onClick={clear}>Clear</Button></div>
     </form></Card>
     {loading?<div role="status" className="flex justify-center py-16"><Spinner label="Searching public itineraries…" /></div>:error?<FeedbackMessage tone="error" title="Search unavailable" action={<Button variant="outline" onClick={()=>setRetry((value)=>value+1)}>Retry</Button>}>{error}</FeedbackMessage>:items.length===0?<EmptyState title="No public trips found" description="Try another keyword or broaden your filters." actionText="Clear filters" onAction={clear}/>:<>
       <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300" aria-live="polite">{total} public {total===1?'itinerary':'itineraries'}</p>

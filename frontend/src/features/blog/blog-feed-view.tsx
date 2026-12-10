@@ -38,6 +38,7 @@ export function BlogFeedView({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isCurrentUserLoading, setIsCurrentUserLoading] = useState(true);
 
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -80,7 +81,17 @@ export function BlogFeedView({
   }
 
   useEffect(() => {
-    void getCurrentUser().then(setCurrentUser);
+    let cancelled = false;
+    void getCurrentUser()
+      .then((user) => {
+        if (!cancelled) setCurrentUser(user);
+      })
+      .finally(() => {
+        if (!cancelled) setIsCurrentUserLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function handleSearchSubmit(event: FormEvent) {
@@ -118,27 +129,36 @@ export function BlogFeedView({
           title="Travel Blog & Community"
           description="Explore published travel stories, filter by destination tags, search ranked community guides, and discover public author profiles."
           actions={
-            <>
+            isCurrentUserLoading ? null : isRegisteredUser ? (
+              <>
+                <Link
+                  href="/blog/mine"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  My posts
+                </Link>
+                <Link
+                  href="/blog/new"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
+                >
+                  Write a post
+                </Link>
+              </>
+            ) : currentUser === null ? (
               <Link
-                href="/blog/mine"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                My posts
-              </Link>
-              <Link
-                href="/blog/new"
+                href={`/login?next=${encodeURIComponent('/blog/new')}`}
                 className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
               >
-                Write a post
+                Sign in to write a post
               </Link>
-            </>
+            ) : null
           }
         />
 
         <Card className="mb-8">
           <form
             onSubmit={handleSearchSubmit}
-            className="grid gap-4 md:grid-cols-[1fr_220px_auto] md:items-end"
+            className="grid gap-4 md:grid-cols-2"
           >
             <TextField
               id="blog-search-input"
@@ -158,7 +178,7 @@ export function BlogFeedView({
               onChange={(e) => setTagInput(e.target.value)}
               maxLength={30}
             />
-            <div className="flex flex-wrap gap-2 md:pb-5">
+            <div className="flex flex-wrap justify-end gap-2 md:col-span-2">
               <Button type="submit" isLoading={isLoading}>
                 Apply
               </Button>
@@ -199,10 +219,18 @@ export function BlogFeedView({
           )}
         </Card>
 
-        {!isRegisteredUser && (
+        {!isCurrentUserLoading && currentUser === null && (
           <div className="mb-6">
             <FeedbackMessage tone="info" title="Browsing as a guest">
               You can read published posts, browse tags, and view public author profiles. Sign in with a registered user account to publish posts, like, comment, or report content.
+            </FeedbackMessage>
+          </div>
+        )}
+
+        {!isCurrentUserLoading && currentUser !== null && !isRegisteredUser && (
+          <div className="mb-6">
+            <FeedbackMessage tone="info" title="Browsing with read-only access">
+              You can read published posts, browse tags, and view public author profiles. Publishing, liking, commenting, and reporting are available to registered users.
             </FeedbackMessage>
           </div>
         )}

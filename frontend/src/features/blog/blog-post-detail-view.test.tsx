@@ -95,6 +95,42 @@ describe('BlogPostDetailView (likes, comments, reporting, visibility)', () => {
     expect(screen.getByRole('button', { name: 'Like (3)' })).toBeInTheDocument();
   });
 
+  it.each(['Hotel Moderator', 'Airline Moderator', 'Administrator'])(
+    'shows read-only comment messaging to a signed-in %s without a guest sign-in prompt',
+    async (role) => {
+      mockGetPublishedPost.mockResolvedValue(sampleDetail);
+      mockGetCurrentUser.mockResolvedValue({
+        id: 'staff-1',
+        name: 'Staff Member',
+        email: 'staff@example.com',
+        role,
+      });
+
+      render(<BlogPostDetailView postId="post-1" />);
+
+      expect(
+        await screen.findByText('Comments are for registered users'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Sign in to join the conversation')).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Sign in and return to this post' })).not.toBeInTheDocument();
+      expect(screen.getByText(/You can read this conversation/i)).toBeInTheDocument();
+    },
+  );
+
+  it('keeps the sign-in prompt and return link for guests', async () => {
+    mockGetPublishedPost.mockResolvedValue(sampleDetail);
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    render(<BlogPostDetailView postId="post-1" />);
+
+    expect(
+      await screen.findByText('Sign in to join the conversation'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Sign in and return to this post' }),
+    ).toHaveAttribute('href', '/login?next=%2Fblog%2Fpost-1%23comments-heading');
+  });
+
   it('allows registered user to report a post and handles 409 duplicate cleanly', async () => {
     mockGetPublishedPost.mockResolvedValue(sampleDetail);
     mockGetCurrentUser.mockResolvedValue({

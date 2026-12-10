@@ -4,7 +4,6 @@ import { getModelToken } from '@nestjs/mongoose';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
-import type { IncomingMessage } from 'node:http';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { City, CitySchema } from '../common/reference/city.schema';
@@ -28,7 +27,7 @@ describe('ITN-28 PDF export with real retrieval, authorization and isolated pers
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-itn28-isolated' }).asPromise();
-    model = connection.model(Itinerary.name, ItinerarySchema);
+    model = connection.model<Itinerary>(Itinerary.name, ItinerarySchema) as unknown as Model<Itinerary>;
     const countries = connection.model(Country.name, CountrySchema), cities = connection.model(City.name, CitySchema);
     await countries.create({ code: 'EG', name: 'Egypt' });
     await cities.create({ city_id: 'cairo', name: 'Cairo', country_code: 'EG' });
@@ -64,14 +63,14 @@ describe('ITN-28 PDF export with real retrieval, authorization and isolated pers
   }
   function download(id: string, token = 'owner', query = '') {
     return request(app.getHttpServer()).get(`/api/itineraries/${id}/pdf${query}`).set('Cookie', `access_token=${token}`)
-      .buffer(true).parse((res: IncomingMessage, callback: (error: Error | null, body?: Buffer) => void) => {
+      .buffer(true).parse((res, callback) => {
         const chunks: Buffer[] = []; res.on('data', (chunk: Buffer) => chunks.push(chunk));
         res.on('end', () => callback(null, Buffer.concat(chunks))); res.on('error', callback);
       });
   }
   async function text(bytes: Buffer) {
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-    const task = getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false });
+    const task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: false });
     try {
       const pdf = await task.promise; const pages: string[] = [];
       for (let i = 1; i <= pdf.numPages; i++) pages.push((await (await pdf.getPage(i)).getTextContent()).items.map((item) => 'str' in item ? item.str : '').join(' '));

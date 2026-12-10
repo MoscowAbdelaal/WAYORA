@@ -33,6 +33,13 @@ async function open(flight = managedFlightFixture()) {
 describe('flight editor (FLT-04, FLT-05, FLT-08, FLT-30)', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('keeps internal requirement identifiers out of rendered flight editor copy', async () => {
+    await open();
+    expect(screen.getByText('Extra baggage')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Add a cabin' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\b[A-Z]{2,5}-\d{2,3}\b/);
+  });
+
   it('shows a not-found state for another airline\'s or an unknown flight (404)', async () => {
     load.mockRejectedValue({ statusCode: 404, message: 'Flight not found' });
     render(<FlightEditor flightId="other" />);

@@ -10,4 +10,11 @@ describe('TextField', () => {
     expect(input).toHaveAttribute('aria-describedby', 'check-in-hint check-in-error');
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid date');
   });
+
+  it('fills its grid column and uses the shared 44px control height', () => {
+    render(<TextField id="destination" label="Destination" />);
+    const input = screen.getByLabelText('Destination');
+    expect(input).toHaveClass('h-11', 'w-full', 'min-w-0');
+    expect(input.parentElement).toHaveClass('w-full', 'min-w-0');
+  });
 });

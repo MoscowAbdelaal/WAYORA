@@ -23,8 +23,6 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
-================================================
-
 Date: 2026-10-16
 Student: Moscow
 Tool: Antigravity (Gemini 3.8 Flash)
@@ -1476,4 +1474,81 @@ Diagnose the backend startup output from the repository and identify the causes 
 
 How the output was used:
 Used to mark expired payments without a Stripe intent as cancelled without calling Stripe, add a payment e2e regression test, and document that local transactional booking flows require MongoDB replica-set mode. The database connection failure was traced to a stopped MongoDB process and resolved by starting the existing local database with replica-set mode. The dashboard test was stabilized by waiting for the report picker option; all 377 frontend tests and frontend lint passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-008 — Blog role-specific messaging
+Prompt:
+Fix blog messaging that incorrectly presents authenticated hotel and airline moderators as guests. Inspect the existing auth role model and blog UI before editing. Keep guest sign-in guidance for unauthenticated visitors, provide accurate read-only guidance to authenticated non-registered roles, and preserve registered-user-only comment/report permissions. Avoid backend, API, route, and unrelated UI changes. Add tests for guests, registered users, administrators, and both moderator roles. Run frontend lint, all tests, and the production build, then provide manual verification steps.
+
+How the output was used:
+Used to show separate guest and authenticated read-only messaging on the blog feed and post comment area, defer the feed message until session restoration completes, and add role coverage in the blog UI tests. Frontend lint, all 385 tests, and the production build passed with dependencies installed from the existing lockfile.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-009 — Blog role-appropriate navigation
+Prompt:
+Fix the blog feed actions that expose “My posts” and “Write a post” to roles forbidden from those routes. Inspect existing role rules and safe login-next handling first. Show authoring links only to registered users, provide guests a sign-in path only if the existing safe destination allowlist accepts it, and hide authoring actions from signed-in administrators and moderators. Do not broaden backend permissions or modify route behavior. Add role-based tests, update the QA record, and run frontend lint, the full test suite, and the production build. Give manual verification steps before committing.
+
+How the output was used:
+Used to gate “My posts” and “Write a post” behind the Registered User role, add a guest sign-in link that routes through the existing safe `next=/blog/new` allowlist, hide these actions from signed-in staff, and cover guest, staff, and registered-user cases in the blog feed tests. Frontend lint, all 385 tests, and the production build passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-010 — Forbidden-page divider alignment
+Prompt:
+Audit the shared dashed PageHeader divider across every page that uses it, including the centered /forbidden page. Keep one consistent short divider length independent of heading length, align it with each page's heading block, and center it on /forbidden. Preserve route and access behavior. Add focused tests for default and centered alignment, run frontend lint, all tests, and the production build, then provide every affected route for visual review before committing.
+
+How the output was used:
+Audited all PageHeader call sites. The divider remains a compact, consistent 6rem accent aligned with the title block by default; /forbidden opts into centered alignment. Added focused tests for both alignment modes and the forbidden page. Frontend lint and all 388 tests passed. The default Turbopack build was blocked by sandbox port-binding restrictions; the production build passed with Next.js Webpack mode. Manual visual review of affected routes is pending.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-011 — Login redirect
+Prompt:
+Fix the login fallback so successful authentication without a valid destination navigates to `/`. Preserve safe frontend `next` destinations, existing safe backend `returnTo` booking flows, and the forced password-change destination. Do not change the role-specific home used by the route-access boundary. Add tests for registered users, staff, unsafe `next`, safe booking `returnTo`, forced password change, and failed login. Update the QA record and run frontend lint, the full test suite, and the production build before manual verification.
+
+How the output was used:
+Changed the successful-login fallback to `/` and added a shared-session navigation signal so the route boundary does not override the login page's destination during authentication. The role-specific route-access fallback remains intact for direct authenticated visits to `/login` and forbidden-page navigation. Frontend lint, all 394 tests, the default production build, and Moscow's manual retest passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-012 — User-facing requirement identifiers
+Prompt:
+Audit user-facing frontend copy for internal requirement IDs, including codes similar to `FLT-09`. Remove IDs only from rendered labels/headings, preserve source traceability comments, and avoid behavior or route changes. Add regression tests that assert no requirement-code patterns appear in the affected rendered screens. Run frontend lint, all tests, and the production build, then provide manual verification steps before committing.
+
+How the output was used:
+Removed requirement IDs from four visible flight-moderator labels: cancellation policy, baggage default, baggage override, and add-cabin heading. Added page-level assertions against generic uppercase-code patterns. Frontend lint, all 395 tests, the standard production build, and Moscow's manual verification passed. Seeded scheduled flights already contain every cabin category, so the conditional add-cabin form is only visible on a new flight or one missing a category.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-013 — Form and filter field alignment
+Prompt:
+Review form and filter alignment across flight search/refinements, hotel search/availability, public itineraries, blog filters, and administrative/provider record filters. Standardize shared text, picker, and number controls so they fill and shrink within grid columns and use consistent control heights. Align actions on their own rows so hints and validation messages do not shift button placement; align the flight route-swap action with its airport fields. For flight refinements, use responsive columns that keep fields readable and group Apply/Clear controls in a clear footer. Preserve behavior, routes, and data handling. Add regression tests for shared control sizing and filter action placement. Run frontend lint, all tests, and a production build, then provide manual review steps before committing.
+
+How the output was used:
+Standardized shared field wrappers and fixed text, picker, and stepper controls to 44px, moved filter actions to predictable aligned rows, and aligned the flight swap button to the picker controls. Moscow's follow-up review found remaining misalignment in the flight refinement grid and its Clear filters action. Changed that grid to responsive 2/3/5-column breakpoints and grouped Apply/Clear with guidance in a footer. Added a regression test for the responsive layout and footer grouping. Moscow confirmed the updated alignment. Frontend lint, all 400 tests, and the Next.js Webpack production build passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-014 — Flight filter scroll position
+Prompt:
+Fix the flight-results refinement form so applying or clearing filters keeps the user at the current scroll position instead of jumping to the top. Inspect the existing Next.js navigation and preserve the URL query state, page reset behavior, and browser history. Add tests for both Apply and Clear navigation options. Do not change flight filtering logic or unrelated routes. Run frontend lint, all tests, and the production build, then provide manual verification steps before committing.
+
+How the output was used:
+Set Next.js router navigation to preserve scroll for both applying and clearing flight refinements, while retaining query-string state and push-based browser history. Added assertions for the scroll option in both flows. Frontend lint, all 400 tests, and the Webpack production build passed on the branch after BUG-QA-013 merged. Manual verification is pending.
 ================================================
