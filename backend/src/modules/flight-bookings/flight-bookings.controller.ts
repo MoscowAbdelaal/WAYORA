@@ -4,6 +4,8 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Patch,
   Param,
   Post,
@@ -129,6 +131,7 @@ export class FlightBookingsController {
   }
 
   @Post('summary')
+  @HttpCode(HttpStatus.OK)
   @Authorize(UserRole.RegisteredUser)
   @ApiOperation({
     summary: 'Preview a flight booking before payment (FLT-21)',
