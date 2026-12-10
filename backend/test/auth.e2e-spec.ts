@@ -170,15 +170,14 @@ describe('Authentication endpoints (e2e)', () => {
     expect(response.body).toEqual(user);
   });
 
-  it('blocks normal protected routes for temporary-password sessions but allows password change', async () => {
-    sessions.authenticateAccessToken.mockResolvedValueOnce({
-      ...user,
-      mustChangePassword: true,
-    });
-    await request(app.getHttpServer())
+  it('restores temporary-password sessions through /auth/me while limiting them to password change', async () => {
+    const temporaryPasswordUser = { ...user, mustChangePassword: true };
+    sessions.authenticateAccessToken.mockResolvedValueOnce(temporaryPasswordUser);
+    const identity = await request(app.getHttpServer())
       .get('/api/auth/me')
       .set('Cookie', 'access_token=temporary.jwt.token')
-      .expect(403);
+      .expect(200);
+    expect(identity.body).toEqual(temporaryPasswordUser);
 
     sessions.authenticateAccessToken.mockResolvedValueOnce({
       ...user,

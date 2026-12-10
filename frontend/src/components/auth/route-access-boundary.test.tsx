@@ -9,10 +9,11 @@ const mocks = vi.hoisted(() => ({
   currentUser: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
+  pathname: '/login',
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/login',
+  usePathname: () => mocks.pathname,
   useRouter: () => ({ replace: mocks.replace }),
 }));
 
@@ -32,6 +33,7 @@ const registeredUser = {
 describe('RouteAccessBoundary login redirects', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.pathname = '/login';
     window.history.replaceState({}, '', '/login');
     mocks.currentUser.mockResolvedValue(null);
     mocks.login.mockResolvedValue(registeredUser);
@@ -65,5 +67,35 @@ describe('RouteAccessBoundary login redirects', () => {
     );
 
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/account'));
+  });
+
+  it('restores a forced-password session on the change-password route after reload', async () => {
+    mocks.pathname = '/account/change-password';
+    mocks.currentUser.mockResolvedValue({ ...registeredUser, mustChangePassword: true });
+    render(
+      <AuthProvider>
+        <RouteAccessBoundary>
+          <p>Change password form</p>
+        </RouteAccessBoundary>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Change password form')).toBeInTheDocument();
+    expect(mocks.replace).not.toHaveBeenCalledWith('/login');
+  });
+
+  it('still redirects a restored forced-password session away from other protected routes', async () => {
+    mocks.pathname = '/dashboard';
+    mocks.currentUser.mockResolvedValue({ ...registeredUser, mustChangePassword: true });
+    render(
+      <AuthProvider>
+        <RouteAccessBoundary>
+          <p>Dashboard content</p>
+        </RouteAccessBoundary>
+      </AuthProvider>,
+    );
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/account/change-password'));
+    expect(screen.queryByText('Dashboard content')).not.toBeInTheDocument();
   });
 });

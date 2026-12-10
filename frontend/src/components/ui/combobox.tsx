@@ -43,6 +43,7 @@ export function Combobox({
   const inputRef = useRef<HTMLInputElement>(null);
   const restoreFocus = useRef(false);
   const selected = options.find((option) => option.value === value);
+  const hasValidSelection = Boolean(selected && !selected.disabled);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [text, setText] = useState(selected?.label ?? '');
@@ -53,6 +54,12 @@ export function Combobox({
     return options.filter((option) => !needle || `${option.label} ${option.description ?? ''}`.toLocaleLowerCase().includes(needle));
   }, [options, query]);
   const enabled = matches.filter((option) => !option.disabled);
+
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(
+      required && !hasValidSelection ? 'Choose an option from the list.' : '',
+    );
+  }, [required, hasValidSelection]);
 
   useEffect(() => {
     if (!open) return;
@@ -110,12 +117,11 @@ export function Combobox({
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open && activeOption ? `${listId}-${encodeURIComponent(activeOption.value)}` : undefined}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={error || (required && !hasValidSelection) ? true : undefined}
           aria-describedby={describedBy}
           aria-required={required || undefined}
           autoComplete="off"
           disabled={disabled}
-          required={required}
           value={open ? text : selected?.label ?? ''}
           placeholder={open ? searchPlaceholder : placeholder}
           onFocus={() => {

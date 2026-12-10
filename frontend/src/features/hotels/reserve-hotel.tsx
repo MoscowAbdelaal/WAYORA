@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Spinner } from "../../components/ui/spinner";
+import { Combobox } from "../../components/ui/combobox";
 import {
   createHotelReservation, type HotelReservationRequest, type RoomGuests, type StayDates,
 } from "../../lib/api/hotel-reservations";
@@ -280,15 +281,10 @@ function RoomFields({ room, guests, onChange }: {
               <input className={fieldStyle} type="number" min={1} max={room.maxOccupancy} required value={guests.adults}
                 onChange={(event) => onChange({ ...guests, adults: event.target.value })} />
             </label>
-            <label className="grid gap-1">Children in {room.name}
-              <select className={fieldStyle} value={guests.ages.length} onChange={(event) => {
-                const count = Number(event.target.value);
-                onChange({ ...guests, ages: Array.from({ length: count }, (_, index) => guests.ages[index] ?? "") });
-              }}>
-                {Array.from({ length: Math.max(maxChildren, guests.ages.length) + 1 }, (_, count) =>
-                  <option key={count} value={count} disabled={count > maxChildren}>{count}</option>)}
-              </select>
-            </label>
+            <Combobox id={`children-count-${room.id}`} label={`Children in ${room.name}`} value={String(guests.ages.length)} onChange={(value) => {
+              const count = Number(value);
+              onChange({ ...guests, ages: Array.from({ length: count }, (_, index) => guests.ages[index] ?? "") });
+            }} options={Array.from({ length: Math.max(maxChildren, guests.ages.length) + 1 }, (_, count) => ({ value: String(count), label: String(count), disabled: count > maxChildren }))} searchPlaceholder="Search child count" />
           </div>
           {guests.ages.length > 0 && <p>Enter each child’s age at check-in.</p>}
           <div className="grid gap-3 sm:grid-cols-2">

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import type { ReportableContentType } from '../../types/blog';
 import { Button } from '../../components/ui/button';
+import { Combobox } from '../../components/ui/combobox';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { submitContentReport } from '../../lib/api/reports';
 import {
@@ -152,26 +153,14 @@ export function ReportContentPanel({
                 </button>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={`report-reason-select-${contentType}-${contentId}`}
-                  className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                >
-                  Reason category
-                </label>
-                <select
-                  id={`report-reason-select-${contentType}-${contentId}`}
-                  value={selectedPreset}
-                  onChange={(e) => setSelectedPreset(e.target.value)}
-                  className="min-h-10 rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-                >
-                  {REPORT_REASON_PRESETS.map((preset) => (
-                    <option key={preset} value={preset}>
-                      {preset}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Combobox
+                id={`report-reason-select-${contentType}-${contentId}`}
+                label="Reason category"
+                value={selectedPreset}
+                onChange={setSelectedPreset}
+                options={REPORT_REASON_PRESETS.map((preset) => ({ value: preset, label: preset }))}
+                searchPlaceholder="Search report reasons"
+              />
 
               <div className="flex flex-col gap-1.5">
                 <label
