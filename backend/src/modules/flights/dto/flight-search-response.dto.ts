@@ -85,6 +85,9 @@ export class FlightSearchResultDto {
 
 /** GEN-05 paginated shape; identical for empty and non-empty results. */
 export class FlightSearchResponseDto {
+  @ApiProperty({ example: 'EGP', description: 'Configured platform currency code (PAY-04), also present when no flights match.' })
+  currency!: string;
+
   @ApiProperty({ type: [FlightSearchResultDto] })
   items!: FlightSearchResultDto[];
 
@@ -178,6 +181,9 @@ export class RoundTripCompatibilityDto {
 export class RoundTripSearchResponseDto {
   @ApiProperty({ enum: [TripType.RoundTrip], example: TripType.RoundTrip })
   tripType!: TripType.RoundTrip;
+
+  @ApiProperty({ example: 'EGP', description: 'Configured platform currency code (PAY-04), also present when no flights match.' })
+  currency!: string;
 
   @ApiProperty({ type: RoundTripSearchCriteriaDto })
   criteria!: RoundTripSearchCriteriaDto;

@@ -1552,3 +1552,14 @@ Fix the flight-results refinement form so applying or clearing filters keeps the
 How the output was used:
 Set Next.js router navigation to preserve scroll for both applying and clearing flight refinements, while retaining query-string state and push-based browser history. Added assertions for the scroll option in both flows. Frontend lint, all 400 tests, and the Webpack production build passed on the branch after BUG-QA-013 merged. Manual verification is pending.
 ================================================
+
+Date: 2026-12-10
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-015 — Flight filter price units
+Prompt:
+Fix the flight-search minimum and maximum price filters so people enter ordinary major currency amounts (for example, 150 EGP means 150 EGP), while preserving the existing API contract in minor units. Read the platform currency from flight search responses, including empty results; display the currency in the filter labels and helper text; convert values exactly according to that currency's supported decimal precision at the frontend/API boundary; keep existing minor-unit URL filters readable as major amounts. Reject excess decimal precision with a field-level message. Remove native number-input spinner arrows from the shared passenger NumberStepper, leaving its explicit plus and minus controls. Do not alter flight price storage or backend filter semantics. Add frontend conversion and interaction tests, backend response tests for currency on empty one-way and round-trip results, update the API contract documentation, then run frontend/backend lint, all frontend/backend tests, and builds. Provide manual verification steps before committing.
+
+How the output was used:
+Updated flight search to return the configured currency even for empty results. The refinement fields now accept major-unit amounts, display the currency, retain existing minor-unit URL query values, and convert to minor units using the currency decimal precision before navigation. Removed native number-input spinner arrows from the shared passenger stepper, leaving only its custom plus and minus buttons. Added frontend conversion, filter, and stepper tests, backend response tests for empty one-way and round-trip results, and API contract documentation. Frontend lint passed, all 405 frontend tests passed, backend lint/build passed, all 1,353 backend tests passed, and the frontend Webpack production build passed. Manual verification is pending.
+================================================

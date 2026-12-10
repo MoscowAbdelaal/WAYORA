@@ -29,4 +29,12 @@ describe('NumberStepper', () => {
     const control = input.parentElement;
     expect(control).toHaveClass('h-11', 'w-full', 'min-w-0');
   });
+
+  it('uses only its custom plus and minus buttons, without native number spinners', () => {
+    render(<Harness />);
+    const input = screen.getByRole('spinbutton', { name: 'Guests' });
+    expect(input).toHaveClass('appearance-none', '[&::-webkit-inner-spin-button]:appearance-none', '[&::-webkit-outer-spin-button]:appearance-none');
+    expect(screen.getByRole('button', { name: 'Decrease guests' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Increase guests' })).toBeInTheDocument();
+  });
 });

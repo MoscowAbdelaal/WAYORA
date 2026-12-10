@@ -193,13 +193,13 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
     });
 
     it('shows "no flights found" when either leg has no combinable option', async () => {
-      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 }, return: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 } }));
+      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [], currency: 'EGP', total: 0, page: 1, limit: 10, totalPages: 0 }, return: { items: [], currency: 'EGP', total: 0, page: 1, limit: 10, totalPages: 0 } }));
       await renderPage(roundTrip);
       expect(screen.getByRole('heading', { name: 'No flights found' })).toBeInTheDocument();
     });
 
     it('lays out the two legs side by side on wide screens and stacked on mobile', async () => {
-      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [searchResultFixture()], total: 1, page: 1, limit: 10, totalPages: 1 } }));
+      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [searchResultFixture()], currency: 'EGP', total: 1, page: 1, limit: 10, totalPages: 1 } }));
       await renderPage(roundTrip);
       const outbound = screen.getByRole('region', { name: 'Outbound flights' });
       expect(outbound.parentElement).toHaveClass('grid', 'xl:grid-cols-2');

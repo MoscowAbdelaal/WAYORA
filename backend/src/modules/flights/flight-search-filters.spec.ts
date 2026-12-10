@@ -309,7 +309,7 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
     it('returns an empty result in the same shape when no flight is in range', async () => {
       await flight({ price: 50000 });
       await expect(search({ minPrice: 60000, sort: FlightSortField.Price })).resolves.toEqual({
-        items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+        currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 },
         filters: { minPrice: 60000, maxPrice: null, sort: FlightSortField.Price, order: SortOrder.Asc, cabinType: null },
       });
@@ -366,8 +366,8 @@ describe('Flight search price filter and sorting (FLT-15)', () => {
 
       const result = await roundTrip({ maxPrice: 50000 });
 
-      expect(result.outbound).toEqual({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
-      expect(result.return).toEqual({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+      expect(result.outbound).toEqual({ currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+      expect(result.return).toEqual({ currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
     });
   });
 
