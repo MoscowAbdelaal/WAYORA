@@ -17,9 +17,12 @@ import {
 } from './modules/flights/flight-booking-integration';
 import { FlightBookingsModule } from './modules/flight-bookings/flight-bookings.module';
 import { FlightBookingCancellationService } from './modules/flight-bookings/flight-booking-cancellation.service';
+import { FlightBookingAdminReadAdapter } from './modules/flight-bookings/flight-booking-admin-read.adapter';
 import { FlightSeatHoldService } from './modules/flight-bookings/flight-seat-hold.service';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
+import { HotelReservationAdminReadAdapter } from './modules/hotel-bookings/hotel-reservation-admin-read.adapter';
+import { FLIGHT_BOOKING_READ_REPOSITORY, HOTEL_RESERVATION_READ_REPOSITORY } from './modules/admin/booking-read-repository';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { BlogModule } from './modules/blog/blog.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -35,8 +38,9 @@ const configModule = ConfigModule.forRoot({
 });
 // Reuse one dynamic module instance so itinerary searches share the booking guard.
 const hotelsModule = HotelsModule.forRoot();
+const flightBookingsModule = FlightBookingsModule.forRoot();
 const flightsModule = FlightsModule.forRoot({
-  imports: [FlightBookingsModule.forRoot()],
+  imports: [flightBookingsModule],
   providers: [
     {
       provide: FLIGHT_CANCELLATION_HANDLER,
@@ -63,7 +67,13 @@ const flightsModule = FlightsModule.forRoot({
     ReferenceDataModule.forRoot(),
     AuthModule.forRoot([flightsModule, hotelsModule]),
     AuthorizationModule,
-    AdminModule.forRoot(),
+    AdminModule.forRoot({
+      imports: [flightsModule, hotelsModule],
+      providers: [
+        { provide: FLIGHT_BOOKING_READ_REPOSITORY, useExisting: FlightBookingAdminReadAdapter },
+        { provide: HOTEL_RESERVATION_READ_REPOSITORY, useExisting: HotelReservationAdminReadAdapter },
+      ],
+    }),
     MediaModule.forRoot(),
     flightsModule,
     AirlinesModule.forRoot(),

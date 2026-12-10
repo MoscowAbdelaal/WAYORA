@@ -1,5 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { User, UserSchema } from '../auth/schemas/user.schema';
 import { PaymentsModule } from '../payments/payments.module';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { Airport, AirportSchema } from '../../common/reference/airport.schema';
@@ -15,6 +16,7 @@ import { FlightBookingSeatsService } from './flight-booking-seats.service';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightBookingService } from './flight-booking.service';
 import { FlightBookingReadService } from './flight-booking-read.service';
+import { FlightBookingAdminReadAdapter } from './flight-booking-admin-read.adapter';
 import { FlightBookingSummaryService } from './flight-booking-summary.service';
 import { FlightBookingCancellationService } from './flight-booking-cancellation.service';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
@@ -38,6 +40,7 @@ export class FlightBookingsModule {
         ...(process.env.MONGODB_URI
           ? [MongooseModule.forFeature([
               { name: FlightBooking.name, schema: FlightBookingSchema },
+              { name: User.name, schema: UserSchema },
               { name: Flight.name, schema: FlightSchema },
               { name: Airline.name, schema: AirlineSchema },
               { name: Airport.name, schema: AirportSchema },
@@ -50,6 +53,7 @@ export class FlightBookingsModule {
         FlightBookingCancellationService,
         FlightBookingService,
         FlightBookingReadService,
+        FlightBookingAdminReadAdapter,
         FlightBookingSummaryService,
         FlightBookingSeatsService,
         FlightSeatHoldService,
@@ -59,6 +63,7 @@ export class FlightBookingsModule {
       ],
       exports: [
         FlightBookingReadService,
+        FlightBookingAdminReadAdapter,
         FlightBookingCancellationService,
         FlightBookingService,
         FlightBookingSummaryService,
