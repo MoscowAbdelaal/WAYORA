@@ -64,10 +64,26 @@ cp backend/.env.example backend/.env
 Open `backend/.env` in your editor and set these values locally:
 
 ```dotenv
-MONGODB_URI_SEED=mongodb://127.0.0.1:27017/wayora_seed
+MONGODB_URI_SEED=mongodb://127.0.0.1:27017/wayora_seed?replicaSet=rs0
 SEED_DB_NAME=wayora_seed
 SEED_DEV_PASSWORD=Wayora-Seed-Only-2026!
 ```
+
+**A local MongoDB server must run as a single-node replica set.** WAYORA booking flows use transactions and retryable writes, which a standalone `mongod` does not support. In the local `mongod.conf` (Homebrew installs commonly use `/opt/homebrew/etc/mongod.conf`), add:
+
+```yaml
+replication:
+  replSetName: rs0
+```
+
+Restart MongoDB, then initialize the replica set once:
+
+```sh
+mongosh "mongodb://127.0.0.1:27017/admin?directConnection=true" --eval 'rs.initiate()'
+mongosh --quiet --eval 'rs.status().myState'
+```
+
+The second command should print `1`, meaning this is the primary. Keep `?replicaSet=rs0` on the local `MONGODB_URI_SEED` and application `MONGODB_URI` values. Atlas connection strings already identify their replica set and should be used as supplied. Do not work around this requirement by setting `retryWrites=false`; that does not enable transactions on a standalone server.
 
 Use your own dedicated Atlas URI instead if needed, with `/wayora_seed` as the database path. Keep `MONGODB_URI` pointed at a different database while running seed commands. Confirm that `PLATFORM_CURRENCY` is present in the canonical country data. Keep Stripe credentials in test mode. Never paste or commit `.env` values.
 
