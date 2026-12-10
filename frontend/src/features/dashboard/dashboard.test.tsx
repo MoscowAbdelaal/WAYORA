@@ -687,7 +687,11 @@ describe("Provider-scoped views", () => {
     });
     await open("flight-bookings");
     expect(api.listFlightBookings).not.toHaveBeenCalled();
-    fill("Assigned-airline flight ID", target);
+    const flightPicker = screen.getByRole("combobox", { name: "Assigned flight" });
+    fireEvent.focus(flightPicker);
+    fireEvent.change(flightPicker, { target: { value: "TA100" } });
+    await screen.findByRole("option", { name: /TA100/ });
+    fireEvent.click(screen.getByRole("option", { name: /TA100/ }));
     fireEvent.click(
       screen.getByRole("button", { name: "Load flight bookings" }),
     );
