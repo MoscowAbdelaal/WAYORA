@@ -9,7 +9,10 @@ import { Attraction } from '../../common/reference/attraction.schema';
 import { City } from '../../common/reference/city.schema';
 import { Country } from '../../common/reference/country.schema';
 import { User } from '../../modules/auth/schemas/user.schema';
-import { DEMO_LAST_SERVICE_DATE, DEMO_REFERENCE_DATE, DemoSeedModels, getDemoReferenceDate, MINIMUM_SEEDED_BOOKINGS, seedDemoData, verifyDemoData } from './demo-data.seeder';
+import { HotelReservation } from '../../modules/hotel-bookings/schemas/hotel-reservation.schema';
+import { HotelReservationStatus } from '../../modules/hotel-bookings/hotel-reservation-status';
+import { HotelReview } from '../../modules/hotels/schemas/hotel-review.schema';
+import { DEMO_LAST_SERVICE_DATE, DEMO_REFERENCE_DATE, DemoSeedModels, deterministicId, getDemoReferenceDate, MINIMUM_SEEDED_BOOKINGS, seedDemoData, verifyDemoData } from './demo-data.seeder';
 import { loadReferenceDatasets, seedReferenceData } from './reference-data.seeder';
 import { SeedModule } from './seed.module';
 
@@ -27,8 +30,8 @@ describe('demo data seeder', () => {
       countries: get<Country>(Country.name), cities: get<City>(City.name), airports: get<Airport>(Airport.name),
       attractions: get<Attraction>(Attraction.name), users: get<User>(User.name),
       authSessions: get('AuthSession'), airlines: get('Airline'), flights: get('Flight'), flightSeatAssignments: get('FlightSeatAssignment'),
-      flightBookings: get('FlightBooking'), hotels: get('Hotel'), hotelRooms: get('HotelRoom'), hotelReservations: get('HotelReservation'),
-      hotelReviews: get('HotelReview'), payments: get('Payment'), policyAcceptances: get('PolicyAcceptance'), refunds: get('Refund'),
+      flightBookings: get('FlightBooking'), hotels: get('Hotel'), hotelRooms: get('HotelRoom'), hotelReservations: get<HotelReservation>('HotelReservation'),
+      hotelReviews: get<HotelReview>('HotelReview'), payments: get('Payment'), policyAcceptances: get('PolicyAcceptance'), refunds: get('Refund'),
       blogPosts: get('BlogPost'), blogComments: get('BlogComment'), blogLikes: get('BlogLike'), itineraries: get('Itinerary'),
       favourites: get('Favourite'), notifications: get('Notification'), reports: get('ContentReport'), mediaAssets: get('MediaAsset'), auditLogs: get('AdminAuditLog'),
     } as DemoSeedModels;
@@ -75,5 +78,13 @@ describe('demo data seeder', () => {
     expect(second.inserted.hotels).toBe(0);
     expect(second.counts).toEqual(first.counts);
     expect(await verifyDemoData(models, options.password)).toEqual([]);
+
+    const reviewFixtureId = deterministicId('hotel-reservation', '0212');
+    const reviewFixture = await models.hotelReservations.findById(reviewFixtureId).lean().exec();
+    expect(reviewFixture).toMatchObject({
+      userId: deterministicId('user', 'traveler002@example.com'),
+      status: HotelReservationStatus.Completed,
+    });
+    expect(await models.hotelReviews.exists({ reservationId: reviewFixtureId })).toBeNull();
   }, 120_000);
 });
