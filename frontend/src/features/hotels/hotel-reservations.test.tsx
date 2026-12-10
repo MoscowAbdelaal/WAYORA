@@ -137,6 +137,38 @@ describe("hotel reservation workflow", () => {
     expect(screen.queryByText("ABCD2345")).not.toBeInTheDocument();
   });
 
+  it("paginates grouped reservations without losing or duplicating entries", async () => {
+    const reservations = Array.from({ length: 6 }, (_, index) => record({
+      id: `reservation-${index + 1}`,
+      bookingReference: `REF${index + 1}`,
+      hotelName: `Hotel ${index + 1}`,
+    }));
+    vi.mocked(listHotelReservations).mockResolvedValue({
+      upcoming: reservations.slice(0, 3),
+      past: reservations.slice(3, 5),
+      cancelled: reservations.slice(5),
+    });
+
+    render(<MyHotelReservations />);
+
+    const pagination = await screen.findByRole("navigation", { name: "Pagination for hotel reservations" });
+    expect(pagination).toHaveTextContent("Page 1 of 2");
+    expect(pagination).toHaveTextContent("6 hotel reservations");
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Hotel 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Hotel 6/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(pagination).toHaveTextContent("Page 2 of 2");
+    expect(screen.getByRole("link", { name: /Hotel 6/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Hotel 1/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(pagination).toHaveTextContent("Page 1 of 2");
+    expect(screen.getByRole("link", { name: /Hotel 1/ })).toBeInTheDocument();
+  });
+
   it("returns an expired reservation to availability with the original hotel and dates", async () => {
     vi.mocked(getHotelReservation).mockResolvedValue(record({ status: "Expired", payment: undefined }));
     render(<HotelReservationDetails id={id} />);

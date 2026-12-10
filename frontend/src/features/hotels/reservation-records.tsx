@@ -19,8 +19,10 @@ import { reservationError, reservationPath, utcToday } from "../../lib/utils/hot
 import type { ApiError } from "../../types/api";
 import { actionLink, fieldStyle, HoldCountdown, ReservationAlert, ReservationPage, StaySummary, textLink, useHoldSeconds } from "./reservation-ui";
 import { TravelerAccess } from "./traveler-access";
+import { PaginationControls } from "../blog/pagination-controls";
 
 const groups = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" } as const;
+const RESERVATIONS_PER_PAGE = 5;
 
 export function MyHotelReservations() {
   return <TravelerAccess><ReservationList /></TravelerAccess>;
@@ -30,6 +32,7 @@ function ReservationList() {
   const [records, setRecords] = useState<ReservationGroups>();
   const [failure, setFailure] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,6 +43,24 @@ function ReservationList() {
     return () => controller.abort();
   }, [attempt]);
 
+  const allReservations = records
+    ? (Object.keys(groups) as Array<keyof ReservationGroups>).flatMap((group) =>
+      records[group].map((reservation) => ({ group, reservation })),
+    )
+    : [];
+  const totalPages = Math.max(1, Math.ceil(allReservations.length / RESERVATIONS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleReservations = allReservations.slice(
+    (currentPage - 1) * RESERVATIONS_PER_PAGE,
+    currentPage * RESERVATIONS_PER_PAGE,
+  );
+  const visibleByGroup = Object.fromEntries(
+    (Object.keys(groups) as Array<keyof ReservationGroups>).map((group) => [
+      group,
+      visibleReservations.filter((item) => item.group === group).map((item) => item.reservation),
+    ]),
+  ) as ReservationGroups;
+
   return (
     <ReservationPage title="My hotel reservations">
       {!records && !failure && <Spinner label="Loading reservations…" />}
@@ -47,14 +68,15 @@ function ReservationList() {
         <ReservationAlert>{failure}</ReservationAlert>
         <Button onClick={() => { setFailure(""); setAttempt((value) => value + 1); }}>Try again</Button>
       </>}
-      {records && (Object.values(records).every((items) => items.length === 0)
+      {records && (allReservations.length === 0
         ? <EmptyState title="No hotel reservations yet" description="Your room holds and booked stays will appear here." />
-        : (Object.keys(groups) as Array<keyof ReservationGroups>).map((group) => (
-          <section className="space-y-3" key={group} aria-labelledby={`stays-${group}`}>
+        : <>
+          {(Object.keys(groups) as Array<keyof ReservationGroups>).map((group) => (
+          records[group].length > 0 && visibleByGroup[group].length === 0 ? null : <section className="space-y-3" key={group} aria-labelledby={`stays-${group}`}>
             <h2 className="text-xl font-semibold" id={`stays-${group}`}>{groups[group]}</h2>
-            {records[group].length === 0 ? <p>No {groups[group].toLowerCase()} reservations.</p> : (
+            {visibleByGroup[group].length === 0 ? <p>No {groups[group].toLowerCase()} reservations.</p> : (
               <ul className="space-y-3">
-                {records[group].map((reservation) => (
+                {visibleByGroup[group].map((reservation) => (
                   <li key={reservation.id}>
                     <Card className="flex flex-wrap items-start justify-between gap-4">
                       <div className="space-y-1">
@@ -71,7 +93,16 @@ function ReservationList() {
               </ul>
             )}
           </section>
-        )))}
+          ))}
+          <PaginationControls
+            page={currentPage}
+            totalPages={totalPages}
+            total={allReservations.length}
+            itemLabel="hotel reservations"
+            onPageChange={setPage}
+          />
+        </>
+      )}
     </ReservationPage>
   );
 }
