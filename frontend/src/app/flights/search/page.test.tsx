@@ -57,6 +57,15 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
   describe('one-way results', () => {
     beforeEach(() => search.mockResolvedValue(oneWayResponseFixture()));
 
+    it('loads price refinements from cabin currency when the response has no top-level currency', async () => {
+      search.mockResolvedValue(oneWayResponseFixture({ currency: undefined }));
+      await renderPage(oneWay);
+
+      expect(screen.getByLabelText('Minimum price (EGP)')).toBeEnabled();
+      expect(screen.getByLabelText('Maximum price (EGP)')).toBeEnabled();
+      expect(screen.queryByText('Search flights first to load the platform currency.')).not.toBeInTheDocument();
+    });
+
     it('shows airline, flight number, route with cities, local times with zones, duration, fares, seats and baggage', async () => {
       await renderPage(oneWay);
       const card = screen.getByRole('article', { name: 'EgyptAir flight MS777, CAI to LHR' });

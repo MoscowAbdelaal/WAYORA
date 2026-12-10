@@ -66,7 +66,12 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
   }
 
   const airportsByCode = new Map(airports.map((airport) => [airport.iata_code, airport]));
-  const currency = result?.currency;
+  // Older backend instances may return currency only on individual cabins.
+  // Keep price refinements usable for those flight results while the API is updated.
+  const resultItems = result
+    ? (isRoundTripResponse(result) ? [...result.outbound.items, ...result.return.items] : result.items)
+    : [];
+  const currency = result?.currency ?? resultItems.flatMap((item) => item.cabins).find((cabin) => cabin.currency)?.currency;
 
   return (
     <Container className="space-y-8 py-8">
