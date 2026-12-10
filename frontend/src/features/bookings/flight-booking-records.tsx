@@ -27,7 +27,7 @@ function FlightBookingList() {
 }
 function BookingCard({ booking }: { booking: FlightBookingRecord }) {
   const route = booking.segments.map((segment) => `${segment.flight.departureAirport} → ${segment.flight.arrivalAirport}`).join(" · ");
-  return <Card className="flex flex-wrap items-start justify-between gap-4"><div><Link className="font-semibold text-blue-700 underline" href={`/flight-bookings/${booking.id}`}>{route} · {booking.bookingReference}</Link><p>{booking.segments.map((s) => new Date(s.flight.departureTime).toLocaleString()).join(" · ")}</p><p>{formatMinorUnits(booking.totalAmount.value, booking.totalAmount.currency)}</p></div><StatusBadge status={booking.status} /></Card>;
+  return <Card className="flex flex-wrap items-start justify-between gap-4"><div><Link className="font-semibold text-brand underline" href={`/flight-bookings/${booking.id}`}>{route} · {booking.bookingReference}</Link><p>{booking.segments.map((s) => new Date(s.flight.departureTime).toLocaleString()).join(" · ")}</p><p>{formatMinorUnits(booking.totalAmount.value, booking.totalAmount.currency)}</p></div><StatusBadge status={booking.status} /></Card>;
 }
 export function FlightBookingDetails({ id }: { id: string }) {
   return <ProtectedRoute><BookingDetails key={id} id={id} /></ProtectedRoute>;
