@@ -19,6 +19,8 @@ import { AccountDeactivationService } from './account-deactivation.service';
 import { DeactivateAccountDto } from './dto/deactivate-account.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserProfileService } from './user-profile.service';
+import { Authorize } from '../authorization/authorize.decorator';
+import { UserRole } from '../auth/schemas/user.schema';
 
 @ApiTags('Users')
 @Controller('users/me')
@@ -81,6 +83,7 @@ export class UserProfileController {
   }
 
   @Delete()
+  @Authorize(UserRole.RegisteredUser)
   @ApiOperation({ summary: 'Deactivate the authenticated registered user account (ACC-12)' })
   @ApiOkResponse({
     description: 'Account deactivated, active sessions revoked, and authentication cookies cleared.',
