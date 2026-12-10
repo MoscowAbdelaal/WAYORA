@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HotelSearchView } from '../../../features/hotels/hotel-search-view';
@@ -84,5 +84,19 @@ describe('Hotel search page', () => {
     expect(screen.getByRole('heading', { name: 'Search could not be completed' })).toBeInTheDocument();
     expect(screen.getByText('Hotel search is unavailable')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'No hotels match this stay' })).not.toBeInTheDocument();
+  });
+
+  it('selecting a city also selects its canonical country for hotel search', async () => {
+    render(<HotelSearchView values={emptyHotelSearch()} errors={{}} />);
+
+    fireEvent.focus(await screen.findByRole('combobox', { name: 'Destination city' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Cairo, Egypt' }));
+
+    expect(screen.getByRole('combobox', { name: 'Destination city' })).toHaveValue('Cairo, Egypt');
+    expect(screen.getByRole('combobox', { name: 'Or search a country' })).toHaveValue('Egypt');
+    const form = document.querySelector('form')!;
+    const submitted = new FormData(form);
+    expect(submitted.get('cityId')).toBe('cairo');
+    expect(submitted.get('countryCode')).toBe('EG');
   });
 });
