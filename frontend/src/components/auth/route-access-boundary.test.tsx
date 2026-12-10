@@ -56,6 +56,54 @@ describe('RouteAccessBoundary login redirects', () => {
     expect(mocks.replace).not.toHaveBeenCalledWith('/account');
   });
 
+  it('preserves a booking returnTo destination through the authenticated route boundary', async () => {
+    const returnTo = '/hotel-bookings/new?hotelId=h1&roomId=r1&checkIn=2026-12-20&checkOut=2026-12-22&guests=1&rooms=1';
+    window.history.replaceState({}, '', `/login?returnTo=${encodeURIComponent(returnTo)}`);
+    const app = () => (
+      <AuthProvider>
+        <RouteAccessBoundary>
+          <LoginPage />
+        </RouteAccessBoundary>
+      </AuthProvider>
+    );
+    const { rerender } = render(app());
+
+    fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: registeredUser.email } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith(returnTo));
+    expect(mocks.login).toHaveBeenCalledWith({ email: registeredUser.email, password: 'secret123', returnTo });
+
+    mocks.pathname = '/hotel-bookings/new';
+    rerender(app());
+    expect(mocks.replace).not.toHaveBeenCalledWith('/account');
+  });
+
+  it('sends a wrong-role next destination to forbidden instead of the role home', async () => {
+    window.history.replaceState({}, '', '/login?next=%2Fhotels%2Fmanage');
+    mocks.login.mockResolvedValue({ ...registeredUser, role: 'Airline Moderator' });
+    const app = () => (
+      <AuthProvider>
+        <RouteAccessBoundary>
+          <LoginPage />
+        </RouteAccessBoundary>
+      </AuthProvider>
+    );
+    const { rerender } = render(app());
+
+    fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: registeredUser.email } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/hotels/manage'));
+    mocks.pathname = '/hotels/manage';
+    rerender(app());
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/forbidden'));
+    expect(mocks.replace).not.toHaveBeenCalledWith('/dashboard');
+  });
+
   it('still redirects a session that was already authenticated when opening login', async () => {
     mocks.currentUser.mockResolvedValue(registeredUser);
     render(
