@@ -23,6 +23,7 @@ import { Card } from '../../components/ui/card';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TextField } from '../../components/ui/text-field';
+import { Combobox } from '../../components/ui/combobox';
 import {
   attachPostImages,
   attachPostItinerary,
@@ -593,32 +594,22 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
 
             {itineraries !== null && (
               <div className="space-y-2 border-t border-zinc-100 pt-5 dark:border-zinc-800">
-                <label
-                  htmlFor="post-itinerary-select"
-                  className="block text-sm font-medium text-zinc-800 dark:text-zinc-200"
-                >
-                  Attach an itinerary (optional)
-                </label>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Link one of your itineraries. Only Public itineraries are shown to readers on published posts.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
+                <div className="flex flex-wrap items-start gap-2">
+                  <Combobox
                     id="post-itinerary-select"
+                    label="Attach an itinerary (optional)"
+                    hint="Link one of your itineraries. Only Public itineraries are shown to readers on published posts."
                     value={selectedItineraryId}
-                    onChange={(e) => {
-                      setSelectedItineraryId(e.target.value);
+                    onChange={(value) => {
+                      setSelectedItineraryId(value);
                       setIsDirty(true);
                     }}
-                    className="min-h-10 flex-1 rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-                  >
-                    <option value="">No itinerary attached</option>
-                    {itineraries.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.title} ({item.visibility})
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="No itinerary attached"
+                    searchPlaceholder="Search your itineraries"
+                    options={itineraries.map((item) => ({ value: item.id, label: `${item.title} (${item.visibility})` }))}
+                    emptyMessage={() => "No itineraries are available."}
+                    className="min-w-0 flex-1"
+                  />
                   {mode === 'edit' && selectedItineraryId && (
                     <Button
                       type="button"

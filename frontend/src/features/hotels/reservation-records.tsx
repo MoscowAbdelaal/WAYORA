@@ -7,6 +7,7 @@ import { Card } from "../../components/ui/card";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Spinner } from "../../components/ui/spinner";
 import { StatusBadge } from "../../components/ui/status-badge";
+import { Combobox } from "../../components/ui/combobox";
 import {
   cancelHotelReservation, getHotelReservation, listHotelReservations, quoteHotelCancellation, submitHotelReview,
   type CancellationQuote, type HotelReservation, type ReservationGroups,
@@ -255,6 +256,7 @@ function Cancellation({ id, onCancelled }: {
 function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const [rating, setRating] = useState("");
   const locked = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -291,12 +293,7 @@ function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
   return (
     <Card title="Review your stay">
       <form className="space-y-3" onSubmit={submit}>
-        <label className="grid max-w-xs gap-1">Rating
-          <select className={fieldStyle} name="rating" defaultValue="" required>
-            <option value="" disabled>Choose a rating</option>
-            {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}
-          </select>
-        </label>
+        <Combobox id={`review-rating-${id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={setRating} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} />
         <label className="grid gap-1">Review (optional)
           <textarea className={fieldStyle} name="text" maxLength={1000} rows={4} />
         </label>

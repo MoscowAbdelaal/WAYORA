@@ -10,7 +10,7 @@ const options = [
 describe('Combobox', () => {
   it('uses the shared full-width control height and prevents grid overflow', () => {
     render(<Combobox id="city" label="City" value="" onChange={vi.fn()} options={options} />);
-    const input = screen.getByRole('combobox', { name: 'City' });
+    const input = screen.getByRole('combobox', { name: 'City' }) as HTMLInputElement;
     expect(input).toHaveClass('h-11', 'w-full', 'min-w-0', 'text-sm');
     expect(input.parentElement?.parentElement).toHaveClass('w-full', 'min-w-0');
   });
@@ -28,7 +28,7 @@ describe('Combobox', () => {
   it('filters choices and supports arrow and Enter selection', () => {
     const onChange = vi.fn();
     render(<Combobox id="city" label="City" value="" onChange={onChange} options={options} />);
-    const input = screen.getByRole('combobox', { name: 'City' });
+    const input = screen.getByRole('combobox', { name: 'City' }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'ber' } });
     expect(screen.getByRole('option', { name: /Berlin/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Cairo/ })).not.toBeInTheDocument();
@@ -37,10 +37,44 @@ describe('Combobox', () => {
     expect(onChange).toHaveBeenCalledWith('berlin-id');
   });
 
+  it('opens a themed option panel and prevents selecting disabled choices', () => {
+    const onChange = vi.fn();
+    render(<Combobox id="city" label="City" value="" onChange={onChange} options={[
+      ...options,
+      { value: 'closed-id', label: 'Closed city', disabled: true, reason: 'Unavailable' },
+    ]} />);
+    const input = screen.getByRole('combobox', { name: 'City' }) as HTMLInputElement;
+    fireEvent.focus(input);
+    const list = screen.getByRole('listbox');
+    expect(list.parentElement).toHaveClass('rounded-card', 'border-line', 'bg-surface');
+    expect(list.parentElement).toHaveClass('shadow-[var(--shadow-menu)]');
+    fireEvent.click(screen.getByRole('option', { name: /Closed city/ }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('requires an actual option selection instead of accepting arbitrary text', () => {
+    const { container } = render(<form><Combobox id="city" label="City" name="cityId" required value="" onChange={vi.fn()} options={options} /></form>);
+    const input = screen.getByRole('combobox', { name: 'City' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Not a listed city' } });
+    expect(input).toHaveAttribute('aria-required', 'true');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input.checkValidity()).toBe(false);
+    expect(input.validationMessage).toBe('Choose an option from the list.');
+    expect(new FormData(container.querySelector('form')!).get('cityId')).toBe('');
+  });
+
+  it('keeps a selected required value valid while focused for searching', () => {
+    render(<form><Combobox id="city" label="City" required value="berlin-id" onChange={vi.fn()} options={options} /></form>);
+    const input = screen.getByRole('combobox', { name: 'City' }) as HTMLInputElement;
+    fireEvent.focus(input);
+    expect(input).toHaveValue('');
+    expect(input.checkValidity()).toBe(true);
+  });
+
   it('closes with Escape and exposes empty, loading, and retry error states', async () => {
     const onRetry = vi.fn();
     const { rerender } = render(<Combobox id="city" label="City" value="" onChange={vi.fn()} options={[]} />);
-    const input = screen.getByRole('combobox', { name: 'City' });
+    const input = screen.getByRole('combobox', { name: 'City' }) as HTMLInputElement;
     fireEvent.focus(input);
     expect(screen.getByText('No options are available.')).toBeInTheDocument();
     fireEvent.keyDown(input, { key: 'Escape' });

@@ -102,7 +102,7 @@ export function AdminActions({
           name="type"
           options={["airline", "hotel"]}
           value={providerType}
-          onChange={(event) => setProviderType(event.target.value)}
+          onChange={setProviderType}
         />
         <AdminChoicePicker key={providerType} id="provider-target" label={providerType === "hotel" ? "Hotel" : "Airline"} name="id" options={providerType === "hotel" ? hotelChoices : airlineChoices} required loading={!options && !optionsError} loadError={optionsError} onRetry={() => { setOptionsError(""); getAdminSelectionOptions().then(setOptions).catch(() => setOptionsError("Target choices could not be loaded.")); }} placeholder={`Choose a ${providerType}`} searchPlaceholder={`Search ${providerType}s`} />
         <Select
@@ -164,7 +164,7 @@ export function AdminActions({
           name="role"
           options={["Airline Moderator", "Hotel Moderator"]}
           value={moderatorRole}
-          onChange={(event) => setModeratorRole(event.target.value)}
+          onChange={setModeratorRole}
         />
         <AdminChoicePicker key={moderatorRole} id="moderator-provider" label={moderatorRole === "Hotel Moderator" ? "Assigned hotel" : "Assigned airline"} name="providerId" options={moderatorRole === "Hotel Moderator" ? hotelChoices : airlineChoices} required loading={!options && !optionsError} loadError={optionsError} onRetry={() => { setOptionsError(""); getAdminSelectionOptions().then(setOptions).catch(() => setOptionsError("Target choices could not be loaded.")); }} placeholder="Choose a provider" searchPlaceholder="Search providers" />
         <Field

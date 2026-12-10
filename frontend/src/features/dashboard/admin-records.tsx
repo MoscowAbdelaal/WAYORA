@@ -92,15 +92,15 @@ function Filters({ section }: { section: RecordsSection }) {
           name="bookingType"
           options={["", "flight", "hotel"]}
         />
-        <Field label="Booking status (exact source value)" name="status" />
+        <Field label="Booking status" name="status" hint="Use the exact status value from the source record." />
         <Field
-          label="Service start bound (ISO8601 instant)"
+          label="Start date and time"
           name="dateFrom"
           placeholder="2026-12-01T00:00:00Z"
           hint="Include Z or an explicit timezone offset. No calendar timezone is inferred."
         />
         <Field
-          label="Service end bound (inclusive instant)"
+          label="End date and time"
           name="dateTo"
           placeholder="2026-12-01T23:59:59.999Z"
           hint="Inclusive exact instant, for example the final day's end in your chosen offset. Date-only conversion is not assumed."
@@ -342,7 +342,7 @@ export function AdminRecords({
     <section className="space-y-5" aria-label={`${section} records`}>
       <ValidationContext.Provider value={filterErrors}>
         <form
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
           onSubmit={(event) => {
             event.preventDefault();
             const values = formValues(event.currentTarget);

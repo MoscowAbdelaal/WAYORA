@@ -203,9 +203,11 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AccessTokenGuard)
+  @AllowForcedPasswordChange()
   @ApiCookieAuth('accessCookie')
   @ApiOperation({ summary: 'Get the authenticated user and extend idle activity (ACC-19)' })
-  @ApiOkResponse({ description: 'Authenticated profile, including whether a password change is required.' })
+  @ApiOkResponse({ description: 'Authenticated profile, including whether a password change is required. Temporary-password sessions may use this endpoint to restore their session.' })
+  @ApiForbiddenResponse({ description: 'The account is suspended or deactivated.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing, invalid, revoked, or idle.' })
   getCurrentUser(@Req() request: AuthenticatedRequest) {
     return request.authUser;

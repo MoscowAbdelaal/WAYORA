@@ -44,11 +44,11 @@ const admin: DashboardUser = {
   assignedProviderId: target,
 };
 const pagination = { page: 1, limit: 10, total: 0, totalPages: 0 };
-// Exact HttpExceptionFilter response from AccessTokenGuard, including /auth/me.
+// Exact HttpExceptionFilter response from a protected operation restricted during forced password change.
 const passwordChangeResponse = {
   statusCode: 403,
   timestamp: "2026-11-27T10:00:00.000Z",
-  path: "/api/auth/me",
+  path: "/api/users/me",
   message: "Change your temporary password before accessing this resource",
   error: "Forbidden",
 };
@@ -123,7 +123,14 @@ function fill(label: string, value: string) {
     return;
   }
   if (label === "Assigned hotel ID") return;
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const field = screen.getByLabelText(label);
+  if (field.getAttribute("role") === "combobox") {
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole("option", { name: new RegExp(value, "i") }));
+    return;
+  }
+  fireEvent.change(field, { target: { value } });
 }
 function review() {
   fireEvent.click(screen.getByRole("button", { name: "Review action" }));
@@ -203,8 +210,8 @@ describe("Server-session dashboard boundaries", () => {
   it.each([
     "overview", "accounts", "providers", "moderators", "bookings",
     "reports", "moderation", "audit", "flight-bookings", "hotel-reservations",
-  ])("handles the actual password-change 403 on %s without privileged requests", async (section) => {
-    vi.mocked(api.getDashboardUser).mockRejectedValue(passwordChangeResponse);
+  ])("denies dashboard data when the restored identity requires password change on %s", async (section) => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({ ...admin, mustChangePassword: true });
     render(<Dashboard section={section} />);
     await screen.findByText("Password change required");
     expect(screen.getByText(/then sign in again and check access/)).toBeInTheDocument();
@@ -509,9 +516,9 @@ describe("Repaired dashboard filters and loading", () => {
   it("sends the selected final-day inclusive instant unchanged, with its explicit offset", async () => {
     await open("bookings");
     await screen.findByText("No matching records");
-    fill("Service start bound (ISO8601 instant)", "2026-12-01T00:00:00+02:00");
+    fill("Start date and time", "2026-12-01T00:00:00+02:00");
     fill(
-      "Service end bound (inclusive instant)",
+      "End date and time",
       "2026-12-01T23:59:59.999+02:00",
     );
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
@@ -530,10 +537,10 @@ describe("Repaired dashboard filters and loading", () => {
   it("rejects date-only booking filters accessibly without issuing another API request", async () => {
     await open("bookings");
     await screen.findByText("No matching records");
-    fill("Service end bound (inclusive instant)", "2026-12-01");
+    fill("End date and time", "2026-12-01");
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(
-      screen.getByLabelText("Service end bound (inclusive instant)"),
+      screen.getByLabelText("End date and time"),
     ).toHaveAttribute("aria-invalid", "true");
     expect(api.listAdminBookings).toHaveBeenCalledTimes(1);
   });

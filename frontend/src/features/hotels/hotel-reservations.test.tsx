@@ -92,7 +92,8 @@ describe("hotel reservation workflow", () => {
     render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={stay} />);
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select Room A" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Room B" }));
-    fireEvent.change(screen.getByLabelText("Children in Room A"), { target: { value: "1" } });
+    fireEvent.focus(screen.getByRole("combobox", { name: "Children in Room A" }));
+    fireEvent.click(screen.getByRole("option", { name: /^1$/ }));
     const review = screen.getByRole("button", { name: "Review stay" });
     const age = screen.getByLabelText("Child 1 age in Room A");
     fireEvent.change(age, { target: { value: "18" } });
@@ -170,7 +171,8 @@ describe("hotel reservation workflow", () => {
     const refresh = await screen.findByRole("button", { name: "Refresh status" });
     expect(screen.queryByRole("button", { name: "Submit review" })).not.toBeInTheDocument();
     fireEvent.click(refresh);
-    fireEvent.change(await screen.findByLabelText("Rating"), { target: { value: "5" } });
+    fireEvent.focus(await screen.findByRole("combobox", { name: "Rating" }));
+    fireEvent.click(screen.getByRole("option", { name: "5 out of 5" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit review" }));
     expect(await screen.findByText("Your review has been submitted.")).toBeInTheDocument();
     expect(submitHotelReview).toHaveBeenCalledWith(id, { rating: 5 });
