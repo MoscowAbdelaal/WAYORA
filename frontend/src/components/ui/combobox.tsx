@@ -30,13 +30,14 @@ export interface ComboboxProps {
   onRetry?: () => void;
   emptyMessage?: (query: string) => string;
   className?: string;
+  labelClassName?: string;
 }
 
 /** Tokenized, keyboard accessible picker. The displayed value is always a label; only its value is submitted. */
 export function Combobox({
   id, label, name, value, onChange, options, placeholder = 'Choose an option', searchPlaceholder = 'Search options',
   hint, error, required, disabled, clearable = true, loading, loadingMessage = 'Loading options…', loadError, onRetry,
-  emptyMessage = (query) => query ? `No matches for “${query}”.` : 'No options are available.', className = '',
+  emptyMessage = (query) => query ? `No matches for “${query}”.` : 'No options are available.', className = '', labelClassName = '',
 }: ComboboxProps) {
   const listId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -106,7 +107,7 @@ export function Combobox({
   const activeOption = enabled[active];
   return (
     <div ref={wrapper} className={`relative grid w-full min-w-0 gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-sm font-semibold text-foreground">{label}{required && <span aria-hidden="true"> *</span>}</label>
+      <label htmlFor={id} className={`text-sm font-semibold text-foreground ${labelClassName}`}>{label}{required && <span aria-hidden="true"> *</span>}</label>
       <div className="relative min-w-0">
         <input
           ref={inputRef}

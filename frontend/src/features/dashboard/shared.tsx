@@ -27,6 +27,7 @@ export function Select({
   defaultValue = "",
   value,
   onChange,
+  labelClassName,
 }: {
   label: string;
   name: string;
@@ -34,6 +35,7 @@ export function Select({
   defaultValue?: string;
   value?: string;
   onChange?: (value: string) => void;
+  labelClassName?: string;
 }) {
   const id = useId();
   const errors = useContext(ValidationContext);
@@ -45,6 +47,7 @@ export function Select({
         id={id}
         name={name}
         label={label}
+        labelClassName={labelClassName}
         value={selectedValue}
         onChange={(nextValue) => {
           if (value === undefined) setInternalValue(nextValue);
@@ -61,11 +64,13 @@ export function Field({
   label,
   name,
   hint,
+  labelClassName,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   name: string;
   hint?: string;
+  labelClassName?: string;
 }) {
   const id = useId();
   const errors = useContext(ValidationContext);
@@ -74,6 +79,7 @@ export function Field({
       {...props}
       id={props.id ?? id}
       label={label}
+      labelClassName={labelClassName}
       name={name}
       hint={hint}
       error={errors[name]}

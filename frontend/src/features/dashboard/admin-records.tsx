@@ -89,18 +89,21 @@ function Filters({ section }: { section: RecordsSection }) {
       <>
         <Select
           label="Booking type"
+          labelClassName="min-h-10"
           name="bookingType"
           options={["", "flight", "hotel"]}
         />
-        <Field label="Booking status (exact source value)" name="status" />
+        <Field label="Booking status (exact source value)" labelClassName="min-h-10" name="status" />
         <Field
           label="Service start bound (ISO8601 instant)"
+          labelClassName="min-h-10"
           name="dateFrom"
           placeholder="2026-12-01T00:00:00Z"
           hint="Include Z or an explicit timezone offset. No calendar timezone is inferred."
         />
         <Field
           label="Service end bound (inclusive instant)"
+          labelClassName="min-h-10"
           name="dateTo"
           placeholder="2026-12-01T23:59:59.999Z"
           hint="Inclusive exact instant, for example the final day's end in your chosen offset. Date-only conversion is not assumed."
