@@ -129,6 +129,7 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
     render(<MyPostsView />);
 
     expect(await screen.findByText('Unfinished Draft')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Write a new post' })).toHaveClass('min-h-11');
     expect(screen.getByText(/Private draft \(not publicly visible\)/i)).toBeInTheDocument();
     // Only Published post gets a "View public post" link
     expect(screen.getAllByRole('link', { name: 'View public post' })).toHaveLength(1);
