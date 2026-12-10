@@ -516,9 +516,9 @@ describe("Repaired dashboard filters and loading", () => {
   it("sends the selected final-day inclusive instant unchanged, with its explicit offset", async () => {
     await open("bookings");
     await screen.findByText("No matching records");
-    fill("Service start bound (ISO8601 instant)", "2026-12-01T00:00:00+02:00");
+    fill("Start date and time", "2026-12-01T00:00:00+02:00");
     fill(
-      "Service end bound (inclusive instant)",
+      "End date and time",
       "2026-12-01T23:59:59.999+02:00",
     );
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
@@ -537,10 +537,10 @@ describe("Repaired dashboard filters and loading", () => {
   it("rejects date-only booking filters accessibly without issuing another API request", async () => {
     await open("bookings");
     await screen.findByText("No matching records");
-    fill("Service end bound (inclusive instant)", "2026-12-01");
+    fill("End date and time", "2026-12-01");
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(
-      screen.getByLabelText("Service end bound (inclusive instant)"),
+      screen.getByLabelText("End date and time"),
     ).toHaveAttribute("aria-invalid", "true");
     expect(api.listAdminBookings).toHaveBeenCalledTimes(1);
   });
