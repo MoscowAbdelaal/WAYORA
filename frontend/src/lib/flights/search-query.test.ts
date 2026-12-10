@@ -59,7 +59,7 @@ describe('client-side validation (GEN-16)', () => {
     [{ tripType: 'round-trip' }, 'returnDate', 'Choose a return date for a round trip.'],
     [{ tripType: 'round-trip', returnDate: '2027-12-04' }, 'returnDate', 'The return date cannot be earlier than the departure date.'],
     [{ minPrice: '500', maxPrice: '100' }, 'maxPrice', 'The maximum price must not be lower than the minimum price.'],
-    [{ minPrice: '-1' }, 'minPrice', 'Minimum price must be a whole number of minor units (0 or more).'],
+    [{ minPrice: '-1' }, 'minPrice', 'Minimum price must be a valid platform-currency amount of 0 or more.'],
     [{ sort: 'rating' }, 'sort', 'Sort by price, duration or departure time.'],
     [{ order: 'desc' }, 'order', 'Choose what to sort by before choosing an order.'],
     [{ cabinType: 'Luxury' }, 'cabinType', 'Choose a cabin class from the list.'],

@@ -111,6 +111,8 @@ export interface FlightSearchResult {
 }
 
 export interface FlightSearchPage {
+  /** Configured platform currency; available even when items is empty. */
+  currency: string;
   items: FlightSearchResult[];
   total: number;
   page: number;
@@ -134,6 +136,8 @@ export interface OneWaySearchResponse extends FlightSearchPage {
 
 export interface RoundTripSearchResponse {
   tripType: 'round-trip';
+  /** Configured platform currency; available even when both segments are empty. */
+  currency: string;
   criteria: { departureAirport: string; arrivalAirport: string; departureDate: string; returnDate: string; passengers: number };
   filters: FlightSearchFilters;
   /** The pairing rule: a return can be combined with an outbound only if it departs after the outbound arrives (UTC). */

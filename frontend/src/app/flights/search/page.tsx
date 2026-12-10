@@ -66,9 +66,7 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
   }
 
   const airportsByCode = new Map(airports.map((airport) => [airport.iata_code, airport]));
-  const currency = result
-    ? (isRoundTripResponse(result) ? [...result.outbound.items, ...result.return.items] : result.items)[0]?.cabins[0]?.currency
-    : undefined;
+  const currency = result?.currency;
 
   return (
     <Container className="space-y-8 py-8">
@@ -87,7 +85,7 @@ export default async function FlightSearchPage({ searchParams }: { searchParams:
       </div>
 
       {(result || Object.keys(errors).some((field) => ['cabinType', 'minPrice', 'maxPrice', 'sort', 'order'].includes(field))) && (
-        <SearchRefinements key={`refine-${JSON.stringify(parsed.values)}`} values={parsed.values} errors={errors} currency={currency} />
+        <SearchRefinements key={`refine-${JSON.stringify(parsed.values)}-${currency ?? 'currency-unavailable'}`} values={parsed.values} errors={errors} currency={currency} />
       )}
 
       {apiError && (

@@ -109,8 +109,8 @@ export function validateFlightSearch(values: FlightSearchValues): Partial<Record
   }
   const minPrice = values.minPrice ? wholeNumber(values.minPrice) : undefined;
   const maxPrice = values.maxPrice ? wholeNumber(values.maxPrice) : undefined;
-  if (minPrice === null) errors.minPrice = 'Minimum price must be a whole number of minor units (0 or more).';
-  if (maxPrice === null) errors.maxPrice = 'Maximum price must be a whole number of minor units (0 or more).';
+  if (minPrice === null) errors.minPrice = 'Minimum price must be a valid platform-currency amount of 0 or more.';
+  if (maxPrice === null) errors.maxPrice = 'Maximum price must be a valid platform-currency amount of 0 or more.';
   if (typeof minPrice === 'number' && typeof maxPrice === 'number' && minPrice > maxPrice) {
     errors.maxPrice = 'The maximum price must not be lower than the minimum price.';
   }

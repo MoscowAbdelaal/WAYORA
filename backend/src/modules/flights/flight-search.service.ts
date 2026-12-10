@@ -193,6 +193,7 @@ export class FlightSearchService {
 
     return {
       tripType: TripType.RoundTrip,
+      currency,
       criteria: {
         departureAirport: route.departureAirport.iata_code,
         arrivalAirport: route.arrivalAirport.iata_code,
@@ -415,6 +416,7 @@ function toPage(
   limit: number,
 ): FlightSearchResponseDto {
   return {
+    currency,
     items: segment.items.map((row) => toSearchResult(row, departure.time_zone, arrival.time_zone, currency)),
     total: segment.total,
     page,

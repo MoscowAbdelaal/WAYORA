@@ -49,6 +49,7 @@ export const overnightFixture = searchResultFixture({
 export function oneWayResponseFixture(overrides: Partial<OneWaySearchResponse> = {}): OneWaySearchResponse {
   return {
     items: [searchResultFixture(), overnightFixture],
+    currency: 'EGP',
     total: 12,
     page: 1,
     limit: 10,
@@ -97,14 +98,15 @@ export const lateReturnFixture = searchResultFixture({
 export function roundTripResponseFixture(overrides: Partial<RoundTripSearchResponse> = {}): RoundTripSearchResponse {
   return {
     tripType: 'round-trip',
+    currency: 'EGP',
     criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-05', passengers: 2 },
     filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
     compatibility: {
       rule: 'return-departs-after-outbound-arrives',
       description: 'A return option can be combined with an outbound option only if the return departureTime is later than the outbound arrivalTime (both UTC).',
     },
-    outbound: { items: [searchResultFixture()], total: 11, page: 1, limit: 10, totalPages: 2 },
-    return: { items: [earlyReturnFixture, lateReturnFixture], total: 2, page: 1, limit: 10, totalPages: 1 },
+    outbound: { items: [searchResultFixture()], currency: 'EGP', total: 11, page: 1, limit: 10, totalPages: 2 },
+    return: { items: [earlyReturnFixture, lateReturnFixture], currency: 'EGP', total: 2, page: 1, limit: 10, totalPages: 1 },
     ...overrides,
   };
 }

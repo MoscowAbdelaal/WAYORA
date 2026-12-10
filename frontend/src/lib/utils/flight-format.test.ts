@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeCancellationTiers, formatDuration, formatLocalDateTime, formatMinorUnits } from './flight-format';
+import { describeCancellationTiers, formatDuration, formatLocalDateTime, formatMinorUnits, majorToMinorUnits, minorToMajorInput } from './flight-format';
 
 describe('flight formatting', () => {
   it('shows airport-local wall-clock times exactly as given (no time-zone shift)', () => {
@@ -17,6 +17,18 @@ describe('flight formatting', () => {
     const plain = (text: string) => text.replace(/\u00a0/g, ' ');
     expect(plain(formatMinorUnits(45050, 'EGP'))).toBe('EGP 450.50');
     expect(plain(formatMinorUnits(1500, 'JPY'))).toBe('JP¥1,500');
+  });
+
+  it("converts between user currency amounts and API minor units using each currency's precision", () => {
+    expect(majorToMinorUnits('150', 'EGP')).toBe('15000');
+    expect(majorToMinorUnits('150.25', 'EGP')).toBe('15025');
+    expect(minorToMajorInput('15000', 'EGP')).toBe('150');
+    expect(minorToMajorInput('15025', 'EGP')).toBe('150.25');
+    expect(majorToMinorUnits('150', 'JPY')).toBe('150');
+    expect(minorToMajorInput('150', 'JPY')).toBe('150');
+    expect(majorToMinorUnits('1.234', 'KWD')).toBe('1234');
+    expect(majorToMinorUnits('1.2345', 'KWD')).toBeNull();
+    expect(majorToMinorUnits('1.001', 'EGP')).toBeNull();
   });
 
   it('describes cancellation tiers from the highest threshold down, with the no-refund window', () => {
