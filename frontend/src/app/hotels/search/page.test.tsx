@@ -11,7 +11,7 @@ vi.mock('../../../lib/api/reference-data', () => ({ getReferenceCatalog: vi.fn()
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next/link', () => ({
-  default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+  default: ({ href, children, ...props }: { href: string; children: ReactNode; [key: string]: unknown }) => <a href={href} {...props}>{children}</a>,
 }));
 
 const search = vi.mocked(searchHotels);
@@ -58,11 +58,13 @@ describe('Hotel search page', () => {
       searchParams: Promise.resolve({ cityId: 'cairo', checkIn: '2027-06-01', checkOut: '2027-06-04', guests: '2' }),
     }));
     expect(search).toHaveBeenCalledWith({ cityId: 'cairo', checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2 });
-    expect(screen.getByRole('link', { name: 'Nile View Hotel' })).toHaveAttribute(
+    const hotelCard = screen.getByRole('link', { name: 'View details for Nile View Hotel' });
+    expect(hotelCard).toHaveAttribute(
       'href',
       '/hotels/hotel-1?cityId=cairo&checkIn=2027-06-01&checkOut=2027-06-04&guests=2',
     );
-    expect(screen.getByText('2 rooms free for these dates')).toBeInTheDocument();
+    expect(hotelCard).toContainElement(screen.getByText('Nile View Hotel'));
+    expect(hotelCard).toContainElement(screen.getByText('2 rooms free for these dates'));
 
     search.mockResolvedValue({
       items: [],

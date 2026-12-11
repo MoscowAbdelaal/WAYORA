@@ -120,23 +120,27 @@ export function HotelSearchView({
           </div>
           <ul className="space-y-4">
             {result.items.map((hotel) => (
-              <li key={hotel.id} className="rounded-xl border border-zinc-200 bg-surface p-5 dark:border-zinc-800 dark:bg-zinc-900">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 flex-1 gap-4">
-                    {hotel.photos[0] && <div className="relative aspect-[4/3] w-32 shrink-0 overflow-hidden rounded-control bg-surface-muted sm:w-44"><Image src={hotel.photos[0].url} alt="" fill sizes="(max-width: 640px) 128px, 176px" unoptimized className="object-cover" /></div>}
-                    <div>
-                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                      <Link href={hotelDetailsHref(hotel.id, values)} className="hover:underline">{hotel.name}</Link>
-                    </h2>
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400">{hotel.city.name}, {hotel.country.name}</p>
-                    <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{hotel.starClassification}-star hotel</p>
-                    {hotel.description && <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-300">{hotel.description}</p>}
+              <li key={hotel.id}>
+                <Link
+                  href={hotelDetailsHref(hotel.id, values)}
+                  aria-label={`View details for ${hotel.name}`}
+                  className="group block rounded-xl border border-zinc-200 bg-surface p-5 transition-colors hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 flex-1 gap-4">
+                      {hotel.photos[0] && <div className="relative aspect-[4/3] w-32 shrink-0 overflow-hidden rounded-control bg-surface-muted sm:w-44"><Image src={hotel.photos[0].url} alt="" fill sizes="(max-width: 640px) 128px, 176px" unoptimized className="object-cover" /></div>}
+                      <div>
+                        <h2 className="text-lg font-semibold text-zinc-900 group-hover:underline dark:text-zinc-50">{hotel.name}</h2>
+                        <p className="text-sm text-zinc-500 dark:text-zinc-400">{hotel.city.name}, {hotel.country.name}</p>
+                        <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{hotel.starClassification}-star hotel</p>
+                        {hotel.description && <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-300">{hotel.description}</p>}
+                      </div>
                     </div>
+                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      {hotel.availableRoomCount} {hotel.availableRoomCount === 1 ? 'room' : 'rooms'} free for these dates
+                    </p>
                   </div>
-                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                    {hotel.availableRoomCount} {hotel.availableRoomCount === 1 ? 'room' : 'rooms'} free for these dates
-                  </p>
-                </div>
+                </Link>
               </li>
             ))}
           </ul>
