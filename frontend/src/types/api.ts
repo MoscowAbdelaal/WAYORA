@@ -11,6 +11,7 @@ export interface ApiError {
   message: string | string[];
   error?: string;
   errors?: Array<{ field: string; messages: string[] }>;
+  field?: string;
 }
 
 export interface PaginatedResponse<T> {
