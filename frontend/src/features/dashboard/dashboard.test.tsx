@@ -35,7 +35,8 @@ vi.mock("../../lib/api/dashboard", async (original) => ({
 }));
 vi.mock("../../lib/api/flight-management", () => ({ listMyFlights: vi.fn() }));
 const owner = "6712f8a64ed426807929a123",
-  target = "6712f8a64ed426807929a456";
+  target = "6712f8a64ed426807929a456",
+  reportId = "6712f8a64ed426807929a999";
 const admin: DashboardUser = {
   id: owner,
   name: "Admin test",
@@ -61,7 +62,7 @@ function expectNoPrivilegedRequests() {
   ]) expect(operation).not.toHaveBeenCalled();
 }
 const report: ReportRow = {
-  id: target,
+  id: reportId,
   reporterId: owner,
   contentType: "post",
   contentId: target,
@@ -437,24 +438,34 @@ describe("Administrative operations and confirmation", () => {
     });
     expect(screen.getByLabelText("Temporary password")).toHaveValue("");
   });
-  it("requires confirmation for direct content deletion and never creates booking mutations", async () => {
-    vi.mocked(api.moderateContent).mockResolvedValue({});
-    await open("moderation");
-    fireEvent.focus(screen.getByRole("combobox", { name: "Open reported content" }));
-    await screen.findByRole("option", { name: /Reported test content/ });
-    fill("Content ID", target);
-    fill("Moderation action", "delete");
-    review();
-    expect(screen.getByRole("alertdialog")).toHaveTextContent("irreversible");
-    expect(api.moderateContent).not.toHaveBeenCalled();
-    confirm();
-    await screen.findByText(`post ${target}: deleted.`);
-    expect(api.moderateContent).toHaveBeenCalledExactlyOnceWith(
-      "post",
-      target,
-      "delete",
-    );
-  });
+  it.each(["hide", "delete"])(
+    "confirms report %s through report resolution and refreshes open targets",
+    async (action) => {
+      const status = action === "hide" ? "Hidden" : "Deleted";
+      vi.mocked(api.listReports)
+        .mockResolvedValueOnce({ reports: [report], pagination: { ...pagination, total: 1, totalPages: 1 } })
+        .mockResolvedValueOnce({ reports: [], pagination });
+      vi.mocked(api.resolveReport).mockResolvedValue({
+        ...report,
+        status,
+        resolutionAction: action,
+      });
+      await open("moderation");
+      fill("Content ID", target);
+      fill("Moderation action", action);
+      review();
+      expect(screen.getByRole("alertdialog")).toHaveTextContent(
+        action === "delete" ? "irreversible" : "public access",
+      );
+      expect(api.resolveReport).not.toHaveBeenCalled();
+      confirm();
+      await screen.findByText(`Report ${reportId}: ${status}.`);
+      expect(api.resolveReport).toHaveBeenCalledExactlyOnceWith(reportId, action);
+      expect(api.moderateContent).not.toHaveBeenCalled();
+      await screen.findByText("There are no open reported items to moderate.");
+      expect(api.listReports).toHaveBeenCalledTimes(2);
+    },
+  );
   it.each(["dismiss", "hide", "delete"])(
     "reviews and confirms report %s, then refreshes the queue with a visible result",
     async (action) => {
@@ -465,19 +476,19 @@ describe("Administrative operations and confirmation", () => {
       await open("reports");
       await screen.findByText("Reported test content");
       fireEvent.click(
-        screen.getByRole("button", { name: "View report 29a456" }),
+        screen.getByRole("button", { name: `View report ${reportId.slice(-6)}` }),
       );
       await screen.findByRole("heading", { name: "Report details" });
       expect(api.getReport).toHaveBeenCalledWith(
-        target,
+        reportId,
         expect.any(AbortSignal),
       );
       fill("Report resolution", action);
       review();
       expect(api.resolveReport).not.toHaveBeenCalled();
       confirm();
-      await screen.findByText(`Report ${target}: Resolved.`);
-      expect(api.resolveReport).toHaveBeenCalledExactlyOnceWith(target, action);
+      await screen.findByText(`Report ${reportId}: Resolved.`);
+      expect(api.resolveReport).toHaveBeenCalledExactlyOnceWith(reportId, action);
       await waitFor(() => expect(api.listReports).toHaveBeenCalledTimes(2));
     },
   );

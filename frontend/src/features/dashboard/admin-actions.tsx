@@ -6,7 +6,7 @@ import {
   changeAccountStatus,
   changeProviderStatus,
   createModerator,
-  moderateContent,
+  resolveReport,
   requireResourceId,
   getAdminSelectionOptions,
   listReports,
@@ -30,8 +30,7 @@ export function AdminActions({
   const [moderatorRole, setModeratorRole] = useState("Airline Moderator");
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [reportsLoaded, setReportsLoaded] = useState(false);
-  const [contentType, setContentType] = useState("post");
-  const [contentId, setContentId] = useState("");
+  const [reportsRevision, setReportsRevision] = useState(0);
   useEffect(() => {
     if (!["accounts", "providers", "moderators"].includes(section)) return;
     let active = true;
@@ -39,6 +38,16 @@ export function AdminActions({
       .catch(() => { if (active) setOptionsError("Target choices could not be loaded. Retry the dashboard before continuing."); });
     return () => { active = false; };
   }, [section]);
+  function refreshReports() {
+    setReports([]);
+    setReportsLoaded(false);
+    setOptionsError("");
+    setReportsRevision((revision) => revision + 1);
+    listReports({ status: "Open", page: 1, limit: 100 })
+      .then((result) => setReports(result.reports))
+      .catch(() => setOptionsError("Open report targets could not be loaded."))
+      .finally(() => setReportsLoaded(true));
+  }
   useEffect(() => {
     if (section !== "moderation") return;
     let active = true;
@@ -180,25 +189,25 @@ export function AdminActions({
     return (
       <ActionForm
         session={session}
+        onDone={() => { onDone?.(); refreshReports(); }}
         title="Moderate content"
-        description="Hide or permanently delete a known content item. For a reported item, prefer the report queue so resolution and the report status stay coordinated. Deleted content cannot be restored from this dashboard."
+        description="Resolve an open content report by hiding or permanently deleting its reported content. The report status and audit record are updated together. Deleted content cannot be restored from this dashboard."
         prepare={(values) => {
           const id = requireResourceId(values.id),
-            type = values.type as "post" | "comment" | "review" | "itinerary",
+            report = reports.find((item) => item.id === id),
             action = values.action === "delete" ? "delete" : "hide";
+          if (!report) throw new Error("Choose an open report before continuing.");
           return {
-            description: `${action === "delete" ? "Permanently delete" : "Hide"} ${type} ${id}? ${action === "delete" ? "This is irreversible." : "This removes the content from public access."}`,
+            description: `${action === "delete" ? "Permanently delete" : "Hide"} the content in report ${id}? ${action === "delete" ? "This is irreversible." : "This removes the content from public access."}`,
             run: async () => {
-              await moderateContent(type, id, action);
-              return `${type} ${id}: ${action === "delete" ? "deleted" : "hidden"}.`;
+              const result = await resolveReport(id, action);
+              return `Report ${result.id}: ${result.status}.`;
             },
           };
         }}
       >
-        <AdminChoicePicker id="moderation-target" label="Open reported content" options={reports.map((report) => ({ value: report.id, label: `${report.contentType} · ${report.reason}`, description: report.status }))} loading={!reportsLoaded} loadError={optionsError} onRetry={() => { setOptionsError(""); setReportsLoaded(false); listReports({ status: "Open", page: 1, limit: 100 }).then((result) => setReports(result.reports)).catch(() => setOptionsError("Open report targets could not be loaded.")).finally(() => setReportsLoaded(true)); }} placeholder="Choose a reported item" searchPlaceholder="Search open reports" onSelect={(value) => { const report = reports.find((item) => item.id === value); if (report) { setContentType(report.contentType); setContentId(report.contentId); } }} />
+        <AdminChoicePicker key={reportsRevision} id="moderation-target" label="Open reported content" name="id" options={reports.map((report) => ({ value: report.id, label: `${report.contentType} · ${report.reason}`, description: report.status }))} loading={!reportsLoaded} loadError={optionsError} onRetry={refreshReports} placeholder="Choose a reported item" searchPlaceholder="Search open reports" />
         {reportsLoaded && reports.length === 0 && !optionsError && <p className="text-sm text-muted">There are no open reported items to moderate.</p>}
-        <input type="hidden" name="type" value={contentType} />
-        <input type="hidden" name="id" value={contentId} />
         <Select
           label="Moderation action"
           name="action"
