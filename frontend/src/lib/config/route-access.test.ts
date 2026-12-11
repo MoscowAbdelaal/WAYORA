@@ -44,6 +44,11 @@ describe('central route access policy', () => {
     expect(decideRouteAccess(null, '/account', true)).toBe('loading');
   });
 
+  it('keeps hotel search public for guests and registered users', () => {
+    expect(decideRouteAccess(null, '/hotels/search', false)).toBe('allow');
+    expect(decideRouteAccess({ role: 'Registered User' }, '/hotels/search', false)).toBe('allow');
+  });
+
   it('forces temporary passwords through the password route and enforces checkout verification', () => {
     expect(decideRouteAccess({ role: 'Airline Moderator', mustChangePassword: true }, '/flights/manage', false)).toBe('change-password');
     expect(decideRouteAccess({ role: 'Registered User', emailVerified: false }, '/bookings/flight/abc/payment', false)).toBe('verify-email');
