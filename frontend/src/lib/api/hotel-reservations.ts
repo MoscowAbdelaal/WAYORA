@@ -50,6 +50,7 @@ export interface HotelReservation extends StayDates {
   refund?: ReservationRefund;
   acceptedPolicies?: Extract<BookingPolicyReview, { bookingType: "hotel" }>["policies"];
   reviewStatus?: "eligible" | "submitted";
+  review?: HotelReview;
 }
 
 export type ReservationGroups = Record<"upcoming" | "past" | "cancelled", HotelReservation[]>;
@@ -80,4 +81,12 @@ export function cancelHotelReservation(id: string) {
 
 export function submitHotelReview(id: string, review: { rating: number; text?: string }) {
   return apiClient.post<HotelReview>(`${reservationApiPath(id)}/review`, review);
+}
+
+export function updateHotelReview(reviewId: string, changes: { rating?: number; text?: string }) {
+  return apiClient.patch<HotelReview>(`/reviews/${encodeURIComponent(reviewId)}`, changes);
+}
+
+export function deleteHotelReview(reviewId: string) {
+  return apiClient.delete<{ deleted: true }>(`/reviews/${encodeURIComponent(reviewId)}`);
 }

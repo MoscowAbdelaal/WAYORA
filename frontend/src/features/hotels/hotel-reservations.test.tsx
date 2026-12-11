@@ -4,7 +4,7 @@ import { useAuth } from "../../components/auth/auth-provider";
 import { getAvailableRooms } from "../../lib/api/hotels";
 import {
   cancelHotelReservation, createHotelReservation, getHotelReservation, listHotelReservations,
-  quoteHotelCancellation, submitHotelReview, type HotelReservation,
+  deleteHotelReview, quoteHotelCancellation, submitHotelReview, updateHotelReview, type HotelReservation,
 } from "../../lib/api/hotel-reservations";
 import { ReserveHotel } from "./reserve-hotel";
 import { HotelReservationDetails, MyHotelReservations } from "./reservation-records";
@@ -19,6 +19,7 @@ vi.mock("../../lib/api/hotels", async (importOriginal) => ({
 vi.mock("../../lib/api/hotel-reservations", () => ({
   cancelHotelReservation: vi.fn(), createHotelReservation: vi.fn(), getHotelReservation: vi.fn(),
   listHotelReservations: vi.fn(), quoteHotelCancellation: vi.fn(), submitHotelReview: vi.fn(),
+  updateHotelReview: vi.fn(), deleteHotelReview: vi.fn(),
 }));
 
 const hotelId = "65b01d0a7e1a1f3059c809a0";
@@ -226,5 +227,37 @@ describe("hotel reservation workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit review" }));
     expect(await screen.findByText("Your review has been submitted.")).toBeInTheDocument();
     expect(submitHotelReview).toHaveBeenCalledWith(id, { rating: 5 });
+  });
+
+  it("lets the traveler edit their submitted rating and review", async () => {
+    const review = { id: "review-a", reservationId: id, hotelId, rating: 4, text: "Quiet stay", createdAt: "2026-11-20T12:00:00.000Z", updatedAt: "2026-11-20T12:00:00.000Z" };
+    vi.mocked(getHotelReservation).mockResolvedValue(record({ status: "Completed", reviewStatus: "submitted", review }));
+    vi.mocked(updateHotelReview).mockResolvedValue({ ...review, rating: 5, text: "Wonderful stay" });
+    render(<HotelReservationDetails id={id} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit review" }));
+    fireEvent.focus(screen.getByRole("combobox", { name: "Rating" }));
+    fireEvent.click(screen.getByRole("option", { name: "5 out of 5" }));
+    fireEvent.change(screen.getByLabelText("Review (optional)"), { target: { value: "Wonderful stay" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+
+    expect(await screen.findByText("Your review has been updated.")).toBeInTheDocument();
+    expect(screen.getByText("Wonderful stay")).toBeInTheDocument();
+    expect(updateHotelReview).toHaveBeenCalledWith("review-a", { rating: 5, text: "Wonderful stay" });
+  });
+
+  it("asks for confirmation before deleting a review and then allows a replacement", async () => {
+    const review = { id: "review-a", reservationId: id, hotelId, rating: 4, text: "Quiet stay", createdAt: "2026-11-20T12:00:00.000Z", updatedAt: "2026-11-20T12:00:00.000Z" };
+    vi.mocked(getHotelReservation).mockResolvedValue(record({ status: "Completed", reviewStatus: "submitted", review }));
+    vi.mocked(deleteHotelReview).mockResolvedValue({ deleted: true });
+    render(<HotelReservationDetails id={id} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete review" }));
+    expect(screen.getByText(/Delete your rating and review/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+
+    expect(await screen.findByText("Your review has been deleted.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit review" })).toBeInTheDocument();
+    expect(deleteHotelReview).toHaveBeenCalledWith("review-a");
   });
 });
