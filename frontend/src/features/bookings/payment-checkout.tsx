@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Spinner } from "../../components/ui/spinner";
 import { getPayment, retryPayment, startPayment, verifyCheckout } from "../../lib/api/payments";
@@ -22,7 +23,6 @@ import { env } from "../../lib/config/env";
 import { cardPaymentMessage, paymentActionMessage, refundStatusMessage } from "../../lib/payments/payment-messages";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { reservationPath } from "../../lib/utils/hotel-reservation";
-import { redirectToCheckout } from "../../lib/payments/redirect-to-checkout";
 import type { PolicyBookingType } from "../../types/booking-policies";
 import { HoldCountdown, useHoldSeconds } from "../hotels/reservation-ui";
 
@@ -33,7 +33,7 @@ function getStripeClient() {
   return stripeClientPromise;
 }
 
-type Checkout = { payment: PaymentView; secret?: string; checkoutUrl?: string; verifying?: boolean; timedOut?: boolean; cancelled?: boolean };
+type Checkout = { payment: PaymentView; secret?: string; verifying?: boolean; timedOut?: boolean; cancelled?: boolean };
 const VERIFICATION_TIMEOUT = 30_000;
 
 export function PaymentCheckout({
@@ -49,6 +49,7 @@ export function PaymentCheckout({
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const retryLock = useRef(false);
+  const initialReconcile = useRef(false);
   const policyPath = `/bookings/${bookingType}/${bookingId}/policies`;
   const isHotel = bookingType === "hotel";
 
@@ -97,10 +98,7 @@ export function PaymentCheckout({
         );
         if (!controller.signal.aborted) {
           const next = openCheckout(payment);
-          if (payment.checkoutUrl) {
-            rememberPayment(payment.id);
-            redirectToCheckout(payment.checkoutUrl);
-          } else setCheckout(next);
+          setCheckout(next);
         }
       } catch (error) {
         if (!controller.signal.aborted) setFailure(paymentActionMessage(error, paymentId ? "status" : "start"));
@@ -128,6 +126,10 @@ export function PaymentCheckout({
       setCheckout((current) => current && { payment: current.payment, timedOut: true });
     }, VERIFICATION_TIMEOUT);
     async function poll() {
+      if (initialReconcile.current) {
+        timer = window.setTimeout(poll, 250);
+        return;
+      }
       try {
         const current = await getPayment(paymentId!, controller.signal);
         if (controller.signal.aborted) return;
@@ -155,11 +157,7 @@ export function PaymentCheckout({
     setFailure("");
     setRetrying(true);
     try {
-      const next = openCheckout(await retryPayment(paymentId));
-      if (next.checkoutUrl) {
-        rememberPayment(paymentId);
-        redirectToCheckout(next.checkoutUrl);
-      } else setCheckout(next);
+      setCheckout(openCheckout(await retryPayment(paymentId)));
     } catch (error) {
       setFailure(paymentActionMessage(error, "retry"));
     } finally {
@@ -182,23 +180,36 @@ export function PaymentCheckout({
     }
   }
 
-  function submitResult(error?: string) {
+  async function submitResult(error?: string) {
     if (!payment) return;
     rememberPayment(payment.id, true);
     setFailure(error ?? "");
     setCheckout({ payment, verifying: true });
+    if (!error) {
+      initialReconcile.current = true;
+      try {
+        const current = await verifyCheckout(payment.id);
+        setCheckout({ payment: current, verifying: current.status === "Pending" });
+        if (current.status !== "Pending") rememberPayment(current.id);
+      } catch (cause) {
+        setFailure(paymentActionMessage(cause, "status"));
+      } finally {
+        initialReconcile.current = false;
+      }
+    }
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl space-y-5 px-4 py-10">
-      <h1 className="text-3xl font-bold">
-        Pay for your {bookingType === "flight" ? "flight" : "hotel stay"}
-      </h1>
-      {payment && (
-        <p className="font-semibold">
-          Total {formatMinorUnits(payment.amount, payment.currency)}
-        </p>
-      )}
+    <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-10">
+      <div>
+        <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand">WAYORA checkout</p>
+        <h1 className="mt-2 text-3xl font-bold">Pay for your {bookingType === "flight" ? "flight" : "hotel stay"}</h1>
+        <p className="mt-2 text-sm text-muted">Your booking is confirmed after WAYORA verifies the payment.</p>
+      </div>
+      {payment && <Card title="Booking total" className="py-4">
+        <p className="text-2xl font-semibold">{formatMinorUnits(payment.amount, payment.currency)}</p>
+        <p className="mt-1 text-sm text-muted">Final amount for this {bookingType === "flight" ? "flight booking" : "hotel reservation"}</p>
+      </Card>}
       {isHotel && (payment?.status === "Pending" || payment?.status === "Failed") && <HoldCountdown seconds={hold} />}
       {!payment && !failure && (
         <Spinner label="Preparing secure payment…" />
@@ -212,20 +223,20 @@ export function PaymentCheckout({
         <Elements
           key={checkout.secret}
           stripe={stripeClient}
-          options={{ clientSecret: checkout.secret }}
+          options={{ clientSecret: checkout.secret, appearance: { theme: "stripe" } }}
         >
-          <CardForm onResult={submitResult} deadline={deadline} />
+          <Card title="Secure card payment" subtitle="Card details are encrypted and processed by Stripe. WAYORA does not store your card number.">
+            <CardForm onResult={submitResult} deadline={deadline} />
+          </Card>
         </Elements>
       )}
+      {checkout?.secret && !stripeClient && <FeedbackMessage tone="error" title="Secure card entry is unavailable">
+        We couldn&apos;t load the secure payment fields. Refresh this page and try again; your booking remains unconfirmed.
+      </FeedbackMessage>}
       {checkout?.cancelled && (
         <FeedbackMessage tone="info" title="Payment wasn’t completed">
-          Your booking is still held while the countdown is active. Continue to Stripe Checkout to try again.
+          Your booking is still held while the countdown is active. You can retry the payment here.
         </FeedbackMessage>
-      )}
-      {checkout?.cancelled && checkout.checkoutUrl && !expired && (
-        <Button onClick={() => redirectToCheckout(checkout.checkoutUrl!)}>
-          Return to secure checkout
-        </Button>
       )}
       {payment?.status === "Succeeded" && (
         <FeedbackMessage
@@ -281,15 +292,13 @@ export function PaymentCheckout({
       )}
       {payment && !verifying && (checkout?.timedOut || payment.status === "Cancelled" || payment.status === "Refund Required") &&
           <Button variant="outline" isLoading={checkingStatus} disabled={retrying} onClick={checkPaymentStatus}>Check payment status</Button>}
-      {payment?.status === "Pending" && checkout?.checkoutUrl && !checkout.cancelled && !verifying && !expired && (
-        <Button onClick={() => redirectToCheckout(checkout.checkoutUrl!)}>
-          Continue to secure checkout
-        </Button>
-      )}
       {isHotel && (
         <p><Link href={reservationPath(bookingId)} className="font-medium text-blue-700 underline dark:text-blue-400">
           {payment?.status === "Succeeded" && !payment.refundStatus ? "View your reservation" : "Back to reservation details"}
         </Link></p>
+      )}
+      {!isHotel && payment?.status === "Succeeded" && !payment.refundStatus && (
+        <p><Link href={`/flight-bookings/${encodeURIComponent(bookingId)}`} className="font-medium text-brand underline">View your flight booking</Link></p>
       )}
     </div>
   );
@@ -338,15 +347,13 @@ function CardForm({ onResult, deadline }: { onResult: (error?: string) => void; 
 
 function openCheckout({
   clientSecret,
-  checkoutUrl,
   ...payment
 }: CheckoutResponse): Checkout {
   rememberPayment(payment.id);
   return {
     payment,
     secret: clientSecret ?? undefined,
-    checkoutUrl: checkoutUrl ?? undefined,
-    verifying: !clientSecret && !checkoutUrl && payment.status === "Pending",
+    verifying: !clientSecret && payment.status === "Pending",
   };
 }
 

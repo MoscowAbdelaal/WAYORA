@@ -1722,3 +1722,14 @@ Complete the missing edit action for existing itinerary transport cost entries. 
 How the output was used:
 Added an inline edit form for existing itinerary transport costs, including mode, canonical cities, day, amount and currency. Saving uses the existing owner-authorized update endpoint and reloads the itinerary; client-side validation rejects missing fields and negative or non-numeric amounts. Added frontend regression coverage, documented the workflow, and marked ITN-16 implemented in the requirements validation report. Frontend lint, all 460 tests across 71 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
 ===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: PAY-01 — Wayora-hosted checkout for flights and stays
+Prompt:
+Replace the Stripe-hosted redirect in flight and hotel payments with a Wayora checkout page using embedded Stripe Elements and PaymentIntents. Keep card data in Stripe's secure fields and never send it to the backend. Create or reuse a server-priced PaymentIntent for the active booking hold, verify success through the signed webhook and an authenticated backend status reconciliation, and show confirmation only after backend verification. Preserve retry, hold expiry, refund and booking-inventory behavior; safely support existing hosted sessions without redirecting new payments. Add frontend and backend regression tests, update the API and architecture docs and requirements validation, and run the full frontend/backend tests, lint and builds.
+
+How the output was used:
+Moved new flight and hotel payment attempts to server-priced PaymentIntents and embedded Stripe Elements on the Wayora checkout page. The browser now asks the backend to reconcile successful intents immediately, and the page shows booking confirmation and a details link only after backend verification. Existing hosted sessions are retained for compatibility and their PaymentIntent can be reused inside the Wayora page; expiry still cancels outstanding intents. Added shared flow coverage for hotel and flight, backend signed webhook/reconciliation and lifecycle coverage, and updated API/architecture documentation and the PAY-01 validation finding. A live Stripe test-mode round trip still requires the team's configured test keys and webhook listener.
+===============================================================

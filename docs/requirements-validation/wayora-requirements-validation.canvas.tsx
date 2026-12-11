@@ -700,8 +700,8 @@ const requirements = [
     "deps": "FLT-21, HTL-16, FLT-22, HTL-18",
     "complexity": "High",
     "path": "backend/src/modules/payments/payments.controller.ts",
-    "status": "Gap",
-    "finding": "Hosted Stripe Checkout replaces embedded Elements for standard flight and hotel bookings. PaymentIntents and webhook handling remain. A live Stripe test-mode round trip was not run."
+    "status": "Implemented and verified",
+    "finding": "Flight and hotel payments use embedded Stripe Elements on Wayora's checkout page. PaymentIntent initiation, authenticated status reconciliation, signed webhook settlement, retries, hold expiry and confirmation are covered by the shared payment integration tests. A live Stripe test-mode round trip still requires the team's configured Stripe keys and webhook listener."
   },
   {
     "sheet": "Mandatory",
