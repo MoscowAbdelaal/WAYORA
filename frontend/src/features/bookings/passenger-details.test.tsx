@@ -1,15 +1,20 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PassengerDetails } from "./passenger-details";
 import { saveFlightBookingDraft } from "../../lib/booking-draft";
+import { getFlightBookingSummary } from "../../lib/api/bookings";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("../../lib/booking-draft", () => ({ saveFlightBookingDraft: vi.fn() }));
+vi.mock("../../lib/api/bookings", () => ({ getFlightBookingSummary: vi.fn() }));
 
 describe("PassengerDetails", () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-  it("requires valid passenger data before saving and continues with a round-trip draft", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getFlightBookingSummary).mockResolvedValue({} as never);
+  });
+  it("requires valid passenger data before saving and continues with a round-trip draft", async () => {
     render(<PassengerDetails selection={{ tripType: "round-trip", flightId: "f1", cabinId: "c1", returnFlightId: "f2", returnCabinId: "c2", passengers: 1 }} />);
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
     expect(screen.getByText("Enter a first name.")).toBeInTheDocument();
@@ -21,8 +26,30 @@ describe("PassengerDetails", () => {
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sara@example.com" } });
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
-    expect(saveFlightBookingDraft).toHaveBeenCalledWith(expect.objectContaining({ tripType: "round-trip", flightId: "f1", returnFlightId: "f2", passengers: [{ firstName: "Sara", lastName: "Ali", email: "sara@example.com", extraBags: 1 }] }));
+    await waitFor(() => expect(saveFlightBookingDraft).toHaveBeenCalledWith(expect.objectContaining({ tripType: "round-trip", flightId: "f1", returnFlightId: "f2", passengers: [{ firstName: "Sara", lastName: "Ali", email: "sara@example.com", extraBags: 1 }] })));
+    expect(getFlightBookingSummary).toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith("/flight-bookings/summary");
+  });
+
+  it("shows a server baggage-limit error under the matching field and stays on passenger details", async () => {
+    vi.mocked(getFlightBookingSummary).mockRejectedValue({
+      statusCode: 400,
+      message: "Must be between 0 and 2",
+      field: "passengers.0.extraBags",
+    });
+    render(<PassengerDetails selection={{ tripType: "one-way", flightId: "f1", cabinId: "c1", passengers: 1 }} />);
+    const passenger = screen.getByRole("group", { name: "Passenger 1" });
+    fireEvent.change(within(passenger).getByLabelText("First name"), { target: { value: "Sara" } });
+    fireEvent.change(within(passenger).getByLabelText("Last name"), { target: { value: "Ali" } });
+    fireEvent.change(within(passenger).getByLabelText("Email"), { target: { value: "sara@example.com" } });
+    fireEvent.change(within(passenger).getByRole("spinbutton"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
+
+    expect(await within(passenger).findByText("Must be between 0 and 2")).toBeInTheDocument();
+    expect(within(passenger).getByRole("spinbutton")).toHaveAttribute("aria-invalid", "true");
+    expect(push).not.toHaveBeenCalled();
+    expect(saveFlightBookingDraft).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Passenger details" })).toBeInTheDocument();
   });
 
   it("shows and clears the extra-bags error under its control", () => {

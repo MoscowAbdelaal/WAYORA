@@ -71,6 +71,7 @@ class ApiClient {
           message: errorData.message || 'An error occurred during request',
           error: errorData.error,
           errors: errorData.errors,
+          field: errorData.field,
         };
 
         throw error;
@@ -183,6 +184,7 @@ class ApiClient {
         message: errorData.message || 'An error occurred during request',
         error: errorData.error,
         errors: errorData.errors,
+        field: errorData.field,
       } satisfies ApiError;
     }
     if (response.status === 204) return {} as T;

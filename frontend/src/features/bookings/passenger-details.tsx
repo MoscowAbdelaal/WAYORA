@@ -9,6 +9,8 @@ import { PageHeader } from "../../components/layout/page-header";
 import { NumberStepper } from "../../components/ui/number-stepper";
 import { TextField } from "../../components/ui/text-field";
 import { saveFlightBookingDraft } from "../../lib/booking-draft";
+import { getFlightBookingSummary } from "../../lib/api/bookings";
+import type { ApiError } from "../../types/api";
 import type { FlightBookingDraftPassenger, FlightBookingTripType } from "../../types/booking-summary";
 
 type Selection = { tripType: FlightBookingTripType; flightId: string; cabinId: string; returnFlightId?: string; returnCabinId?: string; passengers: number };
@@ -19,11 +21,14 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
   const router = useRouter();
   const [travelers, setTravelers] = useState<Traveler[]>(() => Array.from({ length: selection.passengers }, () => ({ firstName: "", lastName: "", email: "", extraBags: 0 })));
   const [errors, setErrors] = useState<TravelerFieldErrors[]>(() => Array.from({ length: selection.passengers }, () => ({})));
+  const [checking, setChecking] = useState(false);
+  const [formError, setFormError] = useState("");
   function update(index: number, field: keyof Traveler, value: string) {
     setTravelers((current) => current.map((traveler, i) => i === index ? { ...traveler, [field]: field === "extraBags" ? Number(value) : value } : traveler));
     setErrors((current) => current.map((passengerErrors, i) => i === index ? { ...passengerErrors, [field]: undefined } : passengerErrors));
+    setFormError("");
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors = travelers.map((passenger) => ({
       firstName: passenger.firstName.trim() ? undefined : "Enter a first name.",
@@ -35,8 +40,34 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
     }));
     setErrors(nextErrors);
     if (nextErrors.some((passengerErrors) => Object.values(passengerErrors).some(Boolean))) return;
-    saveFlightBookingDraft({ tripType: selection.tripType, flightId: selection.flightId, cabinId: selection.cabinId, ...(selection.tripType === "round-trip" ? { returnFlightId: selection.returnFlightId, returnCabinId: selection.returnCabinId } : {}), passengers: travelers.map((p) => ({ ...p, firstName: p.firstName.trim(), lastName: p.lastName.trim(), email: p.email.trim() })) });
-    router.push("/flight-bookings/summary");
+    const draft = { tripType: selection.tripType, flightId: selection.flightId, cabinId: selection.cabinId, ...(selection.tripType === "round-trip" ? { returnFlightId: selection.returnFlightId, returnCabinId: selection.returnCabinId } : {}), passengers: travelers.map((p) => ({ ...p, firstName: p.firstName.trim(), lastName: p.lastName.trim(), email: p.email.trim() })) };
+    setChecking(true);
+    setFormError("");
+    try {
+      await getFlightBookingSummary(draft);
+      saveFlightBookingDraft(draft);
+      router.push("/flight-bookings/summary");
+    } catch (error) {
+      const apiError = error as Partial<ApiError>;
+      const fieldMatch = /^passengers\.(\d+)\.extraBags$/.exec(apiError.field ?? "");
+      const passengerIndex = fieldMatch ? Number(fieldMatch[1]) : -1;
+      if (passengerIndex >= 0 && passengerIndex < travelers.length) {
+        const message = Array.isArray(apiError.message)
+          ? apiError.message.join(" ")
+          : apiError.message;
+        setErrors((current) => current.map((passengerErrors, index) =>
+          index === passengerIndex
+            ? { ...passengerErrors, extraBags: message || "Check the baggage limit for this flight." }
+            : passengerErrors,
+        ));
+      } else {
+        setFormError(Array.isArray(apiError.message)
+          ? apiError.message.join(" ")
+          : apiError.message || "We could not validate these booking details. Please try again.");
+      }
+    } finally {
+      setChecking(false);
+    }
   }
   return (
     <Container className="py-10">
@@ -47,6 +78,7 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
         />
         <form onSubmit={submit} noValidate>
           <Card className="space-y-5">
+            {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
             {travelers.map((traveler, i) => (
               <fieldset
                 key={i}
@@ -94,7 +126,9 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
               </fieldset>
             ))}
             <div className="flex justify-end border-t border-line pt-5">
-              <Button type="submit" size="lg" className="w-full sm:w-auto">Review booking summary</Button>
+              <Button type="submit" size="lg" className="w-full sm:w-auto" isLoading={checking}>
+                {checking ? "Checking booking details..." : "Review booking summary"}
+              </Button>
             </div>
           </Card>
         </form>

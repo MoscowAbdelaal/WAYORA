@@ -25,3 +25,25 @@ describe('ApiClient DELETE requests', () => {
     expect(request.credentials).toBe('include');
   });
 });
+
+describe('ApiClient field validation errors', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('preserves the server field path for inline form feedback', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        statusCode: 400,
+        message: 'Must be between 0 and 2',
+        field: 'passengers.0.extraBags',
+      }),
+    }));
+
+    await expect(apiClient.post('/flight-bookings/summary', {})).rejects.toMatchObject({
+      statusCode: 400,
+      message: 'Must be between 0 and 2',
+      field: 'passengers.0.extraBags',
+    });
+  });
+});

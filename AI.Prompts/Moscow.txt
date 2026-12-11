@@ -1598,3 +1598,14 @@ Replace the new flight and hotel payment flow's embedded Stripe Elements form wi
 How the output was used:
 Implemented versioned, idempotent hosted Checkout Sessions with backend-generated return URLs and existing signed PaymentIntent webhook settlement. The frontend redirects to Stripe, verifies status after returning, and lets travelers resume after cancellation; the legacy Elements flow remains available for in-progress intents. Added hosted checkout UI and payment integration tests and updated the payment integration documentation. Backend lint/build passed; all 1,364 backend unit tests, 496 backend e2e tests, 449 frontend tests, frontend lint, and Webpack production build passed. The payment-specific e2e suite was rerun after final compatibility adjustments and passed (10 tests). Manual Stripe test-mode verification is pending.
 ================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-081 — Inline passenger baggage validation
+Prompt:
+Fix the flight passenger-details flow so a cabin-specific extra-baggage limit error does not navigate the traveler to the Booking summary error screen. Validate the current draft through the existing server-priced booking-summary endpoint before navigation. Preserve the backend's passenger field path in the error response and display the exact user-readable message under the matching Extra bags control, keeping the user on Passenger details. Do not duplicate the baggage policy or weaken backend validation. Show a general accessible form error for unrelated preflight failures. Add frontend and backend regression tests, document the field-path behavior, and run the full lint, test, and build checks.
+
+How the output was used:
+Passenger details now preflights the draft with the authoritative backend summary endpoint before saving or navigating. The exception filter preserves a domain-validation field path, the API client retains it, and the matching Extra bags control displays the backend message inline. Other preflight failures remain on the passenger form with an accessible alert. Added frontend and backend regression tests and updated the API and backend-convention docs. Frontend lint and all 451 frontend tests passed; the Webpack production build passed. Backend lint/build passed, all 1,365 backend unit tests, 496 backend e2e tests, and 152 standalone Node tests passed. Manual verification is pending.
+================================================
