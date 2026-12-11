@@ -543,8 +543,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/hotels/hotel-cancellation-policy.service.ts",
     "test": "backend/src/modules/hotels/hotel-cancellation-policy.service.spec.ts",
-    "status": "Gap",
-    "finding": "Cancellation-tier backend exists. The hotel manager displays existing tiers, but no hotel moderator editor was found."
+    "status": "Implemented and verified",
+    "finding": "Hotel moderators can add, remove and replace cancellation tiers from the assigned hotel management page. Thresholds are validated as unique whole days >=0; refund percentages accept 0-100 including decimals. The backend enforces assignment and applies the highest matching threshold. Frontend regression tests cover saving a tier and rejecting duplicates; full repository verification passed."
   },
   {
     "sheet": "Mandatory",
@@ -1483,7 +1483,7 @@ const requirements = [
     "finding": "Saving and listing hotel and public itinerary favourites is exercised by backend E2E tests. No corresponding traveller controls or favourites list were found in the tracked frontend."
   }
 ];
-const statuses = ["Gap", "Conditional", "Review needed", "Source evidence"];
+const statuses = ["Gap", "Conditional", "Review needed", "Source evidence", "Implemented and verified"];
 const revision = "eaa0e127b23bba0d8ce6b22be6e4b3725ba4c10a";
 const sourceUrl = "https://github.com/MoscowAbdelaal/WAYORA/blob/" + revision + "/";
 

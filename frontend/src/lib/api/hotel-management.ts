@@ -29,6 +29,13 @@ export function setHotelTimes(
   return apiClient.put(hotelPath(hotelId) + '/policies', times);
 }
 
+export function setHotelCancellationTiers(
+  hotelId: string,
+  tiers: Array<{ daysBeforeCheckIn: number; refundPercentage: number }>,
+): Promise<Pick<HotelDetails, 'checkInTime' | 'checkOutTime' | 'cancellationPolicy'>> {
+  return apiClient.put(hotelPath(hotelId) + '/policies', { tiers });
+}
+
 export function listManagedRooms(hotelId: string): Promise<ManagedHotelRoom[]> {
   return apiClient.get<ManagedHotelRoom[]>(`${hotelPath(hotelId)}/rooms`, undefined, { cache: 'no-store' });
 }

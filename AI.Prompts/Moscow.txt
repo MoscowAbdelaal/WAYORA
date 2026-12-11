@@ -1678,3 +1678,14 @@ Complete the missing e-ticket part of FLT-23 through the existing flight booking
 How the output was used:
 Implemented an on-demand branded PDF e-ticket for Confirmed and Completed flight bookings. The generated image is a text-free page background, while the booking reference, amount/currency, airline and flight numbers, airports, local departure/arrival times, cabin, passengers and extra baggage are overlaid as selectable PDF text. Added an owner/admin guarded download endpoint and a visible action on eligible booking details. API and architecture docs were updated. Backend lint/build passed; all 1,367 backend unit tests (114 suites), 499 backend e2e tests (35 suites), and 152 standalone Node tests passed. Frontend lint and all 454 tests across 70 files passed, and the Webpack production build passed. In Safari, the confirmed booking page showed the new download action, but the currently running API process returned Cannot GET for the route because it predates this change; direct browser download should be retested after restarting the backend.
 ===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-10 — Hotel cancellation policy editor
+Prompt:
+Complete the missing hotel cancellation-tier editor in the assigned hotel moderator's management page. Reuse the existing hotel policies endpoint and backend authorization. Let the moderator add and remove tiers with a unique whole-number days-before-check-in threshold of at least 0 and a refund percentage from 0 to 100, including decimals. Explain that an empty tier list means 0% refund. Preserve hotel check-in/out times when saving tiers. Add frontend tests, document the editor, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added the cancellation-tier editor to `/hotels/manage` and wired it to the existing `PUT /api/hotels/:id/policies` endpoint. The UI validates non-negative whole-day thresholds, unique thresholds and 0–100 percentages; removing all tiers explicitly saves a 0% policy. The request omits check-in/out times so they remain unchanged. Added tests for successful tier saving and duplicate-threshold rejection, documented moderator workflow, and updated the HTL-10 validation row. Frontend lint, 456 tests across 70 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
+===============================================================

@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getManagedHotel, listManagedRooms } from '../../lib/api/hotel-management';
+import { getManagedHotel, listManagedRooms, setHotelCancellationTiers } from '../../lib/api/hotel-management';
 import { hotelDetailsFixture } from './hotel-details.fixture';
 import { HotelManager } from './hotel-manager';
 
@@ -9,6 +9,7 @@ vi.mock('../../lib/api/hotel-management', () => ({
   listManagedRooms: vi.fn(),
   updateHotelProfile: vi.fn(),
   setHotelTimes: vi.fn(),
+  setHotelCancellationTiers: vi.fn(),
   createManagedRoom: vi.fn(),
   updateManagedRoom: vi.fn(),
   addRoomPeriod: vi.fn(),
@@ -21,11 +22,13 @@ vi.mock('../../lib/api/hotel-management', () => ({
 
 const loadHotel = vi.mocked(getManagedHotel);
 const loadRooms = vi.mocked(listManagedRooms);
+const saveTiers = vi.mocked(setHotelCancellationTiers);
 
 describe('Hotel manager', () => {
   beforeEach(() => {
     loadHotel.mockReset();
     loadRooms.mockReset();
+    saveTiers.mockReset();
   });
 
   it('shows the authorization error and hides room editing when the hotel service rejects the account', async () => {
@@ -35,5 +38,43 @@ describe('Hotel manager', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Hotel moderators can edit only their assigned hotel profile');
     expect(screen.queryByRole('button', { name: 'Add room' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/hotel id/i)).not.toBeInTheDocument();
+  });
+
+  it('lets the hotel moderator add and save cancellation refund tiers', async () => {
+    loadHotel.mockResolvedValue(hotelDetailsFixture({ cancellationPolicy: { configured: false, tiers: [] } }));
+    loadRooms.mockResolvedValue([]);
+    saveTiers.mockResolvedValue({
+      checkInTime: '15:00',
+      checkOutTime: '11:00',
+      cancellationPolicy: { configured: true, tiers: [{ daysBeforeCheckIn: 7, refundPercentage: 50 }] },
+    });
+
+    render(<HotelManager hotelId="assigned-hotel" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add refund tier' }));
+    fireEvent.change(screen.getByLabelText('Days before check-in'), { target: { value: '7' } });
+    fireEvent.change(screen.getByLabelText('Refund percentage'), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save cancellation policy' }));
+
+    expect(await screen.findByText('Cancellation policy saved.')).toBeInTheDocument();
+    expect(saveTiers).toHaveBeenCalledWith('assigned-hotel', [{ daysBeforeCheckIn: 7, refundPercentage: 50 }]);
+  });
+
+  it('rejects duplicate days-before-check-in thresholds before saving', async () => {
+    loadHotel.mockResolvedValue(hotelDetailsFixture({ cancellationPolicy: { configured: true, tiers: [] } }));
+    loadRooms.mockResolvedValue([]);
+
+    render(<HotelManager hotelId="assigned-hotel" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add refund tier' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add refund tier' }));
+    const dayFields = screen.getAllByLabelText('Days before check-in');
+    const refundFields = screen.getAllByLabelText('Refund percentage');
+    fireEvent.change(dayFields[0], { target: { value: '7' } });
+    fireEvent.change(dayFields[1], { target: { value: '7' } });
+    fireEvent.change(refundFields[0], { target: { value: '50' } });
+    fireEvent.change(refundFields[1], { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save cancellation policy' }));
+
+    expect(await screen.findByText('Each days-before-check-in threshold must be unique.')).toBeInTheDocument();
+    expect(saveTiers).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,7 @@ import {
   getRoomPlan,
   listManagedRooms,
   setHotelTimes,
+  setHotelCancellationTiers,
   updateHotelProfile,
   updateManagedRoom,
 } from '../../lib/api/hotel-management';
@@ -47,6 +48,7 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
   const [busy, setBusy] = useState(false);
   const [roomTypeChoice, setRoomTypeChoice] = useState('');
   const [newRoomType, setNewRoomType] = useState('');
+  const [cancellationTiers, setCancellationTiers] = useState<Array<{ daysBeforeCheckIn: string; refundPercentage: string }>>([]);
 
   async function refresh() {
     const [nextHotel, nextRooms] = await Promise.all([getManagedHotel(hotelId), listManagedRooms(hotelId)]);
@@ -54,6 +56,10 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
     setProfileCityId(nextHotel.city.city_id);
     setProfileCountryCode(nextHotel.country.code);
     setRooms(nextRooms);
+    setCancellationTiers(nextHotel.cancellationPolicy.tiers.map((tier) => ({
+      daysBeforeCheckIn: String(tier.daysBeforeCheckIn),
+      refundPercentage: String(tier.refundPercentage),
+    })));
   }
 
   useEffect(() => {
@@ -69,6 +75,10 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
           setProfileCityId(nextHotel.city.city_id);
           setProfileCountryCode(nextHotel.country.code);
           setRooms(nextRooms);
+          setCancellationTiers(nextHotel.cancellationPolicy.tiers.map((tier) => ({
+            daysBeforeCheckIn: String(tier.daysBeforeCheckIn),
+            refundPercentage: String(tier.refundPercentage),
+          })));
         }
       } catch (error) {
         if (!cancelled) setLoadError(apiErrorText(error));
@@ -165,6 +175,29 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
             <p>This hotel has not set a cancellation policy yet.</p>
           )}
         </div>
+        <form className="mt-6 space-y-4 border-t border-zinc-200 pt-5 dark:border-zinc-800" onSubmit={(event) => void saveCancellationTiers(event)}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-medium">Cancellation refunds</h3>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">Set the refund percentage by how many days remain before check-in. The highest matching threshold applies.</p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => setCancellationTiers((current) => [...current, { daysBeforeCheckIn: '', refundPercentage: '' }])}>Add refund tier</Button>
+          </div>
+          {cancellationTiers.length === 0 ? (
+            <p className="text-sm text-zinc-600 dark:text-zinc-300">No tiers means cancellations receive a 0% refund. Add a tier to configure refunds.</p>
+          ) : (
+            <div className="space-y-3">
+              {cancellationTiers.map((tier, index) => (
+                <div className="grid gap-3 rounded-lg border border-zinc-200 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end dark:border-zinc-800" key={`tier-${index}`}>
+                  <TextField id={`hotel-refund-days-${index}`} label="Days before check-in" type="number" min={0} step={1} value={tier.daysBeforeCheckIn} onChange={(event) => setCancellationTiers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, daysBeforeCheckIn: event.target.value } : item))} required />
+                  <TextField id={`hotel-refund-percent-${index}`} label="Refund percentage" type="number" min={0} max={100} step="any" value={tier.refundPercentage} onChange={(event) => setCancellationTiers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, refundPercentage: event.target.value } : item))} required hint="From 0 to 100. Decimals are allowed." />
+                  <Button type="button" variant="outline" onClick={() => setCancellationTiers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove tier</Button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex justify-end"><Button type="submit" isLoading={busy}>Save cancellation policy</Button></div>
+        </form>
       </Card>
 
       <Card title="Rooms" subtitle="New rooms start without bookable dates until you add an availability period.">
@@ -272,6 +305,24 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
       () => setHotelTimes(hotelId, { checkInTime: String(form.get('checkInTime')), checkOutTime: String(form.get('checkOutTime')) }),
       'Check-in and check-out times saved.',
     );
+  }
+
+  async function saveCancellationTiers(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = cancellationTiers.map((tier) => ({
+      daysBeforeCheckIn: Number(tier.daysBeforeCheckIn),
+      refundPercentage: Number(tier.refundPercentage),
+    }));
+    const thresholds = parsed.map((tier) => tier.daysBeforeCheckIn);
+    if (parsed.some((tier) => !Number.isInteger(tier.daysBeforeCheckIn) || tier.daysBeforeCheckIn < 0 || !Number.isFinite(tier.refundPercentage) || tier.refundPercentage < 0 || tier.refundPercentage > 100)) {
+      setNotice({ tone: 'error', title: 'Check the cancellation tiers', body: 'Days must be whole numbers of at least 0. Refund percentages must be from 0 to 100.' });
+      return;
+    }
+    if (new Set(thresholds).size !== thresholds.length) {
+      setNotice({ tone: 'error', title: 'Check the cancellation tiers', body: 'Each days-before-check-in threshold must be unique.' });
+      return;
+    }
+    await run(() => setHotelCancellationTiers(hotelId, parsed), 'Cancellation policy saved.');
   }
 
   async function saveRoom(event: FormEvent<HTMLFormElement>) {
