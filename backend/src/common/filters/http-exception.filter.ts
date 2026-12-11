@@ -17,6 +17,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
+    // A browser closing a request while its body is being read is a normal
+    // disconnect. There is no client left to receive an error response.
+    if (request.aborted || response.destroyed || isRequestAborted(exception))
+      return;
+
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -91,5 +96,18 @@ function isMulterError(
     exception.name === 'MulterError' &&
     'code' in exception &&
     typeof exception.code === 'string'
+  );
+}
+
+function isRequestAborted(exception: unknown): boolean {
+  if (typeof exception !== 'object' || exception === null) return false;
+  const error = exception as {
+    type?: unknown;
+    code?: unknown;
+    message?: unknown;
+  };
+  return (
+    error.type === 'request.aborted' ||
+    (error.code === 'ECONNABORTED' && error.message === 'request aborted')
   );
 }
