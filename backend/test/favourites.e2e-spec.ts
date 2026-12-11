@@ -172,6 +172,17 @@ describe('Favourites API (BON-02)', () => {
     expect(listed.body.items[0]).toMatchObject({ type: 'hotel', itemId: hotelId });
   });
 
+  it.each([
+    ['/api/favourites/hotels/000000000000000000000000', 'hotel'],
+    ['/api/favourites/itineraries/000000000000000000000000', 'itinerary'],
+  ])('idempotently removes an unsaved favourite through %s', async (path) => {
+    await request(app.getHttpServer())
+      .delete(path)
+      .set('Cookie', 'access_token=registered')
+      .expect(200, { removed: true });
+    expect(await favourites.countDocuments({ ownerId: new Types.ObjectId(userId) })).toBe(0);
+  });
+
   it('rejects missing authentication and non-registered roles', async () => {
     await request(app.getHttpServer()).get('/api/favourites').expect(401);
     await request(app.getHttpServer())
