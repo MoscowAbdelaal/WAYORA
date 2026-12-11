@@ -23,6 +23,7 @@ import { StripeTestGateway } from './stripe-test-gateway';
 
 const RETRYABLE = [RefundStatus.Pending, RefundStatus.Failed];
 const LEASE_MS = 5 * 60 * 1000;
+const SEEDED_PAYMENT_INTENT_PREFIX = 'pi_seed_';
 
 @Injectable()
 export class RefundExecutionService {
@@ -100,6 +101,20 @@ export class RefundExecutionService {
     try {
       await this.currency.assertConfigured(refund.amount.currency);
       const paymentId = await this.requireCapturedPayment(refund);
+      if (paymentId.startsWith(SEEDED_PAYMENT_INTENT_PREFIX)) {
+        // Older demo seeds may lack nextAttemptAt. Keep their illustrative refund state,
+        // but never send synthetic payment IDs to Stripe or retry them on every worker run.
+        await refunds.updateOne(
+          {
+            _id: refund._id,
+            attempts: refund.attempts,
+            nextAttemptAt: refund.nextAttemptAt,
+            status: { $in: RETRYABLE },
+          },
+          { $set: { nextAttemptAt: null } },
+        );
+        return;
+      }
       const stripe = this.stripe.client;
       const existing = refund.stripeRefundId
         ? await this.retrieve(refund.stripeRefundId)

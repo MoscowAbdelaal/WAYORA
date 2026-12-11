@@ -711,6 +711,37 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     );
   });
 
+  it('retires legacy demo refunds with synthetic payment IDs without calling Stripe', async () => {
+    const booking = await heldBooking('flight');
+    await confirmHeldBooking('flight', booking.bookingId);
+    const { refund } = await refunds.requestRefund({
+      bookingId: booking.bookingId,
+      bookingType: RefundBookingType.Flight,
+      userId,
+      paidAmount: { value: amount, currency: 'EGP' },
+      percentage: 100,
+      reason: RefundReason.FlightCancelledByAirline,
+    });
+    await database.collection('payments').updateOne(
+      { bookingId: booking.bookingId },
+      { $set: { stripePaymentId: 'pi_seed_legacy_fixture' } },
+    );
+    await database.collection('refunds').updateOne(
+      { _id: refund._id },
+      { $unset: { nextAttemptAt: '' } },
+    );
+
+    const listRefunds = jest.spyOn(gateway.client.refunds, 'list');
+    const createCalls = createRefund.mock.calls.length;
+    await refundWorker.processDueRefunds();
+
+    const stored = await database.collection('refunds').findOne({ _id: refund._id });
+    expect(stored).toMatchObject({ status: 'Pending', nextAttemptAt: null });
+    expect(listRefunds).not.toHaveBeenCalled();
+    expect(createRefund).toHaveBeenCalledTimes(createCalls);
+    listRefunds.mockRestore();
+  });
+
   it('cancels an unpaid expired intent and records a full refund for a late captured payment', async () => {
     const open = await heldBooking('hotel');
     await accept('hotel', open.bookingId);
