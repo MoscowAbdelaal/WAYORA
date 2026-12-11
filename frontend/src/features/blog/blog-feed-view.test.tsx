@@ -32,6 +32,7 @@ const samplePost = {
 describe('BlogFeedView (M2-UI-06)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, '', '/blog');
     mockGetCurrentUser.mockResolvedValue(null);
   });
 
@@ -62,6 +63,58 @@ describe('BlogFeedView (M2-UI-06)', () => {
     await waitFor(() => {
       expect(mockListPublishedPosts).toHaveBeenCalledWith(
         expect.objectContaining({ page: 2, limit: 10 }),
+      );
+    });
+  });
+
+  it('restores the selected page from the route query after refresh', async () => {
+    mockListPublishedPosts.mockResolvedValue({
+      items: [samplePost],
+      total: 15,
+      page: 2,
+      limit: 10,
+      totalPages: 2,
+    });
+
+    render(<BlogFeedView initialPage={2} />);
+
+    expect(await screen.findByText('Sunrise over Luxor Temples')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('navigation', { name: 'Pagination for posts' }),
+    ).toHaveTextContent('Page 2 of 2');
+    expect(mockListPublishedPosts).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 2, limit: 10 }),
+    );
+  });
+
+  it('writes page changes to the URL without discarding other query parameters', async () => {
+    window.history.replaceState(null, '', '/blog?campaign=summer');
+    mockListPublishedPosts.mockResolvedValue({
+      items: [samplePost],
+      total: 15,
+      page: 1,
+      limit: 10,
+      totalPages: 2,
+    });
+
+    render(<BlogFeedView initialTag="egypt" />);
+    expect(await screen.findByText('Sunrise over Luxor Temples')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('?campaign=summer&page=2');
+      expect(mockListPublishedPosts).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 2, limit: 10, tag: 'egypt' }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('?campaign=summer');
+      expect(mockListPublishedPosts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, limit: 10 }),
       );
     });
   });
