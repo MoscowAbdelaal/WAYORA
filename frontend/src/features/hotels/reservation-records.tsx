@@ -15,6 +15,7 @@ import {
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { describeCancellationTiers, formatStayDate } from "../../lib/utils/hotel-format";
 import { hotelReservationHref } from "../../lib/hotels/search-query";
+import { paymentActionMessage, paymentStatusLabel, refundStatusLabel, refundStatusMessage } from "../../lib/payments/payment-messages";
 import { reservationError, reservationPath, utcToday } from "../../lib/utils/hotel-reservation";
 import type { ApiError } from "../../types/api";
 import { actionLink, fieldStyle, HoldCountdown, ReservationAlert, ReservationPage, StaySummary, textLink, useHoldSeconds } from "./reservation-ui";
@@ -170,14 +171,13 @@ function ReservationDetails({ id }: { id: string }) {
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div><dt>Reference</dt><dd className="font-semibold">{record.bookingReference}</dd></div>
           <div><dt>Reservation status</dt><dd><StatusBadge status={record.status} /></dd></div>
-          {payment && <div><dt>Payment status</dt><dd><StatusBadge status={payment.status} /></dd></div>}
-          {record.refund && <div><dt>Refund status</dt><dd><StatusBadge status={record.refund.status} /></dd></div>}
+          {payment && <div><dt>Payment</dt><dd><StatusBadge status={paymentStatusLabel(payment.status)} /></dd></div>}
+          {record.refund && <div><dt>Refund</dt><dd><StatusBadge status={refundStatusLabel(record.refund.status)} /></dd></div>}
         </dl>
-        {record.refund && <p role="status">
-          {record.refund.status === "Pending" && `Refund of ${formatMinorUnits(record.refund.amount.value, record.refund.amount.currency)} is pending.`}
-          {record.refund.status === "Refunded" && `Refunded ${formatMinorUnits(record.refund.amount.value, record.refund.amount.currency)}.`}
-          {record.refund.status === "Failed" && `Refund of ${formatMinorUnits(record.refund.amount.value, record.refund.amount.currency)} failed.`}
-        </p>}
+        {record.refund && <p role="status">{refundStatusMessage(
+          record.refund.status,
+          formatMinorUnits(record.refund.amount.value, record.refund.amount.currency),
+        )}</p>}
         {cancelled && !record.refund && payment?.status === "Succeeded" && <p role="status">No refund was issued for this cancellation.</p>}
         <HoldCountdown seconds={hold} />
         <div className="flex flex-wrap items-center gap-4">
@@ -238,7 +238,7 @@ function Cancellation({ id, onCancelled }: {
     try {
       setQuote(await quoteHotelCancellation(id));
     } catch (error) {
-      setFailure(reservationError(error, "We couldn’t load a cancellation quote. Try again."));
+      setFailure(paymentActionMessage(error, "quote"));
     } finally {
       setBusy(undefined);
       locked.current = false;
@@ -258,7 +258,7 @@ function Cancellation({ id, onCancelled }: {
       const unknown = !status || status >= 500;
       setUncertain(unknown);
       if (!unknown) setQuote(undefined);
-      setFailure(reservationError(error, "We couldn’t check your cancellation result. Retry to recover it."));
+      setFailure(paymentActionMessage(error, "cancel"));
     } finally {
       setBusy(undefined);
       locked.current = false;

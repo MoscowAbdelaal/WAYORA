@@ -190,8 +190,8 @@ describe("hotel reservation workflow", () => {
     expect(await screen.findByText(/Estimated refund.*50%/)).toBeInTheDocument();
     expect(cancelHotelReservation).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel entire reservation" }));
-    expect(await screen.findByText(/Refund of .* is pending/)).toBeInTheDocument();
-    expect(screen.getByText("Succeeded")).toBeInTheDocument();
+    expect(await screen.findByText(/Your refund of .* is being processed/)).toBeInTheDocument();
+    expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
   });
 

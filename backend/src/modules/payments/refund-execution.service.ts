@@ -331,10 +331,10 @@ export class RefundExecutionService {
   ): Promise<void> {
     const message =
       status === RefundStatus.Refunded
-        ? 'Stripe completed your refund.'
+        ? 'Your refund was sent to your original payment method. Your bank may take additional time to post it.'
         : status === RefundStatus.Failed
-          ? 'Your refund could not be completed. Check the booking for its latest status.'
-          : 'Your refund was requested.';
+          ? 'We could not complete your refund. Please contact support and include your booking reference.'
+          : 'Your refund is being processed. We will update this booking when it has been sent.';
     await this.notifications.createNotificationOnce(String(refund.userId), {
       type: NotificationType.RefundUpdate,
       category: NotificationCategory.Refund,
