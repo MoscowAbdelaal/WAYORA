@@ -6,7 +6,8 @@
     "deleteOutDir": true,
     "assets": [
       { "include": "database/seeds/data/*.csv", "outDir": "dist" },
-      { "include": "itineraries/pdf/fonts/**/*", "outDir": "dist" }
+      { "include": "itineraries/pdf/fonts/**/*", "outDir": "dist" },
+      { "include": "modules/flight-bookings/pdf/*.jpg", "outDir": "dist" }
     ]
   }
 }

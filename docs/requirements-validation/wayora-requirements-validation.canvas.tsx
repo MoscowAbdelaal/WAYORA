@@ -387,10 +387,10 @@ const requirements = [
     "req": "After successful payment, the system shall set the flight booking to Confirmed, convert the held seats into booked seats, generate a unique booking reference, show a confirmation page, send an in-app notification with the booking details, and offer a downloadable e-ticket (PDF).",
     "deps": "FLT-21, FLT-22, PAY-01, PAY-02, GEN-01",
     "complexity": "Medium",
-    "path": "backend/src/modules/flight-bookings/flight-booking.service.ts",
-    "test": "backend/src/modules/flight-bookings/flight-booking.service.spec.ts",
-    "status": "Gap",
-    "finding": "Booking confirmation and references exist. The tracked tree has no flight e-ticket PDF route, renderer or download action."
+    "path": "backend/src/modules/flight-bookings/flight-eticket.service.ts; backend/src/modules/flight-bookings/pdf/wayora-flight-ticket-template.jpg; frontend/src/features/bookings/flight-booking-records.tsx",
+    "test": "backend/test/flight-booking-retrieval.e2e-spec.ts; backend/src/modules/flight-bookings/flight-bookings.controller.spec.ts; frontend/src/features/bookings/flight-booking-records.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Added an owner/admin-protected on-demand e-ticket PDF for Confirmed and Completed bookings. A generated text-free ticket image is used as the print background; saved booking details and airport-local times are drawn as PDF text. Pending, expired, cancelled and non-owner cases are rejected. Backend full suites passed (114 unit suites/1,367 tests, 35 e2e suites/499 tests, 152 Node tests); frontend full suite passed (70 files/454 tests), and lint/build passed (Next.js Webpack production build). Real Safari opened a Confirmed booking and exposed the download action, but the currently running API returned Cannot GET because it is an older server process; direct browser download remains to be retested after restarting the backend."
   },
   {
     "sheet": "Mandatory",

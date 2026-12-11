@@ -8,7 +8,7 @@ import { EmptyState } from "../../components/ui/empty-state";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Spinner } from "../../components/ui/spinner";
 import { StatusBadge } from "../../components/ui/status-badge";
-import { cancelFlightBooking, getFlightBooking, listFlightBookings, quoteFlightCancellation, type CancellationQuote, type FlightBookingRecord, type FlightBookingGroups } from "../../lib/api/flight-bookings";
+import { cancelFlightBooking, downloadFlightETicket, getFlightBooking, listFlightBookings, quoteFlightCancellation, type CancellationQuote, type FlightBookingRecord, type FlightBookingGroups } from "../../lib/api/flight-bookings";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { paymentActionMessage, refundStatusMessage } from "../../lib/payments/payment-messages";
 import type { ApiError } from "../../types/api";
@@ -35,10 +35,31 @@ export function FlightBookingDetails({ id }: { id: string }) {
 }
 function BookingDetails({ id }: { id: string }) {
   const [record, setRecord] = useState<FlightBookingRecord>(); const [failure, setFailure] = useState(""); const [attempt, setAttempt] = useState(0);
+  const [ticketFailure, setTicketFailure] = useState(""); const [downloadingTicket, setDownloadingTicket] = useState(false);
   const hold = useHoldSeconds(record?.status === "Pending Payment" ? record.holdExpiresAt ?? undefined : undefined);
   useEffect(() => { const controller = new AbortController(); void getFlightBooking(id, controller.signal).then((value) => { if (!controller.signal.aborted) setRecord(value); }, (error) => { if (!controller.signal.aborted) setFailure(explain(error)); }); return () => controller.abort(); }, [id, attempt]);
+  async function downloadTicket() {
+    if (downloadingTicket) return;
+    setDownloadingTicket(true);
+    setTicketFailure("");
+    try {
+      const blob = await downloadFlightETicket(id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `wayora-${record!.bookingReference}-e-ticket.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setTicketFailure(explain(error));
+    } finally {
+      setDownloadingTicket(false);
+    }
+  }
   if (!record) return <div className="mx-auto max-w-3xl space-y-4 px-4 py-10"><h1 className="text-3xl font-bold">Flight booking</h1>{failure ? <><FeedbackMessage tone="error" title="Booking unavailable">{failure}</FeedbackMessage><Button onClick={() => { setFailure(""); setAttempt((n) => n + 1); }}>Try again</Button></> : <Spinner label="Loading booking details…" />}</div>;
-  return <div className="mx-auto max-w-3xl space-y-5 px-4 py-10"><Link className="text-blue-700 underline" href="/flight-bookings">← My flight bookings</Link><h1 className="text-3xl font-bold">Flight booking</h1><Card className="space-y-4"><dl className="grid gap-3 sm:grid-cols-3"><div><dt>Booking reference</dt><dd className="font-semibold">{record.bookingReference}</dd></div><div><dt>Status</dt><dd><StatusBadge status={record.status} /></dd></div><div><dt>Total</dt><dd>{formatMinorUnits(record.totalAmount.value, record.totalAmount.currency)}</dd></div></dl><HoldCountdown seconds={hold} itemLabel="seat" />{record.status === "Pending Payment" && (hold === 0 ? <FeedbackMessage tone="info" title="Payment hold expired">Your seats are no longer held. Start a new booking to check current availability.</FeedbackMessage> : <Link className="text-blue-700 underline" href={`/bookings/flight/${id}/policies`}>Continue to payment</Link>)}<h2 className="text-xl font-semibold">Flight segments</h2>{record.segments.map((segment) => <section key={segment.direction} className="rounded-lg border p-3"><h3 className="font-semibold">{segment.direction === "outbound" ? "Outbound" : "Return"} · {segment.flight.flightNumber} · {segment.flight.airline.name}</h3><p>{segment.flight.departureAirport} → {segment.flight.arrivalAirport} · {new Date(segment.flight.departureTime).toLocaleString()} – {new Date(segment.flight.arrivalTime).toLocaleString()}</p><p>{segment.cabin.type}</p></section>)}<h2 className="text-xl font-semibold">Passengers</h2><ul className="list-disc pl-5">{record.passengers.map((p) => <li key={p.id}>{p.firstName} {p.lastName} · {p.extraBags} extra bags</li>)}</ul>{record.refund && <FeedbackMessage tone={record.refund.status === "Failed" ? "error" : record.refund.status === "Refunded" ? "success" : "info"} title={record.refund.status === "Failed" ? "Refund needs attention" : record.refund.status === "Refunded" ? "Refund sent" : "Refund processing"}>{refundStatusMessage(record.refund.status, formatMinorUnits(record.refund.amount.value, record.refund.amount.currency))}</FeedbackMessage>}</Card>{record.status === "Confirmed" && <FlightBookingCancellation key={record.id} id={id} onCancelled={() => setAttempt((n) => n + 1)} />}</div>;
+  return <div className="mx-auto max-w-3xl space-y-5 px-4 py-10"><Link className="text-blue-700 underline" href="/flight-bookings">← My flight bookings</Link><h1 className="text-3xl font-bold">Flight booking</h1><Card className="space-y-4"><dl className="grid gap-3 sm:grid-cols-3"><div><dt>Booking reference</dt><dd className="font-semibold">{record.bookingReference}</dd></div><div><dt>Status</dt><dd><StatusBadge status={record.status} /></dd></div><div><dt>Total</dt><dd>{formatMinorUnits(record.totalAmount.value, record.totalAmount.currency)}</dd></div></dl><HoldCountdown seconds={hold} itemLabel="seat" />{record.status === "Pending Payment" && (hold === 0 ? <FeedbackMessage tone="info" title="Payment hold expired">Your seats are no longer held. Start a new booking to check current availability.</FeedbackMessage> : <Link className="text-blue-700 underline" href={`/bookings/flight/${id}/policies`}>Continue to payment</Link>)}{["Confirmed", "Completed"].includes(record.status) && <div className="space-y-2"><Button variant="outline" onClick={() => void downloadTicket()} isLoading={downloadingTicket}>Download e-ticket (PDF)</Button>{ticketFailure && <FeedbackMessage tone="error" title="Ticket unavailable">{ticketFailure}</FeedbackMessage>}</div>}<h2 className="text-xl font-semibold">Flight segments</h2>{record.segments.map((segment) => <section key={segment.direction} className="rounded-lg border p-3"><h3 className="font-semibold">{segment.direction === "outbound" ? "Outbound" : "Return"} · {segment.flight.flightNumber} · {segment.flight.airline.name}</h3><p>{segment.flight.departureAirport} → {segment.flight.arrivalAirport} · {new Date(segment.flight.departureTime).toLocaleString()} – {new Date(segment.flight.arrivalTime).toLocaleString()}</p><p>{segment.cabin.type}</p></section>)}<h2 className="text-xl font-semibold">Passengers</h2><ul className="list-disc pl-5">{record.passengers.map((p) => <li key={p.id}>{p.firstName} {p.lastName} · {p.extraBags} extra bags</li>)}</ul>{record.refund && <FeedbackMessage tone={record.refund.status === "Failed" ? "error" : record.refund.status === "Refunded" ? "success" : "info"} title={record.refund.status === "Failed" ? "Refund needs attention" : record.refund.status === "Refunded" ? "Refund sent" : "Refund processing"}>{refundStatusMessage(record.refund.status, formatMinorUnits(record.refund.amount.value, record.refund.amount.currency))}</FeedbackMessage>}</Card>{record.status === "Confirmed" && <FlightBookingCancellation key={record.id} id={id} onCancelled={() => setAttempt((n) => n + 1)} />}</div>;
 }
 export function FlightBookingCancellation({ id, onCancelled }: { id: string; onCancelled: () => void }) {
   const [quote, setQuote] = useState<CancellationQuote>(); const [failure, setFailure] = useState(""); const [busy, setBusy] = useState(false); const lock = useRef(false);

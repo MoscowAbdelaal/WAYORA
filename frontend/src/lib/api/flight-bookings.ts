@@ -20,6 +20,7 @@ export interface CancellationResult extends CancellationQuote { bookingId: strin
 
 export const listFlightBookings = (signal?: AbortSignal) => apiClient.get<FlightBookingGroups>("/flight-bookings", undefined, { cache: "no-store", signal });
 export const getFlightBooking = (id: string, signal?: AbortSignal) => apiClient.get<FlightBookingRecord>(`/flight-bookings/${encodeURIComponent(id)}`, undefined, { cache: "no-store", signal });
+export const downloadFlightETicket = (id: string) => apiClient.getBlob(`/flight-bookings/${encodeURIComponent(id)}/e-ticket`, { headers: { Accept: "application/pdf" } });
 export const quoteFlightCancellation = (id: string) => apiClient.get<CancellationQuote>(`/flight-bookings/${encodeURIComponent(id)}/cancellation-quote`, undefined, { cache: "no-store" });
 export const cancelFlightBooking = (id: string) => apiClient.post<CancellationResult>(`/flight-bookings/${encodeURIComponent(id)}/cancel`);
 

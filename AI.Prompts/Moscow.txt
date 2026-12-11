@@ -1667,3 +1667,14 @@ Fix the case where Stripe-hosted Checkout succeeds but WAYORA remains in payment
 How the output was used:
 Added an authenticated payment verification endpoint that retrieves only the Checkout Session already stored for the payment, validates its paid test-mode state and linked PaymentIntent, and reuses existing settlement checks. The frontend calls it on Checkout return and from the explicit status-check action. E2e coverage confirms both flight and hotel reservations without webhook delivery and rejects another user. Backend lint/build, all 1,366 backend unit tests, 498 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 452 frontend tests, and the Webpack production build passed. Manual Stripe test-mode retest is pending.
 ================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-23 — Downloadable flight e-ticket
+Prompt:
+Complete the missing e-ticket part of FLT-23 through the existing flight booking journey. Add an owner/admin-authorized endpoint that generates a PDF from persisted booking details and canonical airport-local time zones, reject unpaid, expired, or cancelled bookings, and add a download action on eligible booking details. Document the contract and add backend authorization/PDF and frontend interaction tests. Preserve existing booking and payment behavior.
+
+How the output was used:
+Implemented an on-demand branded PDF e-ticket for Confirmed and Completed flight bookings. The generated image is a text-free page background, while the booking reference, amount/currency, airline and flight numbers, airports, local departure/arrival times, cabin, passengers and extra baggage are overlaid as selectable PDF text. Added an owner/admin guarded download endpoint and a visible action on eligible booking details. API and architecture docs were updated. Backend lint/build passed; all 1,367 backend unit tests (114 suites), 499 backend e2e tests (35 suites), and 152 standalone Node tests passed. Frontend lint and all 454 tests across 70 files passed, and the Webpack production build passed. In Safari, the confirmed booking page showed the new download action, but the currently running API process returned Cannot GET for the route because it predates this change; direct browser download should be retested after restarting the backend.
+===============================================================
