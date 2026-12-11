@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PassengerDetails } from "./passenger-details";
 import { saveFlightBookingDraft } from "../../lib/booking-draft";
@@ -21,5 +21,21 @@ describe("PassengerDetails", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
     expect(saveFlightBookingDraft).toHaveBeenCalledWith(expect.objectContaining({ tripType: "round-trip", flightId: "f1", returnFlightId: "f2", passengers: [{ firstName: "Sara", lastName: "Ali", email: "sara@example.com", extraBags: 1 }] }));
     expect(push).toHaveBeenCalledWith("/flight-bookings/summary");
+  });
+
+  it("groups each traveler and exposes consistent name, email, and baggage controls", () => {
+    render(<PassengerDetails selection={{ tripType: "one-way", flightId: "f1", cabinId: "c1", passengers: 2 }} />);
+
+    const firstPassenger = screen.getByRole("group", { name: "Passenger 1" });
+    const secondPassenger = screen.getByRole("group", { name: "Passenger 2" });
+    expect(within(firstPassenger).getByLabelText("First name")).toBeInTheDocument();
+    expect(within(firstPassenger).getByLabelText("Last name")).toBeInTheDocument();
+    expect(within(firstPassenger).getByLabelText("Email")).toHaveAttribute("type", "email");
+    expect(within(secondPassenger).getByLabelText("First name")).toBeInTheDocument();
+    expect(screen.getAllByRole("spinbutton")).toHaveLength(2);
+
+    fireEvent.click(within(firstPassenger).getByRole("button", { name: "Increase extra bags" }));
+    expect(within(firstPassenger).getByRole("spinbutton")).toHaveValue(1);
+    expect(within(secondPassenger).getByRole("spinbutton")).toHaveValue(0);
   });
 });
