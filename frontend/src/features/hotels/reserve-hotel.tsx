@@ -125,8 +125,8 @@ function ReservationForm({
       if (!draft) continue;
       const adults = draft.adults === "" ? NaN : Number(draft.adults);
       const children = draft.ages.map((age) => age === "" ? NaN : Number(age));
-      if (!Number.isInteger(adults) || adults < 1 || adults + children.length > room.maxOccupancy) {
-        setFailure(`Assign at least one adult and no more than ${room.maxOccupancy} guests to ${room.name}.`);
+      if (!Number.isInteger(adults) || adults < 0 || adults + children.length < 1 || adults + children.length > room.maxOccupancy) {
+        setFailure(`Assign at least one guest and no more than ${room.maxOccupancy} guests to ${room.name}.`);
         return;
       }
       if (children.some((age) => !Number.isInteger(age) || age < 0 || age > 17)) {
@@ -137,6 +137,10 @@ function ReservationForm({
     }
     if (!rooms.length) {
       setFailure("Select at least one room.");
+      return;
+    }
+    if (rooms.every((room) => room.adults === 0)) {
+      setFailure("Assign at least one adult to this reservation.");
       return;
     }
     setFailure("");
@@ -244,6 +248,7 @@ function ReservationForm({
           {stay && stay.rooms.length > 0 && (
             <form noValidate onSubmit={reviewStay} className="space-y-4">
               <h2 className="text-xl font-semibold">Choose rooms and assign guests</h2>
+              <p className="text-sm text-muted">Each room has its own guest limit. The reservation can include the combined capacity of your selected rooms, and must include at least one adult.</p>
               {(requestedGuests || requestedRooms) && (
                 <p>Your search included {[requestedGuests && `${requestedGuests} guests`, requestedRooms && `${requestedRooms} rooms`].filter(Boolean).join(" and ")}.</p>
               )}
@@ -264,7 +269,8 @@ function RoomFields({ room, guests, onChange }: {
   guests?: GuestsDraft;
   onChange: (guests?: GuestsDraft) => void;
 }) {
-  const maxChildren = Math.max(0, room.maxOccupancy - (Number(guests?.adults) || 1));
+  const adults = Number(guests?.adults ?? 0);
+  const maxChildren = Math.max(0, room.maxOccupancy - adults);
   return (
     <Card>
       <fieldset className="space-y-3">
@@ -277,22 +283,26 @@ function RoomFields({ room, guests, onChange }: {
         </label>
         {guests && <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1">Adults in {room.name}
-              <input className={fieldStyle} type="number" min={1} max={room.maxOccupancy} required value={guests.adults}
-                onChange={(event) => onChange({ ...guests, adults: event.target.value })} />
-            </label>
+            <Combobox id={`adults-count-${room.id}`} label={`Adults in ${room.name}`} value={guests.adults} onChange={(value) => {
+              const nextAdults = Number(value);
+              onChange({ ...guests, adults: value, ages: guests.ages.slice(0, Math.max(0, room.maxOccupancy - nextAdults)) });
+            }} options={Array.from({ length: room.maxOccupancy + 1 }, (_, count) => ({
+              value: String(count), label: `${count} ${count === 1 ? "adult" : "adults"}`,
+            }))} clearable={false} />
             <Combobox id={`children-count-${room.id}`} label={`Children in ${room.name}`} value={String(guests.ages.length)} onChange={(value) => {
               const count = Number(value);
               onChange({ ...guests, ages: Array.from({ length: count }, (_, index) => guests.ages[index] ?? "") });
-            }} options={Array.from({ length: Math.max(maxChildren, guests.ages.length) + 1 }, (_, count) => ({ value: String(count), label: String(count), disabled: count > maxChildren }))} searchPlaceholder="Search child count" />
+            }} options={Array.from({ length: maxChildren + 1 }, (_, count) => ({
+              value: String(count), label: `${count} ${count === 1 ? "child" : "children"}`,
+            }))} clearable={false} />
           </div>
-          {guests.ages.length > 0 && <p>Enter each child’s age at check-in.</p>}
+          {guests.ages.length > 0 && <p className="text-sm text-muted">Choose each child’s age at check-in (0–17 years).</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             {guests.ages.map((age, index) => (
-              <label className="grid gap-1" key={index}>Child {index + 1} age in {room.name}
-                <input className={fieldStyle} type="number" min={0} max={17} required value={age}
-                  onChange={(event) => onChange({ ...guests, ages: guests.ages.map((value, i) => i === index ? event.target.value : value) })} />
-              </label>
+              <Combobox key={index} id={`child-${index + 1}-age-${room.id}`} label={`Child ${index + 1} age in ${room.name}`} value={age}
+                onChange={(value) => onChange({ ...guests, ages: guests.ages.map((current, i) => i === index ? value : current) })}
+                options={Array.from({ length: 18 }, (_, years) => ({ value: String(years), label: `${years} ${years === 1 ? "year" : "years"} old` }))}
+                placeholder="Select age" searchPlaceholder="Search ages" clearable={false} required />
             ))}
           </div>
         </>}

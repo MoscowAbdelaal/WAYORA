@@ -51,6 +51,11 @@ function authAs(account: typeof user | null) {
   });
 }
 
+function chooseOption(label: string, option: string) {
+  fireEvent.focus(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(screen.getByRole("option", { name: option }));
+}
+
 describe("hotel reservation workflow", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -87,33 +92,46 @@ describe("hotel reservation workflow", () => {
     }, expect.any(String));
   });
 
-  it("validates ages and per-room occupancy before sending one multi-room hold", async () => {
+  it("limits guest dropdowns to room occupancy and child ages to 0–17 before a multi-room hold", async () => {
     vi.mocked(createHotelReservation).mockRejectedValue({ statusCode: 409, message: "A selected room overlaps a Confirmed reservation" });
     render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={stay} />);
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select Room A" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Room B" }));
+    expect(screen.getByText(/Each room has its own guest limit/)).toBeInTheDocument();
+
+    chooseOption("Adults in Room A", "2 adults");
     fireEvent.focus(screen.getByRole("combobox", { name: "Children in Room A" }));
-    fireEvent.click(screen.getByRole("option", { name: /^1$/ }));
-    const review = screen.getByRole("button", { name: "Review stay" });
-    const age = screen.getByLabelText("Child 1 age in Room A");
-    fireEvent.change(age, { target: { value: "18" } });
-    fireEvent.click(review);
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter an age from 0 to 17");
-    fireEvent.change(age, { target: { value: "0" } });
-    const adults = screen.getByLabelText("Adults in Room A");
-    fireEvent.change(adults, { target: { value: "2" } });
-    fireEvent.click(review);
-    expect(screen.getByRole("alert")).toHaveTextContent("no more than 2 guests");
-    fireEvent.change(adults, { target: { value: "1" } });
-    fireEvent.click(review);
+    expect(screen.queryByRole("option", { name: "1 child" })).not.toBeInTheDocument();
+    chooseOption("Adults in Room A", "1 adult");
+    chooseOption("Children in Room A", "1 child");
+    fireEvent.focus(screen.getByRole("combobox", { name: "Child 1 age in Room A" }));
+    expect(screen.getByRole("option", { name: "0 years old" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "17 years old" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "18 years old" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "17 years old" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Review stay" }));
     expect(screen.getByText(/Estimated total/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hold selected rooms" }));
     expect(await screen.findByText(/overlaps a Confirmed reservation/)).toBeInTheDocument();
     expect(createHotelReservation).toHaveBeenCalledExactlyOnceWith({
       hotelId, checkIn: stay.checkIn, checkOut: stay.checkOut,
-      rooms: [{ roomId: "room-a", adults: 1, children: [0] }, { roomId: "room-b", adults: 1, children: [] }],
+      rooms: [{ roomId: "room-a", adults: 1, children: [17] }, { roomId: "room-b", adults: 1, children: [] }],
     }, expect.any(String));
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("requires at least one adult across the whole reservation", async () => {
+    render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={stay} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select Room A" }));
+    chooseOption("Adults in Room A", "0 adults");
+    chooseOption("Children in Room A", "1 child");
+    chooseOption("Child 1 age in Room A", "0 years old");
+
+    fireEvent.click(screen.getByRole("button", { name: "Review stay" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Assign at least one adult to this reservation.");
+    expect(createHotelReservation).not.toHaveBeenCalled();
   });
 
   it("rejects reversed dates without checking availability", () => {
