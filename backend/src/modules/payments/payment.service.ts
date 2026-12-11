@@ -8,6 +8,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import type Stripe from 'stripe';
@@ -50,6 +51,7 @@ export class PaymentService {
     private readonly currency: PlatformCurrencyService,
     private readonly refunds: RefundService,
     private readonly changes: FlightBookingChangeService,
+    private readonly config: ConfigService,
     @Optional()
     @InjectModel(Payment.name)
     private readonly payments?: Model<Payment>,
@@ -106,24 +108,12 @@ export class PaymentService {
     if (!PAYABLE.includes(payment.status))
       throw new ConflictException('This payment can no longer be submitted');
 
-    const intent = await this.findOrCreateIntent(payment);
+    if (payment.stripePaymentId && !payment.stripeCheckoutSessionId) {
+      return this.startLegacyIntent(actor, input, payment);
+    }
+    const session = await this.findOrCreateCheckoutSession(payment);
     await this.requireOpenHold(actor, input.bookingType, bookingId);
     const current = await payments.findById(payment._id).orFail();
-    if (intent.status === 'canceled') {
-      await this.markCancelled(current);
-      throw new ConflictException('This Stripe payment was cancelled');
-    }
-    const maySubmit =
-      PAYABLE.includes(current.status) &&
-      [
-        'requires_payment_method',
-        'requires_confirmation',
-        'requires_action',
-      ].includes(intent.status);
-    if (maySubmit && !intent.client_secret)
-      throw new ServiceUnavailableException(
-        'Stripe checkout is temporarily unavailable',
-      );
     const armed =
       current.status === PaymentStatus.Failed
         ? await payments.findOneAndUpdate(
@@ -132,13 +122,11 @@ export class PaymentService {
             { returnDocument: 'after' },
           )
         : current;
-    const ready = armed ?? (await payments.findById(current._id).orFail());
+    const ready = armed ?? current;
     return {
       ...(await this.view(ready)),
-      clientSecret:
-        maySubmit && PAYABLE.includes(ready.status)
-          ? intent.client_secret
-          : null,
+      checkoutUrl: session.status === 'open' ? session.url : null,
+      clientSecret: null,
     };
   }
 
@@ -166,6 +154,16 @@ export class PaymentService {
     if (!id || !Types.ObjectId.isValid(id)) return;
     const payment = await this.model().findById(id).exec();
     if (!payment) return;
+    if (payment.stripeCheckoutSessionId) {
+      const currentSession = await this.retrieveCheckoutSession(
+        payment.stripeCheckoutSessionId,
+      );
+      const currentIntentId =
+        typeof currentSession.payment_intent === 'string'
+          ? currentSession.payment_intent
+          : currentSession.payment_intent?.id;
+      if (currentIntentId && currentIntentId !== intent.id) return;
+    }
     this.assertIntentMatches(payment, intent);
     await this.attachIntent(payment, intent);
 
@@ -214,6 +212,7 @@ export class PaymentService {
         holdExpiresAt: { $lte: new Date() },
         $or: [
           { stripePaymentId: { $type: 'string' } },
+          { stripeCheckoutSessionId: { $type: 'string' } },
           {
             holdExpiresAt: {
               $gt: new Date(Date.now() - INTENT_REPLAY_MS + 10 * 60 * 1000),
@@ -229,6 +228,18 @@ export class PaymentService {
         // A payment hold can expire before checkout ever creates a Stripe intent.
         // There is nothing to cancel at Stripe in that case; creating an intent
         // now would briefly create a chargeable object for an already closed hold.
+        if (payment.stripeCheckoutSessionId) {
+          const checkout = await this.retrieveCheckoutSession(
+            payment.stripeCheckoutSessionId,
+          );
+          if (checkout.status === 'open') {
+            await this.stripe.client.checkout.sessions.expire(checkout.id);
+            await this.markCancelled(payment);
+          } else if (checkout.status === 'expired') {
+            await this.markCancelled(payment);
+          }
+          continue;
+        }
         if (!payment.stripePaymentId) {
           await this.markCancelled(payment);
           continue;
@@ -353,6 +364,160 @@ export class PaymentService {
     this.assertIntentMatches(payment, intent);
     await this.attachIntent(payment, intent);
     return intent;
+  }
+
+  private async startLegacyIntent(
+    actor: AccessActor,
+    input: StartPaymentDto,
+    payment: PaymentDocument,
+  ): Promise<PaymentCheckoutDto> {
+    const intent = await this.findOrCreateIntent(payment);
+    await this.requireOpenHold(actor, input.bookingType, payment.bookingId);
+    const current = await this.model().findById(payment._id).orFail();
+    if (intent.status === 'canceled') {
+      await this.markCancelled(current);
+      throw new ConflictException('This Stripe payment was cancelled');
+    }
+    const clientSecret =
+      PAYABLE.includes(current.status) &&
+      [
+        'requires_payment_method',
+        'requires_confirmation',
+        'requires_action',
+      ].includes(intent.status)
+        ? intent.client_secret
+        : null;
+    if (PAYABLE.includes(current.status) && !clientSecret)
+      throw new ServiceUnavailableException(
+        'Stripe checkout is temporarily unavailable',
+      );
+    const armed =
+      current.status === PaymentStatus.Failed
+        ? await this.model().findOneAndUpdate(
+            { _id: current._id, status: PaymentStatus.Failed },
+            { $set: { status: PaymentStatus.Pending } },
+            { returnDocument: 'after' },
+          )
+        : current;
+    return {
+      ...(await this.view(armed ?? current)),
+      checkoutUrl: null,
+      clientSecret,
+    };
+  }
+
+  private async findOrCreateCheckoutSession(
+    payment: PaymentDocument,
+  ): Promise<Stripe.Checkout.Session> {
+    if (payment.stripeCheckoutSessionId) {
+      const existing = await this.retrieveCheckoutSession(
+        payment.stripeCheckoutSessionId,
+      );
+      if (existing.status === 'open' && existing.url) return existing;
+      if (existing.status === 'complete') return existing;
+    }
+
+    const version = payment.checkoutSessionVersion ?? 0;
+    const frontendUrl =
+      this.config.get<string>('frontendUrl') ?? 'http://localhost:3000';
+    let origin: URL;
+    try {
+      origin = new URL(frontendUrl);
+      if (
+        origin.protocol !== 'https:' &&
+        origin.hostname !== 'localhost' &&
+        origin.hostname !== '127.0.0.1'
+      )
+        throw new Error('Invalid frontend URL');
+    } catch {
+      throw new ServiceUnavailableException(
+        'Payment return URL is not configured',
+      );
+    }
+    const route = `/bookings/${payment.bookingType}/${payment.bookingId}/payment`;
+    const session = await this.stripe.client.checkout.sessions
+      .create(
+        {
+          mode: 'payment',
+          allowed_payment_method_types: ['card'],
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: payment.currency.toLowerCase(),
+                unit_amount: payment.amount,
+                product_data: {
+                  name:
+                    payment.bookingType === PolicyBookingType.Flight
+                      ? 'WAYORA flight booking'
+                      : 'WAYORA hotel reservation',
+                },
+              },
+            },
+          ],
+          metadata: { wayora_payment_id: String(payment._id) },
+          payment_intent_data: {
+            metadata: { wayora_payment_id: String(payment._id) },
+          },
+          success_url: new URL(
+            `${route}?payment=${payment._id}&session_id={CHECKOUT_SESSION_ID}`,
+            origin,
+          ).toString(),
+          cancel_url: new URL(
+            `${route}?payment=${payment._id}&cancelled=1`,
+            origin,
+          ).toString(),
+        },
+        { idempotencyKey: `checkout:${payment._id}:v${version}` },
+      )
+      .catch(() => {
+        throw new ServiceUnavailableException(
+          'Stripe checkout is temporarily unavailable',
+        );
+      });
+    if (
+      session.livemode ||
+      !session.url ||
+      session.metadata?.wayora_payment_id !== String(payment._id)
+    )
+      throw new ServiceUnavailableException(
+        'Stripe checkout is temporarily unavailable',
+      );
+    const stored = await this.model().updateOne(
+      {
+        _id: payment._id,
+        checkoutSessionVersion: version === 0 ? { $in: [0, null] } : version,
+        stripeCheckoutSessionId: payment.stripeCheckoutSessionId ?? null,
+      },
+      {
+        $set: {
+          stripeCheckoutSessionId: session.id,
+          checkoutSessionVersion: version + 1,
+          stripePaymentId: null,
+        },
+      },
+    );
+    if (stored.matchedCount !== 1) {
+      const winner = await this.model().findById(payment._id).orFail();
+      if (winner.stripeCheckoutSessionId)
+        return this.retrieveCheckoutSession(winner.stripeCheckoutSessionId);
+      throw new ConflictException(
+        'Could not safely start checkout; please retry',
+      );
+    }
+    return session;
+  }
+
+  private async retrieveCheckoutSession(
+    id: string,
+  ): Promise<Stripe.Checkout.Session> {
+    try {
+      return await this.stripe.client.checkout.sessions.retrieve(id);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Stripe checkout is temporarily unavailable',
+      );
+    }
   }
 
   private assertIntentMatches(

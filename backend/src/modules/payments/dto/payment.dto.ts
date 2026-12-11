@@ -46,8 +46,15 @@ export class PaymentCheckoutDto extends PaymentViewDto {
   @ApiProperty({
     type: String,
     nullable: true,
+    description: 'Hosted Stripe Checkout URL for a new payment attempt.',
+  })
+  checkoutUrl!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
     description:
-      'Pass directly to Stripe Elements. Null when the intent is awaiting Stripe verification.',
+      'Legacy PaymentIntent secret for an existing Elements attempt.',
   })
   clientSecret!: string | null;
 }

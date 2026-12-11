@@ -13,6 +13,7 @@ export interface PaymentView {
 }
 
 export interface PaymentCheckout extends PaymentView {
+  checkoutUrl: string | null;
   clientSecret: string | null;
 }
 
