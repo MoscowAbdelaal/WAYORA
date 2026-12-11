@@ -1575,3 +1575,15 @@ Replace generic or provider-oriented payment failure copy across the application
 How the output was used:
 Added shared status-aware payment and refund messages, mapped common card outcomes to useful guidance, replaced technical payment/refund status labels in hotel booking details, and updated refund notification copy. Uncertain payment results now direct travelers to check the status before retrying. Added frontend unit tests and refund notification e2e assertions. Frontend lint passed, all 446 frontend tests passed, Webpack production build passed, backend lint/build passed, all 1,364 backend unit tests, 495 e2e tests, and 152 standalone Node tests passed. Manual review is pending.
 ================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-079 — Seed refund reconciliation
+Prompt:
+Fix the refund worker warning caused by demo seed payment IDs such as `pi_seed_…` being sent to Stripe. Inspect the seed data and refund retry lifecycle. Preserve seeded payment/refund display states, prevent synthetic IDs from reaching Stripe, and ensure legacy seed records with missing retry timestamps do not retry or log the same error repeatedly. Add a regression test, update the QA bug record, then run frontend and backend lint, all unit/e2e/standalone tests, and production builds before committing and merging to develop.
+
+How the output was used:
+The refund worker now recognizes the `pi_seed_` identifier prefix, preserves the fixture refund state, and clears its retry timestamp without making Stripe calls. Added an e2e regression test using a due legacy seed refund without a retry timestamp. The payment e2e regression passed. Backend lint/build passed, all 1,364 backend unit tests passed on the full rerun, all 496 backend e2e tests passed, all 152 standalone Node tests passed, and all 446 frontend tests, lint, and Webpack production build passed. The first full unit run had a transient MongoMemoryServer startup timeout in the itinerary PDF integration suite; that spec passed on isolated retry and the complete unit rerun passed.
+================================================
