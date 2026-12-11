@@ -117,6 +117,39 @@ describe('RouteAccessBoundary login redirects', () => {
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/account'));
   });
 
+  it.each(['Administrator', 'Hotel Moderator', 'Airline Moderator'] as const)(
+    'redirects an authenticated %s from registration to account management',
+    async (role) => {
+      mocks.pathname = '/register';
+      mocks.currentUser.mockResolvedValue({ ...registeredUser, role });
+      render(
+        <AuthProvider>
+          <RouteAccessBoundary>
+            <p>Registration form</p>
+          </RouteAccessBoundary>
+        </AuthProvider>,
+      );
+
+      await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/account'));
+      expect(screen.queryByText('Registration form')).not.toBeInTheDocument();
+    },
+  );
+
+  it('sends a forced-password session from registration to the required password update', async () => {
+    mocks.pathname = '/register';
+    mocks.currentUser.mockResolvedValue({ ...registeredUser, mustChangePassword: true });
+    render(
+      <AuthProvider>
+        <RouteAccessBoundary>
+          <p>Registration form</p>
+        </RouteAccessBoundary>
+      </AuthProvider>,
+    );
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/account/change-password'));
+    expect(screen.queryByText('Registration form')).not.toBeInTheDocument();
+  });
+
   it('restores a forced-password session on the change-password route after reload', async () => {
     mocks.pathname = '/account/change-password';
     mocks.currentUser.mockResolvedValue({ ...registeredUser, mustChangePassword: true });
