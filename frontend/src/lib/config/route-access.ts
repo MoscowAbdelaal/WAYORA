@@ -13,6 +13,7 @@ const registered = ['Registered User'] as const;
 const staff = ['Administrator', 'Hotel Moderator', 'Airline Moderator'] as const;
 
 export const protectedRouteRules: readonly RouteRule[] = [
+  { id: 'notifications', test: (path) => path === '/notifications', roles: applicationRoles },
   { id: 'account', test: (path) => path === '/account' || path.startsWith('/account/'), roles: applicationRoles },
   { id: 'flight-bookings', test: (path) => /^\/flight-bookings(?:\/|$)/.test(path), roles: registered },
   { id: 'hotel-bookings', test: (path) => /^\/hotel-bookings(?:\/|$)/.test(path), roles: registered },
@@ -70,7 +71,7 @@ export function isSafeLoginNext(value: string | null | undefined) {
   if (/^[^/]*:/.test(path) || path === '/api' || path.startsWith('/api/')) return false;
   if (/%2f|%5c/i.test(path)) return false;
   const concreteRoutes = [
-    /^\/$/, /^\/login$/, /^\/register$/, /^\/account(?:\/change-password)?$/,
+    /^\/$/, /^\/login$/, /^\/register$/, /^\/account(?:\/change-password)?$/, /^\/notifications$/,
     /^\/flights\/(?:search|trip|manage(?:\/new|\/policies|\/[^/]+)?)$/,
     /^\/flights\/[^/]+$/,
     /^\/hotels\/(?:search|manage)$/,

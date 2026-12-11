@@ -1072,10 +1072,10 @@ const requirements = [
     "req": "The system shall show in-app notifications (unread count, notification list, mark as read) for booking confirmation, cancellation and refund, flight schedule change, and account or provider suspension.",
     "deps": null,
     "complexity": "Medium",
-    "path": "backend/src/modules/notifications/notification.service.ts",
-    "test": "backend/src/modules/notifications/notification.service.spec.ts",
-    "status": "Gap",
-    "finding": "Notification backend exists. The frontend has no persistent notification inbox, unread count or mark-as-read controls."
+    "path": "backend/src/modules/notifications/notification.service.ts; frontend/src/features/notifications/notification-inbox.tsx; frontend/src/features/notifications/notification-bell.tsx; frontend/src/app/notifications/page.tsx",
+    "test": "backend/src/modules/notifications/notification.service.spec.ts; frontend/src/features/notifications/notification-inbox.test.tsx; frontend/src/lib/api/notifications.test.ts; frontend/src/lib/config/route-access.test.ts",
+    "status": "Implemented and verified",
+    "finding": "The authenticated notification inbox loads the persisted newest-first list and unread count, marks individual items read, and shows a header badge for every authenticated role. The backend scopes list/count/read operations to the session user. Covered event types include booking confirmation/cancellation, refund updates, flight schedule changes, and account/provider suspensions. Frontend tests cover listing, unread count, marking read, empty/error states, protected route access, and API paths. Verification passed: 73 frontend test files/466 tests, frontend lint, and Webpack production build."
   },
   {
     "sheet": "Mandatory",

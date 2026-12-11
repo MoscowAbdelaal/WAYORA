@@ -1755,3 +1755,14 @@ Improve the downloadable flight e-ticket so travelers can scan the booking refer
 How the output was used:
 Added a Code 39 barcode encoding the booking reference and retained a human-readable reference beside it. The ticket now labels one-way and round-trip bookings and draws the corresponding direction arrows. Added PDF-content/vector assertions for both itinerary types and unit coverage for the barcode encoder, and updated API, architecture, and requirements-validation documentation.
 ===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-01 — Persistent in-app notification inbox
+Prompt:
+Complete the authenticated in-app notification experience using the existing notification endpoints. Show the newest-first notification list, unread count, and per-notification mark-as-read action for every authenticated role. Scope access to the current account, provide loading, empty, retryable error, and update feedback states, and expose a visible unread badge in the shared header. Add frontend API, UI, and route-access tests, document the route and API contract, update the requirements-validation evidence, and run the complete backend/frontend checks.
+
+How the output was used:
+Added `/notifications` with persisted list, unread count, read/unread state, individual mark-as-read actions, and loading/empty/error handling. The header now links authenticated users to the inbox and shows an unread badge. The route is protected for all authenticated roles; existing backend ownership checks remain authoritative. Added API and UI coverage and documented the route and endpoints.
+===============================================================

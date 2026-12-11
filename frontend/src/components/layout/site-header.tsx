@@ -8,6 +8,7 @@ import { isNavigationItemActive, navigationForRole } from '../../lib/config/navi
 import { useAuth } from '../auth/auth-provider';
 import { ThemeToggle } from '../theme/theme-toggle';
 import { Button } from '../ui/button';
+import { NotificationBell } from '../../features/notifications/notification-bell';
 
 export function SiteHeader() {
   const pathname = usePathname() ?? '/';
@@ -55,11 +56,13 @@ export function SiteHeader() {
 
       <div className="ml-auto hidden shrink-0 items-center gap-2 min-[1440px]:flex">
         <ThemeToggle />
+        <NotificationBell />
         {loading ? <span aria-label="Restoring session" className="h-9 w-20 animate-pulse rounded-full bg-surface-muted" /> : user ? <><Link href="/account" aria-current={pathname.startsWith('/account') ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-foreground hover:bg-surface-muted">Account</Link><Button variant="outline" size="sm" onClick={() => void signOut()}>Log out</Button></> : <><Link href="/login" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-foreground hover:bg-surface-muted">Log in</Link><Link href="/register" className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover dark:text-background">Create account</Link></>}
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-1 min-[1440px]:hidden">
         <ThemeToggle />
+        <NotificationBell />
         <button ref={toggleRef} type="button" aria-label={open ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setMenu({ open: !open, pathname })} className="inline-grid min-h-11 min-w-11 place-items-center rounded-full text-foreground hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-brand">
           {open ? <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18"/></svg> : <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>}
         </button>

@@ -5,6 +5,7 @@ describe('central route access policy', () => {
   it('allows every authenticated role to manage its own account', () => {
     applicationRoles.forEach((role) => expect(canRoleAccessPath({ role }, '/account')).toBe(true));
     applicationRoles.forEach((role) => expect(canRoleAccessPath({ role }, '/account/change-password')).toBe(true));
+    applicationRoles.forEach((role) => expect(canRoleAccessPath({ role }, '/notifications')).toBe(true));
   });
 
   it.each([
@@ -38,6 +39,7 @@ describe('central route access policy', () => {
 
   it('redirects guests from protected routes and members away from authentication pages', () => {
     expect(decideRouteAccess(null, '/account', false)).toBe('login');
+    expect(decideRouteAccess(null, '/notifications', false)).toBe('login');
     expect(decideRouteAccess(null, '/flight-bookings', false)).toBe('login');
     expect(decideRouteAccess({ role: 'Registered User' }, '/login', false)).toBe('authenticated-home');
     expect(decideRouteAccess({ role: 'Registered User' }, '/register', false)).toBe('authenticated-home');
@@ -57,6 +59,7 @@ describe('central route access policy', () => {
 
   it('accepts only relative app routes for client login redirects', () => {
     expect(isSafeLoginNext('/account')).toBe(true);
+    expect(isSafeLoginNext('/notifications')).toBe(true);
     expect(isSafeLoginNext('/flights/manage/f1')).toBe(true);
     expect(isSafeLoginNext('//attacker.example')).toBe(false);
     expect(isSafeLoginNext('/\\attacker.example')).toBe(false);
