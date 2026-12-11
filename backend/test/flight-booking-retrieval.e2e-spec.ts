@@ -12,6 +12,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { ProviderStatus } from '../src/common/provider-status';
+import { Airport, AirportSchema } from '../src/common/reference/airport.schema';
 import {
   Airline,
   AirlineSchema,
@@ -28,6 +29,7 @@ import { FlightBookingService } from '../src/modules/flight-bookings/flight-book
 import { FlightBookingStatus } from '../src/modules/flight-bookings/flight-booking-status';
 import { FlightStatus } from '../src/modules/flights/flight-status';
 import { FlightBookingReadService } from '../src/modules/flight-bookings/flight-booking-read.service';
+import { FlightETicketService } from '../src/modules/flight-bookings/flight-eticket.service';
 import { FlightBookingChangeService } from '../src/modules/payments/flight-booking-change.service';
 import { FlightBookingsController } from '../src/modules/flight-bookings/flight-bookings.controller';
 import {
@@ -50,6 +52,7 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
   let flights: Model<Flight>;
   let airlines: Model<Airline>;
   let bookings: Model<FlightBooking>;
+  let airports: Model<Airport>;
   let app: INestApplication<App>;
   const sessions = new Map<string, AuthenticatedUser>();
   const now = new Date('2040-01-01T00:00:00.000Z');
@@ -75,10 +78,12 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
       FlightBooking.name,
       FlightBookingSchema,
     ) as unknown as Model<FlightBooking>;
+    airports = connection.model(Airport.name, AirportSchema) as unknown as Model<Airport>;
     await Promise.all(
-      [flights, airlines, bookings].map((model) => model.createCollection()),
+      [flights, airlines, bookings, airports].map((model) => model.createCollection()),
     );
     await Promise.all([
+      airports.createIndexes(),
       flights.createIndexes(),
       airlines.createIndexes(),
       bookings.createIndexes(),
@@ -88,6 +93,7 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
       controllers: [FlightBookingsController],
       providers: [
         FlightBookingReadService,
+        FlightETicketService,
         AccessTokenGuard,
         RoleGuard,
         Reflector,
@@ -105,6 +111,7 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
           [FlightBooking.name, bookings],
           [Flight.name, flights],
           [Airline.name, airlines],
+          [Airport.name, airports],
         ].map(([name, model]) => ({
           provide: getModelToken(name as string),
           useValue: model,
@@ -144,6 +151,7 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
       flights.deleteMany({}),
       airlines.deleteMany({}),
       bookings.deleteMany({}),
+      airports.deleteMany({}),
     ]);
   });
 
@@ -194,6 +202,10 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
         },
       ],
     });
+    await airports.bulkWrite([
+      { updateOne: { filter: { iata_code: 'CAI' }, update: { $set: { name: 'Cairo International Airport', city_id: 'cairo', country_code: 'EG', time_zone: 'Africa/Cairo' } }, upsert: true } },
+      { updateOne: { filter: { iata_code: 'LHR' }, update: { $set: { name: 'Heathrow Airport', city_id: 'london', country_code: 'GB', time_zone: 'Europe/London' } }, upsert: true } },
+    ]);
     return bookings.create({
       userId: new Types.ObjectId(ownerId),
       flightId: flight._id,
@@ -220,6 +232,11 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
 
   function detail(id: string, cookie?: string) {
     const call = request(app.getHttpServer()).get(`/api/flight-bookings/${id}`);
+    return cookie ? call.set('Cookie', cookie) : call;
+  }
+
+  function ticket(id: string, cookie?: string) {
+    const call = request(app.getHttpServer()).get(`/api/flight-bookings/${id}/e-ticket`);
     return cookie ? call.set('Cookie', cookie) : call;
   }
 
@@ -271,5 +288,27 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
     await detail(booking._id.toString(), stranger.cookie).expect(404);
     await detail(booking._id.toString(), admin.cookie).expect(200);
     await detail('not-an-id', owner.cookie).expect(404);
+  });
+
+  it('downloads a valid local-time PDF ticket for paid bookings and enforces ownership', async () => {
+    const owner = login();
+    const stranger = login();
+    const booking = await createBooking(owner.id);
+    const id = booking._id.toString();
+
+    await ticket(id).expect(401);
+    await ticket(id, stranger.cookie).expect(404);
+    const response = await ticket(id, owner.cookie).buffer(true).parse((res, callback) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => callback(null, Buffer.concat(chunks)));
+    }).expect(200);
+    expect(response.headers['content-type']).toContain('application/pdf');
+    expect(response.headers['content-disposition']).toContain('attachment;');
+    expect((response.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    expect((response.body as Buffer).length).toBeGreaterThan(100_000);
+
+    await bookings.updateOne({ _id: booking._id }, { $set: { status: FlightBookingStatus.PendingPayment } });
+    await ticket(id, owner.cookie).expect(409);
   });
 });

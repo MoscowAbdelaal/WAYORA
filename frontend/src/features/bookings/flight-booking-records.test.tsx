@@ -1,13 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlightBookingDetails, MyFlightBookings } from './flight-booking-records';
-import { getFlightBooking, listFlightBookings, type FlightBookingRecord } from '../../lib/api/flight-bookings';
+import { downloadFlightETicket, getFlightBooking, listFlightBookings, type FlightBookingRecord } from '../../lib/api/flight-bookings';
 
 vi.mock('../../components/auth/protected-route', () => ({
   ProtectedRoute: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('../../lib/api/flight-bookings', () => ({
   cancelFlightBooking: vi.fn(),
+  downloadFlightETicket: vi.fn(),
   getFlightBooking: vi.fn(),
   listFlightBookings: vi.fn(),
   quoteFlightCancellation: vi.fn(),
@@ -54,6 +55,40 @@ describe('flight booking list links', () => {
     render(<FlightBookingDetails id="booking-1" />);
     expect(await screen.findByText('Your seat hold has expired.')).toBeInTheDocument();
     expect(screen.queryByText('Your room hold has expired.')).not.toBeInTheDocument();
+  });
+
+  it('offers a PDF e-ticket only after payment and starts a download', async () => {
+    vi.mocked(getFlightBooking).mockResolvedValue(booking());
+    vi.mocked(downloadFlightETicket).mockResolvedValue(new Blob(['%PDF-1.4']));
+    const originalCreate = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const originalRevoke = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    const createObjectURL = vi.fn(() => 'blob:ticket');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    render(<FlightBookingDetails id="booking-1" />);
+    await screen.findByText('Booking reference');
+    const button = screen.getByRole('button', { name: 'Download e-ticket (PDF)' });
+    expect(button).toBeInTheDocument();
+    button.click();
+    await vi.waitFor(() => expect(downloadFlightETicket).toHaveBeenCalledWith('booking-1'));
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(click).toHaveBeenCalled();
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    window.setTimeout(() => undefined, 0);
+    if (originalCreate) Object.defineProperty(URL, 'createObjectURL', originalCreate);
+    else Reflect.deleteProperty(URL, 'createObjectURL');
+    if (originalRevoke) Object.defineProperty(URL, 'revokeObjectURL', originalRevoke);
+    else Reflect.deleteProperty(URL, 'revokeObjectURL');
+    click.mockRestore();
+  });
+
+  it('does not offer an e-ticket for a pending payment booking', async () => {
+    vi.mocked(getFlightBooking).mockResolvedValue(booking({ status: 'Pending Payment' }));
+    render(<FlightBookingDetails id="booking-1" />);
+    await screen.findByText('Booking reference');
+    expect(screen.queryByRole('button', { name: 'Download e-ticket (PDF)' })).not.toBeInTheDocument();
   });
 });
 

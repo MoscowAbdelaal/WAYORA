@@ -21,6 +21,7 @@ import { FlightBookingSummaryService } from './flight-booking-summary.service';
 import { FlightBookingCancellationService } from './flight-booking-cancellation.service';
 import { FlightSeatHoldService } from './flight-seat-hold.service';
 import { FlightBookingCompletionService } from './flight-booking-completion.service';
+import { FlightETicketService } from './flight-eticket.service';
 import {
   FlightBooking,
   FlightBookingSchema,
@@ -58,6 +59,7 @@ export class FlightBookingsModule {
         FlightBookingSeatsService,
         FlightSeatHoldService,
         FlightBookingCompletionService,
+        FlightETicketService,
         FlightInventoryService,
         { provide: FLIGHT_CLOCK, useValue: systemFlightClock },
       ],

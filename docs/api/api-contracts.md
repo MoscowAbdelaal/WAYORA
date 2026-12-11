@@ -366,7 +366,7 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 | `GET` | `/api/flight-bookings/:id` | FLT-25, ACC-11 | Owner / Admin | Detailed flight booking inspection |
 | `GET` | `/api/flight-bookings/:id/cancellation-quote` | FLT-26, PAY-03 | Owner | Previews the refund for a paid booking before outbound departure |
 | `POST` | `/api/flight-bookings/:id/cancel` | FLT-26, PAY-03 | Owner | Cancels the whole paid booking and records any positive refund |
-| `GET` | `/api/flight-bookings/:id/e-ticket` | FLT-23 | Owner | Generates / downloads e-ticket PDF |
+| `GET` | `/api/flight-bookings/:id/e-ticket` | FLT-23 | Owner / Admin | Downloads an on-demand PDF for Confirmed or Completed bookings; 401 unauthenticated, 403 role not allowed, 404 missing or not owned, 409 unpaid/expired/cancelled, 503 incomplete booking or airport data |
 | `PATCH` | `/api/flight-bookings/:id/change-flight` | FLT-27 (Bonus) | Owner | Changes flight date/time with fare difference |
 | `PATCH` | `/api/flight-bookings/:id/seat` | FLT-28 (Bonus) | Owner | Implemented: selects or changes one passenger's seat in the booking's cabin; availability checked atomically at submission |
 

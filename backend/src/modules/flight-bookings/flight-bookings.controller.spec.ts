@@ -58,4 +58,17 @@ describe('FlightBookingsController authorization (FLT-22)', () => {
     expect(guards).toEqual([AccessTokenGuard, RoleGuard]);
     expect(roles).toEqual([UserRole.RegisteredUser, UserRole.Administrator]);
   });
+
+  it('requires authentication and limits e-ticket downloads to users and administrators', () => {
+    const guards = Reflect.getMetadata(
+      GUARDS_METADATA,
+      FlightBookingsController.prototype.downloadETicket,
+    ) as Function[];
+    const roles = Reflect.getMetadata(
+      REQUIRED_ROLES_METADATA,
+      FlightBookingsController.prototype.downloadETicket,
+    ) as UserRole[];
+    expect(guards).toEqual([AccessTokenGuard, RoleGuard]);
+    expect(roles).toEqual([UserRole.RegisteredUser, UserRole.Administrator]);
+  });
 });
