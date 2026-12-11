@@ -13,7 +13,7 @@ import type { FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Spinner } from "../../components/ui/spinner";
-import { getPayment, retryPayment, startPayment } from "../../lib/api/payments";
+import { getPayment, retryPayment, startPayment, verifyCheckout } from "../../lib/api/payments";
 import type {
   PaymentView,
   PaymentCheckout as CheckoutResponse,
@@ -46,6 +46,7 @@ export function PaymentCheckout({
   const [checkout, setCheckout] = useState<Checkout>();
   const [failure, setFailure] = useState("");
   const [retrying, setRetrying] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const retryLock = useRef(false);
   const policyPath = `/bookings/${bookingType}/${bookingId}/policies`;
@@ -59,17 +60,21 @@ export function PaymentCheckout({
       const paymentId = candidateId && /^[a-f0-9]{24}$/i.test(candidateId) ? candidateId : null;
       const returnedFromStripe = url.searchParams.has("payment_intent") ||
         url.searchParams.has("payment_intent_client_secret") || url.searchParams.has("session_id") || url.searchParams.get("verify") === "1";
+      const returnedFromCheckout = url.searchParams.has("session_id");
       const returnedCancelled = url.searchParams.get("cancelled") === "1";
       if (returnedFromStripe) rememberPayment(paymentId, true);
       try {
         if (paymentId) {
-          const payment = await getPayment(paymentId, controller.signal);
+          let payment = await getPayment(paymentId, controller.signal);
           if (
             payment.bookingId !== bookingId ||
             payment.bookingType !== bookingType
           )
             throw new Error("Payment does not belong to this booking.");
           if (controller.signal.aborted) return;
+          if (returnedFromCheckout && payment.status === "Pending") {
+            payment = await verifyCheckout(paymentId, controller.signal);
+          }
           if (returnedCancelled && payment.status === "Pending") {
             const resumed = await retryPayment(paymentId);
             if (!controller.signal.aborted) setCheckout({ ...openCheckout(resumed), cancelled: true });
@@ -160,6 +165,20 @@ export function PaymentCheckout({
     } finally {
       retryLock.current = false;
       setRetrying(false);
+    }
+  }
+
+  async function checkPaymentStatus() {
+    if (!payment || checkingStatus) return;
+    setCheckingStatus(true);
+    setFailure("");
+    try {
+      const current = await verifyCheckout(payment.id);
+      setCheckout({ payment: current, verifying: current.status === "Pending" });
+    } catch (error) {
+      setFailure(paymentActionMessage(error, "status"));
+    } finally {
+      setCheckingStatus(false);
     }
   }
 
@@ -261,7 +280,7 @@ export function PaymentCheckout({
         </div>
       )}
       {payment && !verifying && (checkout?.timedOut || payment.status === "Cancelled" || payment.status === "Refund Required") &&
-          <Button variant="outline" disabled={retrying} onClick={() => { setFailure(""); setCheckout({ payment, verifying: true }); }}>Check payment status</Button>}
+          <Button variant="outline" isLoading={checkingStatus} disabled={retrying} onClick={checkPaymentStatus}>Check payment status</Button>}
       {payment?.status === "Pending" && checkout?.checkoutUrl && !checkout.cancelled && !verifying && !expired && (
         <Button onClick={() => redirectToCheckout(checkout.checkoutUrl!)}>
           Continue to secure checkout

@@ -142,6 +142,23 @@ export class PaymentService {
     return this.view(await this.getOwned(actor, id));
   }
 
+  async verifyCheckout(
+    actor: AccessActor,
+    id: string,
+  ): Promise<PaymentViewDto> {
+    const payment = await this.getOwned(actor, id);
+    if (
+      payment.status === PaymentStatus.Pending &&
+      payment.stripeCheckoutSessionId
+    ) {
+      const session = await this.retrieveCheckoutSession(
+        payment.stripeCheckoutSessionId,
+      );
+      await this.handleCheckoutSession(session);
+    }
+    return this.view(await this.getOwned(actor, id));
+  }
+
   async handleIntent(
     intent: Stripe.PaymentIntent,
     type: Stripe.Event.Type,

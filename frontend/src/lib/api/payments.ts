@@ -44,3 +44,11 @@ export function getPayment(id: string, signal?: AbortSignal) {
     { signal, cache: "no-store" },
   );
 }
+
+export function verifyCheckout(id: string, signal?: AbortSignal) {
+  return apiClient.post<PaymentView>(
+    `/payments/${encodeURIComponent(id)}/verify`,
+    undefined,
+    { signal, cache: "no-store" },
+  );
+}

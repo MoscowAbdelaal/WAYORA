@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getPayment, retryPayment, startPayment } from "../../lib/api/payments";
+import { getPayment, retryPayment, startPayment, verifyCheckout } from "../../lib/api/payments";
 import { redirectToCheckout } from "../../lib/payments/redirect-to-checkout";
 import type {
   PaymentCheckout as CheckoutResponse,
@@ -26,6 +26,7 @@ vi.mock("../../lib/api/payments", () => ({
   getPayment: vi.fn(),
   retryPayment: vi.fn(),
   startPayment: vi.fn(),
+  verifyCheckout: vi.fn(),
 }));
 
 describe("Stripe payment checkout", () => {
@@ -92,12 +93,12 @@ describe("Stripe payment checkout", () => {
   it("checks the verified payment after returning from hosted Checkout", async () => {
     window.history.replaceState(null, "", `/?payment=${paymentId}&session_id=cs_test_fixture`);
     const pending = { ...payment(), checkoutUrl: null, clientSecret: null };
-    vi.mocked(getPayment)
-      .mockResolvedValueOnce(pending)
-      .mockResolvedValueOnce({ ...pending, status: "Succeeded" });
+    vi.mocked(getPayment).mockResolvedValue(pending);
+    vi.mocked(verifyCheckout).mockResolvedValue({ ...pending, status: "Succeeded" });
     render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
     expect(await screen.findByText("Your hotel reservation is confirmed.")).toBeInTheDocument();
     expect(getPayment).toHaveBeenCalledWith(paymentId, expect.any(AbortSignal));
+    expect(verifyCheckout).toHaveBeenCalledWith(paymentId, expect.any(AbortSignal));
   });
 
   it("lets a traveler resume hosted Checkout after canceling it", async () => {
@@ -160,7 +161,7 @@ describe("Stripe payment checkout", () => {
       expect(screen.getByText("Your booking hold has expired")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Resume checkout" })).not.toBeInTheDocument();
       expect(screen.queryByText("Your hotel reservation is confirmed.")).not.toBeInTheDocument();
-      vi.mocked(getPayment).mockResolvedValue({ ...checkout, status: "Refund Required", refundStatus: "Pending" });
+      vi.mocked(verifyCheckout).mockResolvedValue({ ...checkout, status: "Refund Required", refundStatus: "Pending" });
       await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check payment status" })); });
       expect(screen.getByText("Your refund is being processed. We'll update this booking when it has been sent.")).toBeInTheDocument();
       expect(screen.queryByText("Your hotel reservation is confirmed.")).not.toBeInTheDocument();
