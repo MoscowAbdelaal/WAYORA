@@ -200,6 +200,36 @@ export class PaymentService {
     }
   }
 
+  async handleCheckoutSession(session: Stripe.Checkout.Session): Promise<void> {
+    const paymentId = session.metadata?.wayora_payment_id;
+    if (
+      session.livemode !== false ||
+      session.status !== 'complete' ||
+      session.payment_status !== 'paid' ||
+      !paymentId ||
+      !Types.ObjectId.isValid(paymentId)
+    ) {
+      return;
+    }
+    const payment = await this.model().findById(paymentId).exec();
+    if (!payment || payment.stripeCheckoutSessionId !== session.id) return;
+    const intentId =
+      typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : session.payment_intent?.id;
+    if (!intentId) return;
+
+    let intent: Stripe.PaymentIntent;
+    try {
+      intent = await this.stripe.client.paymentIntents.retrieve(intentId);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Stripe payment verification is temporarily unavailable',
+      );
+    }
+    await this.handleIntent(intent, 'payment_intent.succeeded');
+  }
+
   @Cron(CronExpression.EVERY_30_SECONDS, {
     name: 'stripe-payment-expiry',
     waitForCompletion: true,

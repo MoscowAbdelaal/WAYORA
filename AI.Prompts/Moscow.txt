@@ -1620,3 +1620,14 @@ Prevent normal client disconnects during request-body parsing from being reporte
 How the output was used:
 Recognized raw-body `request.aborted` / `ECONNABORTED` errors and already-disconnected request/response streams in the global exception filter. The filter now returns without logging or writing to a closed connection. Added a filter regression test. Backend lint/build passed, all 1,366 backend unit tests, 496 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 451 frontend tests, and the Webpack production build passed. The first full frontend run had one transient dashboard combobox failure; its isolated test and the full rerun passed. Manual verification is pending.
 ================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-083 — Hosted Checkout booking confirmation
+Prompt:
+Fix the hosted Stripe Checkout return flow so a successfully paid flight or hotel reservation is verified and confirmed instead of remaining pending until the payment page times out. Add signed handling for `checkout.session.completed`: require a paid, completed test-mode session linked to the stored WAYORA payment, retrieve its PaymentIntent, and reuse the existing metadata, amount, hold, refund, and inventory settlement checks. Keep PaymentIntent webhook handling for compatibility, preserve idempotency, and ignore unlinked sessions. Update Stripe CLI setup/API documentation, and add integration tests for both flights and hotel stays. Run the full backend/frontend lint, unit, e2e, standalone, and production build checks before committing and merging to develop.
+
+How the output was used:
+Added `checkout.session.completed` webhook handling that verifies the stored paid session, retrieves its PaymentIntent, and routes it through the existing settlement safeguards. Added e2e coverage for successful flight and hotel confirmation and ignored unlinked sessions. Updated webhook listener and API documentation. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 451 frontend tests, and the Webpack production build passed. Manual Stripe test-mode retest is pending.
+================================================

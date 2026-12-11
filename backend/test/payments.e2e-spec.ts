@@ -152,7 +152,9 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       const session = {
         id,
         livemode: false,
+        mode: 'payment',
         status: 'open',
+        payment_status: 'unpaid',
         url: `https://checkout.stripe.com/c/pay/${id}`,
         metadata: params.metadata,
         payment_intent: intent.id,
@@ -788,6 +790,53 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       }),
       { idempotencyKey: `refund:hotel:${hotel.bookingId}` },
     );
+  });
+
+  it('confirms both flight and hotel payments from their linked completed Checkout Session', async () => {
+    for (const type of ['flight', 'hotel'] as const) {
+      const booking = await heldBooking(type);
+      await accept(type, booking.bookingId);
+      const { body: checkout } = await start(type, booking.bookingId).expect(
+        200,
+      );
+      const session = checkoutSessions.get(`cs_checkout_${checkout.id}_v0`)!;
+      const intent = {
+        ...intentOf(checkout.id),
+        status: 'succeeded',
+        amount_received: amount,
+      } as Stripe.PaymentIntent;
+      intents.set(intent.id, intent);
+
+      await webhook('checkout.session.completed', {
+        ...session,
+        id: `cs_unlinked_${checkout.id}`,
+        status: 'complete',
+        payment_status: 'paid',
+      }).expect(200);
+      expect(
+        (
+          await database
+            .collection(booking.collection)
+            .findOne({ _id: booking.bookingId })
+        )?.status,
+      ).toBe('Pending Payment');
+
+      session.status = 'complete';
+      session.payment_status = 'paid';
+      await webhook('checkout.session.completed', session).expect(200);
+      expect(
+        (
+          await database
+            .collection(booking.collection)
+            .findOne({ _id: booking.bookingId })
+        )?.status,
+      ).toBe('Confirmed');
+      expect(
+        await database
+          .collection('payments')
+          .findOne({ _id: new Types.ObjectId(checkout.id) }),
+      ).toMatchObject({ status: 'Succeeded', stripePaymentId: intent.id });
+    }
   });
 
   it('retires legacy demo refunds with synthetic payment IDs without calling Stripe', async () => {

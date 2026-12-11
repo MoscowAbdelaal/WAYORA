@@ -129,6 +129,9 @@ export class PaymentsController {
       case 'payment_intent.canceled':
         await this.payments.handleIntent(event.data.object, event.type);
         break;
+      case 'checkout.session.completed':
+        await this.payments.handleCheckoutSession(event.data.object);
+        break;
       case 'refund.created':
       case 'refund.updated':
       case 'refund.failed':
