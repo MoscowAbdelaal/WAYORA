@@ -18,6 +18,9 @@ export interface HotelReview {
   rating: number;
   text: string;
   createdAt: string;
+  reservationId?: string;
+  hotelId?: string;
+  updatedAt?: string;
   reply?: HotelReviewReply | null;
 }
 

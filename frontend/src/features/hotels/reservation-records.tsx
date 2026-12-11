@@ -9,9 +9,10 @@ import { Spinner } from "../../components/ui/spinner";
 import { StatusBadge } from "../../components/ui/status-badge";
 import { Combobox } from "../../components/ui/combobox";
 import {
-  cancelHotelReservation, getHotelReservation, listHotelReservations, quoteHotelCancellation, submitHotelReview,
+  cancelHotelReservation, deleteHotelReview, getHotelReservation, listHotelReservations, quoteHotelCancellation, submitHotelReview, updateHotelReview,
   type CancellationQuote, type HotelReservation, type ReservationGroups,
 } from "../../lib/api/hotel-reservations";
+import type { HotelReview } from "../../types/hotels";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { describeCancellationTiers, formatStayDate } from "../../lib/utils/hotel-format";
 import { hotelReservationHref } from "../../lib/hotels/search-query";
@@ -117,6 +118,7 @@ function ReservationDetails({ id }: { id: string }) {
   const [failure, setFailure] = useState<{ message: string; status?: number }>();
   const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState("");
   const hold = useHoldSeconds(record?.status === "Pending Payment" ? record.holdExpiresAt : undefined);
 
   useEffect(() => {
@@ -211,8 +213,14 @@ function ReservationDetails({ id }: { id: string }) {
         setRecord({ ...record, status: "Cancelled", refund: refund ?? undefined });
         refresh();
       }} />}
-      {record.reviewStatus === "eligible" && <ReviewStay id={id} onReview={() => setRecord({ ...record, reviewStatus: "submitted" })} />}
-      {record.reviewStatus === "submitted" && <p role="status">Your review has been submitted.</p>}
+      {reviewNotice && <p role="status">{reviewNotice}</p>}
+      {record.reviewStatus === "eligible" && <ReviewStay id={id} onReview={(review) => { setRecord({ ...record, reviewStatus: "submitted", review }); setReviewNotice("Your review has been submitted."); }} />}
+      {record.reviewStatus === "submitted" && record.review && <ManageReview
+        review={record.review}
+        onUpdated={(review) => { setRecord({ ...record, review }); setReviewNotice("Your review has been updated."); }}
+        onDeleted={() => { setRecord({ ...record, reviewStatus: "eligible", review: undefined }); setReviewNotice("Your review has been deleted."); }}
+      />}
+      {record.reviewStatus === "submitted" && !record.review && <p role="status">Your review has been submitted.</p>}
     </ReservationPage>
   );
 }
@@ -284,7 +292,7 @@ function Cancellation({ id, onCancelled }: {
   );
 }
 
-function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
+function ReviewStay({ id, onReview }: { id: string; onReview: (review: HotelReview) => void }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [rating, setRating] = useState("");
@@ -304,13 +312,13 @@ function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
     setBusy(true);
     setFailure("");
     try {
-      await submitHotelReview(id, { rating, ...(text && { text }) });
-      onReview();
+      const review = await submitHotelReview(id, { rating, ...(text && { text }) });
+      onReview(review);
     } catch (error) {
       if ((error as ApiError).statusCode === 409) {
         const current = await getHotelReservation(id).catch(() => undefined);
-        if (current?.reviewStatus === "submitted") {
-          onReview();
+        if (current?.reviewStatus === "submitted" && current.review) {
+          onReview(current.review);
           return;
         }
       }
@@ -331,6 +339,89 @@ function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
         {failure && <ReservationAlert>{failure}</ReservationAlert>}
         <Button type="submit" isLoading={busy}>Submit review</Button>
       </form>
+    </Card>
+  );
+}
+
+function ManageReview({ review, onUpdated, onDeleted }: {
+  review: HotelReview;
+  onUpdated: (review: HotelReview) => void;
+  onDeleted: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [busy, setBusy] = useState<"save" | "delete">();
+  const [failure, setFailure] = useState("");
+  const [rating, setRating] = useState(String(review.rating));
+  const [text, setText] = useState(review.text);
+  const locked = useRef(false);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current) return;
+    const value = Number(rating);
+    const trimmed = text.trim();
+    if (!Number.isInteger(value) || value < 1 || value > 5 || trimmed.length > 1000) {
+      setFailure("Choose a rating from 1 to 5 and keep your review within 1,000 characters.");
+      return;
+    }
+    locked.current = true;
+    setBusy("save");
+    setFailure("");
+    try {
+      const updated = await updateHotelReview(review.id, { rating: value, text: trimmed });
+      onUpdated(updated);
+      setEditing(false);
+    } catch (error) {
+      setFailure(reservationError(error, "We couldn’t update your review. Try again."));
+    } finally {
+      setBusy(undefined);
+      locked.current = false;
+    }
+  }
+
+  async function remove() {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy("delete");
+    setFailure("");
+    try {
+      await deleteHotelReview(review.id);
+      onDeleted();
+    } catch (error) {
+      setFailure(reservationError(error, "We couldn’t delete your review. Try again."));
+    } finally {
+      setBusy(undefined);
+      locked.current = false;
+    }
+  }
+
+  return (
+    <Card title="Your review">
+      {editing ? (
+        <form className="space-y-3" onSubmit={save}>
+          <Combobox id={`edit-review-rating-${review.id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={setRating} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} />
+          <label className="grid gap-1">Review (optional)
+            <textarea className={fieldStyle} value={text} onChange={(event) => setText(event.target.value)} maxLength={1000} rows={4} />
+          </label>
+          {failure && <ReservationAlert>{failure}</ReservationAlert>}
+          <div className="flex flex-wrap gap-3"><Button type="submit" isLoading={busy === "save"}>Save review</Button><Button type="button" variant="outline" onClick={() => { setRating(String(review.rating)); setText(review.text); setEditing(false); setFailure(""); }}>Cancel</Button></div>
+        </form>
+      ) : (
+        <div className="space-y-3">
+          <p className="font-medium">{review.rating} out of 5</p>
+          <p className="whitespace-pre-wrap">{review.text || "No written comment."}</p>
+          {failure && <ReservationAlert>{failure}</ReservationAlert>}
+          {confirmingDelete ? (
+            <div className="space-y-2" role="group" aria-label="Confirm review deletion">
+              <p>Delete your rating and review? This updates the hotel’s average rating.</p>
+              <div className="flex flex-wrap gap-3"><Button type="button" variant="danger" isLoading={busy === "delete"} onClick={() => void remove()}>Confirm delete</Button><Button type="button" variant="outline" onClick={() => { setConfirmingDelete(false); setFailure(""); }}>Keep review</Button></div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit review</Button><Button type="button" variant="danger" onClick={() => setConfirmingDelete(true)}>Delete review</Button></div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

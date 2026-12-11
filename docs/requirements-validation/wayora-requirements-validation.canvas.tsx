@@ -673,10 +673,10 @@ const requirements = [
     "req": "A Confirmed reservation becomes Completed once its check-out date has passed. The system shall allow the user to submit one rating (1-5) and an optional review (max 1000 characters) per Completed reservation, regardless of the number of rooms, and later edit or delete it. The hotel's average rating is recalculated accordingly.",
     "deps": "HTL-17, GEN-11",
     "complexity": "Medium",
-    "path": "backend/src/modules/hotel-bookings/hotel-review.service.ts",
-    "test": "backend/src/modules/hotel-bookings/hotel-review.service.spec.ts",
-    "status": "Gap",
-    "finding": "The reservation UI submits a rating and review. It has no traveller controls to edit or delete an existing review."
+    "path": "backend/src/modules/hotel-bookings/hotel-reservation-read.service.ts; frontend/src/features/hotels/reservation-records.tsx",
+    "test": "backend/src/modules/hotel-bookings/hotel-reservation-read.service.spec.ts; frontend/src/features/hotels/hotel-reservations.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The owner-only hotel reservation detail response includes that owner's submitted review. The traveler can edit the rating/text or delete it with an in-page confirmation; the hotel average is recalculated by the existing transactional endpoints. Backend tests cover owner-only review data and review recalculation; frontend tests cover edit and confirmed deletion."
   },
   {
     "sheet": "Mandatory",

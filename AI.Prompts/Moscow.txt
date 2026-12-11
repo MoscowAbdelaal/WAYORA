@@ -1682,6 +1682,17 @@ Implemented an on-demand branded PDF e-ticket for Confirmed and Completed flight
 Date: 2026-12-11
 Student: Moscow
 Tool: Codex
+Related Requirement: HTL-23 — Edit and delete a hotel review
+Prompt:
+Complete the traveler-facing edit and delete flow for hotel reviews after a completed stay. Reuse the existing owner-authorized PATCH and DELETE review endpoints. Ensure the owner’s reservation detail supplies their review id and fields without exposing them to administrators or other users. Provide accessible edit controls, inline delete confirmation, clear errors, and a replacement-review path after deletion. Keep backend authorization and transactional hotel-rating recalculation authoritative. Add backend and frontend regression tests, document the response contract, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added the owner’s submitted review to their reservation detail response, including its id, rating, text and timestamps. Administrator detail responses do not include that payload. The reservation page now edits reviews through the existing API, confirms deletion inline, displays failures, and offers a new review form after deletion. Existing backend transactions continue to recalculate the hotel average and count. Added backend privacy assertions and frontend edit/delete/confirmation tests, updated API and architecture documentation, and marked HTL-23 implemented in the validation report. Frontend lint, all 458 tests across 70 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests, and 152 standalone Node tests passed. The first frontend full-suite run had one unrelated flaky dashboard picker test; the rerun passed all tests.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
 Related Requirement: HTL-10 — Hotel cancellation policy editor
 Prompt:
 Complete the missing hotel cancellation-tier editor in the assigned hotel moderator's management page. Reuse the existing hotel policies endpoint and backend authorization. Let the moderator add and remove tiers with a unique whole-number days-before-check-in threshold of at least 0 and a refund percentage from 0 to 100, including decimals. Explain that an empty tier list means 0% refund. Preserve hotel check-in/out times when saving tiers. Add frontend tests, document the editor, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.

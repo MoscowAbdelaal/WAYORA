@@ -6,6 +6,8 @@ A confirmed reservation becomes `Completed` when its check-out date is today or 
 
 The `reviews` collection stores one document per reservation. `reservationId` is unique, so several rooms on one reservation still produce one review. A second submission returns `409`. `PATCH /api/reviews/:id` lets the owner change the rating, the text, or both. `DELETE /api/reviews/:id` lets the owner or an administrator delete it. Another user's review returns `404`.
 
+The owner’s `GET /api/hotel-bookings/:id` response includes the review they submitted with that reservation. This gives the reservation details page the review id needed by the existing edit and delete endpoints. The review payload is omitted from administrator and other-user responses. The traveler can edit, request deletion with an in-page confirmation, or submit a replacement after deletion.
+
 Each successful create, edit, and delete rewrites `averageRating` and `reviewCount` on the hotel from an aggregation of that hotel's reviews, inside the same transaction as the review change. Concurrent review writes conflict on the hotel document and the retried transaction reads the reviews that committed. `GET /api/hotels/:id` still aggregates the same reviews for the public average and the newest 20. Paginated review browsing remains HTL-24.
 
 ## Assumptions

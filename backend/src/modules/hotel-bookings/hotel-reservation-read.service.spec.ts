@@ -143,9 +143,14 @@ describe('HotelReservationReadService (HTL-20)', () => {
       acceptedPolicies: policies,
       reviewStatus: 'eligible',
     });
-    await reviews.create({ hotelId: hotel._id, userId: owner, reservationId: saved._id, rating: 5 });
-    expect(await service.getOne(actor, saved.id)).toMatchObject({ reviewStatus: 'submitted' });
-    expect(await service.getOne(user(new Types.ObjectId(), UserRole.Administrator), saved.id)).not.toHaveProperty('reviewStatus');
+    const review = await reviews.create({ hotelId: hotel._id, userId: owner, reservationId: saved._id, rating: 5, text: 'A lovely stay' });
+    expect(await service.getOne(actor, saved.id)).toMatchObject({
+      reviewStatus: 'submitted',
+      review: { id: review.id, reservationId: saved.id, hotelId: hotel.id, rating: 5, text: 'A lovely stay' },
+    });
+    const adminDetail = await service.getOne(user(new Types.ObjectId(), UserRole.Administrator), saved.id);
+    expect(adminDetail).not.toHaveProperty('reviewStatus');
+    expect(adminDetail).not.toHaveProperty('review');
   });
 });
 
