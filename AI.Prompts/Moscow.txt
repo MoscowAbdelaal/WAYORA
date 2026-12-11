@@ -1643,3 +1643,15 @@ Make every hotel search result card clickable, not just its hotel name. Clicking
 How the output was used:
 Made every hotel search result card a single accessible link to the existing hotel details URL, preserving its search criteria. Updated the hotel search regression test to verify the card content is inside that link. Frontend lint, all 451 frontend tests, and the Webpack production build passed. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests also passed. Manual browser retest is pending.
 ================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-16 / BUG-QA-085 — Stay guest and child-age selection
+Prompt:
+Improve the traveler stay-hold form so guest composition uses accessible, consistently styled dropdowns. Let travelers select adults per room only up to that room’s maxOccupancy, select children only up to the remaining room capacity, and select each child’s age from 0 through 17. Enforce at least one adult across the reservation and do not invent a reservation-wide guest cap; available room capacity determines the total. Add frontend regression tests and run the full backend/frontend verification suite.
+
+How the output was used:
+Updated the stay-hold form with accessible dropdowns for adults, child count, and each child’s age. Adult choices and child counts are capped by each selected room’s `maxOccupancy`; child ages are limited to 0–17. Enforced at least one adult per reservation while allowing children to be assigned to a separate room, consistent with HTL-16. Frontend lint, all 452 frontend tests, and the Webpack production build passed. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests also passed. Manual browser retest is pending.
+================================================
