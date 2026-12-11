@@ -127,13 +127,6 @@ export function BlogFeedView({
     changePage(1);
   }
 
-  function handleTagSelect(tag: string) {
-    const normalized = tag.trim().toLowerCase();
-    setTagInput(normalized);
-    setActiveTag(normalized);
-    changePage(1);
-  }
-
   const isRegisteredUser =
     currentUser !== null && currentUser.role === 'Registered User';
   const hasFilters = Boolean(activeSearch || activeTag);
@@ -295,7 +288,6 @@ export function BlogFeedView({
                   key={post.id}
                   post={post}
                   showInteractionScore={Boolean(activeSearch)}
-                  onTagSelect={handleTagSelect}
                 />
               ))}
             </div>

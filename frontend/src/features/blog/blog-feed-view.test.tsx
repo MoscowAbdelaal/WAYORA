@@ -49,7 +49,10 @@ describe('BlogFeedView (M2-UI-06)', () => {
 
     expect(await screen.findByText('Sunrise over Luxor Temples')).toBeInTheDocument();
     expect(screen.getByText('Ritaj Traveler')).toBeInTheDocument();
-    expect(screen.getByText('#luxor')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '#luxor' })).toHaveAttribute(
+      'href',
+      '/blog/tags/luxor',
+    );
     expect(await screen.findByText(/Browsing as a guest/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in to write a post' })).toHaveAttribute(
       'href',
