@@ -101,6 +101,35 @@ describe("Stripe payment checkout", () => {
     expect(await screen.findByText("Stripe card fields")).toBeInTheDocument();
   });
 
+  it("keeps card entry available after a confirmed card decline", async () => {
+    vi.mocked(startPayment).mockResolvedValue(payment());
+    confirmPayment.mockResolvedValue({
+      error: { type: "card_error", code: "card_declined", message: "The card was declined." },
+    });
+
+    render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pay securely" }));
+
+    expect(await screen.findByText("Your bank declined this card. Try another card or contact your bank.")).toBeInTheDocument();
+    expect(screen.getByText("Stripe card fields")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay securely" })).toBeEnabled();
+    expect(screen.queryByText("Waiting for payment verification…")).not.toBeInTheDocument();
+    expect(verifyCheckout).not.toHaveBeenCalled();
+  });
+
+  it("keeps card entry available when Stripe returns requires_payment_method without an error object", async () => {
+    vi.mocked(startPayment).mockResolvedValue(payment());
+    confirmPayment.mockResolvedValue({ paymentIntent: { status: "requires_payment_method" } });
+
+    render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pay securely" }));
+
+    expect(await screen.findByText("Your payment wasn't approved. Try another card while your booking hold is active.")).toBeInTheDocument();
+    expect(screen.getByText("Stripe card fields")).toBeInTheDocument();
+    expect(screen.queryByText("Waiting for payment verification…")).not.toBeInTheDocument();
+    expect(verifyCheckout).not.toHaveBeenCalled();
+  });
+
   it("checks the verified payment after returning from hosted Checkout", async () => {
     window.history.replaceState(null, "", `/?payment=${paymentId}&session_id=cs_test_fixture`);
     const pending = { ...payment(), checkoutUrl: null, clientSecret: null };

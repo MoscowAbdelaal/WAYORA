@@ -208,6 +208,7 @@ export function RoundTripResults({
             ) : (
               <Link
                 href={flightSearchHref({ ...values, outboundFlightId: flight.flightId, outboundCabinId: cabin.cabinId })}
+                scroll={false}
                 className="inline-flex min-h-8 items-center rounded-lg border border-blue-600 px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:text-blue-300 dark:hover:bg-blue-950"
                 aria-label={`Choose outbound ${cabin.type} on ${flight.flightNumber}`}
               >
