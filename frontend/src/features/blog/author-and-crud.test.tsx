@@ -86,6 +86,14 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Red Sea Diving')).toBeInTheDocument();
     expect(screen.getByText('7 Days in Sinai')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /7 Days in Sinai/ }).querySelector('a')).toHaveAttribute(
+      'href',
+      '/itineraries/explore/itin-1',
+    );
+    expect(screen.getByRole('link', { name: 'View public itinerary: 7 Days in Sinai' })).toHaveAttribute(
+      'href',
+      '/itineraries/explore/itin-1',
+    );
     expect(screen.getByText('Public')).toBeInTheDocument();
   });
 
