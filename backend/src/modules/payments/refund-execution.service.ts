@@ -118,8 +118,10 @@ export class RefundExecutionService {
           { idempotencyKey: refund.idempotencyKey },
         ));
       await this.record(refund, paymentId, result);
-    } catch {
-      this.logger.warn(`Stripe refund ${refund._id} could not be reconciled`);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Stripe refund ${refund._id} could not be reconciled: ${this.describeFailure(error)}`,
+      );
       const retryMs = Math.min(60, 2 ** Math.min(refund.attempts, 6)) * 60_000;
       await refunds.updateOne(
         {
@@ -141,6 +143,47 @@ export class RefundExecutionService {
     }
   }
 
+  private describeFailure(error: unknown): string {
+    if (!(error instanceof Error)) return 'Unknown error';
+    const cause = error.cause;
+    const source = cause instanceof Error ? cause : error;
+
+    const details = source as Error & {
+      type?: unknown;
+      code?: unknown;
+      statusCode?: unknown;
+      requestId?: unknown;
+    };
+    const safeLabel = (value: unknown): string | undefined =>
+      typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,80}$/.test(value)
+        ? value
+        : undefined;
+    const message = source.message
+      .replace(/\b(?:sk|rk|pk)_(?:test|live)_[a-zA-Z0-9]+\b/g, '[redacted]')
+      .replace(/\bwhsec_[a-zA-Z0-9]+\b/g, '[redacted]')
+      .replace(
+        /\b(password|secret|token|authorization)\s*[:=]\s*\S+/gi,
+        '$1=[redacted]',
+      )
+      .replace(/[\r\n\t]+/g, ' ')
+      .slice(0, 240);
+    const context = [
+      safeLabel(details.type) && `type=${safeLabel(details.type)}`,
+      safeLabel(details.code) && `code=${safeLabel(details.code)}`,
+      typeof details.statusCode === 'number' &&
+        Number.isInteger(details.statusCode) &&
+        `status=${details.statusCode}`,
+      safeLabel(details.requestId) &&
+        `requestId=${safeLabel(details.requestId)}`,
+    ].filter(Boolean);
+
+    return [
+      safeLabel(source.name) ?? 'Error',
+      ...context,
+      `message=${message || 'No error message'}`,
+    ].join(' ');
+  }
+
   private async findExisting(
     refund: RefundDocument,
     paymentId: string,
@@ -159,9 +202,10 @@ export class RefundExecutionService {
   private async retrieve(id: string): Promise<Stripe.Refund> {
     try {
       return await this.stripe.client.refunds.retrieve(id);
-    } catch {
+    } catch (error: unknown) {
       throw new ServiceUnavailableException(
         'Stripe refund status is temporarily unavailable',
+        { cause: error },
       );
     }
   }

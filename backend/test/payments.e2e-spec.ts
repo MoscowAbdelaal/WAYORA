@@ -1,5 +1,6 @@
 import {
   INestApplication,
+  Logger,
   UnauthorizedException,
   ValidationPipe,
 } from '@nestjs/common';
@@ -624,9 +625,20 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       reason: RefundReason.FlightCancelledByAirline,
     });
 
+    const refundWarning = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
     createRefund.mockImplementationOnce(async (params, options) => {
       await createProviderRefund(params, options);
-      throw new Error('Response lost after Stripe accepted the refund');
+      throw Object.assign(
+        new Error('Stripe response failed sk_test_DoNotLog'),
+        {
+          type: 'StripeConnectionError',
+          code: 'api_connection_error',
+          statusCode: 503,
+          requestId: 'req_fixture',
+        },
+      );
     });
     await Promise.all([
       refundWorker.processDueRefunds(),
@@ -639,6 +651,16 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       stripeRefundId: null,
       failureReason: expect.stringContaining('retry is scheduled'),
     });
+    const warning = refundWarning.mock.calls
+      .map(([message]) => String(message))
+      .find((message) => message.includes(String(refund._id)));
+    expect(warning).toContain('type=StripeConnectionError');
+    expect(warning).toContain('code=api_connection_error');
+    expect(warning).toContain('status=503');
+    expect(warning).toContain('requestId=req_fixture');
+    expect(warning).toContain('[redacted]');
+    expect(warning).not.toContain('sk_test_DoNotLog');
+    refundWarning.mockRestore();
     await database
       .collection('refunds')
       .updateOne({ _id: refund._id }, { $set: { nextAttemptAt: new Date(0) } });
