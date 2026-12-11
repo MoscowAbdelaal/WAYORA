@@ -837,10 +837,10 @@ const requirements = [
     "req": "The system shall allow a user to add, edit and delete non-negative budget entries for each day across food, accommodation, in-city transport and activities in a selected currency, and show the itinerary's total budget broken down by category and by day. Totals include budget entries, activity costs from ITN-10 (counted under Activities) and intercity transport entries (ITN-16).",
     "deps": "ITN-05, ITN-10, ITN-16",
     "complexity": "Medium",
-    "path": "backend/src/itineraries/budget-calculator.service.ts",
-    "test": "backend/src/itineraries/budget-calculator.service.spec.ts",
-    "status": "Gap",
-    "finding": "Budget calculation and edit API exist. The itinerary editor has add and delete controls, with no budget entry edit control."
+    "path": "frontend/src/features/itineraries/itinerary-editor-view.tsx",
+    "test": "frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The owner itinerary editor can edit a budget entry's category, amount and currency through the existing owner-authorized PATCH endpoint. Successful edits reload the itinerary and server-calculated totals; failures preserve the entered form values. Frontend regression tests cover editing and refreshing. Full backend/frontend verification passed."
   },
   {
     "sheet": "Mandatory",
