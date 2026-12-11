@@ -55,7 +55,7 @@ export class PaymentsController {
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
     summary:
-      'Create or resume Stripe test checkout for an active hold (PAY-01)',
+      'Create or resume Stripe-hosted test Checkout for an active hold (PAY-01)',
   })
   @ApiOkResponse({ type: PaymentCheckoutDto })
   @ApiBadRequestResponse({
@@ -80,7 +80,7 @@ export class PaymentsController {
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
-    summary: 'Resume the same PaymentIntent while the hold is active (PAY-01)',
+    summary: 'Resume Stripe-hosted Checkout while the hold is active (PAY-01)',
   })
   @ApiOkResponse({ type: PaymentCheckoutDto })
   @ApiUnauthorizedResponse()

@@ -32,6 +32,12 @@ export class Payment {
   @Prop({ type: String, default: null })
   stripePaymentId!: string | null;
 
+  @Prop({ type: String, default: null })
+  stripeCheckoutSessionId!: string | null;
+
+  @Prop({ type: Number, required: true, default: 0, min: 0 })
+  checkoutSessionVersion!: number;
+
   @Prop({ required: true, min: 1, validate: Number.isSafeInteger })
   amount!: number;
 
@@ -54,6 +60,15 @@ PaymentSchema.index(
   {
     unique: true,
     partialFilterExpression: { stripePaymentId: { $type: 'string' } },
+  },
+);
+PaymentSchema.index(
+  { stripeCheckoutSessionId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      stripeCheckoutSessionId: { $type: 'string' },
+    },
   },
 );
 PaymentSchema.index({ status: 1, holdExpiresAt: 1 });

@@ -99,6 +99,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
   const amount = 15_000;
   const secret = 'whsec_wayorafixture';
   const intents = new Map<string, Stripe.PaymentIntent>();
+  const checkoutSessions = new Map<string, Stripe.Checkout.Session>();
   const providerRefunds = new Map<string, Stripe.Refund>();
   const createIntent = jest.fn(
     async (
@@ -129,6 +130,47 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     } as Stripe.PaymentIntent;
     intents.set(id, intent);
     return intent;
+  });
+  const createCheckoutSession = jest.fn(
+    async (
+      params: Stripe.Checkout.SessionCreateParams,
+      options: Stripe.RequestOptions,
+    ) => {
+      const id = `cs_${options.idempotencyKey!.replaceAll(':', '_')}`;
+      const existing = checkoutSessions.get(id);
+      if (existing) return existing;
+      const paymentId = params.metadata!.wayora_payment_id!;
+      const intent = await createIntent(
+        {
+          ...params.payment_intent_data!,
+          amount: params.line_items![0].price_data!.unit_amount!,
+          currency: params.line_items![0].price_data!.currency!,
+          metadata: params.payment_intent_data!.metadata,
+        } as Stripe.PaymentIntentCreateParams,
+        { idempotencyKey: `payment:${paymentId}` },
+      );
+      const session = {
+        id,
+        livemode: false,
+        status: 'open',
+        url: `https://checkout.stripe.com/c/pay/${id}`,
+        metadata: params.metadata,
+        payment_intent: intent.id,
+      } as Stripe.Checkout.Session;
+      checkoutSessions.set(id, session);
+      return session;
+    },
+  );
+  const expireCheckoutSession = jest.fn(async (id: string) => {
+    const session = checkoutSessions.get(id)!;
+    session.status = 'expired';
+    const intentId =
+      typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : session.payment_intent!.id;
+    if (intents.get(intentId)?.status !== 'succeeded')
+      await cancelIntent(intentId);
+    return session;
   });
   const createProviderRefund = async (
     params: Stripe.RefundCreateParams,
@@ -199,7 +241,10 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         AirportReferenceService,
         PaidBookingCancellationService,
         FlightBookingReadService,
-        { provide: FlightBookingChangeService, useValue: { request: jest.fn(), handleIntent: jest.fn() } },
+        {
+          provide: FlightBookingChangeService,
+          useValue: { request: jest.fn(), handleIntent: jest.fn() },
+        },
         HotelReservationReadService,
         { provide: FlightBookingService, useValue: {} },
         { provide: FlightBookingSummaryService, useValue: {} },
@@ -216,8 +261,12 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         {
           provide: ConfigService,
           useValue: {
-            get: (key: string) =>
-              key === 'stripe.secretKey' ? 'sk_test_WayoraFixture' : secret,
+            get: (key: string) => {
+              if (key === 'stripe.secretKey') return 'sk_test_WayoraFixture';
+              if (key === 'stripe.webhookSecret') return secret;
+              if (key === 'frontendUrl') return 'http://localhost:3000';
+              return undefined;
+            },
           },
         },
         {
@@ -251,6 +300,11 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       create: createIntent,
       retrieve: async (id: string) => intents.get(id),
       cancel: cancelIntent,
+    });
+    Object.assign(gateway.client.checkout.sessions, {
+      create: createCheckoutSession,
+      retrieve: async (id: string) => checkoutSessions.get(id),
+      expire: expireCheckoutSession,
     });
     Object.assign(gateway.client.refunds, {
       create: createRefund,
@@ -378,7 +432,9 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     return { bookingId, inventoryId: roomId, collection: 'hotel_reservations' };
   }
 
-  async function heldHotelStay(tiers: Array<{ daysBeforeCheckIn: number; refundPercentage: number }>) {
+  async function heldHotelStay(
+    tiers: Array<{ daysBeforeCheckIn: number; refundPercentage: number }>,
+  ) {
     const bookingId = new Types.ObjectId();
     const hotelId = new Types.ObjectId();
     const firstRoomId = new Types.ObjectId();
@@ -527,9 +583,32 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       currency: 'EGP',
       status: 'Pending',
     });
-    expect(createIntent).toHaveBeenCalledWith(
-      expect.objectContaining({ amount, currency: 'egp' }),
-      { idempotencyKey: `payment:${checkout.id}` },
+    expect(checkout).toMatchObject({
+      checkoutUrl: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//),
+      clientSecret: null,
+    });
+    expect(createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'payment',
+        allowed_payment_method_types: ['card'],
+        line_items: [
+          expect.objectContaining({
+            quantity: 1,
+            price_data: expect.objectContaining({
+              unit_amount: amount,
+              currency: 'egp',
+            }),
+          }),
+        ],
+        success_url: expect.stringContaining(
+          'session_id={CHECKOUT_SESSION_ID}',
+        ),
+        cancel_url: expect.stringContaining('cancelled=1'),
+        payment_intent_data: expect.objectContaining({
+          metadata: { wayora_payment_id: checkout.id },
+        }),
+      }),
+      { idempotencyKey: `checkout:${checkout.id}:v0` },
     );
     const intent = intentOf(checkout.id);
     const captured = {
@@ -560,7 +639,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       .expect(200);
     expect(retry.body).toMatchObject({
       id: checkout.id,
-      clientSecret: checkout.clientSecret,
+      checkoutUrl: checkout.checkoutUrl,
     });
 
     await Promise.all([
@@ -722,27 +801,30 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       percentage: 100,
       reason: RefundReason.FlightCancelledByAirline,
     });
-    await database.collection('payments').updateOne(
-      { bookingId: booking.bookingId },
-      { $set: { stripePaymentId: 'pi_seed_legacy_fixture' } },
-    );
-    await database.collection('refunds').updateOne(
-      { _id: refund._id },
-      { $unset: { nextAttemptAt: '' } },
-    );
+    await database
+      .collection('payments')
+      .updateOne(
+        { bookingId: booking.bookingId },
+        { $set: { stripePaymentId: 'pi_seed_legacy_fixture' } },
+      );
+    await database
+      .collection('refunds')
+      .updateOne({ _id: refund._id }, { $unset: { nextAttemptAt: '' } });
 
     const listRefunds = jest.spyOn(gateway.client.refunds, 'list');
     const createCalls = createRefund.mock.calls.length;
     await refundWorker.processDueRefunds();
 
-    const stored = await database.collection('refunds').findOne({ _id: refund._id });
+    const stored = await database
+      .collection('refunds')
+      .findOne({ _id: refund._id });
     expect(stored).toMatchObject({ status: 'Pending', nextAttemptAt: null });
     expect(listRefunds).not.toHaveBeenCalled();
     expect(createRefund).toHaveBeenCalledTimes(createCalls);
     listRefunds.mockRestore();
   });
 
-  it('cancels an unpaid expired intent and records a full refund for a late captured payment', async () => {
+  it('expires unpaid hosted checkout and records a full refund for a late captured payment', async () => {
     const open = await heldBooking('hotel');
     await accept('hotel', open.bookingId);
     const { body } = await start('hotel', open.bookingId).expect(200);
@@ -763,10 +845,8 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       .set('Cookie', owner)
       .expect(409);
     await payments.cancelExpiredIntents();
-    expect(cancelIntent).toHaveBeenCalledWith(
-      intentOf(body.id).id,
-      {},
-      { idempotencyKey: `expire:${body.id}` },
+    expect(expireCheckoutSession).toHaveBeenCalledWith(
+      `cs_checkout_${body.id}_v0`,
     );
     const status = await server()
       .get(`/api/payments/${body.id}`)
@@ -807,10 +887,12 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     const booking = await heldBooking('hotel');
     await accept('hotel', booking.bookingId);
     const { body } = await start('hotel', booking.bookingId).expect(200);
-    await database.collection(booking.collection).updateOne(
-      { _id: booking.bookingId },
-      { $set: { holdExpiresAt: new Date(Date.now() - 60_000) } },
-    );
+    await database
+      .collection(booking.collection)
+      .updateOne(
+        { _id: booking.bookingId },
+        { $set: { holdExpiresAt: new Date(Date.now() - 60_000) } },
+      );
     await database.collection('payments').updateOne(
       { _id: new Types.ObjectId(body.id) },
       {
@@ -878,14 +960,12 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         { _id: outboundAirline },
         { $set: { 'cancellationPolicy.tiers': [] } },
       );
-    await database
-      .collection('flight_seat_assignments')
-      .insertOne({
-        bookingId,
-        flightId: inventoryId,
-        passengerId: new Types.ObjectId(),
-        seatNumber: '1A',
-      });
+    await database.collection('flight_seat_assignments').insertOne({
+      bookingId,
+      flightId: inventoryId,
+      passengerId: new Types.ObjectId(),
+      seatNumber: '1A',
+    });
 
     await server()
       .get(`${path}/cancellation-quote`)
@@ -966,30 +1046,73 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     ]);
     const path = `/api/hotel-bookings/${stay.bookingId}`;
     await confirmHeldBooking('hotel', stay.bookingId);
-    await database.collection('hotels').updateOne(
-      { _id: stay.hotelId },
-      { $set: { 'cancellationPolicy.tiers': [{ daysBeforeCheckIn: 0, refundPercentage: 0 }] } },
-    );
+    await database
+      .collection('hotels')
+      .updateOne(
+        { _id: stay.hotelId },
+        {
+          $set: {
+            'cancellationPolicy.tiers': [
+              { daysBeforeCheckIn: 0, refundPercentage: 0 },
+            ],
+          },
+        },
+      );
 
-    await server().get(`${path}/cancellation-quote`).set('Cookie', 'access_token=other').expect(404);
-    await server().post(`${path}/cancel`).set('Cookie', 'access_token=other').expect(404);
-    const farQuote = await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(200);
-    expect(farQuote.body).toEqual({ refundPercentage: 80, refundAmount: { value: 12_000, currency: 'EGP' } });
+    await server()
+      .get(`${path}/cancellation-quote`)
+      .set('Cookie', 'access_token=other')
+      .expect(404);
+    await server()
+      .post(`${path}/cancel`)
+      .set('Cookie', 'access_token=other')
+      .expect(404);
+    const farQuote = await server()
+      .get(`${path}/cancellation-quote`)
+      .set('Cookie', owner)
+      .expect(200);
+    expect(farQuote.body).toEqual({
+      refundPercentage: 80,
+      refundAmount: { value: 12_000, currency: 'EGP' },
+    });
 
     const today = new Date().toISOString().slice(0, 10);
-    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { checkIn: today } });
-    await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(409);
+    await database
+      .collection('hotel_reservations')
+      .updateOne({ _id: stay.bookingId }, { $set: { checkIn: today } });
+    await server()
+      .get(`${path}/cancellation-quote`)
+      .set('Cookie', owner)
+      .expect(409);
     await server().post(`${path}/cancel`).set('Cookie', owner).expect(409);
 
-    const soon = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
-    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { checkIn: soon } });
-    const quote = await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(200);
-    expect(quote.body).toEqual({ refundPercentage: 20, refundAmount: { value: 3_000, currency: 'EGP' } });
+    const soon = new Date(Date.now() + 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await database
+      .collection('hotel_reservations')
+      .updateOne({ _id: stay.bookingId }, { $set: { checkIn: soon } });
+    const quote = await server()
+      .get(`${path}/cancellation-quote`)
+      .set('Cookie', owner)
+      .expect(200);
+    expect(quote.body).toEqual({
+      refundPercentage: 20,
+      refundAmount: { value: 3_000, currency: 'EGP' },
+    });
 
-    await server().post(`${path}/cancel`).set('Cookie', owner).send({ roomIds: [String(stay.firstRoomId)] }).expect(400);
-    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { status: 'Completed' } });
+    await server()
+      .post(`${path}/cancel`)
+      .set('Cookie', owner)
+      .send({ roomIds: [String(stay.firstRoomId)] })
+      .expect(400);
+    await database
+      .collection('hotel_reservations')
+      .updateOne({ _id: stay.bookingId }, { $set: { status: 'Completed' } });
     await server().post(`${path}/cancel`).set('Cookie', owner).expect(409);
-    await database.collection('hotel_reservations').updateOne({ _id: stay.bookingId }, { $set: { status: 'Confirmed' } });
+    await database
+      .collection('hotel_reservations')
+      .updateOne({ _id: stay.bookingId }, { $set: { status: 'Confirmed' } });
 
     const pendingId = new Types.ObjectId();
     await database.collection('hotel_reservations').insertOne({
@@ -1004,9 +1127,13 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       holdExpiresAt: new Date(Date.now() + 600_000),
       rooms: [],
     });
-    await server().post(`/api/hotel-bookings/${pendingId}/cancel`).set('Cookie', owner).expect(409);
+    await server()
+      .post(`/api/hotel-bookings/${pendingId}/cancel`)
+      .set('Cookie', owner)
+      .expect(409);
 
-    const cancel = () => server().post(`${path}/cancel`).set('Cookie', owner).expect(200);
+    const cancel = () =>
+      server().post(`${path}/cancel`).set('Cookie', owner).expect(200);
     const [first, repeated] = await Promise.all([cancel(), cancel()]);
     expect(first.body).toMatchObject({
       ...quote.body,
@@ -1015,23 +1142,48 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       refund: { amount: quote.body.refundAmount, status: 'Pending' },
     });
     expect(repeated.body).toEqual(first.body);
-    expect(await database.collection('refunds').countDocuments({ bookingId: stay.bookingId })).toBe(1);
-    expect(await database.collection('refunds').findOne({ bookingId: stay.bookingId })).toMatchObject({
+    expect(
+      await database
+        .collection('refunds')
+        .countDocuments({ bookingId: stay.bookingId }),
+    ).toBe(1);
+    expect(
+      await database
+        .collection('refunds')
+        .findOne({ bookingId: stay.bookingId }),
+    ).toMatchObject({
       reason: 'user_cancellation',
       percentage: 20,
       amount: { value: 3_000, currency: 'EGP' },
     });
 
-    const firstRoom = await database.collection('hotel_rooms').findOne({ _id: stay.firstRoomId });
-    const secondRoom = await database.collection('hotel_rooms').findOne({ _id: stay.secondRoomId });
+    const firstRoom = await database
+      .collection('hotel_rooms')
+      .findOne({ _id: stay.firstRoomId });
+    const secondRoom = await database
+      .collection('hotel_rooms')
+      .findOne({ _id: stay.secondRoomId });
     expect(firstRoom?.heldStays).toEqual([]);
     expect(secondRoom?.heldStays).toEqual([
       expect.objectContaining({ reservationId: stay.unrelatedStayId }),
     ]);
-    expect((await database.collection('hotel_reservations').findOne({ _id: stay.bookingId }))?.status).toBe('Cancelled');
-    const replay = await server().post(`${path}/cancel`).set('Cookie', owner).expect(200);
+    expect(
+      (
+        await database
+          .collection('hotel_reservations')
+          .findOne({ _id: stay.bookingId })
+      )?.status,
+    ).toBe('Cancelled');
+    const replay = await server()
+      .post(`${path}/cancel`)
+      .set('Cookie', owner)
+      .expect(200);
     expect(replay.body).toEqual(first.body);
-    expect(await database.collection('refunds').countDocuments({ bookingId: stay.bookingId })).toBe(1);
+    expect(
+      await database
+        .collection('refunds')
+        .countDocuments({ bookingId: stay.bookingId }),
+    ).toBe(1);
   });
 
   it.each([0, 0.001])(
@@ -1138,14 +1290,20 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       ).toBe(1);
     }
     expect(
-      await database.collection('notifications').findOne({ eventId: `refund:${id}:Pending` }),
+      await database
+        .collection('notifications')
+        .findOne({ eventId: `refund:${id}:Pending` }),
     ).toMatchObject({
-      message: 'Your refund is being processed. We will update this booking when it has been sent.',
+      message:
+        'Your refund is being processed. We will update this booking when it has been sent.',
     });
     expect(
-      await database.collection('notifications').findOne({ eventId: `refund:${id}:Failed` }),
+      await database
+        .collection('notifications')
+        .findOne({ eventId: `refund:${id}:Failed` }),
     ).toMatchObject({
-      message: 'We could not complete your refund. Please contact support and include your booking reference.',
+      message:
+        'We could not complete your refund. Please contact support and include your booking reference.',
     });
   });
 });

@@ -10,9 +10,9 @@ stripe listen --events payment_intent.created,payment_intent.succeeded,payment_i
 
 ## Checkout and confirmation
 
-Flight checkout opens `/bookings/flight/:id/payment` after the flight summary records policy acceptance. For a hotel reservation ID from `POST /api/hotel-bookings`, open `/bookings/hotel/:id/policies` and proceed after acceptance. Both routes use Stripe Elements for card entry. The backend accepts only the booking reference for initiation and sends the client secret over a non-cacheable response. It persists the Stripe intent ID, amount, currency, status, and internal booking, owner, hold and policy-acceptance references. The redirect and Elements result update the UI to wait for webhook verification.
+Flight checkout opens `/bookings/flight/:id/payment` after the flight summary records policy acceptance. For a hotel reservation ID from `POST /api/hotel-bookings`, open `/bookings/hotel/:id/policies` and proceed after acceptance. New payment attempts redirect to Stripe-hosted Checkout. The backend accepts only the booking reference, creates a server-priced Checkout Session, persists its ID and version, and returns the hosted URL in a non-cacheable response. The frontend uses server-configured `FRONTEND_URL` for the safe success and cancellation destinations. When a user returns, the page waits for the signed PaymentIntent webhook before showing confirmation. Existing PaymentIntent attempts created before this change remain available through the legacy Elements path.
 
-An intent uses the stored minor-unit amount, platform currency and `payment:<paymentId>` Stripe idempotency key. Retry reuses the same intent and rechecks the hold, owner and current policy acceptance. The payment keeps the accepted policy reference from the first issuance. [Stripe PaymentIntents](https://docs.stripe.com/payments/payment-intents) · [Stripe idempotency](https://docs.stripe.com/api/idempotent_requests)
+Each Checkout Session uses the stored minor-unit amount and platform currency, and has a versioned `checkout:<paymentId>:v<version>` Stripe idempotency key. Retry reuses an open session; an expired session gets a new version while the hold remains active. The PaymentIntent created by Checkout carries the internal payment ID as metadata. The payment keeps the accepted policy reference from the first issuance. [Stripe Checkout](https://docs.stripe.com/checkout/quickstart) · [Stripe idempotency](https://docs.stripe.com/api/idempotent_requests)
 
 A signed success with the complete capture amount confirms the booking and inventory in one MongoDB transaction. Flights convert both segments' held seats to booked seats. Hotels convert each matching room hold to a confirmed inventory claim. The booking status and hold deadline are checked in the same transaction. Duplicate or out-of-order deliveries cannot reconfirm a booking or downgrade its verified state. A worker checks expired intents every 30 seconds. A capture that races expiry or cancellation is recorded as `Refund Required`, and the same transaction creates a full refund request.
 
@@ -24,13 +24,13 @@ The owner cancellation routes calculate the refund from the terms linked by `pay
 
 ## Verification scenarios
 
-| Scenario | Expected behavior |
-| --- | --- |
-| Accept the terms for an active hold and submit Stripe's success test card | Checkout waits for the signed event, then the booking and its held inventory confirm together |
-| Submit a Stripe decline test card | The booking stays Pending Payment and retry uses the same intent while the hold remains valid |
-| Let an unpaid hold expire | Start and retry reject the booking, and the worker cancels the unpaid intent |
-| Deliver success after the hold closes | The booking stays unconfirmed and a full refund is recorded for execution |
-| Change a signature, amount or mode, or deliver success twice | Invalid events cannot confirm. Valid duplicates leave one payment and one inventory transition |
-| Cancel a paid flight from the airline and run the worker twice | The booking shows Pending refund first, then the verified refund result, with one Stripe refund |
+| Scenario                                                                       | Expected behavior                                                                                          |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Accept the terms for an active hold and complete Stripe's hosted test checkout | Checkout waits for the signed event, then the booking and its held inventory confirm together              |
+| Cancel hosted Checkout or use a Stripe decline test card                       | The booking stays Pending Payment and retry resumes the active hosted session while the hold remains valid |
+| Let an unpaid hold expire                                                      | Start and retry reject the booking, and the worker cancels the unpaid intent                               |
+| Deliver success after the hold closes                                          | The booking stays unconfirmed and a full refund is recorded for execution                                  |
+| Change a signature, amount or mode, or deliver success twice                   | Invalid events cannot confirm. Valid duplicates leave one payment and one inventory transition             |
+| Cancel a paid flight from the airline and run the worker twice                 | The booking shows Pending refund first, then the verified refund result, with one Stripe refund            |
 
 Use the [Stripe test card scenarios](https://docs.stripe.com/testing) in a test environment. The automated integration suite uses the Stripe SDK to sign raw webhook requests, a stub for Stripe API calls, and an isolated MongoDB replica set to verify confirmation and idempotency.

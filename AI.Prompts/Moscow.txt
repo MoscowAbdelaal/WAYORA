@@ -1587,3 +1587,14 @@ Fix the refund worker warning caused by demo seed payment IDs such as `pi_seed_â
 How the output was used:
 The refund worker now recognizes the `pi_seed_` identifier prefix, preserves the fixture refund state, and clears its retry timestamp without making Stripe calls. Added an e2e regression test using a due legacy seed refund without a retry timestamp. The payment e2e regression passed. Backend lint/build passed, all 1,364 backend unit tests passed on the full rerun, all 496 backend e2e tests passed, all 152 standalone Node tests passed, and all 446 frontend tests, lint, and Webpack production build passed. The first full unit run had a transient MongoMemoryServer startup timeout in the itinerary PDF integration suite; that spec passed on isolated retry and the complete unit rerun passed.
 ================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-080 â€” Stripe-hosted checkout
+Prompt:
+Replace the new flight and hotel payment flow's embedded Stripe Elements form with Stripe-hosted Checkout so travelers can complete payment on Stripe and return to WAYORA. Keep amounts, currency, booking ownership, hold expiry, and policy acceptance authoritative on the backend. Persist and reuse Checkout Sessions safely, create a fresh session after an expired session while the booking hold is valid, preserve signed webhook confirmation and refund behavior, and keep already-issued PaymentIntent checkout attempts usable. Use only the configured frontend origin for success and cancellation URLs. On return, verify payment status through the backend; after cancellation, provide a clear action to resume checkout. Avoid loading Stripe.js for hosted sessions, document the flow, add frontend and backend regression tests, and run the full lint, test, and build checks.
+
+How the output was used:
+Implemented versioned, idempotent hosted Checkout Sessions with backend-generated return URLs and existing signed PaymentIntent webhook settlement. The frontend redirects to Stripe, verifies status after returning, and lets travelers resume after cancellation; the legacy Elements flow remains available for in-progress intents. Added hosted checkout UI and payment integration tests and updated the payment integration documentation. Backend lint/build passed; all 1,364 backend unit tests, 496 backend e2e tests, 449 frontend tests, frontend lint, and Webpack production build passed. The payment-specific e2e suite was rerun after final compatibility adjustments and passed (10 tests). Manual Stripe test-mode verification is pending.
+================================================

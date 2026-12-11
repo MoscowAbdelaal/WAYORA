@@ -480,8 +480,8 @@ Reservation checks are defined by `HOTEL_ROOM_RESERVATION_GUARD`. `HotelsModule`
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/bookings/:type/:id/policies` | PAY-02 | Owner | Fetches the applicable terms and revision for an active payment hold |
 | `POST` | `/api/bookings/:type/:id/accept-policies` | PAY-02 | Owner | Records explicit acceptance and returns the timestamped receipt |
-| `POST` | `/api/payments` | PAY-01 | Owner | Creates or retrieves the test-mode PaymentIntent for an eligible hold |
-| `POST` | `/api/payments/:id/retry` | PAY-01 | Owner | Reuses the intent while the hold is active |
+| `POST` | `/api/payments` | PAY-01 | Owner | Creates or retrieves a test-mode Stripe-hosted Checkout Session for an eligible hold |
+| `POST` | `/api/payments/:id/retry` | PAY-01 | Owner | Reuses the open Checkout Session or renews an expired session while the hold is active |
 | `GET` | `/api/payments/:id` | PAY-01 | Owner / Admin | Inspects payment record and status |
 | `POST` | `/api/payments/webhook` | PAY-01 | Stripe Service | Verifies signature, updates booking to Confirmed |
 | `GET` | `/api/refunds/:id` | PAY-03 | Owner / Admin | Inspects Stripe refund status (Pending, Refunded, Failed) |
@@ -501,7 +501,7 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 ### Test-mode checkout and refunds (PAY-01)
 
 - `POST /api/payments` accepts `{ "bookingType": "flight" | "hotel", "bookingId": "<ObjectId>" }`. The backend uses the held booking's persisted amount and currency. It requires the registered owner, an active `Pending Payment` hold, and current PAY-02 consent. A client amount or card field returns `400`. A different owner gets `404`. Missing consent, a closed hold, or a settled payment returns `409`.
-- Successful start and retry return `200` with `id`, `bookingType`, `bookingId`, `status`, `amount`, `currency`, `holdExpiresAt`, `refundStatus`, and `clientSecret`. The last field is used only by Stripe Elements and is `null` while Stripe is processing or verification is pending. `POST /api/payments/:id/retry` uses the same intent. `GET /api/payments/:id` omits the client secret and returns the server's payment status for the owner or an administrator.
+- Successful start and retry return `200` with `id`, `bookingType`, `bookingId`, `status`, `amount`, `currency`, `holdExpiresAt`, `refundStatus`, `checkoutUrl`, and `clientSecret`. New payment attempts provide a Stripe-hosted Checkout URL; `clientSecret` is null. Existing PaymentIntent attempts created before hosted Checkout remain usable through the legacy Elements path and return a client secret instead. The GET payment endpoint omits both checkout credentials and returns the server's payment status for the owner or an administrator.
 - `POST /api/payments/webhook` verifies `Stripe-Signature` against the original request bytes. Only a matching test-mode `payment_intent.succeeded` for the complete amount can confirm the booking and finalize inventory. Duplicate deliveries leave the payment and inventory unchanged. A failed attempt leaves the booking pending. A successful charge received after the hold can no longer be confirmed creates a full refund request in the processing transaction.
 - An expiry worker cancels outstanding Stripe intents for ended holds. The refund worker executes stored requests after commit with their stable Stripe idempotency keys. It reconciles pending refunds and retries recoverable failures. Stripe's terminal refund failures remain visible as `Failed`.
 - `GET /api/refunds/:id` returns status to the owner or an administrator. `GET /api/flight-bookings/:id` and `GET /api/hotel-bookings/:id` include the refund ID, amount, and status when a refund exists. See the test-mode setup and scenario checklist in [Stripe payment integration](../architecture/stripe-payment-integration.md).
