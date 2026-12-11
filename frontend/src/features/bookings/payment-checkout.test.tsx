@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPayment, retryPayment, startPayment, verifyCheckout } from "../../lib/api/payments";
-import { redirectToCheckout } from "../../lib/payments/redirect-to-checkout";
 import type {
   PaymentCheckout as CheckoutResponse,
   PaymentView,
@@ -9,7 +8,6 @@ import type {
 import { PaymentCheckout } from "./payment-checkout";
 
 const { confirmPayment } = vi.hoisted(() => ({ confirmPayment: vi.fn() }));
-vi.mock("../../lib/payments/redirect-to-checkout", () => ({ redirectToCheckout: vi.fn() }));
 vi.mock("@stripe/stripe-js", () => ({
   loadStripe: vi.fn(() => Promise.resolve({})),
 }));
@@ -53,6 +51,7 @@ describe("Stripe payment checkout", () => {
   it("waits for the backend before showing confirmation after Elements returns", async () => {
     const checkout = payment();
     vi.mocked(startPayment).mockResolvedValue(checkout);
+    vi.mocked(verifyCheckout).mockResolvedValue({ ...checkout, status: "Pending" });
     const verified = Promise.withResolvers<PaymentView>();
     vi.mocked(getPayment).mockReturnValue(verified.promise);
     confirmPayment.mockResolvedValue({
@@ -79,15 +78,27 @@ describe("Stripe payment checkout", () => {
     expect(screen.getByRole("link", { name: "View your reservation" })).toHaveAttribute("href", `/hotel-bookings/${bookingId}`);
   });
 
-  it("redirects a new payment to Stripe-hosted Checkout", async () => {
+  it("shows verified flight confirmation and a booking-details link", async () => {
+    const checkout = { ...payment(), bookingType: "flight" as const };
+    vi.mocked(startPayment).mockResolvedValue(checkout);
+    confirmPayment.mockResolvedValue({ paymentIntent: { status: "succeeded" } });
+    vi.mocked(verifyCheckout).mockResolvedValue({ ...checkout, status: "Succeeded" });
+
+    render(<PaymentCheckout bookingType="flight" bookingId={bookingId} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pay securely" }));
+
+    expect(await screen.findByText("Your flight booking is confirmed.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View your flight booking" })).toHaveAttribute("href", `/flight-bookings/${bookingId}`);
+  });
+
+  it("keeps new payment entry on the branded Wayora page with embedded card fields", async () => {
     vi.mocked(startPayment).mockResolvedValue({
       ...payment(),
-      checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_fixture",
-      clientSecret: null,
+      checkoutUrl: null,
     });
     render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
-    await waitFor(() => expect(redirectToCheckout).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_fixture"));
-    expect(screen.queryByText("Stripe card fields")).not.toBeInTheDocument();
+    expect(await screen.findByText("WAYORA checkout")).toBeInTheDocument();
+    expect(await screen.findByText("Stripe card fields")).toBeInTheDocument();
   });
 
   it("checks the verified payment after returning from hosted Checkout", async () => {
@@ -101,17 +112,14 @@ describe("Stripe payment checkout", () => {
     expect(verifyCheckout).toHaveBeenCalledWith(paymentId, expect.any(AbortSignal));
   });
 
-  it("lets a traveler resume hosted Checkout after canceling it", async () => {
+  it("returns a traveler from an old hosted Checkout attempt to embedded payment", async () => {
     window.history.replaceState(null, "", `/?payment=${paymentId}&cancelled=1`);
     const pending = { ...payment(), checkoutUrl: null, clientSecret: null };
     vi.mocked(getPayment).mockResolvedValue(pending);
-    vi.mocked(retryPayment).mockResolvedValue({
-      ...pending,
-      checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_fixture",
-    });
+    vi.mocked(retryPayment).mockResolvedValue(payment());
     render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Return to secure checkout" }));
-    expect(redirectToCheckout).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_fixture");
+    expect(await screen.findByText("Stripe card fields")).toBeInTheDocument();
+    expect(screen.getByText("Your booking is still held while the countdown is active. You can retry the payment here.")).toBeInTheDocument();
     expect(retryPayment).toHaveBeenCalledWith(paymentId);
   });
 

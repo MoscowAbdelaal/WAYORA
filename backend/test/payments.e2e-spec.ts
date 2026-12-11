@@ -107,7 +107,9 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       params: Stripe.PaymentIntentCreateParams,
       options: Stripe.RequestOptions,
     ) => {
-      const id = `pi_${options.idempotencyKey!.split(':')[1]}`;
+      const id = options.idempotencyKey!.startsWith('payment:')
+        ? `pi_${options.idempotencyKey.split(':')[1]}`
+        : `pi_${options.idempotencyKey.replaceAll(':', '_')}`;
       const intent =
         intents.get(id) ??
         ({
@@ -148,7 +150,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
           currency: params.line_items![0].price_data!.currency!,
           metadata: params.payment_intent_data!.metadata,
         } as Stripe.PaymentIntentCreateParams,
-        { idempotencyKey: `payment:${paymentId}` },
+        { idempotencyKey: `checkout-session-intent:${paymentId}` },
       );
       const session = {
         id,
@@ -545,6 +547,23 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     return intents.get(`pi_${paymentId}`)!;
   }
 
+  async function legacyHostedSessionFor(paymentId: string) {
+    const session = await createCheckoutSession({
+      mode: 'payment',
+      allowed_payment_method_types: ['card'],
+      line_items: [{ quantity: 1, price_data: { currency: 'egp', unit_amount: amount, product_data: { name: 'WAYORA booking' } } }],
+      metadata: { wayora_payment_id: paymentId },
+      payment_intent_data: { metadata: { wayora_payment_id: paymentId } },
+      success_url: 'http://localhost:3000/payment?session_id={CHECKOUT_SESSION_ID}',
+      cancel_url: 'http://localhost:3000/payment?cancelled=1',
+    } as Stripe.Checkout.SessionCreateParams, { idempotencyKey: `checkout:${paymentId}:v0` });
+    await database.collection('payments').updateOne(
+      { _id: new Types.ObjectId(paymentId) },
+      { $set: { stripeCheckoutSessionId: session.id, stripePaymentId: null } },
+    );
+    return session;
+  }
+
   async function confirmHeldBooking(
     type: 'flight' | 'hotel',
     bookingId: Types.ObjectId,
@@ -588,32 +607,19 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       status: 'Pending',
     });
     expect(checkout).toMatchObject({
-      checkoutUrl: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//),
-      clientSecret: null,
+      checkoutUrl: null,
+      clientSecret: `pi_${checkout.id}_secret_fixture`,
     });
-    expect(createCheckoutSession).toHaveBeenCalledWith(
+    expect(createIntent).toHaveBeenCalledWith(
       expect.objectContaining({
-        mode: 'payment',
-        allowed_payment_method_types: ['card'],
-        line_items: [
-          expect.objectContaining({
-            quantity: 1,
-            price_data: expect.objectContaining({
-              unit_amount: amount,
-              currency: 'egp',
-            }),
-          }),
-        ],
-        success_url: expect.stringContaining(
-          'session_id={CHECKOUT_SESSION_ID}',
-        ),
-        cancel_url: expect.stringContaining('cancelled=1'),
-        payment_intent_data: expect.objectContaining({
-          metadata: { wayora_payment_id: checkout.id },
-        }),
+        amount,
+        currency: 'egp',
+        automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
+        metadata: { wayora_payment_id: checkout.id },
       }),
-      { idempotencyKey: `checkout:${checkout.id}:v0` },
+      { idempotencyKey: `payment:${checkout.id}` },
     );
+    expect(createCheckoutSession).not.toHaveBeenCalled();
     const intent = intentOf(checkout.id);
     const captured = {
       ...intent,
@@ -643,7 +649,8 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       .expect(200);
     expect(retry.body).toMatchObject({
       id: checkout.id,
-      checkoutUrl: checkout.checkoutUrl,
+      checkoutUrl: null,
+      clientSecret: checkout.clientSecret,
     });
 
     await Promise.all([
@@ -794,6 +801,40 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     );
   });
 
+  it('reconciles a successful PaymentIntent on the authenticated status-check endpoint for flights and stays', async () => {
+    for (const type of ['flight', 'hotel'] as const) {
+      const booking = await heldBooking(type);
+      await accept(type, booking.bookingId);
+      const { body: payment } = await start(type, booking.bookingId).expect(200);
+      const captured = { ...intentOf(payment.id), status: 'succeeded', amount_received: amount } as Stripe.PaymentIntent;
+      intents.set(captured.id, captured);
+
+      await server().post(`/api/payments/${payment.id}/verify`).set('Cookie', owner).expect(200)
+        .expect(({ body }) => expect(body.status).toBe('Succeeded'));
+      expect((await database.collection(booking.collection).findOne({ _id: booking.bookingId }))?.status).toBe('Confirmed');
+    }
+  });
+
+  it('reuses an open legacy session PaymentIntent inside embedded checkout', async () => {
+    const booking = await heldBooking('flight');
+    await accept('flight', booking.bookingId);
+    const { body: payment } = await start('flight', booking.bookingId).expect(200);
+    const legacy = await legacyHostedSessionFor(payment.id);
+    const legacyIntentId = typeof legacy.payment_intent === 'string' ? legacy.payment_intent : legacy.payment_intent!.id;
+
+    const { body: resumed } = await server().post(`/api/payments/${payment.id}/retry`).set('Cookie', owner).expect(200);
+    expect(expireCheckoutSession).not.toHaveBeenCalledWith(legacy.id);
+    expect(resumed).toMatchObject({ id: payment.id, checkoutUrl: null, clientSecret: `${legacyIntentId}_secret_fixture` });
+    expect((await database.collection('payments').findOne({ _id: new Types.ObjectId(payment.id) }))?.stripePaymentId).toBe(legacyIntentId);
+
+    await database.collection(booking.collection).updateOne({ _id: booking.bookingId }, { $set: { holdExpiresAt: new Date(0) } });
+    await database.collection('payments').updateOne({ _id: new Types.ObjectId(payment.id) }, { $set: { holdExpiresAt: new Date(0) } });
+    await payments.cancelExpiredIntents();
+    expect(cancelIntent).toHaveBeenCalledWith(legacyIntentId);
+    expect(intents.get(legacyIntentId)?.status).toBe('canceled');
+    expect((await server().get(`/api/payments/${payment.id}`).set('Cookie', owner).expect(200)).body.status).toBe('Cancelled');
+  });
+
   it('confirms both flight and hotel payments from their linked completed Checkout Session', async () => {
     for (const type of ['flight', 'hotel'] as const) {
       const booking = await heldBooking(type);
@@ -801,9 +842,10 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       const { body: checkout } = await start(type, booking.bookingId).expect(
         200,
       );
-      const session = checkoutSessions.get(`cs_checkout_${checkout.id}_v0`)!;
+      const session = await legacyHostedSessionFor(checkout.id);
+      const sessionIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent!.id;
       const intent = {
-        ...intentOf(checkout.id),
+        ...intents.get(sessionIntentId)!,
         status: 'succeeded',
         amount_received: amount,
       } as Stripe.PaymentIntent;
@@ -848,11 +890,12 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       const { body: checkout } = await start(type, booking.bookingId).expect(
         200,
       );
-      const session = checkoutSessions.get(`cs_checkout_${checkout.id}_v0`)!;
+      const session = await legacyHostedSessionFor(checkout.id);
       session.status = 'complete';
       session.payment_status = 'paid';
+      const sessionIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent!.id;
       const intent = {
-        ...intentOf(checkout.id),
+        ...intents.get(sessionIntentId)!,
         status: 'succeeded',
         amount_received: amount,
       } as Stripe.PaymentIntent;
@@ -911,7 +954,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     listRefunds.mockRestore();
   });
 
-  it('expires unpaid hosted checkout and records a full refund for a late captured payment', async () => {
+  it('expires an unpaid PaymentIntent and records a full refund for a late captured payment', async () => {
     const open = await heldBooking('hotel');
     await accept('hotel', open.bookingId);
     const { body } = await start('hotel', open.bookingId).expect(200);
@@ -932,9 +975,8 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       .set('Cookie', owner)
       .expect(409);
     await payments.cancelExpiredIntents();
-    expect(expireCheckoutSession).toHaveBeenCalledWith(
-      `cs_checkout_${body.id}_v0`,
-    );
+    expect(expireCheckoutSession).not.toHaveBeenCalledWith(`cs_checkout_${body.id}_v0`);
+    expect(cancelIntent).toHaveBeenCalledWith(intentOf(body.id).id, {}, { idempotencyKey: `expire:${body.id}` });
     const status = await server()
       .get(`/api/payments/${body.id}`)
       .set('Cookie', owner)

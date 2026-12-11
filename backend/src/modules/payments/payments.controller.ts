@@ -55,7 +55,7 @@ export class PaymentsController {
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
     summary:
-      'Create or resume Stripe-hosted test Checkout for an active hold (PAY-01)',
+      'Create or resume a PaymentIntent for embedded Wayora checkout (PAY-01)',
   })
   @ApiOkResponse({ type: PaymentCheckoutDto })
   @ApiBadRequestResponse({
@@ -80,7 +80,7 @@ export class PaymentsController {
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
-    summary: 'Resume Stripe-hosted Checkout while the hold is active (PAY-01)',
+    summary: 'Resume embedded payment while the hold is active (PAY-01)',
   })
   @ApiOkResponse({ type: PaymentCheckoutDto })
   @ApiUnauthorizedResponse()
@@ -113,7 +113,7 @@ export class PaymentsController {
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
     summary:
-      'Reconcile the owner’s pending Checkout Session with Stripe (PAY-01)',
+      'Reconcile the owner’s pending payment with Stripe (PAY-01)',
   })
   @ApiOkResponse({ type: PaymentViewDto })
   @ApiUnauthorizedResponse()
