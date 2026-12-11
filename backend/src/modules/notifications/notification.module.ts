@@ -36,7 +36,13 @@ export class NotificationModule {
 
 function createSmtpTransport(): Transporter | null {
   const host = process.env.SMTP_HOST?.trim();
-  if (!host) return null;
+  const normalizedHost = host?.toLowerCase().replace(/\.$/, '');
+  if (
+    !host ||
+    normalizedHost === 'example.test' ||
+    normalizedHost?.endsWith('.example.test')
+  )
+    return null;
 
   const port = Number.parseInt(process.env.SMTP_PORT || '587', 10);
   return createTransport({
