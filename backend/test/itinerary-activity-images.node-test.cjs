@@ -186,11 +186,12 @@ test('generic owner upload/removal is visible through activity image listing', a
   await call('delete', `/media/${result.body.images[0].id}`).expect(200);
   await call('get', `/activities/${id}/images`).expect(200, { images: [] });
 });
-test('shared hotel upload/removal retains existing uploader authorization behavior', async () => {
-  const result = await attach(call('post', '/media/hotel/hotel-test')).expect(201);
+test('shared hotel upload/removal enforces provider-role and uploader authorization', async () => {
+  const administrator = UserRole.Administrator;
+  const result = await attach(call('post', '/media/hotel/hotel-test', administrator)).expect(201);
   const image = result.body.images[0];
-  await call('delete', `/media/${image.id}`, UserRole.Administrator).expect(403);
-  await call('delete', `/media/${image.id}`).expect(200);
+  await call('delete', `/media/${image.id}`, 'owner').expect(403);
+  await call('delete', `/media/${image.id}`, administrator).expect(200);
   assert.equal(await assets.countDocuments({}), 0); assert.deepEqual(await readdir(storageDir), []);
 });
 test('shared airline-logo limit/replacement validation and byte cleanup still work', async () => {

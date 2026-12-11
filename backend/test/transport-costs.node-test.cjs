@@ -98,6 +98,11 @@ test('zero cost and currency independent of both city countries are valid', asyn
   assert.equal(entry.amount, 0); assert.equal(entry.currency, 'GBP');
   assert.equal(entry.fromCityId, 'cairo'); assert.equal(entry.toCityId, 'alexandria');
 });
+test('equal canonical origin and destination cities are valid under ITN-16', async () => {
+  const record = await trip(); const entry = await add(record, { fromCityId: 'cairo', toCityId: 'cairo' });
+  assert.equal(entry.fromCityId, 'cairo'); assert.equal(entry.toCityId, 'cairo');
+  assert.equal((await model.findById(record._id).lean()).transportCosts.length, 1);
+});
 for (const [key, value] of [['mode', ' '], ['mode', 1], ['mode', 'x'.repeat(51)], ['fromCityId', null], ['fromCityId', 1],
   ['fromCityId', 'Cairo'], ['fromCityId', 'unknown'], ['toCityId', 'unknown'], ['fromCityId', 'orphan'], ['toCityId', 'orphan'],
   ['amount', -0.01], ['amount', '12.50'], ['amount', true], ['amount', null], ['amount', 0.001], ['amount', 1000000000],
