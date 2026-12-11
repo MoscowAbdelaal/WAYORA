@@ -1655,3 +1655,15 @@ Improve the traveler stay-hold form so guest composition uses accessible, consis
 How the output was used:
 Updated the stay-hold form with accessible dropdowns for adults, child count, and each child’s age. Adult choices and child counts are capped by each selected room’s `maxOccupancy`; child ages are limited to 0–17. Enforced at least one adult per reservation while allowing children to be assigned to a separate room, consistent with HTL-16. Frontend lint, all 452 frontend tests, and the Webpack production build passed. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests also passed. Manual browser retest is pending.
 ================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: PAY-01 / BUG-QA-086 — Hosted Checkout return reconciliation
+Prompt:
+Fix the case where Stripe-hosted Checkout succeeds but WAYORA remains in payment verification because the webhook is delayed or unavailable. Add an authenticated backend reconciliation endpoint that retrieves only the Checkout Session already linked to the owner’s payment, verifies its paid test-mode status and linked PaymentIntent, then reuses existing amount, hold, inventory, and refund settlement logic. Call it on the hosted Checkout return and when the traveler explicitly checks payment status. Keep the webhook path and idempotency intact. Add e2e coverage proving flight and hotel reservations confirm without webhook delivery and that another user cannot reconcile the payment. Update API/payment setup documentation and run all backend/frontend tests, lint, and builds.
+
+How the output was used:
+Added an authenticated payment verification endpoint that retrieves only the Checkout Session already stored for the payment, validates its paid test-mode state and linked PaymentIntent, and reuses existing settlement checks. The frontend calls it on Checkout return and from the explicit status-check action. E2e coverage confirms both flight and hotel reservations without webhook delivery and rejects another user. Backend lint/build, all 1,366 backend unit tests, 498 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 452 frontend tests, and the Webpack production build passed. Manual Stripe test-mode retest is pending.
+================================================

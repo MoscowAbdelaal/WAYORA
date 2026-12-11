@@ -839,6 +839,42 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     }
   });
 
+  it('reconciles a completed Checkout Session on the authenticated return without waiting for its webhook', async () => {
+    for (const type of ['flight', 'hotel'] as const) {
+      const booking = await heldBooking(type);
+      await accept(type, booking.bookingId);
+      const { body: checkout } = await start(type, booking.bookingId).expect(
+        200,
+      );
+      const session = checkoutSessions.get(`cs_checkout_${checkout.id}_v0`)!;
+      session.status = 'complete';
+      session.payment_status = 'paid';
+      const intent = {
+        ...intentOf(checkout.id),
+        status: 'succeeded',
+        amount_received: amount,
+      } as Stripe.PaymentIntent;
+      intents.set(intent.id, intent);
+
+      await server()
+        .post(`/api/payments/${checkout.id}/verify`)
+        .set('Cookie', 'access_token=other')
+        .expect(404);
+      await server()
+        .post(`/api/payments/${checkout.id}/verify`)
+        .set('Cookie', owner)
+        .expect(200)
+        .expect(({ body }) => expect(body.status).toBe('Succeeded'));
+      expect(
+        (
+          await database
+            .collection(booking.collection)
+            .findOne({ _id: booking.bookingId })
+        )?.status,
+      ).toBe('Confirmed');
+    }
+  });
+
   it('retires legacy demo refunds with synthetic payment IDs without calling Stripe', async () => {
     const booking = await heldBooking('flight');
     await confirmHeldBooking('flight', booking.bookingId);

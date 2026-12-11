@@ -106,6 +106,26 @@ export class PaymentsController {
     return this.payments.get(request.authUser, id);
   }
 
+  @Post(':id/verify')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Authorize(UserRole.RegisteredUser, UserRole.Administrator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary:
+      'Reconcile the owner’s pending Checkout Session with Stripe (PAY-01)',
+  })
+  @ApiOkResponse({ type: PaymentViewDto })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  @ApiNotFoundResponse()
+  @ApiServiceUnavailableResponse({
+    description: 'Stripe payment verification is temporarily unavailable.',
+  })
+  verify(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    return this.payments.verifyCheckout(request.authUser, id);
+  }
+
   @Post('webhook')
   @HttpCode(200)
   @ApiOperation({
