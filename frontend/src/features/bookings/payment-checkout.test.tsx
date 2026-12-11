@@ -129,4 +129,19 @@ describe("Stripe payment checkout", () => {
       vi.useRealTimers();
     }
   });
+
+  it("does not suggest another card after a failed payment hold has expired", async () => {
+    window.history.replaceState(null, "", `/?payment=${paymentId}`);
+    vi.mocked(getPayment).mockResolvedValue({
+      ...payment(),
+      status: "Failed",
+      holdExpiresAt: new Date(Date.now() - 1000).toISOString(),
+    });
+
+    render(<PaymentCheckout bookingType="hotel" bookingId={bookingId} />);
+
+    expect(await screen.findByText("Your booking hold has expired")).toBeInTheDocument();
+    expect(screen.queryByText("Payment wasn’t completed")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry payment" })).not.toBeInTheDocument();
+  });
 });

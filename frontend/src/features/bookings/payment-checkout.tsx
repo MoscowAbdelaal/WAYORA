@@ -212,7 +212,7 @@ export function PaymentCheckout({
             : `Your ${isHotel ? "room" : "seat"} is no longer reserved. Return to search to check availability and make a new booking.`}
         </FeedbackMessage>
       )}
-      {payment?.status === "Failed" && !failure && (
+      {payment?.status === "Failed" && !failure && !expired && (
         <FeedbackMessage tone="error" title="Payment wasn’t completed">
           Try another card while your booking hold is active. If your bank shows a charge, check the payment status before retrying.
         </FeedbackMessage>
