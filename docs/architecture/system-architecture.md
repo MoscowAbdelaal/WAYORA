@@ -82,7 +82,7 @@ The platform is organized into feature-based modules:
    - Reporting inappropriate posts, comments, reviews, or itineraries (GEN-09).
 
 ## 4. Key Cross-Cutting Architecture
-- **In-App Notifications (GEN-01)**: Triggered for booking confirmations, cancellations, refunds, schedule changes, and suspensions.
+- **In-App Notifications (GEN-01)**: Triggered for booking confirmations, cancellations, refunds, schedule changes, and suspensions. Authenticated users can review the persisted inbox at `/notifications`, see their unread count in the site header, and mark individual notifications read.
 - **Audit Logging (GEN-07)**: Administrative actions (account suspensions, content deletions, provider deactivations) recorded immutably.
 - **Shared Media Storage (GEN-08)**: Server-side JPG/PNG validation (<= 5 MB, max 5 images per post/hotel/activity, 1 logo per airline).
 - **Time Zones (GEN-06)**: Predefined IANA airport time zones; departures/arrivals entered locally and stored in UTC.
