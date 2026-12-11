@@ -123,6 +123,11 @@ describe('FlightBookingReadService (FLT-25)', () => {
       '2039-12-01T10:00:00.000Z',
       '2039-12-01T14:00:00.000Z',
     );
+    const olderPast = await makeFlight(
+      'WA104',
+      '2039-11-29T10:00:00.000Z',
+      '2039-11-29T14:00:00.000Z',
+    );
     const cancelledFuture = await makeFlight(
       'WA103',
       '2040-03-01T10:00:00.000Z',
@@ -130,7 +135,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     );
 
     await makeBooking(ownerId, future, FlightBookingStatus.Confirmed);
-    await makeBooking(ownerId, past, FlightBookingStatus.Completed);
+    await makeBooking(ownerId, olderPast, FlightBookingStatus.Completed);
     await makeBooking(ownerId, past, FlightBookingStatus.Confirmed);
     await makeBooking(ownerId, cancelledFuture, FlightBookingStatus.Cancelled);
     await makeBooking(ownerId, future, FlightBookingStatus.Expired);
@@ -146,6 +151,12 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(groups.upcoming).toHaveLength(2);
     expect(groups.past).toHaveLength(2);
     expect(groups.cancelled).toHaveLength(2);
+    expect(
+      groups.upcoming.map((booking) => booking.segments[0].flight.flightNumber),
+    ).toEqual(['WA102', 'WA100']);
+    expect(
+      groups.past.map((booking) => booking.segments[0].flight.flightNumber),
+    ).toEqual(['WA102', 'WA104']);
     expect(
       groups.upcoming.every(
         (booking) => booking.status === FlightBookingStatus.Confirmed,

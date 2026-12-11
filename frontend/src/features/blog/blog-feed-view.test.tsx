@@ -66,6 +66,29 @@ describe('BlogFeedView (M2-UI-06)', () => {
     });
   });
 
+  it('renders posts in the server-provided default order without a sort-direction control', async () => {
+    const olderPost = {
+      ...samplePost,
+      id: 'post-older',
+      title: 'Older travel story',
+      createdAt: '2026-04-30T10:00:00.000Z',
+    };
+    mockListPublishedPosts.mockResolvedValue({
+      items: [samplePost, olderPost],
+      total: 2,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+    });
+
+    render(<BlogFeedView />);
+
+    const newer = await screen.findByRole('link', { name: samplePost.title });
+    const older = screen.getByRole('link', { name: olderPost.title });
+    expect(newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: /sort/i })).not.toBeInTheDocument();
+  });
+
   it.each(['Hotel Moderator', 'Airline Moderator', 'Administrator'])(
     'shows accurate read-only messaging for a signed-in %s',
     async (role) => {
