@@ -1,4 +1,8 @@
-import { BadRequestException, type ArgumentsHost } from '@nestjs/common';
+import {
+  BadRequestException,
+  Logger,
+  type ArgumentsHost,
+} from '@nestjs/common';
 import { HttpExceptionFilter } from './http-exception.filter';
 
 describe('HttpExceptionFilter', () => {
@@ -31,5 +35,33 @@ describe('HttpExceptionFilter', () => {
         field: 'passengers.0.extraBags',
       }),
     );
+  });
+
+  it('silently ignores a request-body abort after the client disconnects', () => {
+    const response = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+      destroyed: false,
+    };
+    const request = { url: '/api/flight-bookings/summary', aborted: false };
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => response,
+        getRequest: () => request,
+      }),
+    } as unknown as ArgumentsHost;
+    const logError = jest.spyOn(Logger.prototype, 'error');
+    const aborted = Object.assign(new Error('request aborted'), {
+      type: 'request.aborted',
+      code: 'ECONNABORTED',
+      status: 400,
+    });
+
+    new HttpExceptionFilter().catch(aborted, host);
+
+    expect(logError).not.toHaveBeenCalled();
+    expect(response.status).not.toHaveBeenCalled();
+    expect(response.json).not.toHaveBeenCalled();
+    logError.mockRestore();
   });
 });

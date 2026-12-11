@@ -1609,3 +1609,14 @@ Fix the flight passenger-details flow so a cabin-specific extra-baggage limit er
 How the output was used:
 Passenger details now preflights the draft with the authoritative backend summary endpoint before saving or navigating. The exception filter preserves a domain-validation field path, the API client retains it, and the matching Extra bags control displays the backend message inline. Other preflight failures remain on the passenger form with an accessible alert. Added frontend and backend regression tests and updated the API and backend-convention docs. Frontend lint and all 451 frontend tests passed; the Webpack production build passed. Backend lint/build passed, all 1,365 backend unit tests, 496 backend e2e tests, and 152 standalone Node tests passed. Manual verification is pending.
 ================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-082 — Aborted request logging
+Prompt:
+Prevent normal client disconnects during request-body parsing from being reported as unhandled backend exceptions. Inspect the raw-body abort error shape and shared HTTP exception filter. When a request has been aborted or the response is already destroyed, do not emit an error log or attempt to write a response; preserve logging and safe error responses for genuine server failures. Add a regression test and run the full backend/frontend lint, unit, e2e, standalone, and production build checks before committing and merging to develop.
+
+How the output was used:
+Recognized raw-body `request.aborted` / `ECONNABORTED` errors and already-disconnected request/response streams in the global exception filter. The filter now returns without logging or writing to a closed connection. Added a filter regression test. Backend lint/build passed, all 1,366 backend unit tests, 496 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 451 frontend tests, and the Webpack production build passed. The first full frontend run had one transient dashboard combobox failure; its isolated test and the full rerun passed. Manual verification is pending.
+================================================
