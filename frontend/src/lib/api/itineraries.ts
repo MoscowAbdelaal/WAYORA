@@ -6,6 +6,7 @@ import type {
   ItineraryBudgetEntry,
   ItineraryBudgetSummary,
   ItineraryImage,
+  ItineraryFlightSearchResponse,
   ItineraryPage,
   ItineraryTransportCost,
   PublicItineraryDetail,
@@ -57,6 +58,15 @@ export const getItinerary = (id: string) =>
   apiClient.get<Itinerary>(`/itineraries/${encodeURIComponent(id)}`, undefined, { cache: 'no-store' });
 export const searchItineraryHotels = (id: string, query: { groupStartDayId: string; guests: number; rooms: number }) =>
   apiClient.get<HotelSearchResponse>(`/itineraries/${encodeURIComponent(id)}/hotels`, query, { cache: 'no-store' });
+export const searchItineraryFlights = (id: string, query: {
+  tripType: 'one-way' | 'round-trip';
+  departureAirport: string;
+  passengers: number;
+  departureDate: string;
+  returnDate?: string;
+  page?: number;
+  returnPage?: number;
+}) => apiClient.get<ItineraryFlightSearchResponse>(`/itineraries/${encodeURIComponent(id)}/flights`, query, { cache: 'no-store' });
 export const createItinerary = (input: ItineraryInput) => apiClient.post<Itinerary>('/itineraries', input);
 export const updateItinerary = (id: string, input: Partial<ItineraryInput> & { visibility?: 'Private' | 'Public' }) =>
   apiClient.patch<Itinerary>(`/itineraries/${encodeURIComponent(id)}`, input);

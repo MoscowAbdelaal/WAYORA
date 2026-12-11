@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), postFormData: vi.fn() }));
 vi.mock('./client', () => ({ apiClient: api }));
 
-import { addItineraryDay, cloneItinerary, deleteItineraryDay, reorderItineraryActivity, reorderItineraryDay, searchItineraryHotels, searchPublicItineraries } from './itineraries';
+import { addItineraryDay, cloneItinerary, deleteItineraryDay, reorderItineraryActivity, reorderItineraryDay, searchItineraryFlights, searchItineraryHotels, searchPublicItineraries } from './itineraries';
 
 describe('itinerary API integration', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -17,6 +17,17 @@ describe('itinerary API integration', () => {
     await searchItineraryHotels('trip/id', { groupStartDayId: 'day-1', guests: 2, rooms: 1 });
     expect(api.get).toHaveBeenCalledWith('/itineraries/trip%2Fid/hotels', {
       groupStartDayId: 'day-1', guests: 2, rooms: 1,
+    }, { cache: 'no-store' });
+  });
+
+  it('searches itinerary flights without accepting a client-selected destination', async () => {
+    await searchItineraryFlights('trip/id', {
+      tripType: 'round-trip', departureAirport: 'LHR', passengers: 2,
+      departureDate: '2030-12-05', returnDate: '2030-12-07', page: 2, returnPage: 3,
+    });
+    expect(api.get).toHaveBeenCalledWith('/itineraries/trip%2Fid/flights', {
+      tripType: 'round-trip', departureAirport: 'LHR', passengers: 2,
+      departureDate: '2030-12-05', returnDate: '2030-12-07', page: 2, returnPage: 3,
     }, { cache: 'no-store' });
   });
 

@@ -26,6 +26,7 @@ import type { ActivityInput } from '../../lib/api/itineraries';
 import type { ReferenceCatalog } from '../../types/reference-data';
 import type { ConvertedItineraryBudget, Itinerary, ItineraryBudgetSummary } from '../../types/itineraries';
 import { ItineraryAccess } from './itinerary-access';
+import { ItineraryFlightSearchPanel } from './itinerary-flight-search-panel';
 import { getCityAttractionSuggestions } from './itinerary-attractions';
 import { ItineraryHotelSearchPanel } from './itinerary-hotel-search-panel';
 
@@ -169,6 +170,13 @@ export function ItineraryEditorView({ id }: { id: string }) {
         <BudgetSummary budget={budget} converted={converted} conversionError={convertedError} onConvert={() => void convertBudget()} />
         <TransportPanel itinerary={itinerary} cityOptions={cityOptions} catalog={catalog} saving={saving || dirty} mutate={mutate} />
         <ItineraryHotelSearchPanel itineraryId={itinerary._id} cityGroups={itinerary.cityGroups} />
+        <ItineraryFlightSearchPanel
+          key={`${dateOnly(itinerary.startDate)}:${itinerary.days[0]?._id ?? ''}:${itinerary.days[0]?.cityId ?? ''}:${itinerary.days[itinerary.days.length - 1]?._id ?? ''}:${itinerary.days[itinerary.days.length - 1]?.date ?? ''}`}
+          itineraryId={itinerary._id}
+          startDate={dateOnly(itinerary.startDate)}
+          lastDayDate={itinerary.days[itinerary.days.length - 1]?.date}
+          destinationCity={itinerary.days[0]?.city}
+        />
         <Card title="Export"><p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300">Download a PDF of the saved itinerary and its current budget.</p><Button className="w-full" variant="outline" disabled={dirty} isLoading={exporting} onClick={() => void exportPdf()}>Download PDF</Button></Card>
         <Card title="Delete itinerary"><p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300">This permanently removes its days and planning data.</p><Button variant="danger" disabled={saving || dirty} onClick={() => void deleteThisItinerary()}>Delete itinerary</Button></Card>
       </aside>

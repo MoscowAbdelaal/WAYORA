@@ -918,10 +918,10 @@ const requirements = [
     "req": "The system shall allow a user to search one-way or round-trip flights from a chosen origin airport to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; the search reuses FLT-11 and FLT-12.",
     "deps": "FLT-02, FLT-11, FLT-12, ITN-05",
     "complexity": "Medium",
-    "path": "backend/src/itineraries/itinerary-flight-search.service.ts",
-    "test": "backend/src/itineraries/itinerary-flight-search.service.spec.ts",
-    "status": "Gap",
-    "finding": "Itinerary flight search backend exists. No itinerary flight search control was found in the tracked frontend."
+    "path": "frontend/src/features/itineraries/itinerary-flight-search-panel.tsx",
+    "test": "frontend/src/features/itineraries/itinerary-flight-search-panel.test.tsx, frontend/src/lib/api/itineraries.test.ts, backend/src/itineraries/itinerary-flight-search.integration.spec.ts",
+    "status": "Implemented and verified",
+    "finding": "The itinerary editor now lets travelers choose a seeded origin airport, one-way or round-trip travel, passengers and date overrides. Outbound and return dates default to the itinerary start date and final day. The frontend sends no destination; the existing backend maps the first day's canonical city to its seeded airports and delegates each route to FLT-11/FLT-12. Results show flight details, round-trip compatibility guidance, and server pagination. Frontend tests cover defaults, origin selection, both trip types, results, pagination and invalid origin; existing backend integration tests cover canonical mapping, date defaults, delegation and validation. Frontend lint, all 473 tests and production build passed. Backend lint/build, all 1,371 unit tests and 502 e2e tests passed."
   },
   {
     "sheet": "Mandatory",
