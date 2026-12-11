@@ -419,10 +419,6 @@ export class PaymentService {
               amount: payment.amount,
               currency: payment.currency.toLowerCase(),
               allowed_payment_method_types: ['card'],
-              automatic_payment_methods: {
-                enabled: true,
-                allow_redirects: 'never',
-              },
               metadata: { wayora_payment_id: String(payment._id) },
             },
             { idempotencyKey: `payment:${payment._id}` },

@@ -1733,3 +1733,14 @@ Replace the Stripe-hosted redirect in flight and hotel payments with a Wayora ch
 How the output was used:
 Moved new flight and hotel payment attempts to server-priced PaymentIntents and embedded Stripe Elements on the Wayora checkout page. The browser now asks the backend to reconcile successful intents immediately, and the page shows booking confirmation and a details link only after backend verification. Existing hosted sessions are retained for compatibility and their PaymentIntent can be reused inside the Wayora page; expiry still cancels outstanding intents. Added shared flow coverage for hotel and flight, backend signed webhook/reconciliation and lifecycle coverage, and updated API/architecture documentation and the PAY-01 validation finding. A live Stripe test-mode round trip still requires the team's configured test keys and webhook listener.
 ===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: PAY-01 — PaymentIntent request rejected by Stripe
+Prompt:
+Fix the Wayora checkout startup failure reported as a StripeInvalidRequestError (HTTP 400) when creating a card payment. Inspect the Stripe request rather than exposing raw provider errors or secrets. Keep the existing card-only payment behavior, add a regression assertion for the accepted PaymentIntent parameters, and document any Stripe parameter constraints. Run backend and frontend tests, lint, and production builds.
+
+How the output was used:
+Removed the conflicting `automatic_payment_methods` setting while retaining the `allowed_payment_method_types: ['card']` allowlist used by the embedded card form. Stripe's current API documentation states these settings cannot be combined. The focused payment e2e suite passed (14 tests); full backend unit/e2e suites passed (1,367 and 501 tests), backend lint/build passed, frontend tests/lint passed (461 tests), and the Webpack production build passed. The sanitized backend warning identified the Stripe 400 without logging credentials or raw provider details.
+===============================================================

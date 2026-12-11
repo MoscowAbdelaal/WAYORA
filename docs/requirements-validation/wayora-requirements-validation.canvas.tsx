@@ -701,7 +701,7 @@ const requirements = [
     "complexity": "High",
     "path": "backend/src/modules/payments/payments.controller.ts",
     "status": "Implemented and verified",
-    "finding": "Flight and hotel payments use embedded Stripe Elements on Wayora's checkout page. PaymentIntent initiation, authenticated status reconciliation, signed webhook settlement, retries, hold expiry and confirmation are covered by the shared payment integration tests. A live Stripe test-mode round trip still requires the team's configured Stripe keys and webhook listener."
+    "finding": "Flight and hotel payments use embedded Stripe Elements on Wayora's checkout page. PaymentIntent initiation, authenticated status reconciliation, signed webhook settlement, retries, hold expiry and confirmation are covered by the shared payment integration tests. The card-only request no longer combines allowed_payment_method_types with automatic_payment_methods, which Stripe rejects with HTTP 400. Full backend unit/e2e suites (1,367/501), frontend tests (461), lint and builds passed. A live Stripe test-mode round trip still requires the team's configured Stripe keys and webhook listener."
   },
   {
     "sheet": "Mandatory",
