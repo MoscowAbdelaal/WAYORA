@@ -1744,3 +1744,14 @@ Fix the Wayora checkout startup failure reported as a StripeInvalidRequestError 
 How the output was used:
 Removed the conflicting `automatic_payment_methods` setting while retaining the `allowed_payment_method_types: ['card']` allowlist used by the embedded card form. Stripe's current API documentation states these settings cannot be combined. The focused payment e2e suite passed (14 tests); full backend unit/e2e suites passed (1,367 and 501 tests), backend lint/build passed, frontend tests/lint passed (461 tests), and the Webpack production build passed. The sanitized backend warning identified the Stripe 400 without logging credentials or raw provider details.
 ===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-23 — Improve flight e-ticket scan and trip clarity
+Prompt:
+Improve the downloadable flight e-ticket so travelers can scan the booking reference and immediately identify whether the itinerary is one-way or round-trip. Keep the existing PDF endpoint, ownership rules, persisted booking data, and visual template. Add a standards-based barcode with readable reference text and clear directional trip indicators. Cover both trip types and barcode encoding in automated tests, update the relevant documentation and requirements-validation evidence, and run the backend/frontend verification suites.
+
+How the output was used:
+Added a Code 39 barcode encoding the booking reference and retained a human-readable reference beside it. The ticket now labels one-way and round-trip bookings and draws the corresponding direction arrows. Added PDF-content/vector assertions for both itinerary types and unit coverage for the barcode encoder, and updated API, architecture, and requirements-validation documentation.
+===============================================================

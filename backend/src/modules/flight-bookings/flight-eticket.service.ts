@@ -11,8 +11,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Airport } from '../../common/reference/airport.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
+import { TripType } from '../flights/round-trip';
 import { FlightBookingStatus } from './flight-booking-status';
 import { FlightBookingReadService } from './flight-booking-read.service';
+import { encodeCode39 } from './flight-eticket-code39';
 
 type AirportTimeZone = Pick<Airport, 'iata_code' | 'name' | 'time_zone'>;
 
@@ -83,7 +85,7 @@ function renderFlightETicket(
       doc.image(template, 0, 0, { width: doc.page.width, height: doc.page.height });
       doc.registerFont('TicketBody', bodyFont);
       doc.font('TicketBody').fontSize(17).fillColor('#fffaf0').text('WAYORA', 48, 37);
-      doc.fontSize(9).fillColor('#fffaf0').text('FLIGHT E-TICKET', 415, 43, { width: 112, align: 'right' });
+      doc.fontSize(8).fillColor('#6d294f').text('FLIGHT E-TICKET', 48, 96);
 
       doc.fontSize(8).fillColor('#6d294f').text('BOOKING REFERENCE', 48, 116);
       doc.fontSize(22).fillColor('#30202b').text(booking.bookingReference, 48, 132);
@@ -95,6 +97,7 @@ function renderFlightETicket(
         { width: 165 },
       );
       doc.fontSize(9).fillColor('#53664b').text(`STATUS  ${booking.status.toUpperCase()}`, 48, 166);
+      drawTripType(doc, booking.tripType === TripType.RoundTrip);
       doc.moveTo(48, 193).lineTo(531, 193).strokeColor('#d8cfbf').lineWidth(0.8).stroke();
 
       let top = 211;
@@ -114,12 +117,11 @@ function renderFlightETicket(
           top + 27,
           { width: 455, ellipsis: true },
         );
-        doc.fontSize(18).fillColor('#30202b').text(
-          `${departure.iata_code}  →  ${arrival.iata_code}`,
-          62,
-          top + 47,
-          { width: 455 },
-        );
+        doc.fontSize(18).fillColor('#30202b').text(departure.iata_code, 62, top + 47);
+        doc.text(arrival.iata_code, 187, top + 47);
+        doc.save().strokeColor('#6d294f').lineWidth(1.5);
+        drawArrow(doc, 122, 164, top + 60);
+        doc.restore();
         doc.fontSize(8).fillColor('#596057').text(
           `${departure.name}  ·  ${formatLocal(flight.departureTime, departure.time_zone)}`,
           62,
@@ -152,10 +154,15 @@ function renderFlightETicket(
         );
         top += 17;
       }
+      doc.fontSize(8).fillColor('#6d294f').text('BOOKING REFERENCE BARCODE', 48, top + 14);
+      doc.roundedRect(48, top + 28, 485, 46, 6).lineWidth(0.7)
+        .fillAndStroke('#fffaf0', '#d8cfbf');
+      drawCode39Barcode(doc, booking.bookingReference, 48, top + 34);
+      doc.fontSize(8).fillColor('#596057').text(`REFERENCE  ${booking.bookingReference}`, 48, top + 63);
       doc.fontSize(8).fillColor('#596057').text(
         'Please present this ticket and valid identification at check-in.',
         48,
-        Math.min(top + 20, 770),
+        Math.min(top + 82, 770),
         { width: 485 },
       );
       doc.end();
@@ -164,6 +171,50 @@ function renderFlightETicket(
       reject(new ServiceUnavailableException('Flight e-ticket generation failed.'));
     }
   });
+}
+
+function drawTripType(doc: PDFKit.PDFDocument, isRoundTrip: boolean): void {
+  doc.save();
+  doc.roundedRect(360, 160, 173, 28, 8).fill('#eee7dc');
+  doc.fontSize(8).fillColor('#6d294f').text(
+    isRoundTrip ? 'ROUND TRIP' : 'ONE-WAY TRIP',
+    371,
+    170,
+    { width: 107 },
+  );
+  doc.strokeColor('#6d294f').lineWidth(1.2);
+  if (isRoundTrip) {
+    drawArrow(doc, 495, 515, 168);
+    drawArrow(doc, 515, 495, 178);
+  } else {
+    drawArrow(doc, 495, 515, 174);
+  }
+  doc.restore();
+}
+
+function drawArrow(doc: PDFKit.PDFDocument, startX: number, endX: number, y: number): void {
+  const direction = Math.sign(endX - startX);
+  const headX = endX - direction * 3;
+  doc.moveTo(startX, y).lineTo(endX, y)
+    .moveTo(headX, y - 2.5).lineTo(endX, y)
+    .lineTo(headX, y + 2.5).stroke();
+}
+
+function drawCode39Barcode(doc: PDFKit.PDFDocument, bookingReference: string, left: number, top: number): void {
+  const elements = encodeCode39(bookingReference);
+  const narrow = 0.72;
+  const wide = 1.8;
+  const width = elements.reduce((total, element) => total + (element.isWide ? wide : narrow), 0);
+  const startX = left + (485 - width) / 2;
+
+  doc.save().fillColor('#30202b');
+  let x = startX;
+  for (const element of elements) {
+    const elementWidth = element.isWide ? wide : narrow;
+    if (element.isBar) doc.rect(x, top, elementWidth, 30).fill();
+    x += elementWidth;
+  }
+  doc.restore();
 }
 
 function formatLocal(value: string, timeZone: string): string {
