@@ -21,6 +21,8 @@ All create fields are required. PATCH accepts a nonempty subset, rejects null va
 
 Personal itinerary list/detail and day-operation responses expose transportCosts with numeric amounts. Feature GET also lists authoritative entries; legacy/empty itineraries return empty arrays. Only canonical identifiers are returned for transport city references; display names can be resolved through the shared reference data. Public itinerary summaries retain the existing allowlist and do not expose transport costs.
 
+The owner-facing itinerary editor supports editing each existing transport entry. It submits the changed mode, canonical city IDs, amount, currency and day ID through `PATCH /api/transport-costs/:id`, then reloads the itinerary so the displayed entry and totals reflect the saved values.
+
 ## Authorization, concurrency and lifecycle
 
 AccessTokenGuard and existing authorization decorators authenticate the access cookie. Every transport lookup/update filters ownerId by the server-authenticated actor. Administrator has no bypass; Public visibility does not grant write access or owner-only transport listing.
