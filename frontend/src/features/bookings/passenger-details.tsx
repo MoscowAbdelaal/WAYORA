@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
+import { Container } from "../../components/layout/container";
+import { PageHeader } from "../../components/layout/page-header";
+import { NumberStepper } from "../../components/ui/number-stepper";
+import { TextField } from "../../components/ui/text-field";
 import { saveFlightBookingDraft } from "../../lib/booking-draft";
 import type { FlightBookingDraftPassenger, FlightBookingTripType } from "../../types/booking-summary";
 
@@ -26,5 +30,64 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
     saveFlightBookingDraft({ tripType: selection.tripType, flightId: selection.flightId, cabinId: selection.cabinId, ...(selection.tripType === "round-trip" ? { returnFlightId: selection.returnFlightId, returnCabinId: selection.returnCabinId } : {}), passengers: travelers.map((p) => ({ ...p, firstName: p.firstName.trim(), lastName: p.lastName.trim(), email: p.email.trim() })) });
     router.push("/flight-bookings/summary");
   }
-  return <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-10"><h1 className="text-3xl font-bold">Passenger details</h1><p>Enter the details for each traveler. Extra baggage fees and availability are confirmed by the booking service in your summary.</p>{error && <FeedbackMessage tone="error" title="Check passenger details">{error}</FeedbackMessage>}<form onSubmit={submit} noValidate className="space-y-4">{travelers.map((traveler, i) => <Card key={i} title={`Passenger ${i + 1}`} className="grid gap-4 sm:grid-cols-2"><label className="space-y-1">First name<input required autoComplete="given-name" value={traveler.firstName} onChange={(e) => update(i, "firstName", e.target.value)} className="w-full rounded-md border p-3" /></label><label className="space-y-1">Last name<input required autoComplete="family-name" value={traveler.lastName} onChange={(e) => update(i, "lastName", e.target.value)} className="w-full rounded-md border p-3" /></label><label className="space-y-1">Email<input required type="email" autoComplete="email" value={traveler.email} onChange={(e) => update(i, "email", e.target.value)} className="w-full rounded-md border p-3" /></label><label className="space-y-1">Extra bags<input type="number" min="0" step="1" value={traveler.extraBags} onChange={(e) => update(i, "extraBags", e.target.value)} className="w-full rounded-md border p-3" /><span className="block text-sm text-zinc-600">The airline baggage policy sets the available limit and fee.</span></label></Card>)}<Button type="submit">Review booking summary</Button></form></div>;
+  return (
+    <Container className="py-10">
+      <div className="mx-auto w-full max-w-3xl">
+        <PageHeader
+          title="Passenger details"
+          description="Enter each traveler’s details. Baggage limits and fees are confirmed in your booking summary."
+        />
+        {error && <div className="mb-5"><FeedbackMessage tone="error" title="Check passenger details">{error}</FeedbackMessage></div>}
+        <form onSubmit={submit} noValidate>
+          <Card className="space-y-5">
+            {travelers.map((traveler, i) => (
+              <fieldset
+                key={i}
+                className="grid min-w-0 gap-x-6 gap-y-5 border-b border-line py-5 first:pt-0 last:border-b-0 last:pb-0 sm:grid-cols-2"
+              >
+                <legend className="px-0 pb-1 font-semibold text-foreground">Passenger {i + 1}</legend>
+                <TextField
+                  id={`passenger-${i + 1}-first-name`}
+                  label="First name"
+                  autoComplete="given-name"
+                  required
+                  value={traveler.firstName}
+                  onChange={(event) => update(i, "firstName", event.target.value)}
+                />
+                <TextField
+                  id={`passenger-${i + 1}-last-name`}
+                  label="Last name"
+                  autoComplete="family-name"
+                  required
+                  value={traveler.lastName}
+                  onChange={(event) => update(i, "lastName", event.target.value)}
+                />
+                <TextField
+                  id={`passenger-${i + 1}-email`}
+                  label="Email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={traveler.email}
+                  onChange={(event) => update(i, "email", event.target.value)}
+                />
+                <NumberStepper
+                  id={`passenger-${i + 1}-extra-bags`}
+                  name={`passenger-${i + 1}-extra-bags`}
+                  label="Extra bags"
+                  min={0}
+                  value={String(traveler.extraBags)}
+                  onChange={(value) => update(i, "extraBags", value)}
+                  hint="The airline baggage policy sets the available limit and fee."
+                />
+              </fieldset>
+            ))}
+            <div className="flex justify-end border-t border-line pt-5">
+              <Button type="submit" size="lg" className="w-full sm:w-auto">Review booking summary</Button>
+            </div>
+          </Card>
+        </form>
+      </div>
+    </Container>
+  );
 }
