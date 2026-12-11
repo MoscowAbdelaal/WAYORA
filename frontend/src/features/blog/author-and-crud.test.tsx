@@ -151,6 +151,24 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
     });
   });
 
+  it('shows the empty state when the author has no posts', async () => {
+    mockListMyPosts.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    });
+
+    render(<MyPostsView />);
+
+    expect(
+      await screen.findByText("You haven't written any posts yet"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Write a new post' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: /pagination/i })).not.toBeInTheDocument();
+  });
+
   it('validates empty fields and protects unsaved changes in BlogPostForm', async () => {
     mockCreateBlogPost.mockResolvedValue({
       id: 'new-1',
