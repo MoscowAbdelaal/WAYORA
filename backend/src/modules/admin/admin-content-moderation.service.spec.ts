@@ -1,4 +1,4 @@
-import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { AdminContentModerationService } from './admin-content-moderation.service';
 import { AdminAuditAction, AdminAuditTargetType } from './schemas/admin-audit-log.schema';
 
@@ -25,5 +25,14 @@ describe('AdminContentModerationService (GEN-10)', () => {
   it('fails closed when the target collection is unavailable', async () => {
     const service = new AdminContentModerationService();
     await expect(service.remove('admin', 'review', id)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it.each(['hide', 'remove'] as const)('rejects unsupported content types before selecting a collection (%s)', async (operation) => {
+    const itineraries = { findOneAndUpdate: jest.fn(), updateOne: jest.fn(), deleteOne: jest.fn() };
+    const service = new AdminContentModerationService(undefined, undefined, undefined, itineraries as any);
+    await expect(service[operation]('admin', 'flight' as any, id)).rejects.toBeInstanceOf(BadRequestException);
+    expect(itineraries.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(itineraries.updateOne).not.toHaveBeenCalled();
+    expect(itineraries.deleteOne).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import { Controller, Delete, Param, Patch, Req } from '@nestjs/common';
-import { ApiCookieAuth, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiCookieAuth, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { Authorize } from '../authorization/authorize.decorator';
@@ -18,6 +18,7 @@ export class AdminContentModerationController {
   @ApiParam({ name: 'type', enum: ['post', 'comment', 'review', 'itinerary'] })
   @ApiParam({ name: 'id' })
   @ApiOkResponse({ description: 'Content hidden and audited.' })
+  @ApiBadRequestResponse({ description: 'The content type or ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only administrators may moderate content.' })
   @ApiNotFoundResponse({ description: 'Content not found or already hidden.' })
@@ -31,6 +32,7 @@ export class AdminContentModerationController {
   @ApiParam({ name: 'type', enum: ['post', 'comment', 'review', 'itinerary'] })
   @ApiParam({ name: 'id' })
   @ApiOkResponse({ description: 'Content deleted and audited.' })
+  @ApiBadRequestResponse({ description: 'The content type or ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only administrators may moderate content.' })
   @ApiNotFoundResponse({ description: 'Content not found.' })

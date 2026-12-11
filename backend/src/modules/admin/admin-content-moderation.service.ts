@@ -7,7 +7,7 @@ import { Itinerary } from '../../itineraries/schemas/itinerary.schema';
 import { HotelReview } from '../hotels/schemas/hotel-review.schema';
 import { AdminAuditLogService } from './admin-audit-log.service';
 import { AdminAuditAction, AdminAuditTargetType } from './schemas/admin-audit-log.schema';
-import type { ModeratableContentType } from './dto/moderate-content.dto';
+import { MODERATABLE_CONTENT_TYPES, type ModeratableContentType } from './dto/moderate-content.dto';
 
 @Injectable()
 export class AdminContentModerationService {
@@ -47,6 +47,9 @@ export class AdminContentModerationService {
   }
 
   private model(type: ModeratableContentType): Model<any> {
+    if (!(MODERATABLE_CONTENT_TYPES as readonly string[]).includes(type)) {
+      throw new BadRequestException('Unsupported content type');
+    }
     const model = type === 'post' ? this.posts : type === 'comment' ? this.comments : type === 'review' ? this.reviews : this.itineraries;
     if (!model) throw new ServiceUnavailableException('Content moderation is unavailable because the database is not configured');
     return model;
