@@ -745,7 +745,16 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
   for (const itinerary of itineraries) {
     if (!userIds.has(itinerary.ownerId.toString())) failures.push(`Itinerary ${itinerary._id} has a missing owner`);
     if (itinerary.days.length > 60 || itinerary.days.some((day) => !cityIds.has(day.cityId))) failures.push(`Itinerary ${itinerary._id} has too many days or an unknown city`);
-    for (const day of itinerary.days) for (const activity of day.activities) if (activity.attractionId && !attractionIds.has(activity.attractionId)) failures.push(`Itinerary ${itinerary._id} has an unknown attraction`);
+    for (const day of itinerary.days) {
+      if (day.activities === undefined) continue; // Older lean documents may omit the nested schema default.
+      if (!Array.isArray(day.activities)) {
+        failures.push(`Itinerary ${itinerary._id} day ${day._id} has invalid activities; expected an array`);
+        continue;
+      }
+      for (const activity of day.activities) {
+        if (activity.attractionId && !attractionIds.has(activity.attractionId)) failures.push(`Itinerary ${itinerary._id} has an unknown attraction`);
+      }
+    }
   }
   for (const booking of allBookingsForVerify(flightBookings, reservations)) {
     const paymentType = booking.type === 'flight' ? PolicyBookingType.Flight : PolicyBookingType.Hotel;
