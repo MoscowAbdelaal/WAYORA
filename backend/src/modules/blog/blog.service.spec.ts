@@ -779,6 +779,43 @@ describe('BlogService (BLG-01)', () => {
     });
   });
 
+  it('loads the full content of an owned draft for editing', async () => {
+    const id = new Types.ObjectId();
+    const draft = storedPost({
+      _id: id,
+      title: 'My saved draft',
+      body: 'Full draft body that must not be lost.',
+      tags: ['cairo', 'food'],
+      status: BlogPostStatus.Draft,
+      authorId: author.id,
+      images: [{ assetId: 'image-1', url: '/media/image-1.webp' }],
+    });
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(draft) });
+
+    await expect(service.findMineForEdit(id.toString(), author)).resolves.toMatchObject({
+      id: id.toString(),
+      title: 'My saved draft',
+      body: 'Full draft body that must not be lost.',
+      tags: ['cairo', 'food'],
+      status: BlogPostStatus.Draft,
+      images: [{ assetId: 'image-1', url: '/media/image-1.webp' }],
+    });
+    expect(posts.findOne).toHaveBeenCalledWith({
+      _id: id,
+      authorId: author.id,
+      deletedAt: null,
+    });
+  });
+
+  it('does not disclose a missing, invalid, deleted, or another author post for editing', async () => {
+    await expect(service.findMineForEdit('invalid-id', author)).rejects.toThrow(NotFoundException);
+    expect(posts.findOne).not.toHaveBeenCalled();
+
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    await expect(service.findMineForEdit(new Types.ObjectId().toString(), author)).rejects.toThrow(NotFoundException);
+    expect(posts.findOne).toHaveBeenCalledWith(expect.objectContaining({ authorId: author.id, deletedAt: null }));
+  });
+
   it('returns an empty first page when the author has no posts', async () => {
     const exec = jest.fn().mockResolvedValue([]);
     const lean = jest.fn().mockReturnValue({ exec });
@@ -1030,6 +1067,7 @@ describe('BlogService (BLG-01)', () => {
   it('protects listing, editing, deletion, and comment creation with registered-user authentication', () => {
     for (const handler of [
       'listMine',
+      'findMineForEdit',
       'update',
       'delete',
       'attachImages',

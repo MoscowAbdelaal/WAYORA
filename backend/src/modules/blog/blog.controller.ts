@@ -250,6 +250,26 @@ export class BlogController {
     return this.blog.listMine(request.authUser, query);
   }
 
+  @Get('mine/:id')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary: "Get an owned post's full content for editing (BLG-04)",
+    description:
+      'Returns the authenticated author’s own published post or private draft, including body, tags, images, and status. Other authors’ posts and deleted posts are not disclosed.',
+  })
+  @ApiOkResponse({ type: BlogPostResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may edit posts.' })
+  @ApiNotFoundResponse({ description: 'Post not found or not owned by the authenticated user.' })
+  @ApiServiceUnavailableResponse({ description: 'The database is not configured.' })
+  findMineForEdit(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.blog.findMineForEdit(id, request.authUser);
+  }
+
   @Post(':id/comments')
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')

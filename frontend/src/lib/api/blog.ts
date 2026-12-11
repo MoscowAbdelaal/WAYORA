@@ -82,6 +82,10 @@ export function listMyPosts(
   });
 }
 
+export function getMyPostForEdit(id: string): Promise<BlogPost> {
+  return apiClient.get<BlogPost>(`/posts/mine/${encodeURIComponent(id)}`);
+}
+
 export function createBlogPost(
   input: CreateBlogPostInput,
   files: File[] = [],

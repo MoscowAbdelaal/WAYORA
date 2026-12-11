@@ -552,6 +552,21 @@ export class BlogService {
     };
   }
 
+  async findMineForEdit(id: string, author: AuthenticatedUser) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new NotFoundException('Post not found');
+    }
+    const post = await this.requirePosts()
+      .findOne({
+        _id: new Types.ObjectId(id),
+        authorId: author.id,
+        deletedAt: null,
+      })
+      .exec();
+    if (!post) throw new NotFoundException('Post not found');
+    return this.toResponse(post);
+  }
+
   async findPublishedByTag(tag: string, query: ListMyPostsQueryDto) {
     const normalizedTag = tag.trim();
     if (!normalizedTag || normalizedTag.length > 30) {
