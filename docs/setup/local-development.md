@@ -110,6 +110,7 @@ Copy the example file:
 cp .env.example .env.local
 ```
 By default, `NEXT_PUBLIC_API_URL` is set to `http://localhost:4000/api`.
+`NEXT_PUBLIC_SITE_URL` defaults to `http://localhost:3000` for local development. Set it to the deployed public HTTPS origin before a production build so canonical and social metadata use the production URL.
 
 ### Step C: Start Frontend Development Server
 ```bash
