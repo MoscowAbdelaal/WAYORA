@@ -1631,3 +1631,15 @@ Fix the hosted Stripe Checkout return flow so a successfully paid flight or hote
 How the output was used:
 Added `checkout.session.completed` webhook handling that verifies the stored paid session, retrieves its PaymentIntent, and routes it through the existing settlement safeguards. Added e2e coverage for successful flight and hotel confirmation and ignored unlinked sessions. Updated webhook listener and API documentation. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 451 frontend tests, and the Webpack production build passed. Manual Stripe test-mode retest is pending.
 ================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-084 — Clickable stay result cards
+Prompt:
+Make every hotel search result card clickable, not just its hotel name. Clicking anywhere on the card should navigate to that hotel's details and preserve the current search criteria. Keep the card accessible by keyboard and expose a clear link name. Add a regression test proving the entire card is contained in the details link. Run the frontend tests, lint, and production build.
+
+How the output was used:
+Made every hotel search result card a single accessible link to the existing hotel details URL, preserving its search criteria. Updated the hotel search regression test to verify the card content is inside that link. Frontend lint, all 451 frontend tests, and the Webpack production build passed. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests also passed. Manual browser retest is pending.
+================================================
