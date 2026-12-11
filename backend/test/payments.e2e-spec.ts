@@ -543,6 +543,30 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       .send(payload);
   }
 
+  it('keeps Stripe request diagnostics out of the API response while logging the rejected parameter', async () => {
+    const { bookingId } = await heldBooking('flight');
+    await accept('flight', bookingId);
+    const stripeError = Object.assign(new Error('private Stripe response detail'), {
+      type: 'StripeInvalidRequestError',
+      code: 'parameter_unknown',
+      statusCode: 400,
+      requestId: 'req_wayora_fixture',
+      param: 'allowed_payment_method_types',
+    });
+    const warn = jest.spyOn((payments as any).logger, 'warn').mockImplementation();
+    createIntent.mockRejectedValueOnce(stripeError);
+
+    const { body } = await start('flight', bookingId).expect(503);
+
+    expect(body.message).toBe('Stripe checkout is temporarily unavailable');
+    expect(JSON.stringify(body)).not.toContain('private Stripe response detail');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('param=allowed_payment_method_types'),
+    );
+    expect(warn.mock.calls[0][0]).not.toContain('private Stripe response detail');
+    warn.mockRestore();
+  });
+
   function intentOf(paymentId: string) {
     return intents.get(`pi_${paymentId}`)!;
   }

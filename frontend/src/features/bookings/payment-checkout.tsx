@@ -180,22 +180,26 @@ export function PaymentCheckout({
     }
   }
 
-  async function submitResult(error?: string) {
+  async function submitResult(error?: string, definitiveDecline = false) {
     if (!payment) return;
-    rememberPayment(payment.id, true);
+    rememberPayment(payment.id, !definitiveDecline);
     setFailure(error ?? "");
+    if (definitiveDecline) {
+      // The attempt is known to be declined. Keep the same PaymentIntent available
+      // so the traveler can correct or replace the card without losing the form.
+      setCheckout((current) => current && { ...current, verifying: false, timedOut: false });
+      return;
+    }
     setCheckout({ payment, verifying: true });
-    if (!error) {
-      initialReconcile.current = true;
-      try {
-        const current = await verifyCheckout(payment.id);
-        setCheckout({ payment: current, verifying: current.status === "Pending" });
-        if (current.status !== "Pending") rememberPayment(current.id);
-      } catch (cause) {
-        setFailure(paymentActionMessage(cause, "status"));
-      } finally {
-        initialReconcile.current = false;
-      }
+    initialReconcile.current = true;
+    try {
+      const current = await verifyCheckout(payment.id);
+      setCheckout({ payment: current, verifying: current.status === "Pending" });
+      if (current.status !== "Pending") rememberPayment(current.id);
+    } catch (cause) {
+      setFailure(paymentActionMessage(cause, "status"));
+    } finally {
+      initialReconcile.current = false;
     }
   }
 
@@ -303,7 +307,7 @@ export function PaymentCheckout({
     </div>
   );
 }
-function CardForm({ onResult, deadline }: { onResult: (error?: string) => void; deadline: string }) {
+function CardForm({ onResult, deadline }: { onResult: (error?: string, definitiveDecline?: boolean) => void; deadline: string }) {
   const stripe = useStripe();
   const elements = useElements();
   const [sending, setSending] = useState(false);
@@ -324,8 +328,12 @@ function CardForm({ onResult, deadline }: { onResult: (error?: string) => void; 
       });
       if (result.error?.type === "validation_error")
         setValidation(cardPaymentMessage(result.error));
+      else if (result.error)
+        onResult(cardPaymentMessage(result.error), result.error.type === "card_error");
+      else if (result.paymentIntent?.status === "requires_payment_method")
+        onResult("Your payment wasn't approved. Try another card while your booking hold is active.", true);
       else
-        onResult(result.error ? cardPaymentMessage(result.error) : undefined);
+        onResult();
     } catch {
       onResult("We couldn’t confirm the payment response. Checking your booking status now; don’t submit another payment while we check.");
     } finally {

@@ -424,8 +424,19 @@ export class PaymentService {
             { idempotencyKey: `payment:${payment._id}` },
           );
     } catch (error) {
-      const failure = error as { type?: string; code?: string; statusCode?: number; requestId?: string };
-      this.logger.warn(`PaymentIntent request failed (type=${failure.type ?? 'unknown'}, code=${failure.code ?? 'none'}, status=${failure.statusCode ?? 'unknown'}, requestId=${failure.requestId ?? 'none'})`);
+      const failure = error as {
+        type?: string;
+        code?: string;
+        statusCode?: number;
+        requestId?: string;
+        param?: string;
+      };
+      const safeParam = failure.param && /^[a-zA-Z0-9_.[\]-]+$/.test(failure.param)
+        ? failure.param
+        : 'none';
+      this.logger.warn(
+        `PaymentIntent request failed (type=${failure.type ?? 'unknown'}, code=${failure.code ?? 'none'}, param=${safeParam}, status=${failure.statusCode ?? 'unknown'}, requestId=${failure.requestId ?? 'none'})`,
+      );
       throw new ServiceUnavailableException(
         'Stripe checkout is temporarily unavailable',
       );

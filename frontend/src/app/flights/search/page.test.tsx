@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import type { AnchorHTMLAttributes } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flightDetailsFixture } from '../../../features/flights/flight-details.fixture';
 import {
@@ -16,6 +17,19 @@ vi.mock('../../../lib/api/flights', async (importOriginal) => ({
   searchFlights: vi.fn(),
   getFlightDetails: vi.fn(),
 }));
+vi.mock('next/link', async () => {
+  const { createElement } = await import('react');
+  return {
+    default: (props: AnchorHTMLAttributes<HTMLAnchorElement> & { scroll?: boolean }) => {
+      const { href, scroll, children, ...rest } = props;
+      return createElement('a', {
+        ...rest,
+        href,
+        'data-next-scroll': scroll === false ? 'preserve' : undefined,
+      }, children);
+    },
+  };
+});
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('../../../components/auth/auth-provider', () => ({ useAuth: () => ({ user: { id: 'u1', role: 'Registered User' }, loading: false }) }));
@@ -164,6 +178,7 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
       expect(within(returns).queryByRole('button')).not.toBeInTheDocument();
       const choose = screen.getByRole('link', { name: 'Choose outbound Economy on MS777' });
       expect(query(choose.getAttribute('href'))).toEqual({ ...roundTrip, outboundFlightId: 'f-out-1', outboundCabinId: 'c-eco' });
+      expect(choose).toHaveAttribute('data-next-scroll', 'preserve');
     });
 
     it('after choosing, only returns departing after the outbound lands can be selected, as one round trip', async () => {
