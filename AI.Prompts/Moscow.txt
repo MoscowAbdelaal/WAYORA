@@ -1563,3 +1563,15 @@ Fix the flight-search minimum and maximum price filters so people enter ordinary
 How the output was used:
 Updated flight search to return the configured currency even for empty results. The refinement fields now accept major-unit amounts, display the currency, retain existing minor-unit URL query values, and convert to minor units using the currency decimal precision before navigation. Removed native number-input spinner arrows from the shared passenger stepper, leaving only its custom plus and minus buttons. Added frontend conversion, filter, and stepper tests, backend response tests for empty one-way and round-trip results, and API contract documentation. Frontend lint passed, all 405 frontend tests passed, backend lint/build passed, all 1,353 backend tests passed, and the frontend Webpack production build passed. Manual verification is pending.
 ================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-078 — Payment and refund guidance
+Prompt:
+Replace generic or provider-oriented payment failure copy across the application with clear, user-friendly guidance. Cover flight and hotel checkout, card errors, delayed or uncertain payment results, expired holds, cancellation/refund errors, booking payment/refund status, and in-app refund notifications. Explain the outcome and the safe next step, and do not expose provider internals. Prevent duplicate payment attempts while a result is uncertain. Add regression tests, run frontend and backend lint, all test suites, and production builds, then update the QA bug record.
+
+How the output was used:
+Added shared status-aware payment and refund messages, mapped common card outcomes to useful guidance, replaced technical payment/refund status labels in hotel booking details, and updated refund notification copy. Uncertain payment results now direct travelers to check the status before retrying. Added frontend unit tests and refund notification e2e assertions. Frontend lint passed, all 443 frontend tests passed, Webpack production build passed, backend lint/build passed, all 1,364 backend unit tests, 495 e2e tests, and 152 standalone Node tests passed. Manual review is pending.
+================================================

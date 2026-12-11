@@ -19,9 +19,9 @@ import type {
   PaymentCheckout as CheckoutResponse,
 } from "../../lib/api/payments";
 import { env } from "../../lib/config/env";
+import { cardPaymentMessage, paymentActionMessage, refundStatusMessage } from "../../lib/payments/payment-messages";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { reservationPath } from "../../lib/utils/hotel-reservation";
-import type { ApiError } from "../../types/api";
 import type { PolicyBookingType } from "../../types/booking-policies";
 import { HoldCountdown, useHoldSeconds } from "../hotels/reservation-ui";
 
@@ -76,7 +76,7 @@ export function PaymentCheckout({
           }
         }
         if (!stripeClient)
-          throw new Error("Stripe test checkout is unavailable.");
+          throw Object.assign(new Error("Payment configuration is unavailable"), { statusCode: 503 });
         const payment = await startPayment(
           bookingType,
           bookingId,
@@ -84,7 +84,7 @@ export function PaymentCheckout({
         );
         if (!controller.signal.aborted) setCheckout(openCheckout(payment));
       } catch (error) {
-        if (!controller.signal.aborted) setFailure(message(error));
+        if (!controller.signal.aborted) setFailure(paymentActionMessage(error, paymentId ? "status" : "start"));
       }
     }
     void open();
@@ -137,7 +137,7 @@ export function PaymentCheckout({
     try {
       setCheckout(openCheckout(await retryPayment(paymentId)));
     } catch (error) {
-      setFailure(message(error));
+      setFailure(paymentActionMessage(error, "retry"));
     } finally {
       retryLock.current = false;
       setRetrying(false);
@@ -163,10 +163,10 @@ export function PaymentCheckout({
       )}
       {isHotel && (payment?.status === "Pending" || payment?.status === "Failed") && <HoldCountdown seconds={hold} />}
       {!payment && !failure && (
-        <Spinner label="Opening Stripe test checkout…" />
+        <Spinner label="Preparing secure payment…" />
       )}
       {failure && (
-        <FeedbackMessage tone="error" title="Payment could not be opened">
+        <FeedbackMessage tone="error" title="Payment needs attention">
           {failure}
         </FeedbackMessage>
       )}
@@ -181,36 +181,48 @@ export function PaymentCheckout({
       )}
       {payment?.status === "Succeeded" && (
         <FeedbackMessage
-          tone="success"
+          tone={payment.refundStatus === "Failed" ? "error" : payment.refundStatus === "Pending" ? "info" : "success"}
           title={
             payment.refundStatus
-              ? `Payment verified. Refund status ${payment.refundStatus}.`
-              : isHotel ? "Payment verified." : "Payment verified. Your booking is confirmed."
+              ? `Payment received. ${refundStatusMessage(payment.refundStatus)}`
+              : isHotel ? "Your hotel reservation is confirmed." : "Your flight booking is confirmed."
           }
         />
       )}
       {payment?.status === "Refund Required" && (
-        <FeedbackMessage tone="error" title="The payment could not confirm the booking">
-          {payment.refundStatus ? `Refund status ${payment.refundStatus}.` : "A refund is required."}
+        <FeedbackMessage tone="info" title="Your booking is not confirmed">
+          {payment.refundStatus
+            ? refundStatusMessage(payment.refundStatus)
+            : "Your payment was received, but the booking could not be confirmed. Check your booking status before trying to pay again."}
         </FeedbackMessage>
       )}
       {verifying && <Spinner label="Waiting for payment verification…" />}
       {checkout?.timedOut && (
-        <p role="status">Payment verification is taking longer than expected. Check the payment status again.</p>
+        <FeedbackMessage tone="info" title="We’re checking your payment">
+          It’s taking longer than usual to confirm the result. Check the status before trying to pay again to avoid a duplicate charge.
+        </FeedbackMessage>
       )}
       {(payment?.status === "Cancelled" ||
         (expired &&
           !verifying &&
           (payment?.status === "Pending" || payment?.status === "Failed"))) && (
-        <FeedbackMessage tone="info" title={payment.status === "Cancelled" ? "The payment was cancelled." : "This payment hold has closed."} />
+        <FeedbackMessage tone="info" title={payment.status === "Cancelled" ? "Payment was cancelled" : "Your booking hold has expired"}>
+          {payment.status === "Cancelled"
+            ? "This payment attempt was cancelled. Check whether your booking hold is still active before starting another payment."
+            : `Your ${isHotel ? "room" : "seat"} is no longer reserved. Return to search to check availability and make a new booking.`}
+        </FeedbackMessage>
       )}
-      {payment?.status === "Failed" && !failure && <p role="status">The payment failed.</p>}
-      {(payment?.status === "Failed" || (payment?.status === "Pending" && checkout?.timedOut)) &&
+      {payment?.status === "Failed" && !failure && (
+        <FeedbackMessage tone="error" title="Payment wasn’t completed">
+          Try another card while your booking hold is active. If your bank shows a charge, check the payment status before retrying.
+        </FeedbackMessage>
+      )}
+      {payment?.status === "Failed" &&
         !expired &&
         !verifying &&
         !checkout?.secret && (
           <Button onClick={retry} isLoading={retrying}>
-            {payment.status === "Failed" ? "Retry payment" : "Resume checkout"}
+            Retry payment
           </Button>
         )}
       {failure && (
@@ -220,7 +232,7 @@ export function PaymentCheckout({
         </div>
       )}
       {payment && !verifying && (checkout?.timedOut || payment.status === "Cancelled" || payment.status === "Refund Required") &&
-        <Button variant="outline" disabled={retrying} onClick={() => { setFailure(""); setCheckout({ payment, verifying: true }); }}>Check payment status</Button>}
+          <Button variant="outline" disabled={retrying} onClick={() => { setFailure(""); setCheckout({ payment, verifying: true }); }}>Check payment status</Button>}
       {isHotel && (
         <p><Link href={reservationPath(bookingId)} className="font-medium text-blue-700 underline dark:text-blue-400">
           {payment?.status === "Succeeded" && !payment.refundStatus ? "View your reservation" : "Back to reservation details"}
@@ -250,17 +262,11 @@ function CardForm({ onResult, deadline }: { onResult: (error?: string) => void; 
         confirmParams: { return_url: window.location.href },
       });
       if (result.error?.type === "validation_error")
-        setValidation(result.error.message ?? "Check your card details.");
+        setValidation(cardPaymentMessage(result.error));
       else
-        onResult(
-          result.error
-            ? (result.error.message ?? "Your payment attempt failed.")
-            : undefined,
-        );
+        onResult(result.error ? cardPaymentMessage(result.error) : undefined);
     } catch {
-      onResult(
-        "Stripe could not return a result. Checking your payment status.",
-      );
+      onResult("We couldn’t confirm the payment response. Checking your booking status now; don’t submit another payment while we check.");
     } finally {
       sendingLock.current = false;
       setSending(false);
@@ -272,7 +278,7 @@ function CardForm({ onResult, deadline }: { onResult: (error?: string) => void; 
       <PaymentElement />
       {validation && <FeedbackMessage tone="error" title="Check your card details">{validation}</FeedbackMessage>}
       <Button type="submit" disabled={!stripe || !elements} isLoading={sending}>
-        Pay with test card
+        Pay securely
       </Button>
     </form>
   );
@@ -297,12 +303,4 @@ function rememberPayment(id: string | null, verifying = false) {
     if (verifying) url.searchParams.set("verify", "1");
   }
   window.history.replaceState(null, "", url);
-}
-
-function message(error: unknown): string {
-  const text = (error as Partial<ApiError> | null)?.message;
-  return (
-    (Array.isArray(text) ? text.join(" ") : text) ||
-    "Could not open payment. Try again."
-  );
 }

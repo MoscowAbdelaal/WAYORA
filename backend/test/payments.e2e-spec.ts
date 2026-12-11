@@ -1106,5 +1106,15 @@ describe('Stripe test-mode payments (PAY-01)', () => {
           .countDocuments({ eventId: `refund:${id}:${status}` }),
       ).toBe(1);
     }
+    expect(
+      await database.collection('notifications').findOne({ eventId: `refund:${id}:Pending` }),
+    ).toMatchObject({
+      message: 'Your refund is being processed. We will update this booking when it has been sent.',
+    });
+    expect(
+      await database.collection('notifications').findOne({ eventId: `refund:${id}:Failed` }),
+    ).toMatchObject({
+      message: 'We could not complete your refund. Please contact support and include your booking reference.',
+    });
   });
 });
