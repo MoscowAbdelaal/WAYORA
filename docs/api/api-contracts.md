@@ -574,6 +574,7 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 | `GET` | `/api/posts/search?search=cairo&page=1&limit=20` | BLG-09 | Public | Searches published posts across title, tags, and author name, ranked by interaction score |
 | `GET` | `/api/posts/:id` | BLG-02 | Public | Published post details; drafts and deleted posts return 404 |
 | `GET` | `/api/posts/mine` | BLG-03 | Registered User | Paginated summaries of the authenticated author's posts, including drafts |
+| `GET` | `/api/posts/mine/:id` | BLG-04 | Registered User | Full details for an owned post, including private drafts, for editing; other authors' and deleted posts return 404 |
 | `PATCH` | `/api/posts/:id` | BLG-04, BLG-08 | Author | Updates one or more of title, body, and full tags array (max 5 tags) |
 | `DELETE`| `/api/posts/:id` | BLG-04 | Author | Soft-deletes an owned post (204); retained for associated-data integrity |
 | `POST` | `/api/posts/:id/comments` | BLG-05 | Registered User | Comments on post (max 500 characters) |
@@ -607,6 +608,10 @@ Use `type=flight` for a flight booking and `type=hotel` for a hotel reservation.
 `GET /api/posts/mine` requires a registered-user access cookie and never accepts an author ID from the caller. Optional `page` (default `1`) and `limit` (default `20`, maximum `100`) parameters use the shared pagination convention. The response contains `items` with only `id`, `title`, `status`, `createdAt`, `likeCount`, and `commentCount`, plus `total`, `page`, `limit`, and `totalPages`. Draft and Published posts are included; soft-deleted posts are omitted. Empty results return an empty `items` array and `total: 0`.
 
 The summary counters are denormalized fields on the post and default to zero. Comment and like operations update their respective counters.
+
+### BLG-04 owned post retrieval for editing
+
+`GET /api/posts/mine/:id` requires a registered-user access cookie. It returns the full saved content for the authenticated author's non-deleted post, including body, tags, status, image references, and timestamps. Drafts are available only through this owner-scoped route; the public `GET /api/posts/:id` continues to return only published posts. Invalid IDs, deleted posts, and posts owned by someone else return `404` without disclosing whether another author's post exists.
 
 ### BLG-04 post edits and deletion
 
