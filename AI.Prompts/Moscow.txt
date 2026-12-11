@@ -1711,3 +1711,14 @@ Complete the missing edit action for existing manual itinerary day budget entrie
 How the output was used:
 Added an edit form to each existing day budget item with category, amount and currency controls. Saving uses the existing owner-authorized budget PATCH endpoint, then reloads the itinerary and source-currency totals; invalid or failed changes remain editable. Added a frontend regression test, documented the owner workflow, and marked ITN-14 implemented in the validation report. Frontend lint, all 459 tests across 71 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
 ===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-16 — Edit itinerary transport cost entries
+Prompt:
+Complete the missing edit action for existing itinerary transport cost entries. Reuse the existing owner-authorized update endpoint. Allow editing transport mode, canonical from/to cities, itinerary day, non-negative amount and currency; preserve existing add/delete behavior and server-owned totals. Validate the form, show useful errors, keep failed edits retryable, and refresh the itinerary after success. Add frontend regression coverage, document the workflow, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added an inline edit form for existing itinerary transport costs, including mode, canonical cities, day, amount and currency. Saving uses the existing owner-authorized update endpoint and reloads the itinerary; client-side validation rejects missing fields and negative or non-numeric amounts. Added frontend regression coverage, documented the workflow, and marked ITN-16 implemented in the requirements validation report. Frontend lint, all 460 tests across 71 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
+===============================================================

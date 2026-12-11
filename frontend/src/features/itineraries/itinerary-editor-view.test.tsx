@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getItinerary: vi.fn(),
   getBudgetSummary: vi.fn(),
   updateBudgetEntry: vi.fn(),
+  updateTransportCost: vi.fn(),
   getReferenceCatalog: vi.fn(),
 }));
 
@@ -22,6 +23,7 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
   updateBudgetEntry: mocks.updateBudgetEntry,
+  updateTransportCost: mocks.updateTransportCost,
 }));
 
 const budgetEntry = { _id: 'budget-1', category: 'Food', amount: 25, currency: 'EGP' };
@@ -60,6 +62,30 @@ describe('itinerary budget editing', () => {
       category: 'Food', amount: 30, currency: 'EGP',
     }));
     expect(await screen.findByText('Budget item updated.')).toBeInTheDocument();
+    expect(mocks.getItinerary).toHaveBeenCalledTimes(2);
+  });
+
+  it('edits an existing intercity transport cost and refreshes the itinerary', async () => {
+    const withTransport: Itinerary = {
+      ...itinerary,
+      transportCosts: [{
+        _id: 'transport-1', mode: 'Train', fromCityId: 'cairo', toCityId: 'cairo',
+        amount: 100, currency: 'EGP', dayId: 'day-1',
+      }],
+    };
+    mocks.getItinerary.mockResolvedValue(withTransport);
+    mocks.updateTransportCost.mockResolvedValue({ ...withTransport.transportCosts[0], mode: 'Ferry', amount: 120 });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit transport cost 1' }));
+    fireEvent.change(screen.getAllByLabelText('Mode')[0], { target: { value: 'Ferry' } });
+    fireEvent.change(screen.getAllByLabelText('Cost')[0], { target: { value: '120' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save transport cost' }));
+
+    await waitFor(() => expect(mocks.updateTransportCost).toHaveBeenCalledWith('transport-1', {
+      mode: 'Ferry', fromCityId: 'cairo', toCityId: 'cairo', dayId: 'day-1', amount: 120, currency: 'EGP',
+    }));
+    expect(await screen.findByText('Transport cost updated.')).toBeInTheDocument();
     expect(mocks.getItinerary).toHaveBeenCalledTimes(2);
   });
 });

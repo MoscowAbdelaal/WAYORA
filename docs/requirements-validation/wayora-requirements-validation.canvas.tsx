@@ -851,9 +851,10 @@ const requirements = [
     "req": "The system shall allow a user to add, edit and delete a transport cost entry (mode, from-city, to-city, amount, currency, day).",
     "deps": "ITN-05",
     "complexity": "Low",
-    "path": "backend/src/itineraries/transport-costs.service.ts",
-    "status": "Gap",
-    "finding": "Transport cost edit API exists. The itinerary editor has add and delete controls, with no entry edit control."
+    "path": "frontend/src/features/itineraries/itinerary-editor-view.tsx",
+    "status": "Implemented and verified",
+    "test": "frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
+    "finding": "The owner-facing itinerary editor can edit existing transport mode, canonical from/to cities, day, amount and currency through the existing owner-authorized update endpoint. Frontend regression coverage verifies the submitted update and refreshed itinerary. Full frontend/backend tests, lint and builds passed."
   },
   {
     "sheet": "Mandatory",
