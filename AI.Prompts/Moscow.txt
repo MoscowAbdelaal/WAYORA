@@ -1700,3 +1700,14 @@ Complete the missing hotel cancellation-tier editor in the assigned hotel modera
 How the output was used:
 Added the cancellation-tier editor to `/hotels/manage` and wired it to the existing `PUT /api/hotels/:id/policies` endpoint. The UI validates non-negative whole-day thresholds, unique thresholds and 0–100 percentages; removing all tiers explicitly saves a 0% policy. The request omits check-in/out times so they remain unchanged. Added tests for successful tier saving and duplicate-threshold rejection, documented moderator workflow, and updated the HTL-10 validation row. Frontend lint, 456 tests across 70 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
 ===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-14 — Edit itinerary day budget entries
+Prompt:
+Complete the missing edit action for existing manual itinerary day budget entries. Reuse the existing owner-authorized PATCH endpoint. Allow editing category, non-negative amount and selected currency; preserve the existing delete/add behavior and server-calculated totals. Show useful validation feedback, keep failed edits retryable, and refresh itinerary and totals after success. Add frontend regression coverage, document the workflow, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added an edit form to each existing day budget item with category, amount and currency controls. Saving uses the existing owner-authorized budget PATCH endpoint, then reloads the itinerary and source-currency totals; invalid or failed changes remain editable. Added a frontend regression test, documented the owner workflow, and marked ITN-14 implemented in the validation report. Frontend lint, all 459 tests across 71 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
+===============================================================

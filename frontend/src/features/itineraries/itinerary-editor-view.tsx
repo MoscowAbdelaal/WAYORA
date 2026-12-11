@@ -20,7 +20,7 @@ import {
   addActivity, addBudgetEntry, addItineraryDay, addTransportCost, deleteActivity, deleteBudgetEntry,
   deleteItinerary, deleteItineraryDay, deleteTransportCost, getBudgetSummary, getConvertedBudget,
   getItinerary, listActivityImages, removeActivityImage, reorderItineraryActivity, reorderItineraryDay,
-  updateActivity, updateItinerary, updateItineraryDay, uploadActivityImages,
+  updateActivity, updateBudgetEntry, updateItinerary, updateItineraryDay, uploadActivityImages,
 } from '../../lib/api/itineraries';
 import type { ActivityInput } from '../../lib/api/itineraries';
 import type { ReferenceCatalog } from '../../types/reference-data';
@@ -195,6 +195,7 @@ function DayCard({ itineraryId, day, index, dayCount, catalog, saving, onDirty, 
   const [activityTime, setActivityTime] = useState(''); const [activityCost, setActivityCost] = useState(''); const [activityCurrency, setActivityCurrency] = useState('');
   const [editCurrency, setEditCurrency] = useState('');
   const [budgetCategory, setBudgetCategory] = useState<(typeof BUDGET_CATEGORIES)[number]>('Food'); const [budgetAmount, setBudgetAmount] = useState(''); const [budgetCurrency, setBudgetCurrency] = useState('');
+  const [editBudgetId, setEditBudgetId] = useState(''); const [editBudgetCategory, setEditBudgetCategory] = useState<(typeof BUDGET_CATEGORIES)[number]>('Food'); const [editBudgetAmount, setEditBudgetAmount] = useState(''); const [editBudgetCurrency, setEditBudgetCurrency] = useState('');
   const [editActivityId, setEditActivityId] = useState('');
   const cityAttractions = getCityAttractionSuggestions(cityId, catalog?.attractions ?? [], day.activities.map((activity) => activity.name));
 
@@ -222,6 +223,19 @@ function DayCard({ itineraryId, day, index, dayCount, catalog, saving, onDirty, 
     event.preventDefault();
     if (await mutate(() => addBudgetEntry(itineraryId, day._id, { category: budgetCategory, amount: Number(budgetAmount), currency: budgetCurrency.trim().toUpperCase() }), 'Budget item added.')) setBudgetAmount('');
   }
+  async function saveBudgetEdit(event: FormEvent<HTMLFormElement>, entryId: string) {
+    event.preventDefault();
+    const amount = Number(editBudgetAmount);
+    if (!Number.isFinite(amount) || amount < 0 || !editBudgetCurrency.trim()) {
+      onError('Enter a non-negative amount and choose a currency.');
+      return;
+    }
+    if (await mutate(() => updateBudgetEntry(entryId, {
+      category: editBudgetCategory,
+      amount,
+      currency: editBudgetCurrency.trim().toUpperCase(),
+    }), 'Budget item updated.')) setEditBudgetId('');
+  }
   async function removeActivity(activityId: string, name: string) {
     if (!window.confirm(`Delete “${name}” and its attached images?`)) return;
     try {
@@ -246,7 +260,14 @@ function DayCard({ itineraryId, day, index, dayCount, catalog, saving, onDirty, 
     <form onSubmit={addNewActivity} className="mt-4 grid gap-3 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-800/60 sm:grid-cols-2"><h4 className="sm:col-span-2 font-medium">Add activity</h4><TextField id={`new-activity-name-${day._id}`} label="Name" value={activityName} maxLength={100} onChange={(event) => setActivityName(event.target.value)} required /><TextField id={`new-activity-description-${day._id}`} label="Description" value={activityDescription} maxLength={2000} onChange={(event) => setActivityDescription(event.target.value)} /><TextField id={`new-activity-time-${day._id}`} label="Local time (optional)" type="time" value={activityTime} onChange={(event) => setActivityTime(event.target.value)} /><TextField id={`new-activity-cost-${day._id}`} label="Cost (optional)" type="number" min="0" step="0.01" value={activityCost} onChange={(event) => setActivityCost(event.target.value)} />{catalog && <CurrencySelect id={`new-activity-currency-${day._id}`} label="Currency" catalog={catalog} value={activityCurrency} onChange={setActivityCurrency} disabled={!activityCost} />}<div className="sm:col-span-2"><Button type="submit" isLoading={saving} disabled={!activityName.trim() || (!!activityCost && !activityCurrency.trim())}>Add activity</Button></div></form>
     </section>
 
-    <section className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700" aria-label={`Budget for day ${day.dayNumber}`}><h3 className="font-semibold">Day budget</h3>{day.budgetEntries.length ? <ul className="mt-2 space-y-2">{day.budgetEntries.map((entry) => <li key={entry._id} className="flex items-center justify-between gap-3 text-sm"><span>{entry.category}: {entry.amount.toFixed(2)} {entry.currency}</span><Button size="sm" variant="danger" disabled={saving} onClick={() => { if (window.confirm('Remove this budget item?')) void mutate(() => deleteBudgetEntry(entry._id), 'Budget item removed.'); }}>Remove</Button></li>)}</ul> : <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">No manual budget items.</p>}
+    <section className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700" aria-label={`Budget for day ${day.dayNumber}`}><h3 className="font-semibold">Day budget</h3>{day.budgetEntries.length ? <ul className="mt-2 space-y-3">{day.budgetEntries.map((entry, entryIndex) => <li key={entry._id} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">{editBudgetId === entry._id ? (
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void saveBudgetEdit(event, entry._id)}>
+        <Combobox id={`edit-budget-category-${entry._id}`} label="Category" value={editBudgetCategory} onChange={(value) => setEditBudgetCategory(value as (typeof BUDGET_CATEGORIES)[number])} options={BUDGET_CATEGORIES.map((category) => ({ value: category, label: category }))} searchPlaceholder="Search categories" />
+        <TextField id={`edit-budget-amount-${entry._id}`} label="Amount" type="number" min="0" step="0.01" value={editBudgetAmount} onChange={(event) => setEditBudgetAmount(event.target.value)} required />
+        {catalog && <CurrencySelect id={`edit-budget-currency-${entry._id}`} label="Currency" catalog={catalog} value={editBudgetCurrency} onChange={setEditBudgetCurrency} />}
+        <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" size="sm" isLoading={saving}>Save budget item</Button><Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setEditBudgetId('')}>Cancel</Button></div>
+      </form>
+    ) : <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><span>{entry.category}: {entry.amount.toFixed(2)} {entry.currency}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={saving} aria-label={`Edit ${entry.category} budget item ${entryIndex + 1}`} onClick={() => { setEditBudgetId(entry._id); setEditBudgetCategory(entry.category as (typeof BUDGET_CATEGORIES)[number]); setEditBudgetAmount(String(entry.amount)); setEditBudgetCurrency(entry.currency); }}>Edit</Button><Button size="sm" variant="danger" disabled={saving} onClick={() => { if (window.confirm('Remove this budget item?')) void mutate(() => deleteBudgetEntry(entry._id), 'Budget item removed.'); }}>Remove</Button></div></div>}</li>)}</ul> : <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">No manual budget items.</p>}
       <form onSubmit={addNewBudget} className="mt-4 grid gap-3 sm:grid-cols-3"><Combobox id={`budget-category-${day._id}`} label="Category" value={budgetCategory} onChange={(value) => setBudgetCategory(value as (typeof BUDGET_CATEGORIES)[number])} options={BUDGET_CATEGORIES.map((category) => ({ value: category, label: category }))} searchPlaceholder="Search categories" /><TextField id={`budget-amount-${day._id}`} label="Amount" type="number" min="0" step="0.01" value={budgetAmount} onChange={(event) => setBudgetAmount(event.target.value)} required />{catalog && <CurrencySelect id={`budget-currency-${day._id}`} label="Currency" catalog={catalog} value={budgetCurrency} onChange={setBudgetCurrency} />}<div className="sm:col-span-3"><Button type="submit" isLoading={saving} disabled={!budgetAmount || !budgetCurrency.trim()}>Add budget item</Button></div></form>
     </section>
   </Card>;
