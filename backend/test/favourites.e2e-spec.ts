@@ -157,6 +157,21 @@ describe('Favourites API (BON-02)', () => {
     await expectCount(0);
   });
 
+  it('ignores unknown query parameters because the favourites list has no query contract', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/favourites/hotels/${hotelId}`)
+      .set('Cookie', 'access_token=registered')
+      .expect(200);
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/favourites?unexpectedField=bad')
+      .set('Cookie', 'access_token=registered')
+      .expect(200);
+
+    expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0]).toMatchObject({ type: 'hotel', itemId: hotelId });
+  });
+
   it('rejects missing authentication and non-registered roles', async () => {
     await request(app.getHttpServer()).get('/api/favourites').expect(401);
     await request(app.getHttpServer())
