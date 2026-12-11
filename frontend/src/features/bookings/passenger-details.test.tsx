@@ -12,7 +12,9 @@ describe("PassengerDetails", () => {
   it("requires valid passenger data before saving and continues with a round-trip draft", () => {
     render(<PassengerDetails selection={{ tripType: "round-trip", flightId: "f1", cabinId: "c1", returnFlightId: "f2", returnCabinId: "c2", passengers: 1 }} />);
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Check passenger 1");
+    expect(screen.getByText("Enter a first name.")).toBeInTheDocument();
+    expect(screen.getByLabelText("First name")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("Check passenger details")).not.toBeInTheDocument();
     expect(saveFlightBookingDraft).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Sara" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Ali" } });
@@ -21,6 +23,24 @@ describe("PassengerDetails", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
     expect(saveFlightBookingDraft).toHaveBeenCalledWith(expect.objectContaining({ tripType: "round-trip", flightId: "f1", returnFlightId: "f2", passengers: [{ firstName: "Sara", lastName: "Ali", email: "sara@example.com", extraBags: 1 }] }));
     expect(push).toHaveBeenCalledWith("/flight-bookings/summary");
+  });
+
+  it("shows and clears the extra-bags error under its control", () => {
+    render(<PassengerDetails selection={{ tripType: "one-way", flightId: "f1", cabinId: "c1", passengers: 1 }} />);
+    const passenger = screen.getByRole("group", { name: "Passenger 1" });
+    fireEvent.change(within(passenger).getByLabelText("First name"), { target: { value: "Sara" } });
+    fireEvent.change(within(passenger).getByLabelText("Last name"), { target: { value: "Ali" } });
+    fireEvent.change(within(passenger).getByLabelText("Email"), { target: { value: "sara@example.com" } });
+    const bags = within(passenger).getByRole("spinbutton");
+    fireEvent.change(bags, { target: { value: "-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
+
+    expect(within(passenger).getByText("Enter a whole number of bags (0 or more).")).toBeInTheDocument();
+    expect(bags).toHaveAttribute("aria-invalid", "true");
+    expect(saveFlightBookingDraft).not.toHaveBeenCalled();
+
+    fireEvent.change(bags, { target: { value: "1" } });
+    expect(within(passenger).queryByText("Enter a whole number of bags (0 or more).")).not.toBeInTheDocument();
   });
 
   it("groups each traveler and exposes consistent name, email, and baggage controls", () => {

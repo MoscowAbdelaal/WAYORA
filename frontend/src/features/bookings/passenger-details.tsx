@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Container } from "../../components/layout/container";
 import { PageHeader } from "../../components/layout/page-header";
 import { NumberStepper } from "../../components/ui/number-stepper";
@@ -14,19 +13,28 @@ import type { FlightBookingDraftPassenger, FlightBookingTripType } from "../../t
 
 type Selection = { tripType: FlightBookingTripType; flightId: string; cabinId: string; returnFlightId?: string; returnCabinId?: string; passengers: number };
 type Traveler = FlightBookingDraftPassenger;
+type TravelerFieldErrors = Partial<Record<keyof Traveler, string>>;
 
 export function PassengerDetails({ selection }: { selection: Selection }) {
   const router = useRouter();
   const [travelers, setTravelers] = useState<Traveler[]>(() => Array.from({ length: selection.passengers }, () => ({ firstName: "", lastName: "", email: "", extraBags: 0 })));
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<TravelerFieldErrors[]>(() => Array.from({ length: selection.passengers }, () => ({})));
   function update(index: number, field: keyof Traveler, value: string) {
     setTravelers((current) => current.map((traveler, i) => i === index ? { ...traveler, [field]: field === "extraBags" ? Number(value) : value } : traveler));
+    setErrors((current) => current.map((passengerErrors, i) => i === index ? { ...passengerErrors, [field]: undefined } : passengerErrors));
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const invalid = travelers.findIndex((p) => !p.firstName.trim() || !p.lastName.trim() || !/^\S+@\S+\.\S+$/.test(p.email.trim()) || !Number.isInteger(p.extraBags) || p.extraBags < 0);
-    if (invalid >= 0) { setError(`Check passenger ${invalid + 1}: enter a first name, last name, valid email, and a whole number of extra bags.`); return; }
-    setError("");
+    const nextErrors = travelers.map((passenger) => ({
+      firstName: passenger.firstName.trim() ? undefined : "Enter a first name.",
+      lastName: passenger.lastName.trim() ? undefined : "Enter a last name.",
+      email: /^\S+@\S+\.\S+$/.test(passenger.email.trim()) ? undefined : "Enter a valid email address.",
+      extraBags: Number.isInteger(passenger.extraBags) && passenger.extraBags >= 0
+        ? undefined
+        : "Enter a whole number of bags (0 or more).",
+    }));
+    setErrors(nextErrors);
+    if (nextErrors.some((passengerErrors) => Object.values(passengerErrors).some(Boolean))) return;
     saveFlightBookingDraft({ tripType: selection.tripType, flightId: selection.flightId, cabinId: selection.cabinId, ...(selection.tripType === "round-trip" ? { returnFlightId: selection.returnFlightId, returnCabinId: selection.returnCabinId } : {}), passengers: travelers.map((p) => ({ ...p, firstName: p.firstName.trim(), lastName: p.lastName.trim(), email: p.email.trim() })) });
     router.push("/flight-bookings/summary");
   }
@@ -37,7 +45,6 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
           title="Passenger details"
           description="Enter each traveler’s details. Baggage limits and fees are confirmed in your booking summary."
         />
-        {error && <div className="mb-5"><FeedbackMessage tone="error" title="Check passenger details">{error}</FeedbackMessage></div>}
         <form onSubmit={submit} noValidate>
           <Card className="space-y-5">
             {travelers.map((traveler, i) => (
@@ -53,6 +60,7 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
                   required
                   value={traveler.firstName}
                   onChange={(event) => update(i, "firstName", event.target.value)}
+                  error={errors[i]?.firstName}
                 />
                 <TextField
                   id={`passenger-${i + 1}-last-name`}
@@ -61,6 +69,7 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
                   required
                   value={traveler.lastName}
                   onChange={(event) => update(i, "lastName", event.target.value)}
+                  error={errors[i]?.lastName}
                 />
                 <TextField
                   id={`passenger-${i + 1}-email`}
@@ -70,6 +79,7 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
                   required
                   value={traveler.email}
                   onChange={(event) => update(i, "email", event.target.value)}
+                  error={errors[i]?.email}
                 />
                 <NumberStepper
                   id={`passenger-${i + 1}-extra-bags`}
@@ -79,6 +89,7 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
                   value={String(traveler.extraBags)}
                   onChange={(value) => update(i, "extraBags", value)}
                   hint="The airline baggage policy sets the available limit and fee."
+                  error={errors[i]?.extraBags}
                 />
               </fieldset>
             ))}
