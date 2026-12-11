@@ -208,6 +208,7 @@ describe('BlogService (BLG-01)', () => {
       isHidden: { $ne: true },
       tags: /^Cairo$/i,
     });
+    expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
     expect(skip).toHaveBeenCalledWith(10);
   });
 

@@ -29,6 +29,23 @@ describe('flight booking list links', () => {
     expect(link).not.toHaveClass('text-blue-700');
   });
 
+  it('preserves the server-provided booking order without a sort-direction control', async () => {
+    const earlier = booking({ id: 'booking-earlier', bookingReference: 'EARLY234' });
+    const later = booking({ id: 'booking-later', bookingReference: 'LATER234' });
+    vi.mocked(listFlightBookings).mockResolvedValue({
+      upcoming: [earlier, later],
+      past: [],
+      cancelled: [],
+    });
+
+    render(<MyFlightBookings />);
+
+    const first = await screen.findByRole('link', { name: /EARLY234/ });
+    const second = screen.getByRole('link', { name: /LATER234/ });
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: /sort/i })).not.toBeInTheDocument();
+  });
+
   it('labels an expired flight reservation hold as a seat hold', async () => {
     vi.mocked(getFlightBooking).mockResolvedValue(booking({
       status: 'Pending Payment',
