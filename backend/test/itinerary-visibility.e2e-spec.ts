@@ -69,6 +69,19 @@ describe('ITN-20 visibility with HTTP and isolated MongoDB', () => {
     return request(app.getHttpServer()).patch(`/api/itineraries/${id}`).set('Cookie', 'access_token=owner').send({ visibility: value }).expect(200);
   }
 
+  it.each([UserRole.Administrator, UserRole.HotelModerator, UserRole.AirlineModerator])(
+    'rejects itinerary creation by %s without writing data',
+    async (role) => {
+      await request(app.getHttpServer())
+        .post('/api/itineraries')
+        .set('Cookie', `access_token=other:${role}`)
+        .send(input)
+        .expect(403);
+
+      expect(await itineraries.countDocuments()).toBe(0);
+    },
+  );
+
   it('defaults to Private, publishes for anonymous discovery/viewing, then immediately hides again without losing data', async () => {
     const id = await create();
     const before = await itineraries.findById(id).lean();
