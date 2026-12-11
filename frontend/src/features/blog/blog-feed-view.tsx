@@ -22,15 +22,17 @@ const PAGE_LIMIT = 10;
 export function BlogFeedView({
   initialSearch = '',
   initialTag = '',
+  initialPage = 1,
 }: {
   initialSearch?: string;
   initialTag?: string;
+  initialPage?: number;
 }) {
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [activeSearch, setActiveSearch] = useState(initialSearch.trim());
   const [tagInput, setTagInput] = useState(initialTag);
   const [activeTag, setActiveTag] = useState(initialTag.trim().toLowerCase());
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initialPage);
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [total, setTotal] = useState(0);
@@ -41,6 +43,20 @@ export function BlogFeedView({
   const [isCurrentUserLoading, setIsCurrentUserLoading] = useState(true);
 
   const [reloadKey, setReloadKey] = useState(0);
+
+  function changePage(nextPage: number) {
+    const normalizedPage =
+      Number.isSafeInteger(nextPage) && nextPage > 0 ? nextPage : 1;
+    setPage(normalizedPage);
+    const url = new URL(window.location.href);
+    if (normalizedPage === 1) url.searchParams.delete('page');
+    else url.searchParams.set('page', String(normalizedPage));
+    window.history.replaceState(
+      null,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -98,7 +114,7 @@ export function BlogFeedView({
     event.preventDefault();
     const nextSearch = searchInput.trim();
     const nextTag = tagInput.trim().toLowerCase();
-    setPage(1);
+    changePage(1);
     setActiveSearch(nextSearch);
     setActiveTag(nextTag);
   }
@@ -108,14 +124,14 @@ export function BlogFeedView({
     setTagInput('');
     setActiveSearch('');
     setActiveTag('');
-    setPage(1);
+    changePage(1);
   }
 
   function handleTagSelect(tag: string) {
     const normalized = tag.trim().toLowerCase();
     setTagInput(normalized);
     setActiveTag(normalized);
-    setPage(1);
+    changePage(1);
   }
 
   const isRegisteredUser =
@@ -289,7 +305,7 @@ export function BlogFeedView({
               totalPages={totalPages}
               total={total}
               itemLabel="posts"
-              onPageChange={setPage}
+              onPageChange={changePage}
               isLoading={isLoading}
             />
           </>
