@@ -87,4 +87,25 @@ describe('demo data seeder', () => {
     });
     expect(await models.hotelReviews.exists({ reservationId: reviewFixtureId })).toBeNull();
   }, 120_000);
+
+  it('treats an absent legacy activities field as empty and reports malformed values', async () => {
+    const itinerary = await models.itineraries.findOne({ 'days.0': { $exists: true } })
+      .select('_id days').lean().exec() as any;
+    expect(itinerary).toBeTruthy();
+    const dayId = itinerary.days[0]._id;
+    const collection = models.itineraries.collection as any;
+    const filter = { _id: itinerary._id };
+
+    try {
+      await collection.updateOne(filter, { $unset: { 'days.0.activities': 1 } });
+      expect(await verifyDemoData(models, 'Wayora-Seed-Only-2026!')).toEqual([]);
+
+      await collection.updateOne(filter, { $set: { 'days.0.activities': 'not-an-array' } });
+      expect(await verifyDemoData(models, 'Wayora-Seed-Only-2026!')).toContain(
+        `Itinerary ${itinerary._id} day ${dayId} has invalid activities; expected an array`,
+      );
+    } finally {
+      await collection.updateOne(filter, { $unset: { 'days.0.activities': 1 } });
+    }
+  }, 120_000);
 });
