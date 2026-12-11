@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), postFormData: vi.fn() }));
 vi.mock('./client', () => ({ apiClient: api }));
 
-import { addItineraryDay, cloneItinerary, deleteItineraryDay, reorderItineraryActivity, reorderItineraryDay, searchPublicItineraries } from './itineraries';
+import { addItineraryDay, cloneItinerary, deleteItineraryDay, reorderItineraryActivity, reorderItineraryDay, searchItineraryHotels, searchPublicItineraries } from './itineraries';
 
 describe('itinerary API integration', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -11,6 +11,13 @@ describe('itinerary API integration', () => {
   it('sends the explicit day-delete confirmation in a backward-compatible DELETE body', async () => {
     await deleteItineraryDay('trip/id', 'day id');
     expect(api.delete).toHaveBeenCalledWith('/itineraries/trip%2Fid/days/day%20id', { body: '{"confirm":true}' });
+  });
+
+  it('searches hotels through the selected itinerary city group without accepting client date overrides', async () => {
+    await searchItineraryHotels('trip/id', { groupStartDayId: 'day-1', guests: 2, rooms: 1 });
+    expect(api.get).toHaveBeenCalledWith('/itineraries/trip%2Fid/hotels', {
+      groupStartDayId: 'day-1', guests: 2, rooms: 1,
+    }, { cache: 'no-store' });
   });
 
   it('uses server-controlled one-based positions for day and activity order', async () => {

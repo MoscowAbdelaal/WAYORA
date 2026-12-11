@@ -904,10 +904,10 @@ const requirements = [
     "req": "The system shall allow a user to pick a city group in their itinerary and view hotels available for that group's dates (check-in = date of the group's first day, check-out = the day after its last day) and a guest count and number of rooms they enter, reusing hotel search (HTL-11).",
     "deps": "ITN-09, HTL-11",
     "complexity": "Medium",
-    "path": "backend/src/itineraries/itinerary-hotel-search.service.ts",
-    "test": "backend/src/itineraries/itinerary-hotel-search.service.spec.ts",
-    "status": "Gap",
-    "finding": "Itinerary hotel search backend exists. No itinerary city-group search control was found in the tracked frontend."
+    "path": "frontend/src/features/itineraries/itinerary-hotel-search-panel.tsx",
+    "test": "frontend/src/features/itineraries/itinerary-editor-view.test.tsx, frontend/src/lib/api/itineraries.test.ts, backend/src/itineraries/itinerary-hotel-search.integration.spec.ts",
+    "status": "Implemented and verified",
+    "finding": "The itinerary editor lets travelers select a city group and guest/room counts, then displays hotels from the existing itinerary hotel-search endpoint. The backend derives check-in from the group's first day and check-out as the day after its last day, then reuses HTL-11 availability rules. Hotel cards link to details with the derived dates and traveler counts. Frontend tests cover selecting a city group, request criteria, result navigation, empty results, retryable failures and API path/query; existing backend integration tests cover date derivation, validation and HTL-11 reuse. Frontend lint, all 472 tests and production build passed. Backend lint/build, all 1,371 unit tests and 502 e2e tests passed."
   },
   {
     "sheet": "Mandatory",

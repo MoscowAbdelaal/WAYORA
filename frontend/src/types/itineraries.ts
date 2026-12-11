@@ -49,6 +49,17 @@ export interface ItineraryTransportCost {
   dayId: string;
 }
 
+export interface ItineraryCityGroup {
+  cityId: string;
+  city: ItineraryCity;
+  dayIds: string[];
+  startDayNumber: number;
+  endDayNumber: number;
+  numberOfDays: number;
+  startDate: string;
+  endDate: string;
+}
+
 export interface Itinerary {
   _id: string;
   ownerId?: string;
@@ -61,6 +72,7 @@ export interface Itinerary {
   visibility: ItineraryVisibility;
   days: ItineraryDay[];
   transportCosts: ItineraryTransportCost[];
+  cityGroups: ItineraryCityGroup[];
   createdAt: string;
   updatedAt: string;
   author?: { _id: string; name: string };

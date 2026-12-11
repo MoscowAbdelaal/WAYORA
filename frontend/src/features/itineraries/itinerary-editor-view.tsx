@@ -27,6 +27,7 @@ import type { ReferenceCatalog } from '../../types/reference-data';
 import type { ConvertedItineraryBudget, Itinerary, ItineraryBudgetSummary } from '../../types/itineraries';
 import { ItineraryAccess } from './itinerary-access';
 import { getCityAttractionSuggestions } from './itinerary-attractions';
+import { ItineraryHotelSearchPanel } from './itinerary-hotel-search-panel';
 
 const BUDGET_CATEGORIES = ['Food', 'Accommodation', 'In-city Transport', 'Activities'] as const;
 
@@ -167,6 +168,7 @@ export function ItineraryEditorView({ id }: { id: string }) {
         </Card>
         <BudgetSummary budget={budget} converted={converted} conversionError={convertedError} onConvert={() => void convertBudget()} />
         <TransportPanel itinerary={itinerary} cityOptions={cityOptions} catalog={catalog} saving={saving || dirty} mutate={mutate} />
+        <ItineraryHotelSearchPanel itineraryId={itinerary._id} cityGroups={itinerary.cityGroups} />
         <Card title="Export"><p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300">Download a PDF of the saved itinerary and its current budget.</p><Button className="w-full" variant="outline" disabled={dirty} isLoading={exporting} onClick={() => void exportPdf()}>Download PDF</Button></Card>
         <Card title="Delete itinerary"><p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300">This permanently removes its days and planning data.</p><Button variant="danger" disabled={saving || dirty} onClick={() => void deleteThisItinerary()}>Delete itinerary</Button></Card>
       </aside>
