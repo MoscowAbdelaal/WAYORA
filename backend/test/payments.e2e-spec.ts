@@ -614,10 +614,13 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       expect.objectContaining({
         amount,
         currency: 'egp',
-        automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
+        allowed_payment_method_types: ['card'],
         metadata: { wayora_payment_id: checkout.id },
       }),
       { idempotencyKey: `payment:${checkout.id}` },
+    );
+    expect(createIntent.mock.calls[0][0]).not.toHaveProperty(
+      'automatic_payment_methods',
     );
     expect(createCheckoutSession).not.toHaveBeenCalled();
     const intent = intentOf(checkout.id);
