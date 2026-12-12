@@ -164,7 +164,9 @@ const requirements = [
     "deps": "ACC-04",
     "complexity": "Low",
     "path": "backend/src/modules/admin/admin-accounts.controller.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/admin/admin-accounts.service.spec.ts, backend/src/modules/admin/dto/list-accounts-query.dto.spec.ts, backend/test/admin-accounts.e2e-spec.ts, frontend/src/features/dashboard/dashboard.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Administrator-only paginated account listing returns name, email, role, status and registration date; supports case-insensitive name/email search, combined role/status filters and bounded pagination. Legacy records missing status are now reported as Active, consistent with account lifecycle behavior. Responses omit hashes and session fields. ACC-14 focused verification: backend service/DTO and e2e tests plus admin dashboard tests passed. Evidence: docs/testing/acc-14-admin-account-list-audit.md."
   },
   {
     "sheet": "Mandatory",

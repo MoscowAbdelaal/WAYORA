@@ -98,6 +98,23 @@ describe('AdminAccountsService', () => {
       });
   });
 
+  it('reports legacy accounts without a stored status as Active', async () => {
+    queryBuilder.lean.mockResolvedValueOnce([{
+      name: 'Legacy account',
+      email: 'legacy@example.com',
+      role: UserRole.RegisteredUser,
+      createdAt: new Date('2024-03-11T10:30:00.000Z'),
+    }]);
+
+    const result = await service.listAccounts(new ListAccountsQueryDto());
+
+    expect(result.accounts[0]).toMatchObject({
+      name: 'Legacy account',
+      status: AccountStatus.Active,
+      registrationDate: new Date('2024-03-11T10:30:00.000Z'),
+    });
+  });
+
   it('applies a case-insensitive search across name or email and combines filters', async () => {
     const query = Object.assign(new ListAccountsQueryDto(), {
       search: '  AMINA@Example.com  ',

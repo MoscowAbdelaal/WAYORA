@@ -66,7 +66,7 @@ export class AdminAccountsService {
         name: account.name,
         email: account.email,
         role: account.role,
-        status: account.status,
+        status: account.status ?? AccountStatus.Active,
         registrationDate: account.createdAt,
       })),
       pagination: paginationMetadata(page, limit, total),
