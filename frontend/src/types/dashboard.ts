@@ -44,6 +44,16 @@ export interface BookingRow {
   amount: { value: number; currency: string };
   status: string;
 }
+export interface BookingAnalytics {
+  period: { dateFrom: string; dateTo: string };
+  providers: Array<{
+    bookingType: "flight" | "hotel";
+    providerId: string;
+    providerName: string | null;
+    bookingCount: number;
+    revenue: { value: number; currency: string };
+  }>;
+}
 export interface ReportRow {
   id: string;
   reporterId: string;

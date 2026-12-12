@@ -4,6 +4,7 @@ import type {
   AdminSelectionOptions,
   AuditRow,
   BookingRow,
+  BookingAnalytics,
   DashboardUser,
   FlightManifest,
   HotelReservations,
@@ -42,6 +43,14 @@ export const listAdminBookings = (
     params,
     { signal, cache: "no-store" },
   );
+export const getAdminBookingAnalytics = (
+  params: { dateFrom: string; dateTo: string },
+  signal?: AbortSignal,
+) =>
+  apiClient.get<BookingAnalytics>("/admin/bookings/analytics", params, {
+    signal,
+    cache: "no-store",
+  });
 export const listReports = (params: DashboardFilters, signal?: AbortSignal) =>
   apiClient.get<{ reports: ReportRow[]; pagination: PageInfo }>(
     "/admin/reports",

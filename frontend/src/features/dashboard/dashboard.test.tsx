@@ -21,6 +21,7 @@ vi.mock("../../lib/api/dashboard", async (original) => ({
   getDashboardUser: vi.fn(),
   listAccounts: vi.fn(),
   listAdminBookings: vi.fn(),
+  getAdminBookingAnalytics: vi.fn(),
   listReports: vi.fn(),
   getReport: vi.fn(),
   listAuditLogs: vi.fn(),
@@ -78,6 +79,10 @@ beforeEach(() => {
   vi.mocked(api.listAdminBookings).mockResolvedValue({
     bookings: [],
     pagination,
+  });
+  vi.mocked(api.getAdminBookingAnalytics).mockResolvedValue({
+    period: { dateFrom: "2026-11-01", dateTo: "2026-11-30" },
+    providers: [],
   });
   vi.mocked(api.listReports).mockResolvedValue({
     reports: [report],
@@ -259,6 +264,19 @@ describe("Server-session dashboard boundaries", () => {
 });
 
 describe("Administrative operations and confirmation", () => {
+  it("shows admin provider analytics and applies a selected period", async () => {
+    vi.mocked(api.getAdminBookingAnalytics).mockResolvedValue({
+      period: { dateFrom: "2026-11-01", dateTo: "2026-11-30" },
+      providers: [{ bookingType: "flight", providerId: target, providerName: "WAYORA Air", bookingCount: 3, revenue: { value: 12500, currency: "EGP" } }],
+    });
+    await open("bookings");
+    expect(await screen.findByRole("heading", { name: "Bookings and revenue by provider" })).toBeInTheDocument();
+    expect(await screen.findByRole("row", { name: /WAYORA Air flight 3/ })).toHaveTextContent(/125/);
+    fireEvent.change(screen.getByLabelText("From date (UTC)"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("To date (UTC)"), { target: { value: "2026-10-31" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply period" }));
+    await waitFor(() => expect(api.getAdminBookingAnalytics).toHaveBeenLastCalledWith({ dateFrom: "2026-10-01", dateTo: "2026-10-31" }, expect.any(AbortSignal)));
+  });
   it("shows authoritative booking details and uses the shared minor-unit formatter", async () => {
     vi.mocked(api.listAdminBookings).mockResolvedValue({
       bookings: [

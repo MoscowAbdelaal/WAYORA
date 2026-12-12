@@ -1771,12 +1771,14 @@ Added `/notifications` with persisted list, unread count, read/unread state, ind
 Date: 2026-12-12
 Student: Moscow
 Tool: Codex
+
 Related Issue: Account deactivation confirmation dialog positioning
 Prompt:
 Fix the account deactivation confirmation dialog appearing at the top-left of the window. Keep the shared dialog behavior, accessibility, and confirmation flow unchanged; explicitly center it in the viewport and constrain its size on short and narrow screens. Add a regression assertion for the positioning classes and run full frontend/backend lint, tests, and builds.
 
 How the output was used:
 Applied fixed viewport positioning with zero inset and automatic margins to the shared native confirmation dialog, with viewport-based maximum dimensions and scrolling for smaller windows. The existing modal flow and actions remain unchanged. Added a regression assertion. Frontend lint/build and 468 tests passed; backend lint/build, 1,371 unit tests, and 502 e2e tests passed.
+
 ===============================================================
 
 Date: 2026-12-12
@@ -1788,4 +1790,16 @@ Fix the admin account suspension/reactivation flow that returns a generic 409 co
 
 How the output was used:
 Updated the admin form to derive available actions from the selected account status, refresh status choices after successful changes and 409 conflicts, and explain how to recover from a concurrent status change. Preserved backend conflict checks. Added dashboard regression coverage for action selection and refreshed stale status. Frontend lint/build passed with 470 tests; backend lint/build passed with 1,371 unit and 502 e2e tests.
+
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: BON-01 — Administrator booking and revenue analytics
+Prompt:
+Complete the administrator analytics dashboard using the existing booking analytics endpoint. Restrict the panel to administrators, provide a selectable inclusive UTC date range, and show booking count and net revenue grouped by provider and booking type. Reuse the existing API calculations and shared UI components. Add frontend API and dashboard tests, document the dashboard location, update the requirements-validation evidence, and run frontend lint, tests, and production build.
+
+How the output was used:
+Added provider analytics to the administrator booking overview. The panel queries the existing guarded analytics endpoint and displays provider, booking type, count, and formatted net revenue; invalid date ranges receive inline feedback. Added API contract and dashboard tests and documented how administrators access the panel. After merging, frontend lint, 472 tests, and the Webpack production build passed.
 ===============================================================
