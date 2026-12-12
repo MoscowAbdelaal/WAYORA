@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlightBookingDetails, MyFlightBookings } from './flight-booking-records';
 import { downloadFlightETicket, getFlightBooking, listFlightBookings, type FlightBookingRecord } from '../../lib/api/flight-bookings';
@@ -45,6 +45,34 @@ describe('flight booking list links', () => {
     const second = screen.getByRole('link', { name: /LATER234/ });
     expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('combobox', { name: /sort/i })).not.toBeInTheDocument();
+  });
+
+  it('paginates the grouped flight history in ten-item pages without losing or duplicating records', async () => {
+    const upcoming = Array.from({ length: 12 }, (_, index) => booking({ id: `upcoming-${index + 1}`, bookingReference: `UP${index + 1}` }));
+    const past = Array.from({ length: 7 }, (_, index) => booking({ id: `past-${index + 1}`, bookingReference: `PA${index + 1}` }));
+    const cancelled = Array.from({ length: 4 }, (_, index) => booking({ id: `cancelled-${index + 1}`, bookingReference: `CA${index + 1}` }));
+    vi.mocked(listFlightBookings).mockResolvedValue({ upcoming, past, cancelled });
+
+    render(<MyFlightBookings />);
+
+    const pagination = await screen.findByRole('navigation', { name: 'Pagination for flight bookings' });
+    expect(pagination).toHaveTextContent('Page 1 of 3');
+    expect(pagination).toHaveTextContent('23 flight bookings');
+    expect(screen.getAllByRole('link').filter((link) => /UP\d+/.test(link.textContent ?? ''))).toHaveLength(10);
+    expect(screen.queryByRole('link', { name: /UP11/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(pagination).toHaveTextContent('Page 2 of 3');
+    expect(screen.getAllByRole('link').filter((link) => /UP\d+|PA\d+|CA\d+/.test(link.textContent ?? ''))).toHaveLength(10);
+    expect(screen.getByRole('link', { name: /UP11/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /PA7/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /CA1/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(pagination).toHaveTextContent('Page 3 of 3');
+    expect(screen.getAllByRole('link').filter((link) => /UP\d+|PA\d+|CA\d+/.test(link.textContent ?? ''))).toHaveLength(3);
+    expect(screen.getByRole('link', { name: /CA4/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
   it('labels an expired flight reservation hold as a seat hold', async () => {

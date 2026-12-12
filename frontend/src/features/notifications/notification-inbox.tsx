@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/card';
 import { EmptyState } from '../../components/ui/empty-state';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { Spinner } from '../../components/ui/spinner';
+import { PaginationControls } from '../blog/pagination-controls';
 import { getUnreadNotificationCount, listNotifications, markNotificationAsRead } from '../../lib/api/notifications';
 import type { AppNotification } from '../../lib/api/notifications';
 import type { ApiError } from '../../types/api';
@@ -14,6 +15,8 @@ const errorMessage = (error: unknown) => {
   const message = (error as Partial<ApiError>)?.message;
   return Array.isArray(message) ? message.join(' ') : message || 'We couldn’t load your notifications. Try again.';
 };
+
+const NOTIFICATIONS_PER_PAGE = 10;
 
 function announceNotificationsChanged() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('wayora:notifications-updated'));
@@ -26,6 +29,7 @@ export function NotificationInbox() {
   const [markFailure, setMarkFailure] = useState('');
   const [busyId, setBusyId] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -62,6 +66,10 @@ export function NotificationInbox() {
     }
   }
 
+  const totalPages = Math.max(1, Math.ceil((items?.length ?? 0) / NOTIFICATIONS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleItems = items?.slice((currentPage - 1) * NOTIFICATIONS_PER_PAGE, currentPage * NOTIFICATIONS_PER_PAGE);
+
   return <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-10 sm:px-6">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-sm font-semibold uppercase tracking-wide text-brand">Your updates</p><h1 className="mt-1 font-display text-3xl font-bold text-foreground">Notifications</h1></div>
@@ -72,8 +80,9 @@ export function NotificationInbox() {
     {!items && !failure && <div className="grid min-h-48 place-items-center"><Spinner label="Loading notifications…" /></div>}
     {failure && <Button variant="outline" onClick={() => { setFailure(''); setItems(null); setAttempt((value) => value + 1); }}>Try again</Button>}
     {items && items.length === 0 && <EmptyState title="You’re all caught up" description="Booking, flight, refund, and account updates will appear here." />}
-    {items && items.length > 0 && <ul className="space-y-3" aria-label="Notification list">
-      {items.map((item) => <li key={item.id}>
+    {items && items.length > 0 && <>
+    <ul className="space-y-3" aria-label="Notification list">
+      {visibleItems?.map((item) => <li key={item.id}>
         <Card className={`space-y-3 ${item.readAt ? '' : 'border-l-4 border-l-brand'}`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -86,7 +95,9 @@ export function NotificationInbox() {
           {!item.readAt && <Button variant="outline" size="sm" isLoading={busyId === item.id} disabled={!!busyId} onClick={() => void markRead(item)}>Mark as read</Button>}
         </Card>
       </li>)}
-    </ul>}
+    </ul>
+    <PaginationControls page={currentPage} totalPages={totalPages} total={items.length} itemLabel="notifications" onPageChange={setPage} />
+    </>}
   </div>;
 }
 

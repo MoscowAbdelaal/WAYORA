@@ -36,6 +36,31 @@ describe('notification inbox', () => {
     expect(await screen.findByText('You’re all caught up')).toBeInTheDocument();
   });
 
+  it('paginates notifications in ten-item pages without omitting records', async () => {
+    const notifications = Array.from({ length: 23 }, (_, index) => ({
+      ...initial[0],
+      id: `n${index + 1}`,
+      title: `Notification ${index + 1}`,
+    }));
+    vi.mocked(listNotifications).mockResolvedValue(notifications);
+
+    render(<NotificationInbox />);
+
+    const pagination = await screen.findByRole('navigation', { name: 'Pagination for notifications' });
+    expect(pagination).toHaveTextContent('Page 1 of 3');
+    expect(screen.getAllByRole('heading', { level: 2, name: /^Notification \d+$/ })).toHaveLength(10);
+    expect(screen.queryByRole('heading', { level: 2, name: 'Notification 11' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(pagination).toHaveTextContent('Page 2 of 3');
+    expect(screen.getByRole('heading', { level: 2, name: 'Notification 11' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(pagination).toHaveTextContent('Page 3 of 3');
+    expect(screen.getAllByRole('heading', { level: 2, name: /^Notification \d+$/ })).toHaveLength(3);
+    expect(screen.getByRole('heading', { level: 2, name: 'Notification 23' })).toBeInTheDocument();
+  });
+
   it('shows a retryable error without hiding the inbox heading', async () => {
     vi.mocked(listNotifications).mockRejectedValue(new Error('offline'));
     render(<NotificationInbox />);

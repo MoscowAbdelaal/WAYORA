@@ -1127,8 +1127,8 @@ const requirements = [
     "deps": null,
     "complexity": "Low",
     "path": "docs/qa/bugs-found.csv",
-    "status": "Gap",
-    "finding": "Flight and hotel booking history endpoints return full grouped lists. BUG-QA-068 explicitly removes the flight pagination expectation, but the workbook requires page size 10 for every list over 10."
+    "status": "Implemented and verified",
+    "finding": "Revalidation found four user-facing lists that could exceed 10 rows: traveler flight bookings, traveler hotel reservations, hotel-moderator reservations, and the notification inbox. Each now displays at most 10 rows per page with navigation and preserved ordering. Existing flight, hotel, itinerary, blog, and administrator list pages already use page size 10 or less. Focused regression tests and the full frontend lint, test, and production build gates pass. The existing APIs that return grouped/full arrays remain unchanged; pagination is applied in the UI. Manual high-volume verification for QA-0106 remains pending."
   },
   {
     "sheet": "Mandatory",

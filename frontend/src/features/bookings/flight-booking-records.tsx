@@ -14,17 +14,24 @@ import { paymentActionMessage, refundStatusMessage } from "../../lib/payments/pa
 import type { ApiError } from "../../types/api";
 import { ProtectedRoute } from "../../components/auth/protected-route";
 import { HoldCountdown, useHoldSeconds } from "../hotels/reservation-ui";
+import { PaginationControls } from "../blog/pagination-controls";
 
 const labels = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" } as const;
+const BOOKINGS_PER_PAGE = 10;
 const explain = (error: unknown) => { const message = (error as Partial<ApiError>)?.message; return Array.isArray(message) ? message.join(" ") : message || "We couldn’t load your flight booking. Try again."; };
 
 export function MyFlightBookings() {
   return <ProtectedRoute><FlightBookingList /></ProtectedRoute>;
 }
 function FlightBookingList() {
-  const [groups, setGroups] = useState<FlightBookingGroups>(); const [failure, setFailure] = useState(""); const [attempt, setAttempt] = useState(0);
+  const [groups, setGroups] = useState<FlightBookingGroups>(); const [failure, setFailure] = useState(""); const [attempt, setAttempt] = useState(0); const [page, setPage] = useState(1);
   useEffect(() => { const controller = new AbortController(); void listFlightBookings(controller.signal).then((data) => { if (!controller.signal.aborted) setGroups(data); }, (error) => { if (!controller.signal.aborted) setFailure(explain(error)); }); return () => controller.abort(); }, [attempt]);
-  return <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-10"><h1 className="text-3xl font-bold">My flight bookings</h1>{!groups && !failure && <Spinner label="Loading flight bookings…" />}{failure && <><FeedbackMessage tone="error" title="Bookings unavailable">{failure}</FeedbackMessage><Button onClick={() => { setFailure(""); setAttempt((n) => n + 1); }}>Try again</Button></>}{groups && (Object.values(groups).every((items) => !items.length) ? <EmptyState title="No flight bookings yet" description="Your flight reservations will appear here." /> : (Object.keys(labels) as Array<keyof FlightBookingGroups>).map((group) => <section className="space-y-3" key={group}><h2 className="text-xl font-semibold">{labels[group]}</h2>{groups[group].length === 0 ? <p>No {labels[group].toLowerCase()} flights.</p> : groups[group].map((record) => <BookingCard key={record.id} booking={record} />)}</section>))}</div>;
+  const allBookings = groups ? (Object.keys(labels) as Array<keyof FlightBookingGroups>).flatMap((group) => groups[group].map((booking) => ({ group, booking }))) : [];
+  const totalPages = Math.max(1, Math.ceil(allBookings.length / BOOKINGS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const pageBookings = allBookings.slice((currentPage - 1) * BOOKINGS_PER_PAGE, currentPage * BOOKINGS_PER_PAGE);
+  const visibleByGroup = Object.fromEntries((Object.keys(labels) as Array<keyof FlightBookingGroups>).map((group) => [group, pageBookings.filter((item) => item.group === group).map((item) => item.booking)])) as FlightBookingGroups;
+  return <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-10"><h1 className="text-3xl font-bold">My flight bookings</h1>{!groups && !failure && <Spinner label="Loading flight bookings…" />}{failure && <><FeedbackMessage tone="error" title="Bookings unavailable">{failure}</FeedbackMessage><Button onClick={() => { setFailure(""); setAttempt((n) => n + 1); }}>Try again</Button></>}{groups && (allBookings.length === 0 ? <EmptyState title="No flight bookings yet" description="Your flight reservations will appear here." /> : <>{(Object.keys(labels) as Array<keyof FlightBookingGroups>).map((group) => <section className="space-y-3" key={group}><h2 className="text-xl font-semibold">{labels[group]}</h2>{visibleByGroup[group].length === 0 ? <p>No {labels[group].toLowerCase()} flights on this page.</p> : visibleByGroup[group].map((record) => <BookingCard key={record.id} booking={record} />)}</section>)}<PaginationControls page={currentPage} totalPages={totalPages} total={allBookings.length} itemLabel="flight bookings" onPageChange={setPage} /></>)}</div>;
 }
 function BookingCard({ booking }: { booking: FlightBookingRecord }) {
   const route = booking.segments.map((segment) => `${segment.flight.departureAirport} → ${segment.flight.arrivalAirport}`).join(" · ");

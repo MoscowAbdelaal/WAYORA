@@ -52,7 +52,8 @@ export function ProviderRecords({
     listMyFlights().then((page) => { if (active) setMyFlights(page.items); }).catch(() => { if (active) setFlightsError("Assigned flights could not be loaded."); });
     return () => { active = false; };
   }, [kind]);
-  const requestKey = JSON.stringify({ kind, selection, page, revision });
+  const requestPage = kind === "airline" ? page : 1;
+  const requestKey = JSON.stringify({ kind, selection, page: requestPage, revision });
   const busy = !!selection && completed !== requestKey;
   useEffect(() => {
     if (!selection) return;
@@ -62,7 +63,7 @@ export function ProviderRecords({
         if (kind === "airline") {
           const result = await listFlightBookings(
             selection!.id,
-            { page, limit: 10, status: selection!.status },
+            { page: requestPage, limit: 10, status: selection!.status },
             controller.signal,
           );
           if (!controller.signal.aborted) {
@@ -99,7 +100,7 @@ export function ProviderRecords({
     return () => controller.abort();
     // The component is remounted when the server-verified account/role changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, selection, page, revision]);
+  }, [kind, selection, requestPage, revision]);
   return (
     <section className="space-y-5">
       <FeedbackMessage
@@ -241,13 +242,13 @@ export function ProviderRecords({
         <>
           <h2 className="text-xl font-semibold">Assigned hotel reservations</h2>
           <p>
-            {hotel.items.length} reservations returned by the assigned-hotel API
+            {hotel.items.length} reservations returned; showing page {page} of {Math.max(1, Math.ceil(hotel.items.length / 10))}
           </p>
           {hotel.items.length ? (
             <Table
               headers={["Reservation", "Status", "Stay", "Rooms & guests"]}
             >
-              {hotel.items.map((reservation) => (
+              {hotel.items.slice((page - 1) * 10, page * 10).map((reservation) => (
                 <tr key={reservation.id}>
                   <Cell>{reservation.bookingReference}</Cell>
                   <Cell>{reservation.status}</Cell>
@@ -272,6 +273,15 @@ export function ProviderRecords({
             </Table>
           ) : (
             <FeedbackMessage tone="info" title="No hotel reservations" />
+          )}
+          {hotel.items.length > 0 && (
+            <Pager
+              page={Math.min(page, Math.max(1, Math.ceil(hotel.items.length / 10)))}
+              totalPages={Math.max(1, Math.ceil(hotel.items.length / 10))}
+              total={hotel.items.length}
+              busy={busy}
+              onPage={setPage}
+            />
           )}
           {selection && (
             <Link
