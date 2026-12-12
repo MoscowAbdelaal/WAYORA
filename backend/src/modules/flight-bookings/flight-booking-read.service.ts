@@ -286,6 +286,7 @@ export class FlightBookingReadService {
         tripType: booking.tripType ?? TripType.OneWay,
         status: booking.status,
         segments,
+        seats: booking.seats,
         passengers: (booking.passengers ?? []).map((passenger) => {
           const seats = passengerSeats.get(`${booking._id.toString()}:${passenger._id.toString()}`) ?? [];
           return {

@@ -7,6 +7,7 @@ export interface FlightBookingRecord {
   tripType: "one-way" | "round-trip";
   status: "Pending Payment" | "Confirmed" | "Completed" | "Expired" | "Cancelled";
   segments: Array<{ direction: "outbound" | "return"; flight: { id: string; flightNumber: string; airline: { name: string; code: string }; departureAirport: string; arrivalAirport: string; departureTime: string; arrivalTime: string }; cabin: { id: string; type: string } }>;
+  seats?: number;
   passengers: Array<{ id: string; firstName: string; lastName: string; email: string; extraBags: number; extraBagWeightsKg?: number[]; seats?: Array<{ direction: 'outbound' | 'return'; seatId: string }> }>;
   totalAmount: BookingMoney;
   createdAt: string;
@@ -25,8 +26,8 @@ export const quoteFlightCancellation = (id: string) => apiClient.get<Cancellatio
 export const cancelFlightBooking = (id: string) => apiClient.post<CancellationResult>(`/flight-bookings/${encodeURIComponent(id)}/cancel`);
 
 export type FlightChangeResponse = { id: string; bookingId: string; status: 'Pending Payment' | 'Applied' | 'Cancelled'; amountDifference: number; currency: string; clientSecret: string | null };
-export function changeFlightBooking(id: string, replacementFlightId: string, replacementCabinId: string, idempotencyKey: string) {
-  return apiClient.patch<FlightChangeResponse>(`/flight-bookings/${encodeURIComponent(id)}/change-flight`, { replacementFlightId, replacementCabinId }, { headers: { 'Idempotency-Key': idempotencyKey } });
+export function changeFlightBooking(id: string, replacementFlightId: string, replacementCabinId: string, idempotencyKey: string, direction: 'outbound' | 'return' = 'outbound') {
+  return apiClient.patch<FlightChangeResponse>(`/flight-bookings/${encodeURIComponent(id)}/change-flight`, { replacementFlightId, replacementCabinId, direction }, { headers: { 'Idempotency-Key': idempotencyKey } });
 }
 
 export function selectFlightBookingSeat(id: string, passengerId: string, seatId: string, direction: 'outbound' | 'return' = 'outbound') {

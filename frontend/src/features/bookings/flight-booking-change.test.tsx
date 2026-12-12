@@ -33,14 +33,27 @@ describe('FlightBookingChange', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Request flight change' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Request flight change' }));
     expect(await screen.findByRole('heading', { name: 'Flight changed' })).toBeInTheDocument();
-    expect(changeFlightBooking).toHaveBeenCalledWith('booking-1', 'new-flight', 'new-cabin', expect.any(String));
+    expect(changeFlightBooking).toHaveBeenCalledWith('booking-1', 'new-flight', 'new-cabin', expect.any(String), 'outbound');
     expect(onChanged).toHaveBeenCalledOnce();
   });
 
-  it('explains that round-trip booking changes are not supported by the current API', () => {
-    render(<FlightBookingChange booking={booking({ tripType: 'round-trip' })} timeZones={{ CAI: 'Africa/Cairo' }} onChanged={vi.fn()} />);
-    expect(screen.getByText(/not available for round-trip bookings yet/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Find matching flights' })).not.toBeInTheDocument();
+  it('changes only the selected return segment of a round-trip booking', async () => {
+    vi.mocked(getFlightDetails).mockResolvedValue({ status: 'found', flight: { cabins: [{ cabinId: 'return-cabin', price: 10000 }] } as never });
+    vi.mocked(searchFlights).mockResolvedValue({ items: [{ flightId: 'new-return-flight', flightNumber: 'WY203', airline: { name: 'WAYORA Air' }, departureAirport: 'LHR', arrivalAirport: 'CAI', departureTime: '2027-12-07T09:00:00Z', departureLocalTime: '2027-12-07T11:00', cabins: [{ cabinId: 'new-return-cabin', type: 'Economy', currency: 'EGP', price: 9000, availableSeats: 2 }] }], total: 1 } as never);
+    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-2', bookingId: 'booking-1', status: 'Applied', amountDifference: -1000, currency: 'EGP', clientSecret: null });
+    render(<FlightBookingChange booking={booking({ tripType: 'round-trip', segments: [
+      booking().segments[0],
+      { direction: 'return', flight: { id: 'return-flight', flightNumber: 'WY102', airline: { name: 'WAYORA Air', code: 'WA' }, departureAirport: 'LHR', arrivalAirport: 'CAI', departureTime: '2027-12-06T09:00:00Z', arrivalTime: '2027-12-06T13:00:00Z' }, cabin: { id: 'return-cabin', type: 'Economy' } },
+    ], seats: 1, passengers: [...booking().passengers, { id: 'passenger-2', firstName: 'Omar', lastName: 'Hassan', email: 'omar@example.test', extraBags: 0 }] })} timeZones={{ CAI: 'Africa/Cairo', LHR: 'Europe/London' }} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByLabelText('Return flight'));
+    fireEvent.click(screen.getByRole('button', { name: 'Find matching flights' }));
+    expect(searchFlights).toHaveBeenCalledWith(expect.objectContaining({ tripType: 'one-way', departureAirport: 'LHR', arrivalAirport: 'CAI', passengers: 1 }));
+    fireEvent.click(await screen.findByRole('radio', { name: /WY203/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Request flight change' })).toBeEnabled());
+    expect(screen.getByText(/Fare difference:.*10\.00 refund requested\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Request flight change' }));
+    expect(await screen.findByRole('heading', { name: 'Flight changed' })).toBeInTheDocument();
+    expect(changeFlightBooking).toHaveBeenCalledWith('booking-1', 'new-return-flight', 'new-return-cabin', expect.any(String), 'return');
   });
 });
 

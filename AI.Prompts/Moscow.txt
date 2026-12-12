@@ -1910,6 +1910,18 @@ Added the traveller flight-change panel, API helper, same-route/cabin search, fa
 Date: 2026-12-12
 Student: Moscow
 Tool: Codex
+
+Related Requirement: FLT-27 — Round-trip flight changes
+Prompt:
+Extend the existing confirmed flight-change flow to support round-trip bookings by changing one selected segment at a time. Keep the existing request backward compatible by defaulting an omitted segment direction to outbound. For a return change, enforce same route, cabin category and currency against the return segment; recalculate and adjust only that segment's inventory and booking fields, preserving the other segment. Keep owner authorization, confirmed-state checks, idempotency, current availability, refund processing and verified Stripe webhook handling. Expose an accessible outbound/return choice in the traveller UI and search options for only that segment. Update API documentation and manual testing instructions, and add focused backend and frontend regression tests. Do not run local tests or builds; do not merge unless every required GitHub Actions check passes on the exact current PR head. Leave browser verification to the project owner.
+
+How the output was used:
+Added direction-aware return-segment change requests, persistence and transactional booking updates while retaining outbound as the API default. Updated the booking details panel, API contract, regression tests, and manual test guide. GitHub Actions must pass before merging, and the owner still needs to run the documented UI checks.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
 Related Requirement: HTL-26 — Hotel moderator review replies
 Prompt:
 Implement the missing frontend support for hotel moderators to reply to reviews using the existing backend endpoint. Show the reply composer only when the authenticated Hotel Moderator's assigned provider matches the displayed hotel, and hide it for other roles, other hotels, and reviews that already have replies. Trim and limit the reply to the backend's 1,000-character contract, show a pending state, display the saved public reply immediately, and provide clear recovery for backend failures and duplicate-reply conflicts. Keep authorization and single-reply enforcement on the backend. Add focused API and component tests and manual UI steps. Do not run local tests or builds; wait for all required GitHub Actions checks to pass before merging and leave manual verification to the project owner.

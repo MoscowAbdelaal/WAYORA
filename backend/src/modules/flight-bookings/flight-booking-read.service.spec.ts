@@ -252,6 +252,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
           tripType: TripType.RoundTrip,
       status: FlightBookingStatus.PendingPayment,
       totalAmount: { value: 50000, currency: 'EGP' },
+      seats: 1,
       segments: [
         {
           direction: 'outbound',
