@@ -40,7 +40,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/auth/auth.service.ts",
     "test": "backend/src/modules/auth/auth.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "The service atomically counts failed attempts, locks at five for 15 minutes, rejects during the lock, and resets failedLoginAttempts/lockUntil after successful login. The UI displays a temporary lockout message for HTTP 429. Focused auth tests passed 23/23; login tests cover the lockout response. Full frontend lint, 79 files/520 tests and build passed; full backend gates passed on same develop source. Evidence: docs/testing/acc-05-login-lockout-audit.md."
   },
   {
     "sheet": "Mandatory",
@@ -54,7 +55,7 @@ const requirements = [
     "path": "backend/src/modules/auth/auth-session.service.ts",
     "test": "backend/src/modules/auth/auth-session.service.spec.ts",
     "status": "Implemented and verified",
-    "finding": "The service atomically counts failed attempts, locks at five for 15 minutes, rejects during the lock, and resets failedLoginAttempts/lockUntil after a successful login. The UI displays a temporary lockout message for HTTP 429. Focused authentication tests passed 23/23, covering threshold, duration, lock denial, and reset; login page tests cover the lockout response. Full frontend lint, 79 files/520 tests and build passed; full backend gates passed on same develop source. Evidence is in docs/testing/acc-05-login-lockout-audit.md."
+    "finding": "Logout revokes the matching refresh-token hash, clears access and refresh cookies, and clears frontend auth state. Access and refresh authentication enforce a 30-minute idle cutoff and update activity on authenticated requests. Backend auth unit/controller tests passed 27/27, auth e2e passed 10/10, and frontend header tests passed 3/3. Evidence: docs/testing/acc-06-logout-idle-expiry-audit.md."
   },
   {
     "sheet": "Mandatory",
