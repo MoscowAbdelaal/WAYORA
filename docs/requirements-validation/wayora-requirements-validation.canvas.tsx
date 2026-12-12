@@ -1081,8 +1081,9 @@ const requirements = [
     "deps": "BLG-01",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/blog-post-detail-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "A registered user can like a public post once and remove their like. A unique like record plus guarded count updates prevent repeated or concurrent requests from inflating the count; unlike decrements only when a record is removed. Post detail displays and optimistically updates the like count with rollback on failure. Revalidation: backend service suite 77/77, detail UI suite 11/11, backend/frontend lint and builds pass. Evidence: docs/testing/blg-06-post-likes-audit.md."
   },
   {
     "sheet": "Mandatory",
