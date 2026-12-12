@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getItinerary: vi.fn(),
   getBudgetSummary: vi.fn(),
   getConvertedBudget: vi.fn(),
+  updateItinerary: vi.fn(),
   deleteItineraryDay: vi.fn(),
   reorderItineraryDay: vi.fn(),
   listActivityImages: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
   getConvertedBudget: mocks.getConvertedBudget,
+  updateItinerary: mocks.updateItinerary,
   addActivity: mocks.addActivity,
   updateBudgetEntry: mocks.updateBudgetEntry,
   addBudgetEntry: mocks.addBudgetEntry,
@@ -69,6 +71,7 @@ describe('itinerary budget editing', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.getItinerary.mockResolvedValue(itinerary);
+    mocks.updateItinerary.mockResolvedValue(itinerary);
     mocks.getBudgetSummary.mockResolvedValue({ status: 'complete', byCurrency: [], unresolvedCosts: [], days: [] });
     mocks.getConvertedBudget.mockReset();
     mocks.deleteItineraryDay.mockResolvedValue({ deleted: true });
@@ -125,6 +128,15 @@ describe('itinerary budget editing', () => {
 
     await waitFor(() => expect(mocks.reorderItineraryDay).toHaveBeenCalledWith('trip-1', 'day-1', 2));
     expect(await screen.findByText('Day order updated.')).toBeInTheDocument();
+  });
+
+  it('publishes an itinerary through the owner visibility control', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Public' }));
+
+    await waitFor(() => expect(mocks.updateItinerary).toHaveBeenCalledWith('trip-1', { visibility: 'Public' }));
+    expect(await screen.findByText('Itinerary is now public.')).toBeInTheDocument();
   });
 
   it('edits an existing day budget entry and refreshes the itinerary', async () => {
