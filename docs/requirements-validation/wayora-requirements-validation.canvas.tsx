@@ -640,8 +640,9 @@ const requirements = [
     "deps": "HTL-11",
     "complexity": "Medium",
     "path": "backend/src/modules/hotels/hotel-available-rooms.service.ts",
-    "test": "backend/src/modules/hotels/hotel-available-rooms.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-available-rooms.service.spec.ts, backend/test/hotels.e2e-spec.ts, frontend/src/app/hotels/[id]/page.test.tsx, frontend/src/features/hotels/hotel-reservations.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Guests and registered users can view room offers available for every night, including type, beds, occupancy, price per night and total stay price. The hotel details page links each offer into the reservation screen; travelers can select one or more rooms and the backend rechecks availability when creating the reservation. Backend unit (5), E2E (44), and frontend (23) tests passed. Evidence: docs/testing/htl-15-room-view-and-selection-audit.md."
   },
   {
     "sheet": "Mandatory",
