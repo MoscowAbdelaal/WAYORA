@@ -21,8 +21,9 @@ The review covered the backend modules named by GEN-13 and its dependencies: aut
 
 - The global request pipeline in `backend/src/main.ts` enables transform, whitelist, rejection of unknown fields, and the shared field-error formatter. `HttpExceptionFilter` returns a generic unexpected-error response and does not expose stack traces to clients.
 - The shared password hasher uses a random 16-byte salt and scrypt; registration, account password changes, admin resets, and seed setup persist its encoded hash.
-- Focused verification on the current local `develop` source passed: 8 unit suites / 63 tests for validation, exception handling, authentication, roles, ownership policy, and admin seeding; 4 e2e suites / 22 tests for auth, authorization, password reset, and users.
-- Full backend verification on the same source passed: lint/build, 116 unit suites / 1,382 tests, and 35 e2e suites / 505 tests. Frontend verification passed: lint, 81 files / 537 tests, and production build.
+- Revalidation on current `develop` (2026-12-12): 10 focused unit suites / 70 tests passed for validation, exception handling, authentication/session behavior, roles, ownership policy, and admin seeding; 4 focused e2e suites / 25 tests passed for auth, authorization, password reset, and users.
+- Full backend e2e suite passed: 35 suites / 513 tests. The full backend unit suite on the same source snapshot passed: 118 suites / 1,401 tests; backend lint/build passed.
+- Full frontend verification on the same source snapshot passed: 83 files / 567 tests, frontend lint, and Webpack production build.
 
 ## Remaining implementation boundaries
 

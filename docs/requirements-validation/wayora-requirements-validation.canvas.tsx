@@ -1373,7 +1373,7 @@ const requirements = [
     "complexity": "Medium",
     "path": "docs/testing/gen13-authorization-review.md",
     "status": "Implemented and verified",
-    "finding": "Current backend enforcement uses the global strict DTO ValidationPipe and shared safe validation/error format; protected routes use authenticated sessions, role guards and resource ownership/provider policies; business lifecycle checks are server-side; passwords use random-salt scrypt hashes in registration, password changes, admin resets and setup seeding. Focused tests passed (8 unit suites/63 tests; 4 e2e suites/22 tests), and full backend (lint/build, 116 suites/1,382 unit tests, 35 suites/505 e2e tests) and frontend gates (lint, 81 files/537 tests, production build) passed on this source. This validates the current code; future routes still require the same conventions and route-specific regression coverage. Evidence: docs/testing/gen13-authorization-review.md."
+    "finding": "Revalidated on current develop: strict global DTO validation and shared safe error formatting are active; protected routes use authenticated sessions, role guards, ownership/provider policies, and server-side lifecycle checks; registration, password changes, resets, and setup seeding persist random-salt scrypt hashes. Focused checks passed (10 unit suites/70 tests; 4 e2e suites/25 tests); full backend e2e passed (35 suites/513 tests), with full backend unit/lint/build and frontend tests/lint/build passing on the same source snapshot. This is current-source validation, not a blanket guarantee for future routes. Evidence: docs/testing/gen13-authorization-review.md."
   },
   {
     "sheet": "Mandatory",
