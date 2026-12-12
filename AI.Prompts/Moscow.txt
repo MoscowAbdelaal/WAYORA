@@ -1906,3 +1906,14 @@ Add the missing traveller UI for the existing confirmed flight-change API. On co
 How the output was used:
 Added the traveller flight-change panel, API helper, same-route/cabin search, fare-difference display, Stripe payment confirmation, refresh guidance, focused tests, and manual scenarios. The backend limitation for round-trip bookings is documented. Tests have not been run locally. GitHub CI must pass before merge and owner manual verification remains pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-26 — Hotel moderator review replies
+Prompt:
+Implement the missing frontend support for hotel moderators to reply to reviews using the existing backend endpoint. Show the reply composer only when the authenticated Hotel Moderator's assigned provider matches the displayed hotel, and hide it for other roles, other hotels, and reviews that already have replies. Trim and limit the reply to the backend's 1,000-character contract, show a pending state, display the saved public reply immediately, and provide clear recovery for backend failures and duplicate-reply conflicts. Keep authorization and single-reply enforcement on the backend. Add focused API and component tests and manual UI steps. Do not run local tests or builds; wait for all required GitHub Actions checks to pass before merging and leave manual verification to the project owner.
+
+How the output was used:
+Added the moderator-only reply composer to hotel review cards, an API helper for the existing endpoint, immediate display of saved replies, duplicate-conflict refresh handling, focused tests, a manual UI test guide, and a validation-canvas status update. GitHub Actions and owner-run manual verification remain pending.
+===============================================================
