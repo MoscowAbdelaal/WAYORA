@@ -784,25 +784,37 @@ describe("Provider-scoped views", () => {
     expect(api.listHotelReservations).toHaveBeenCalledTimes(1);
     expect(api.listAdminBookings).not.toHaveBeenCalled();
   });
-  it("uses the existing unpaginated hotel contract without inventing filters or transactions", async () => {
+  it("paginates assigned hotel reservations in ten-item pages", async () => {
     vi.mocked(api.getDashboardUser).mockResolvedValue({
       ...admin,
       role: "Hotel Moderator",
     });
-    vi.mocked(api.listHotelReservations).mockResolvedValue({ items: [] });
+    vi.mocked(api.listHotelReservations).mockResolvedValue({ items: Array.from({ length: 25 }, (_, index) => ({
+      id: `reservation-${index + 1}`,
+      bookingReference: `HOTEL${index + 1}`,
+      status: "Confirmed",
+      checkIn: "2026-12-01",
+      checkOut: "2026-12-02",
+      rooms: [],
+    })) });
     await open("hotel-reservations");
     fill("Assigned hotel ID", target);
     fireEvent.click(
       screen.getByRole("button", { name: "Load hotel reservations" }),
     );
-    await screen.findByText("No hotel reservations");
+    await screen.findByText("HOTEL1");
+    const pagination = screen.getByRole("navigation", { name: "Results pagination" });
+    expect(pagination).toHaveTextContent("Page 1 of 3");
+    expect(screen.getAllByText(/^HOTEL\d+$/)).toHaveLength(10);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(pagination).toHaveTextContent("Page 2 of 3");
+    expect(screen.getByText("HOTEL11")).toBeInTheDocument();
+    expect(screen.queryByText("HOTEL1")).not.toBeInTheDocument();
+    expect(api.listHotelReservations).toHaveBeenCalledTimes(1);
     expect(api.listHotelReservations).toHaveBeenCalledWith(
       target,
       expect.any(AbortSignal),
     );
-    expect(
-      screen.queryByRole("button", { name: "Next" }),
-    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "View existing hotel details" }),
     ).toHaveAttribute("href", `/hotels/${target}`);

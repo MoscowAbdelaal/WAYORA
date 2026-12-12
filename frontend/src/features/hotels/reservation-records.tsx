@@ -24,7 +24,7 @@ import { TravelerAccess } from "./traveler-access";
 import { PaginationControls } from "../blog/pagination-controls";
 
 const groups = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" } as const;
-const RESERVATIONS_PER_PAGE = 5;
+const RESERVATIONS_PER_PAGE = 10;
 
 export function MyHotelReservations() {
   return <TravelerAccess><ReservationList /></TravelerAccess>;
