@@ -63,6 +63,22 @@ describe('ITN-07 day deletion (isolated MongoDB)', () => {
     expect(next.days[0]).toMatchObject({ dayNumber: 1, date: '2028-02-28' });
   });
 
+  it('recalculates itinerary and per-day budget totals after deleting a day', async () => {
+    const record = await trip();
+    record.days[0].budgetEntries.push({ category: 'Food', amount: Types.Decimal128.fromString('5.00'), currency: 'EGP' } as never);
+    record.days[1].budgetEntries.push({ category: 'Food', amount: Types.Decimal128.fromString('10.00'), currency: 'EGP' } as never);
+    record.days[2].budgetEntries.push({ category: 'Food', amount: Types.Decimal128.fromString('20.00'), currency: 'EGP' } as never);
+    await record.save();
+
+    expect((await service.detail(record.id, actor, true)).budget.byCurrency[0].total).toBe('35.00');
+    await service.deleteDay(record.id, record.days[1]._id.toString(), actor, { confirm: true });
+
+    const updated = await service.detail(record.id, actor, true);
+    expect(updated.budget.byCurrency[0].total).toBe('25.00');
+    expect(updated.budget.days.map((day) => day.dayNumber)).toEqual([1, 2]);
+    expect(updated.budget.days.map((day) => day.byCurrency[0].total)).toEqual(['5.00', '20.00']);
+  });
+
   it('rejects missing confirmation at the service boundary without altering data', async () => {
     const record = await trip();
     const before = await model.findById(record._id).lean();
