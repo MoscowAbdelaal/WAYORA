@@ -67,6 +67,8 @@ describe("BookingSummaryView (FLT-21)", () => {
     expect(screen.getByText("MS778", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Sara Ali")).toBeInTheDocument();
     expect(screen.getAllByText(/1 extra bag/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/12.5 kg/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Price breakdown" })).toBeInTheDocument();
     expect(screen.getByText(/EGP\s*510\.00/)).toBeInTheDocument();
 
     fireEvent.click(

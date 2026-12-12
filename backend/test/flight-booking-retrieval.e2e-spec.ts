@@ -257,6 +257,12 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
       .expect({ upcoming: [], past: [], cancelled: [] });
   });
 
+  it('requires a registered user to request the pre-payment flight summary', async () => {
+    await preview({}).expect(401);
+    await preview({}, login(UserRole.Administrator).cookie).expect(403);
+    expect(await bookings.countDocuments()).toBe(0);
+  });
+
   it('requires passenger date of birth and passport or ID before previewing', async () => {
     const traveler = login();
     const invalid = await preview({
