@@ -93,6 +93,24 @@ describe("hotel reservation workflow", () => {
     }, expect.any(String));
   });
 
+  it("shows the confirmation page with the persisted reference and all confirmed rooms", async () => {
+    vi.mocked(getHotelReservation).mockResolvedValue(record({
+      status: "Confirmed",
+      rooms: [
+        { ...offer, roomId: "room-a", adults: 1, children: [] },
+        { ...secondOffer, roomId: "room-b", adults: 2, children: [8] },
+      ],
+    }));
+
+    render(<HotelReservationDetails id={id} />);
+
+    expect(await screen.findByRole("heading", { name: "Reservation confirmed" })).toBeInTheDocument();
+    expect(screen.getByText("ABCD2345")).toBeInTheDocument();
+    expect(screen.getByText("Confirmed")).toBeInTheDocument();
+    expect(screen.getByText(/Room A/)).toBeInTheDocument();
+    expect(screen.getByText(/Room B/)).toBeInTheDocument();
+  });
+
   it("limits guest dropdowns to room occupancy and child ages to 0–17 before a multi-room hold", async () => {
     vi.mocked(createHotelReservation).mockRejectedValue({ statusCode: 409, message: "A selected room overlaps a Confirmed reservation" });
     render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={stay} />);
