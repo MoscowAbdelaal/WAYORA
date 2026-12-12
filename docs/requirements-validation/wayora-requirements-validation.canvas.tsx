@@ -415,9 +415,10 @@ const requirements = [
     "req": "When a user proceeds to payment, the system shall atomically reserve the requested seats only if enough remain, creating a booking in Pending Payment status held for 10 minutes. If payment does not succeed within the hold, the booking becomes Expired and the seats are released. Concurrent requests shall never result in more seats booked than available.",
     "deps": "FLT-11, GEN-11",
     "complexity": "High",
-    "path": "backend/src/modules/flight-bookings/flight-seat-hold.service.ts",
-    "status": "Source evidence",
-    "finding": "Seat-hold implementation and automated integration evidence exist. Treat the suite as sampled concurrency coverage."
+    "path": "backend/src/modules/flight-bookings/flight-booking.service.ts, backend/src/modules/flights/flight-inventory.service.ts, backend/src/modules/flight-bookings/flight-seat-hold.service.ts, backend/src/modules/flight-bookings/flight-bookings.controller.ts",
+    "test": "backend/src/modules/flight-bookings/flight-booking.service.spec.ts, backend/src/modules/flight-bookings/flight-bookings.controller.spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Seat counter increments are atomic conditional updates and commit with booking creation in a MongoDB transaction. New bookings are Pending Payment with a ten-minute hold and idempotency. A scheduled worker expires due bookings and releases all segment holds transactionally; availability and new holds also account for overdue holds before the worker runs. Focused verification passed: 19 tests across booking service and controller authorization suites, including the two-request, one-seat concurrency race and round-trip rollback/expiry. Full verification previously passed on this implementation source: backend lint/build, 116 unit suites / 1,381 tests and 35 e2e suites / 504 tests; frontend lint/build, 81 test files / 535 tests and TypeScript check. Evidence: docs/testing/flt-22-seat-holds-audit.md. Concurrency coverage is a focused race scenario, not a load test."
   },
   {
     "sheet": "Mandatory",
