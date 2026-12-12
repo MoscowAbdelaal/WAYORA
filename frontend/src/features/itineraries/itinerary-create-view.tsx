@@ -10,6 +10,7 @@ import { TextField } from '../../components/ui/text-field';
 import { Container } from '../../components/layout/container';
 import { PageHeader } from '../../components/layout/page-header';
 import { getReferenceCatalog } from '../../lib/api/reference-data';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 import { createItinerary } from '../../lib/api/itineraries';
 import type { ReferenceCatalog } from '../../types/reference-data';
 import { CountryMultiPicker } from '../../components/ui/reference-pickers';
@@ -52,17 +53,18 @@ export function ItineraryCreateView() {
       router.push(`/itineraries/${encodeURIComponent(itinerary._id)}`);
     } catch (cause) {
       const err = cause as { statusCode?: number; message?: string | string[]; errors?: Array<{field: string; messages: string[]}> };
-      setFieldErrors(Object.fromEntries((err.errors ?? []).map((issue) => [issue.field, issue.messages.join(' ')])));
-      setError(Array.isArray(err.message) ? err.message.join(' ') : err.message || 'The itinerary could not be created. Your details are still here; please retry.');
+      const errors = apiFieldErrors(cause);
+      setFieldErrors(errors);
+      setError(Object.keys(errors).length ? '' : Array.isArray(err.message) ? err.message.join(' ') : err.message || 'The itinerary could not be created. Your details are still here; please retry.');
     } finally { setSaving(false); }
   }
 
   return <ItineraryAccess><div className="py-10"><Container><PageHeader title="Create an itinerary" description="Start with a title, destinations, and date. You can add city-by-city days next." />
     <Card className="mx-auto max-w-2xl"><form className="space-y-5" onSubmit={submit} noValidate>
       {error && <FeedbackMessage tone="error" title="Could not create itinerary">{error}</FeedbackMessage>}
-      <TextField id="itinerary-title" label="Trip title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required aria-invalid={Boolean(fieldErrors.title)} aria-describedby={fieldErrors.title ? 'title-error' : undefined} />{fieldErrors.title && <p id="title-error" className="text-sm text-red-700">{fieldErrors.title}</p>}
-      <TextField id="itinerary-start-date" label="Start date" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required aria-invalid={Boolean(fieldErrors.startDate)} aria-describedby={fieldErrors.startDate ? 'date-error' : undefined} />{fieldErrors.startDate && <p id="date-error" className="text-sm text-red-700">{fieldErrors.startDate}</p>}
-      {loadingCities ? <div role="status" aria-label="Loading destination choices"><Skeleton className="h-4 w-36" /><Skeleton className="mt-2 h-12 w-full" /></div> : catalog && <CountryMultiPicker catalog={catalog} values={countries} onChange={setCountries} error={fieldErrors.countries} />}
+      <TextField id="itinerary-title" label="Trip title" value={title} onChange={(event) => { setTitle(event.target.value); setFieldErrors((current) => ({ ...current, title: '' })); }} maxLength={100} required aria-invalid={Boolean(fieldErrors.title)} aria-describedby={fieldErrors.title ? 'title-error' : undefined} />{fieldErrors.title && <p id="title-error" role="alert" className="text-sm text-red-700">{fieldErrors.title}</p>}
+      <TextField id="itinerary-start-date" label="Start date" type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setFieldErrors((current) => ({ ...current, startDate: '' })); }} required aria-invalid={Boolean(fieldErrors.startDate)} aria-describedby={fieldErrors.startDate ? 'date-error' : undefined} />{fieldErrors.startDate && <p id="date-error" role="alert" className="text-sm text-red-700">{fieldErrors.startDate}</p>}
+      {loadingCities ? <div role="status" aria-label="Loading destination choices"><Skeleton className="h-4 w-36" /><Skeleton className="mt-2 h-12 w-full" /></div> : catalog && <CountryMultiPicker catalog={catalog} values={countries} onChange={(values) => { setCountries(values); setFieldErrors((current) => ({ ...current, countries: '' })); }} error={fieldErrors.countries} />}
       {catalogError && <FeedbackMessage tone="error" title="Destinations unavailable" action={<Button type="button" variant="outline" onClick={() => { setLoadingCities(true); setCatalogAttempt((value) => value + 1); }}>Retry destinations</Button>}>{catalogError}</FeedbackMessage>}
       <div className="flex flex-wrap-reverse items-center justify-end gap-3"><Link href="/itineraries" className="inline-flex min-h-11 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700">Cancel</Link><Button type="submit" isLoading={saving} disabled={loadingCities || !countryOptions.length}>{saving ? 'Creating…' : 'Create itinerary'}</Button></div>
     </form></Card>

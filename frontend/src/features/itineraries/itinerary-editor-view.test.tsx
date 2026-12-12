@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getConvertedBudget: vi.fn(),
   updateBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
+  addActivity: vi.fn(),
   searchItineraryHotels: vi.fn(),
   getReferenceCatalog: vi.fn(),
 }));
@@ -25,6 +26,7 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
   getConvertedBudget: mocks.getConvertedBudget,
+  addActivity: mocks.addActivity,
   updateBudgetEntry: mocks.updateBudgetEntry,
   updateTransportCost: mocks.updateTransportCost,
   searchItineraryHotels: mocks.searchItineraryHotels,
@@ -70,6 +72,84 @@ describe('itinerary budget editing', () => {
     }));
     expect(await screen.findByText('Budget item updated.')).toBeInTheDocument();
     expect(mocks.getItinerary).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows server budget validation errors beneath their matching fields', async () => {
+    mocks.updateBudgetEntry.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [{ field: 'amount', messages: ['Amount must be greater than zero.'] }],
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Food budget item 1' }));
+    fireEvent.change(document.getElementById('edit-budget-amount-budget-1')!, { target: { value: '42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save budget item' }));
+
+    const amount = document.getElementById('edit-budget-amount-budget-1')!;
+    await screen.findByText('Amount must be greater than zero.');
+    expect(amount).toHaveAttribute('aria-invalid', 'true');
+    expect(amount).toHaveAttribute('aria-describedby');
+  });
+
+  it('shows the required day city error under the city picker', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add day' }));
+
+    const city = screen.getByRole('combobox', { name: 'City' });
+    expect(city).toHaveAttribute('aria-invalid', 'true');
+    expect(city).toHaveAttribute('aria-describedby', 'new-day-city-error');
+    expect(screen.getByText('Choose a city for this day.')).toBeInTheDocument();
+  });
+
+  it('shows trip-detail errors inline when required title data is missing', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+
+    const title = screen.getByLabelText('Title');
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Enter a trip title.')).toBeInTheDocument();
+  });
+
+  it('shows missing activity name validation under the name field', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add activity' }));
+
+    const name = screen.getByLabelText('Name');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Enter an activity name.')).toBeInTheDocument();
+  });
+
+  it('maps server activity validation errors to the matching input', async () => {
+    mocks.addActivity.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [{ field: 'name', messages: ['Activity name is too long.'] }],
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Museum visit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add activity' }));
+
+    expect(await screen.findByText('Activity name is too long.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('shows transport input validation beside the affected controls', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add transport' }));
+
+    expect(screen.getByLabelText('Mode')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('combobox', { name: 'From' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('combobox', { name: 'To' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('combobox', { name: 'Budget day' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Cost')).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById('transport-currency')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows the preferred-currency total, rate date, and cached-rate notice', async () => {
@@ -185,5 +265,27 @@ describe('itinerary budget editing', () => {
     fireEvent.click(within(hotelAlert!).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No available stays in this group')).toBeInTheDocument();
     expect(mocks.searchItineraryHotels).toHaveBeenCalledTimes(2);
+  });
+
+  it('associates structured stay-search validation errors with their controls', async () => {
+    mocks.searchItineraryHotels.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [
+        { field: 'guests', messages: ['Guests must be between 1 and 20.'] },
+        { field: 'rooms', messages: ['Rooms must be between 1 and 10.'] },
+      ],
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Search available stays' }));
+
+    const guests = await screen.findByLabelText('Guests');
+    const rooms = screen.getByLabelText('Rooms');
+    expect(guests).toHaveAttribute('aria-invalid', 'true');
+    expect(rooms).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Guests must be between 1 and 20.')).toBeInTheDocument();
+    expect(screen.getByText('Rooms must be between 1 and 10.')).toBeInTheDocument();
+    expect(screen.queryByText('Validation failed')).not.toBeInTheDocument();
   });
 });

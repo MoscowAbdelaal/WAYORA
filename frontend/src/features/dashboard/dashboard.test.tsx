@@ -277,6 +277,22 @@ describe("Administrative operations and confirmation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply period" }));
     await waitFor(() => expect(api.getAdminBookingAnalytics).toHaveBeenLastCalledWith({ dateFrom: "2026-10-01", dateTo: "2026-10-31" }, expect.any(AbortSignal)));
   });
+  it("associates analytics API validation with the selected date field", async () => {
+    vi.mocked(api.getAdminBookingAnalytics)
+      .mockResolvedValueOnce({ period: { dateFrom: "2026-11-01", dateTo: "2026-11-30" }, providers: [] })
+      .mockRejectedValueOnce({
+        statusCode: 400,
+        message: "Validation failed",
+        errors: [{ field: "dateTo", messages: ["Must be on or after the start date."] }],
+      });
+    await open("bookings");
+    fireEvent.change(screen.getByLabelText("From date (UTC)"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("To date (UTC)"), { target: { value: "2026-10-31" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply period" }));
+
+    expect(await screen.findByText("Must be on or after the start date.")).toBeInTheDocument();
+    expect(screen.getByLabelText("To date (UTC)")).toHaveAttribute("aria-invalid", "true");
+  });
   it("shows authoritative booking details and uses the shared minor-unit formatter", async () => {
     vi.mocked(api.listAdminBookings).mockResolvedValue({
       bookings: [
@@ -435,6 +451,15 @@ describe("Administrative operations and confirmation", () => {
     expect(api.listFlightBookings).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Load flight bookings" })).not.toBeInTheDocument();
     expect(api.listAdminBookings).not.toHaveBeenCalled();
+  });
+  it("associates the required provider-flight selection message with its combobox", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({ ...admin, role: "Airline Moderator" });
+    await open("flight-bookings");
+    fireEvent.click(screen.getByRole("button", { name: "Load flight bookings" }));
+
+    expect(await screen.findByText("Choose one of your assigned flights.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Assigned flight" })).toHaveAttribute("aria-invalid", "true");
+    expect(api.listFlightBookings).not.toHaveBeenCalled();
   });
   it("clears privileged screens after a backend permission denial", async () => {
     vi.mocked(api.listAccounts).mockRejectedValue({ statusCode: 403 });

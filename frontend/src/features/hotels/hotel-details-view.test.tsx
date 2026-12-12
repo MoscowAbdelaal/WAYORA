@@ -23,4 +23,10 @@ describe('HotelDetailsView reporting', () => {
       expect(action).toHaveAttribute('data-return-path', '/hotels/6712f8a64ed426807929a321');
     }
   });
+
+  it('shows date validation next to the invalid stay field', () => {
+    render(<HotelDetailsView hotel={hotelDetailsFixture()} dateFieldErrors={{ checkOut: 'Check-out must be after check-in.' }} />);
+    expect(screen.getByLabelText('Check-out date')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Check-out must be after check-in.')).toBeInTheDocument();
+  });
 });

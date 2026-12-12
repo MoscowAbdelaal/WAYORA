@@ -45,6 +45,7 @@ export function ProviderRecords({
     [hotel, setHotel] = useState<HotelReservations>();
   const [myFlights, setMyFlights] = useState<ManagedFlight[]>([]);
   const [selectedFlightId, setSelectedFlightId] = useState("");
+  const [selectionError, setSelectionError] = useState("");
   const [flightsError, setFlightsError] = useState("");
   useEffect(() => {
     if (kind !== "airline") return;
@@ -114,13 +115,20 @@ export function ProviderRecords({
       </FeedbackMessage>
       <form
         className="grid gap-4 sm:grid-cols-3"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (submitting.current || busy) return;
           const values = formValues(event.currentTarget);
           try {
+            setSelectionError("");
             const id = kind === "hotel" ? assignedProviderId ?? "" : values.id;
-            if (!id) throw { message: kind === "hotel" ? "No hotel is assigned to this account." : "Choose one of your assigned flights." };
+            if (!id) {
+              const message = kind === "hotel" ? "No hotel is assigned to this account." : "Choose one of your assigned flights.";
+              if (kind === "airline") setSelectionError(message);
+              else setError(message);
+              return;
+            }
             submitting.current = true;
             setSelection((previous) => ({
               id,
@@ -134,7 +142,7 @@ export function ProviderRecords({
           }
         }}
       >
-        {kind === "airline" ? <Combobox id="provider-flight-target" label="Assigned flight" name="id" value={selectedFlightId} onChange={setSelectedFlightId} options={myFlights.map((item) => ({ value: item.id, label: `${item.flightNumber} · ${item.departureAirport} to ${item.arrivalAirport}`, description: item.status }))} required loading={!myFlights.length && !flightsError} loadError={flightsError} placeholder="Choose a flight" searchPlaceholder="Search your flights" /> : <p className="text-sm text-muted">Assigned hotel: selected from your account.</p>}
+        {kind === "airline" ? <Combobox id="provider-flight-target" label="Assigned flight" name="id" value={selectedFlightId} onChange={(value) => { setSelectedFlightId(value); setSelectionError(""); }} options={myFlights.map((item) => ({ value: item.id, label: `${item.flightNumber} · ${item.departureAirport} to ${item.arrivalAirport}`, description: item.status }))} required error={selectionError} loading={!myFlights.length && !flightsError} loadError={flightsError} placeholder="Choose a flight" searchPlaceholder="Search your flights" /> : <p className="text-sm text-muted">Assigned hotel: selected from your account.</p>}
         {kind === "airline" && (
           <Select
             label="Flight booking status"

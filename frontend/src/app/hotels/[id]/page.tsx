@@ -60,6 +60,7 @@ export default async function HotelDetailsPage({
     <HotelDetailsView
       hotel={result.hotel}
       dateError={result.dateError}
+      dateFieldErrors={result.dateFieldErrors}
       stayRooms={stayRooms}
       stayRoomError={stayRoomError}
       searchHref={hasSearch ? hotelSearchHref(criteria) : undefined}

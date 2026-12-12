@@ -44,6 +44,20 @@ describe('hotel details API (HTL-02)', () => {
     expect(get).toHaveBeenLastCalledWith('/hotels/hotel-1', undefined, { cache: 'no-store' });
   });
 
+  it('preserves structured invalid stay dates for inline field messages', async () => {
+    const hotel = hotelDetailsFixture();
+    get.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [{ field: 'checkOut', messages: ['Check-out must be after check-in.'] }],
+    });
+    get.mockResolvedValueOnce(hotel);
+
+    await expect(getHotelDetails('hotel-1', { checkIn: '2026-12-04', checkOut: '2026-12-01' })).resolves.toEqual({
+      status: 'found', hotel, dateError: 'Validation failed', dateFieldErrors: { checkOut: 'Check-out must be after check-in.' },
+    });
+  });
+
   it('rethrows a server failure', async () => {
     const error = { statusCode: 503, message: 'Service Unavailable' };
     get.mockRejectedValue(error);

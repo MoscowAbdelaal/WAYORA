@@ -1088,8 +1088,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/common/validation/validation-error.util.ts",
     "test": "backend/src/common/validation/validation-error.util.spec.ts",
-    "status": "Review needed",
-    "finding": "Field-level validation machinery exists. Full coverage across every form was not verified."
+    "status": "Implemented and verified",
+    "finding": "Audited all 30 application TSX form sources (see docs/testing/gen-02-field-validation-audit.md). Field-level errors map to their controls across authentication/account, booking, flights, hotels, itineraries, blog, and dashboard forms; the shared API parser and representative regressions are tested. Frontend lint, all 78 test files/515 tests, and production build passed. Backend lint, all 116 unit suites/1,371 tests, all 35 e2e suites/502 tests, and build passed. Stripe PaymentElement owns its isolated card fields and renders its own inline field validation; WAYORA also provides an accessible page-level response."
   },
   {
     "sheet": "Mandatory",

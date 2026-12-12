@@ -13,6 +13,7 @@ import { searchItineraryHotels } from '../../lib/api/itineraries';
 import { hotelDetailsHref, type HotelSearchValues } from '../../lib/hotels/search-query';
 import type { ItineraryCityGroup } from '../../types/itineraries';
 import type { HotelSearchResponse } from '../../types/hotels';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 
 function stayDate(value: string) {
   return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, {
@@ -38,6 +39,7 @@ export function ItineraryHotelSearchPanel({ itineraryId, cityGroups }: {
   const [rooms, setRooms] = useState('1');
   const [result, setResult] = useState<HotelSearchResponse>();
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [searching, setSearching] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -50,6 +52,7 @@ export function ItineraryHotelSearchPanel({ itineraryId, cityGroups }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    setFieldErrors({});
     setResult(undefined);
     setSearching(true);
     try {
@@ -59,7 +62,10 @@ export function ItineraryHotelSearchPanel({ itineraryId, cityGroups }: {
         rooms: Number(rooms),
       }));
     } catch (cause) {
-      setError(searchError(cause));
+      const fields = apiFieldErrors(cause);
+      const knownFields = Object.fromEntries(Object.entries(fields).filter(([field]) => ['groupStartDayId', 'guests', 'rooms'].includes(field)));
+      setFieldErrors(knownFields);
+      setError(Object.keys(knownFields).length ? '' : searchError(cause));
     } finally {
       setSearching(false);
     }
@@ -69,10 +75,10 @@ export function ItineraryHotelSearchPanel({ itineraryId, cityGroups }: {
     <Card title="Stays along your itinerary" subtitle="Search hotels for a city group using its planned dates. Availability is checked by the hotel search service; this does not create a reservation.">
       {groups.length === 0 ? <p className="text-sm text-muted">Add itinerary days to search for stays by city group.</p> : <form ref={formRef} onSubmit={submit} className="space-y-4">
         <fieldset disabled={searching} aria-busy={searching} className="space-y-4 disabled:opacity-80">
-          <Combobox id="itinerary-hotel-group" label="City group" value={groupStartDayId} onChange={(value) => { setGroupStartDayId(value); setResult(undefined); setError(''); }} options={options} required clearable={false} />
+          <Combobox id="itinerary-hotel-group" label="City group" value={groupStartDayId} onChange={(value) => { setGroupStartDayId(value); setResult(undefined); setError(''); setFieldErrors({}); }} options={options} required clearable={false} error={fieldErrors.groupStartDayId} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <NumberStepper id="itinerary-hotel-guests" name="guests" label="Guests" value={guests} onChange={(value) => { setGuests(value); setResult(undefined); setError(''); }} min={1} max={20} />
-            <NumberStepper id="itinerary-hotel-rooms" name="rooms" label="Rooms" value={rooms} onChange={(value) => { setRooms(value); setResult(undefined); setError(''); }} min={1} max={10} />
+            <NumberStepper id="itinerary-hotel-guests" name="guests" label="Guests" value={guests} onChange={(value) => { setGuests(value); setResult(undefined); setError(''); setFieldErrors({}); }} min={1} max={20} error={fieldErrors.guests} />
+            <NumberStepper id="itinerary-hotel-rooms" name="rooms" label="Rooms" value={rooms} onChange={(value) => { setRooms(value); setResult(undefined); setError(''); setFieldErrors({}); }} min={1} max={10} error={fieldErrors.rooms} />
           </div>
         </fieldset>
         <p className="text-sm text-muted">Check-in uses the group’s first day; check-out is the day after its last day.</p>

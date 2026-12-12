@@ -16,6 +16,7 @@ import { listPublishedPosts } from '../../lib/api/blog';
 import { extractApiErrorMessage } from '../../lib/utils/blog-format';
 import { BlogPostCard } from './blog-post-card';
 import { PaginationControls } from './pagination-controls';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 
 const PAGE_LIMIT = 10;
 
@@ -39,6 +40,7 @@ export function BlogFeedView({
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isCurrentUserLoading, setIsCurrentUserLoading] = useState(true);
 
@@ -75,12 +77,10 @@ export function BlogFeedView({
       })
       .catch((error) => {
         if (cancelled) return;
-        setErrorMessage(
-          extractApiErrorMessage(
-            error,
-            'Could not load travel blog posts. Please retry.',
-          ),
-        );
+        const fields = apiFieldErrors(error);
+        const searchFields = Object.fromEntries(Object.entries(fields).filter(([field]) => field === 'search' || field === 'tag'));
+        setFieldErrors(searchFields);
+        setErrorMessage(Object.keys(searchFields).length ? 'Review the highlighted search fields.' : extractApiErrorMessage(error, 'Could not load travel blog posts. Please retry.'));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -112,6 +112,7 @@ export function BlogFeedView({
 
   function handleSearchSubmit(event: FormEvent) {
     event.preventDefault();
+    setFieldErrors({});
     const nextSearch = searchInput.trim();
     const nextTag = tagInput.trim().toLowerCase();
     changePage(1);
@@ -120,6 +121,7 @@ export function BlogFeedView({
   }
 
   function handleClearFilters() {
+    setFieldErrors({});
     setSearchInput('');
     setTagInput('');
     setActiveSearch('');
@@ -175,8 +177,9 @@ export function BlogFeedView({
               placeholder="Search by title, tag, or author name..."
               hint="Search results are ranked by interaction score (likes + comments)."
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => { setSearchInput(e.target.value); setFieldErrors((current) => ({ ...current, search: '' })); }}
               maxLength={100}
+              error={fieldErrors.search}
             />
             <TextField
               id="blog-tag-filter"
@@ -184,8 +187,9 @@ export function BlogFeedView({
               placeholder="e.g. cairo"
               hint="Exact tag match (case-insensitive)."
               value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
+              onChange={(e) => { setTagInput(e.target.value); setFieldErrors((current) => ({ ...current, tag: '' })); }}
               maxLength={30}
+              error={fieldErrors.tag}
             />
             <div className="flex flex-wrap justify-end gap-2 md:col-span-2">
               <Button type="submit" isLoading={isLoading}>

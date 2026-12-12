@@ -15,6 +15,7 @@ import { searchPublicItineraries } from '../../lib/api/itineraries';
 import { CityPicker, CountryPicker } from '../../components/ui/reference-pickers';
 import type { ReferenceCatalog } from '../../types/reference-data';
 import type { Itinerary } from '../../types/itineraries';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 
 export function PublicItinerariesView() {
   const [keywordInput,setKeywordInput]=useState(''); const [keyword,setKeyword]=useState('');
@@ -22,6 +23,7 @@ export function PublicItinerariesView() {
   const [minDuration,setMinDuration]=useState(''); const [maxDuration,setMaxDuration]=useState('');
   const [page,setPage]=useState(1); const [items,setItems]=useState<Itinerary[]>([]); const [total,setTotal]=useState(0); const [totalPages,setTotalPages]=useState(0);
   const [catalog,setCatalog]=useState<ReferenceCatalog>(); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [retry,setRetry]=useState(0);
+  const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({});
 
   useEffect(()=>{let active=true;getReferenceCatalog().then((result)=>{if(active)setCatalog(result);}).catch(()=>{if(active)setError('Destination options could not be loaded.');});return()=>{active=false;};},[]);
   useEffect(() => {
@@ -38,20 +40,22 @@ export function PublicItinerariesView() {
       setItems(result.items); setTotal(result.total); setTotalPages(result.totalPages); setError('');
     }).catch((cause) => {
       if (!active) return;
+      const fields=apiFieldErrors(cause); const known=Object.fromEntries(Object.entries(fields).filter(([field])=>['keyword','country','cityId','minDuration','maxDuration'].includes(field)));
       const message = (cause as { message?: string | string[] })?.message;
-      setError(Array.isArray(message) ? message.join(' ') : message || 'Public itineraries could not be loaded.');
+      setFieldErrors(known);
+      setError(Object.keys(known).length ? 'Review the highlighted search fields.' : Array.isArray(message) ? message.join(' ') : message || 'Public itineraries could not be loaded.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [page, keyword, country, cityId, minDuration, maxDuration, retry]);
 
-  function submit(event:FormEvent){event.preventDefault();setPage(1);setKeyword(keywordInput.trim());}
-  function clear(){setKeywordInput('');setKeyword('');setCountry('');setCityId('');setMinDuration('');setMaxDuration('');setPage(1);}
+  function submit(event:FormEvent){event.preventDefault();setFieldErrors({});setPage(1);setKeyword(keywordInput.trim());}
+  function clear(){setFieldErrors({});setKeywordInput('');setKeyword('');setCountry('');setCityId('');setMinDuration('');setMaxDuration('');setPage(1);}
   return <div className="py-10"><Container><PageHeader title="Explore itineraries" description="Find public trip plans shared by the WAYORA community. Private itineraries do not appear here." actions={<Link href="/itineraries"><Button variant="outline">My itineraries</Button></Link>} />
     <Card className="mb-6"><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <TextField id="public-itinerary-search" label="Search public trips" value={keywordInput} onChange={(event)=>setKeywordInput(event.target.value)} maxLength={100} />
-      {catalog && <><CountryPicker id="public-country-filter" label="Country" catalog={catalog} value={country} onChange={(value)=>{setCountry(value);setCityId('');setPage(1);}} /><CityPicker id="public-city-filter" label="City" catalog={catalog} countryCode={country || undefined} value={cityId} onChange={(value)=>{setCityId(value);setPage(1);}} /></>}
-      <TextField id="public-min-days" label="Minimum days" type="number" min="0" max="60" value={minDuration} onChange={(event)=>{setMinDuration(event.target.value);setPage(1);}} />
-      <TextField id="public-max-days" label="Maximum days" type="number" min="0" max="60" value={maxDuration} onChange={(event)=>{setMaxDuration(event.target.value);setPage(1);}} />
+      <TextField id="public-itinerary-search" label="Search public trips" value={keywordInput} onChange={(event)=>{setKeywordInput(event.target.value);setFieldErrors((current)=>({...current,keyword:''}));}} maxLength={100} error={fieldErrors.keyword} />
+      {catalog && <><CountryPicker id="public-country-filter" label="Country" catalog={catalog} value={country} onChange={(value)=>{setCountry(value);setCityId('');setFieldErrors((current)=>({...current,country:''}));setPage(1);}} error={fieldErrors.country} /><CityPicker id="public-city-filter" label="City" catalog={catalog} countryCode={country || undefined} value={cityId} onChange={(value)=>{setCityId(value);setFieldErrors((current)=>({...current,cityId:''}));setPage(1);}} error={fieldErrors.cityId} /></>}
+      <TextField id="public-min-days" label="Minimum days" type="number" min="0" max="60" value={minDuration} onChange={(event)=>{setMinDuration(event.target.value);setFieldErrors((current)=>({...current,minDuration:''}));setPage(1);}} error={fieldErrors.minDuration} />
+      <TextField id="public-max-days" label="Maximum days" type="number" min="0" max="60" value={maxDuration} onChange={(event)=>{setMaxDuration(event.target.value);setFieldErrors((current)=>({...current,maxDuration:''}));setPage(1);}} error={fieldErrors.maxDuration} />
       <div className="flex flex-wrap justify-end gap-2 sm:col-span-2 lg:col-span-3"><Button type="submit">Search</Button><Button type="button" variant="outline" onClick={clear}>Clear</Button></div>
     </form></Card>
     {loading?<div role="status" className="flex justify-center py-16"><Spinner label="Searching public itineraries…" /></div>:error?<FeedbackMessage tone="error" title="Search unavailable" action={<Button variant="outline" onClick={()=>setRetry((value)=>value+1)}>Retry</Button>}>{error}</FeedbackMessage>:items.length===0?<EmptyState title="No public trips found" description="Try another keyword or broaden your filters." actionText="Clear filters" onAction={clear}/>:<>
