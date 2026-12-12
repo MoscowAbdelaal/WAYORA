@@ -1193,8 +1193,8 @@ const requirements = [
     "deps": null,
     "complexity": "Low",
     "path": "frontend/src/components/ui/confirm-dialog.test.tsx",
-    "status": "Review needed",
-    "finding": "A confirmation component and concrete destructive-flow examples exist. Every delete and cancel entry point was not exercised."
+    "status": "Implemented and verified",
+    "finding": "Audited the destructive delete and cancel entry points. Found two missing confirmations for deleting existing blog and itinerary activity images; both now require explicit confirmation and have cancel/confirm regression tests. Other deletion, deactivation and cancellation controls already require confirmation. Full frontend suite passed (83 files/560 tests), lint and build passed. Evidence: docs/testing/gen-03-destructive-action-confirmation-audit.md."
   },
   {
     "sheet": "Mandatory",

@@ -299,11 +299,26 @@ describe('itinerary budget editing', () => {
     const activity = { _id: 'activity-1', name: 'Museum visit', description: '', time: null, cost: null, activities: [], attractionId: null };
     mocks.getItinerary.mockResolvedValue({ ...itinerary, days: [{ ...itinerary.days[0], activities: [activity] }] });
     mocks.listActivityImages.mockResolvedValue({ images: [{ id: 'image-1', url: '/api/media/files/image.png', size: 5 }] });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<ItineraryEditorView id="trip-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove image' }));
 
+    expect(window.confirm).toHaveBeenCalledWith('Remove this image from Museum visit?');
     await waitFor(() => expect(mocks.removeActivityImage).toHaveBeenCalledWith('activity-1', 'image-1'));
+  });
+
+  it('keeps an activity image when its removal is cancelled', async () => {
+    const activity = { _id: 'activity-1', name: 'Museum visit', description: '', time: null, cost: null, activities: [], attractionId: null };
+    mocks.getItinerary.mockResolvedValue({ ...itinerary, days: [{ ...itinerary.days[0], activities: [activity] }] });
+    mocks.listActivityImages.mockResolvedValue({ images: [{ id: 'image-1', url: '/api/media/files/image.png', size: 5 }] });
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove image' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('Remove this image from Museum visit?');
+    expect(mocks.removeActivityImage).not.toHaveBeenCalled();
   });
 
   it('shows transport input validation beside the affected controls', async () => {
