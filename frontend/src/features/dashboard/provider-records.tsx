@@ -281,11 +281,12 @@ export function ProviderRecords({
           </p>
           {hotel.items.length ? (
             <Table
-              headers={["Reservation", "Status", "Stay", "Rooms & guests"]}
+              headers={["Reservation", "Guest", "Status", "Stay", "Rooms & guests"]}
             >
               {hotel.items.slice((page - 1) * 10, page * 10).map((reservation) => (
                 <tr key={reservation.id}>
                   <Cell>{reservation.bookingReference}</Cell>
+                  <Cell>{reservation.guestName ?? "Guest details unavailable"}</Cell>
                   <Cell>{reservation.status}</Cell>
                   <Cell>
                     {reservation.checkIn} – {reservation.checkOut}

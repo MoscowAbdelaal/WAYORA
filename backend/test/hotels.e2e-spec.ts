@@ -1096,9 +1096,13 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       const other = await createHotel('Desert View');
       const moderator = await login(UserRole.HotelModerator, hotel.id);
       const outsider = await login(UserRole.HotelModerator, other.id);
+      const guest = await users.create({
+        name: 'Traveler Moscow', email: `${new Types.ObjectId()}@example.com`, passwordHash: 'hash',
+        role: UserRole.RegisteredUser, termsAndPrivacyConsent: true,
+      });
       await reservations.create({
         bookingReference: 'ABCD2345',
-        userId: new Types.ObjectId(),
+        userId: guest._id,
         hotelId: new Types.ObjectId(hotel.id),
         cityId: 'cairo',
         cityName: 'Cairo',
@@ -1127,6 +1131,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       expect(listed.body.items).toEqual([
         expect.objectContaining({
           bookingReference: 'ABCD2345',
+          guestName: 'Traveler Moscow',
           status: 'Confirmed',
           checkIn: '2026-12-01',
           checkOut: '2026-12-04',
@@ -1134,6 +1139,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         }),
       ]);
       expect(listed.body.items[0].userId).toBeUndefined();
+      expect(listed.body.items[0].guestEmail).toBeUndefined();
       const empty = await request(app.getHttpServer()).get(`/api/hotels/${other.id}/reservations`).set('Cookie', outsider).expect(200);
       expect(empty.body).toEqual({ items: [] });
     });
