@@ -356,6 +356,71 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     });
   });
 
+  describe('POST /api/hotels/:id/rooms (HTL-03)', () => {
+    it('lets the assigned hotel moderator add a validated room and persists it', async () => {
+      const hotel = await createHotel();
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+
+      const response = await request(app.getHttpServer())
+        .post(`/api/hotels/${hotel.id}/rooms`)
+        .set('Cookie', moderator)
+        .send({ name: '301', type: 'Deluxe King', beds: 2, maxOccupancy: 3, pricePerNight: 125000 })
+        .expect(201);
+
+      expect(response.body).toMatchObject({
+        hotelId: hotel.id,
+        name: '301',
+        type: 'Deluxe King',
+        beds: 2,
+        maxOccupancy: 3,
+        pricePerNight: 125000,
+        currency: 'EGP',
+      });
+      expect(await rooms.findById(response.body.id).lean()).toMatchObject({
+        hotelId: new Types.ObjectId(hotel.id),
+        name: '301',
+        maxOccupancy: 3,
+        pricePerNight: 125000,
+      });
+    });
+
+    it('rejects missing authentication, wrong roles, other hotels, invalid values, and duplicate names', async () => {
+      const hotel = await createHotel();
+      const other = await createHotel('Desert Inn');
+      const owner = await login(UserRole.HotelModerator, hotel.id);
+      const outsider = await login(UserRole.HotelModerator, other.id);
+      const input = { name: '301', type: 'Deluxe King', beds: 2, maxOccupancy: 3, pricePerNight: 125000 };
+
+      await request(app.getHttpServer()).post(`/api/hotels/${hotel.id}/rooms`).send(input).expect(401);
+      await request(app.getHttpServer())
+        .post(`/api/hotels/${hotel.id}/rooms`)
+        .set('Cookie', await login(UserRole.Administrator))
+        .send(input)
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/hotels/${hotel.id}/rooms`)
+        .set('Cookie', outsider)
+        .send(input)
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/hotels/${hotel.id}/rooms`)
+        .set('Cookie', owner)
+        .send({ ...input, beds: 0 })
+        .expect(400);
+      await request(app.getHttpServer())
+        .post(`/api/hotels/${hotel.id}/rooms`)
+        .set('Cookie', owner)
+        .send(input)
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/hotels/${hotel.id}/rooms`)
+        .set('Cookie', owner)
+        .send(input)
+        .expect(409);
+      expect(await rooms.countDocuments({ hotelId: new Types.ObjectId(hotel.id) })).toBe(1);
+    });
+  });
+
   describe('GET /api/hotels/:id', () => {
     it('returns saved policy and reviews, and does not invent rooms for a stay', async () => {
       const created = await createHotel();

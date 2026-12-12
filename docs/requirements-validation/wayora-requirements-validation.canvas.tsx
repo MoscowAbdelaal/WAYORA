@@ -514,8 +514,9 @@ const requirements = [
     "deps": "HTL-01",
     "complexity": "Low",
     "path": "backend/src/modules/hotels/hotel-rooms.service.ts",
-    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Assigned moderators can create rooms for their active hotel. DTO validation enforces the required name/type and positive integer beds, occupancy, and nightly price; service logic enforces hotel-local uniqueness and stores platform currency. Focused service tests passed (18); hotel HTTP E2E passed (38), including authentication, role, assignment, invalid input, duplicate name, and persisted response checks. Full backend unit (116 suites/1,383), E2E (35 suites/507), lint, and build passed. Evidence: docs/testing/htl-03-room-creation-audit.md."
   },
   {
     "sheet": "Mandatory",
