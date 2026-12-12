@@ -1373,8 +1373,8 @@ const requirements = [
     "deps": "GEN-02, GEN-03, GEN-04",
     "complexity": "Medium",
     "path": "docs/architecture/gen-16-feedback-states.md",
-    "status": "Review needed",
-    "finding": "Feedback and responsive conventions plus selected state tests exist. No fresh desktop, tablet and mobile browser walkthrough was performed."
+    "status": "Partially verified",
+    "finding": "Shared FeedbackMessage/ErrorState, loading controls, field-level validation, and recovery paths are present across major flows. Frontend lint and the full suite passed (81 files/538 tests); production compilation and 27 static routes passed with `npx next build --webpack` after Turbopack's CSS worker hit an environment port-binding restriction. Still unverified: a fresh all-workflow desktop/tablet/mobile walkthrough, seeded passenger error retest BUG-QA-081, and live Stripe checkout/settlement/reconciliation retests BUG-QA-080/083/086. Evidence: docs/architecture/gen-16-feedback-states.md."
   },
   {
     "sheet": "Mandatory",
