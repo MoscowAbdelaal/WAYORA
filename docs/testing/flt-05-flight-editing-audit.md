@@ -19,6 +19,6 @@
 - Full frontend: 91 test files / 611 tests passed; lint and TypeScript checks passed. The webpack production build passed.
 - The default local Turbopack build could not bind its worker port in this environment. Standard GitHub Actions build checks remain the merge gate.
 
-## Outcome: Implemented; CI and owner UI verification pending
+## Outcome: Implemented and CI verified; owner UI verification pending
 
-The workbook's restriction is enforced at the specified boundary: a moderator may change airports before the first booking and cannot change them after any booking exists. Route changes require both times in the new airports' local zones. Manual UI steps are in `docs/testing/flt-05-flight-editing-ui.md` and are for the project owner to run.
+The workbook's restriction is enforced at the specified boundary: a moderator may change airports before the first booking and cannot change them after any booking exists. Route changes require both times in the new airports' local zones. GitHub Actions run 48989010874 passed all required frontend and backend jobs on PR #325; it was merged as `c155efa`. Manual UI steps are in `docs/testing/flt-05-flight-editing-ui.md` and are for the project owner to run.
