@@ -1025,7 +1025,9 @@ const requirements = [
     "deps": "BLG-01, BLG-08",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.controller.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/blog-feed-view.test.tsx; frontend/src/features/blog/blog-post-detail-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Guest and registered-user feed supports pagination and exact tag filtering; public detail returns title, author/date, body, tags, images, likes and comments. Draft, hidden, removed and deactivated-author content is not exposed. Likes, comments and reports are guarded for registered users; the UI offers a login prompt to guests. Revalidation: backend service suite 77/77, feed/detail UI suites 22/22, backend/frontend lint and builds pass. Evidence: docs/testing/blg-02-public-blog-browsing-audit.md."
   },
   {
     "sheet": "Mandatory",
