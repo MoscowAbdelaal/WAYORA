@@ -56,5 +56,5 @@ function booking(overrides: Partial<FlightBookingRecord> = {}): FlightBookingRec
 
 function seatMap(flightId: string, available = true) {
   const direction = flightId === 'flight-return' ? 'return' : 'outbound';
-  return { flightId, cabins: [{ cabinId: `cabin-${direction}`, type: 'Economy' as const, seatLetters: ['A', 'B', 'C', 'D', 'E', 'F'], rows: 1, seats: ['A', 'B'].map((letter, index) => ({ seatId: `1${letter}`, row: 1, letter, available: index === 0 ? available : true })) }] };
+  return { flightId, cabins: [{ cabinId: direction === 'return' ? 'cabin-return' : 'cabin-out', type: 'Economy' as const, seatLetters: ['A', 'B', 'C', 'D', 'E', 'F'], rows: 1, seats: ['A', 'B'].map((letter, index) => ({ seatId: `1${letter}`, row: 1, letter, available: index === 0 ? available : true })) }] };
 }
