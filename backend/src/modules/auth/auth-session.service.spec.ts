@@ -321,14 +321,30 @@ describe('AuthSessionService', () => {
     );
   });
 
-  it('returns secure same-site httpOnly cookie options', () => {
-    expect(service.getCookieOptions(60)).toEqual({
-      httpOnly: true,
-      secure: false,
-      sameSite: 'strict',
-      path: '/api',
-      maxAge: 60_000,
-    });
+  it.each([
+    ['development', false],
+    ['production', true],
+  ] as const)('sets cookies for NODE_ENV=%s with Secure=%s', (environment, secure) => {
+    const original = process.env.NODE_ENV;
+    process.env.NODE_ENV = environment;
+    try {
+      expect(service.getCookieOptions(60)).toEqual({
+        httpOnly: true,
+        secure,
+        sameSite: 'strict',
+        path: '/api',
+        maxAge: 60_000,
+      });
+      expect(service.getClearCookieOptions()).toEqual({
+        httpOnly: true,
+        secure,
+        sameSite: 'strict',
+        path: '/api',
+      });
+    } finally {
+      if (original === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = original;
+    }
   });
 });
 

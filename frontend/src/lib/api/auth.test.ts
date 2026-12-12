@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
-import { login, messageFor, register } from './auth';
+import { getCurrentUser, login, messageFor, register } from './auth';
 
 vi.mock('./client', () => ({
   apiClient: { post: vi.fn(), get: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -22,5 +22,13 @@ describe('auth API helpers', () => {
     await login({ email: 'amina@example.com', password: 'Travel2026' });
     expect(apiClient.post).toHaveBeenCalledWith('/auth/login', { email: 'amina@example.com', password: 'Travel2026' });
     expect(messageFor({ message: ['Invalid email or password'] }, 'fallback')).toBe('Invalid email or password');
+  });
+
+  it('restores identity from /auth/me without writing browser storage', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ id: '1', name: 'Amina', email: 'amina@example.com', role: 'Registered User' });
+    await expect(getCurrentUser()).resolves.toMatchObject({ id: '1', role: 'Registered User' });
+    expect(apiClient.get).toHaveBeenCalledWith('/auth/me');
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
   });
 });
