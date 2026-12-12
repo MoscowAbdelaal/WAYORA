@@ -1011,8 +1011,9 @@ const requirements = [
     "deps": "ACC-04",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/author-and-crud.test.tsx; frontend/src/features/blog/blog-feed-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Registered-user post creation persists the authenticated author, required title/body, optional tags/images, and Draft or Published status (Draft by default); failed persistence cleans up uploads. Public author posts, feed and search include only eligible published posts. Revalidation suites: backend service 77/77, frontend creation/author/feed 17/17; backend/frontend lint and builds pass. Evidence: docs/testing/blg-01-post-creation-audit.md."
   },
   {
     "sheet": "Mandatory",
