@@ -12,7 +12,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/modules/auth/auth.controller.ts",
     "test": "backend/src/modules/auth/auth.controller.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Official ACC-01 wording was checked against the registration DTO, service, route, shared validation exception, and frontend. Backend enforcement covers blank names, email format and uniqueness (including unique-index races), password length/content, and affirmative consent. Passwords are scrypt-hashed and responses expose only safe fields. The frontend shows inline errors and provides a public guest registration route. Evidence and tests are recorded in docs/testing/acc-01-registration-audit.md; focused page tests pass 3/3, alongside the full backend unit/e2e suites and lint/build."
   },
   {
     "sheet": "Mandatory",
