@@ -1307,7 +1307,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/database/seeds/reference-data.seeder.ts",
     "test": "backend/src/database/seeds/reference-data.seeder.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "The setup seed loads canonical Countries.csv, Cities.csv, and Airports.csv datasets, validates unique IDs, cross-dataset country/city references, and airport IANA time zones, then idempotently upserts records under unique canonical indexes. Country records include currency codes; supported currencies are derived as a distinct normalized list from those records, with no duplicate currency collection. Tests now assert exact seeded country/currency and city values as well as airports, idempotence, drift repair, and rejection before writes for broken references. Focused seed tests passed (3 suites/33 tests); adjacent repository-wide backend/frontend gates passed on the same develop base. Evidence: docs/testing/gen-12-reference-data-seeding-audit.md."
   },
   {
     "sheet": "Mandatory",
