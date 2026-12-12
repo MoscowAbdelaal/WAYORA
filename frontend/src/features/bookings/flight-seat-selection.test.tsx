@@ -11,7 +11,7 @@ describe('FlightSeatSelection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getFlightSeatMap).mockImplementation(async (flightId) => seatMap(flightId));
-    vi.mocked(selectFlightBookingSeat).mockImplementation(async (id, passengerId, seatId, direction) => ({ bookingId: id, passengerId, seatId, direction, flightId: direction === 'outbound' ? 'flight-out' : 'flight-return', cabinId: `cabin-${direction}` }));
+    vi.mocked(selectFlightBookingSeat).mockImplementation(async (id, passengerId, seatId, direction = 'outbound') => ({ bookingId: id, passengerId, seatId, direction, flightId: direction === 'outbound' ? 'flight-out' : 'flight-return', cabinId: `cabin-${direction}` }));
   });
 
   it('loads the booking cabin, assigns a seat, and exposes the saved selection', async () => {
