@@ -275,9 +275,10 @@ const requirements = [
     "req": "The system shall allow an airline moderator to edit departure/arrival times, cabin prices and cabin seat counts of their own Scheduled flights. Airports cannot be changed once the flight has any booking. Seat counts cannot be reduced below seats already booked or held. Price changes do not affect existing bookings. Any time change sends an in-app notification to passengers with Confirmed bookings.",
     "deps": "FLT-03, FLT-04, GEN-01, FLT-30",
     "complexity": "Medium",
-    "path": "backend/src/modules/flights/flight-editing.service.ts",
-    "test": "backend/src/modules/flights/flight-editing.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-editing.service.ts, backend/src/modules/flights/flight-cabins.service.ts, backend/src/modules/flights/dto/update-flight.dto.ts, backend/src/modules/flight-bookings/flight-seat-hold.service.ts, backend/src/app.module.ts, frontend/src/features/flights/manage/schedule-editor.tsx",
+    "test": "backend/src/modules/flights/flight-editing.service.spec.ts, backend/test/flight-editing.e2e-spec.ts, backend/src/modules/flights/flight-local-times.spec.ts, frontend/src/features/flights/manage/flight-editor.test.tsx",
+    "status": "Conditional",
+    "finding": "Verified: airline moderators can edit their own Scheduled flight times and cabin prices/seat counts; time conversion and chronology use airport-local/IANA-zone rules, seat reductions are bounded by booked plus active holds with atomic checks, price changes leave booking snapshots unchanged, and confirmed booking owners receive in-app notifications after successful time changes. Focused tests passed: 28 unit, 28 e2e, 16 frontend. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this source. Clarification needed: the workbook says airports cannot change after a flight has any booking, which may imply pre-booking airport edits; the API currently rejects airport fields entirely. No design choice was made without clarification. Evidence: docs/testing/flt-05-flight-editing-audit.md."
   },
   {
     "sheet": "Mandatory",
