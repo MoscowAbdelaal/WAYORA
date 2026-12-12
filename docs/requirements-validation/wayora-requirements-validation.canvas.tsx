@@ -710,8 +710,9 @@ const requirements = [
     "deps": "HTL-17, HTL-10, PAY-03",
     "complexity": "Medium",
     "path": "backend/src/modules/hotel-bookings/hotel-reservation.service.ts",
-    "test": "backend/src/modules/hotel-bookings/hotel-reservation.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/test/payments.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Verified owner-only whole-reservation cancellation before check-in, accepted-tier refund quote, all-room release, rejection of partial/invalid cancellation, and idempotent refund creation. Evidence: docs/testing/htl-21-hotel-cancellation-audit.md; payment E2E 15/15, backend lint and build pass."
   },
   {
     "sheet": "Mandatory",
