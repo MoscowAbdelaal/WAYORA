@@ -1,15 +1,15 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicItineraryDetailView } from './public-itinerary-detail-view';
 import type { PublicItineraryDetail } from '../../types/itineraries';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), push: vi.fn(), user: null }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), clone: vi.fn(), push: vi.fn(), user: null as { id: string } | null }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('../../components/auth/auth-provider', () => ({ useAuth: () => ({ user: mocks.user, loading: false }) }));
 vi.mock('../../lib/api/itineraries', () => ({
   getPublicItinerary: (...args: unknown[]) => mocks.get(...args),
-  cloneItinerary: vi.fn(),
+  cloneItinerary: (...args: unknown[]) => mocks.clone(...args),
 }));
 vi.mock('../reports/reportable-content-action', () => ({
   ReportableContentAction: ({ contentType, contentId, returnPath }: { contentType: string; contentId: string; returnPath: string }) => (
@@ -41,7 +41,9 @@ const itinerary: PublicItineraryDetail = {
 describe('PublicItineraryDetailView reporting', () => {
   beforeEach(() => {
     mocks.get.mockReset().mockResolvedValue(itinerary);
+    mocks.clone.mockReset();
     mocks.push.mockReset();
+    mocks.user = null;
   });
 
   it('offers a report action for the public itinerary ID and preserves its detail route', async () => {
@@ -51,5 +53,16 @@ describe('PublicItineraryDetailView reporting', () => {
     expect(action).toHaveAttribute('data-content-type', 'itinerary');
     expect(action).toHaveAttribute('data-content-id', 'itinerary-1');
     expect(action).toHaveAttribute('data-return-path', '/itineraries/explore/itinerary-1');
+  });
+
+  it('lets a signed-in viewer clone the public trip into their private itineraries', async () => {
+    mocks.user = { id: 'viewer-1' };
+    mocks.clone.mockResolvedValue({ _id: 'clone-1' });
+    render(<PublicItineraryDetailView id="itinerary-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Clone to my itineraries' }));
+
+    await vi.waitFor(() => expect(mocks.clone).toHaveBeenCalledWith('itinerary-1'));
+    await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/itineraries/clone-1'));
   });
 });
