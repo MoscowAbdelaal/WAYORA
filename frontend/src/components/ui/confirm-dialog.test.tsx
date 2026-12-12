@@ -19,6 +19,7 @@ describe('ConfirmDialog', () => {
     const onConfirm = vi.fn();
     render(<ConfirmDialog open title="Deactivate account?" onCancel={onCancel} onConfirm={onConfirm}>This action signs you out.</ConfirmDialog>);
     expect(screen.getByRole('dialog', { name: 'Deactivate account?' })).toHaveAttribute('open');
+    expect(screen.getByRole('dialog', { name: 'Deactivate account?' })).toHaveClass('fixed', 'inset-0', 'm-auto');
     expect(screen.getByText('This action signs you out.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));

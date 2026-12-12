@@ -1765,4 +1765,16 @@ Complete the authenticated in-app notification experience using the existing not
 
 How the output was used:
 Added `/notifications` with persisted list, unread count, read/unread state, individual mark-as-read actions, and loading/empty/error handling. The header now links authenticated users to the inbox and shows an unread badge. The route is protected for all authenticated roles; existing backend ownership checks remain authoritative. Added API and UI coverage and documented the route and endpoints.
+
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Issue: Account deactivation confirmation dialog positioning
+Prompt:
+Fix the account deactivation confirmation dialog appearing at the top-left of the window. Keep the shared dialog behavior, accessibility, and confirmation flow unchanged; explicitly center it in the viewport and constrain its size on short and narrow screens. Add a regression assertion for the positioning classes and run full frontend/backend lint, tests, and builds.
+
+How the output was used:
+Applied fixed viewport positioning with zero inset and automatic margins to the shared native confirmation dialog, with viewport-based maximum dimensions and scrolling for smaller windows. The existing modal flow and actions remain unchanged. Added a regression assertion. Frontend lint/build and 468 tests passed; backend lint/build, 1,371 unit tests, and 502 e2e tests passed.
 ===============================================================
