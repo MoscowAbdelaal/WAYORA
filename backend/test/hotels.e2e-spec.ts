@@ -875,6 +875,13 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       });
       expect(result.body.items[0].availableRoomCount).toBe(1);
       expect(JSON.stringify(result.body)).not.toMatch(/userId|reservationReference|Pending Payment/);
+
+      const registered = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .set('Cookie', await login(UserRole.RegisteredUser))
+        .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2 })
+        .expect(200);
+      expect(registered.body).toEqual(result.body);
     });
 
     it('rejects a past check-in, a reversed stay, and an unknown city', async () => {
