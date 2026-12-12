@@ -219,8 +219,10 @@ const requirements = [
     "req": "The system shall allow an admin to create an airline profile and an airline moderator to edit their airline's profile (name, code, logo).",
     "deps": "GEN-08",
     "complexity": "Low",
-    "path": "backend/src/modules/airlines/airlines.controller.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/airlines/airlines.controller.ts, backend/src/modules/airlines/airlines.service.ts, backend/src/modules/airlines/dto/create-airline.dto.ts, backend/src/modules/airlines/dto/update-airline.dto.ts",
+    "test": "backend/src/modules/airlines/airlines.service.spec.ts, backend/test/airlines.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Only administrators can create airline profiles; only airline moderators can edit their persisted assigned airline. Name/code/logo edits use validated fields and shared GEN-08 media upload; client data cannot change provider assignment. Public lookup returns only the profile projection. Focused verification passed: 18 service tests and 28 e2e tests. Full verification passed: backend lint/build, 116 unit suites/1,380 tests, 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests. Evidence: docs/testing/flt-01-airline-profile-audit.md."
   },
   {
     "sheet": "Mandatory",
