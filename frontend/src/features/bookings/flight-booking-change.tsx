@@ -34,21 +34,21 @@ export function FlightBookingChange({ booking, timeZones, onChanged }: { booking
   const [error, setError] = useState('');
 
   const currentSegment = direction === 'return' ? returnSegment : outbound;
+  const currentSegmentFlightId = currentSegment?.flight.id;
+  const currentSegmentCabinId = currentSegment?.cabin.id;
   const seatCount = booking.seats ?? booking.passengers.length;
 
   useEffect(() => {
-    if (!currentSegment || booking.status !== 'Confirmed') return;
+    if (!currentSegmentFlightId || !currentSegmentCabinId || booking.status !== 'Confirmed') return;
     let active = true;
-    setDate(localDate(currentSegment.flight.departureTime, timeZones[currentSegment.flight.departureAirport] ?? 'UTC'));
-    setOriginalCabinPrice(null);
-    getFlightDetails(currentSegment.flight.id).then((result) => {
+    getFlightDetails(currentSegmentFlightId).then((result) => {
       if (!active) return;
       if (result.status !== 'found') { setError('The current booking fare could not be checked. Refresh the booking before requesting a change.'); return; }
-      const cabin = result.flight.cabins.find((entry) => entry.cabinId === currentSegment.cabin.id);
+      const cabin = result.flight.cabins.find((entry) => entry.cabinId === currentSegmentCabinId);
       if (cabin) setOriginalCabinPrice(cabin.price);
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [booking.status, currentSegment?.cabin.id, currentSegment?.flight.id, timeZones]);
+  }, [booking.status, currentSegmentCabinId, currentSegmentFlightId]);
 
   if (booking.status !== 'Confirmed') return null;
   if (!outbound || !currentSegment) return null;
@@ -86,7 +86,7 @@ export function FlightBookingChange({ booking, timeZones, onChanged }: { booking
   const selectedFareDifference = chosenCabin && originalCabinPrice !== null ? (chosenCabin.price - originalCabinPrice) * seatCount : null;
 
   return <Card title="Change this flight" subtitle="Choose another scheduled flight on the same route and cabin. Current availability and fare are checked again when you request the change.">
-    {booking.tripType === 'round-trip' && <fieldset className="mb-4 grid gap-2"><legend className="text-sm font-medium">Choose which part of your round trip to change</legend><div className="flex flex-wrap gap-3">{(['outbound', 'return'] as const).map((segmentDirection) => <label key={segmentDirection} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line px-3"><input type="radio" name={`change-flight-direction-${booking.id}`} value={segmentDirection} checked={direction === segmentDirection} onChange={() => { setDirection(segmentDirection); setResults([]); setSelected(null); setChange(null); setHasSearched(false); setError(''); }} />{segmentDirection === 'outbound' ? 'Outbound flight' : 'Return flight'}</label>)}</div></fieldset>}
+    {booking.tripType === 'round-trip' && <fieldset className="mb-4 grid gap-2"><legend className="text-sm font-medium">Choose which part of your round trip to change</legend><div className="flex flex-wrap gap-3">{(['outbound', 'return'] as const).map((segmentDirection) => <label key={segmentDirection} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line px-3"><input type="radio" name={`change-flight-direction-${booking.id}`} value={segmentDirection} checked={direction === segmentDirection} onChange={() => { const nextSegment = booking.segments.find((segment) => segment.direction === segmentDirection); if (nextSegment) setDate(localDate(nextSegment.flight.departureTime, timeZones[nextSegment.flight.departureAirport] ?? 'UTC')); setOriginalCabinPrice(null); setDirection(segmentDirection); setResults([]); setSelected(null); setChange(null); setHasSearched(false); setError(''); }} />{segmentDirection === 'outbound' ? 'Outbound flight' : 'Return flight'}</label>)}</div></fieldset>}
     {error && <FeedbackMessage tone="error" title="Flight change needs attention">{error}</FeedbackMessage>}
     <form onSubmit={findOptions} className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"><TextField id={`change-flight-date-${booking.id}`} label="New departure date" type="date" value={date} min={new Date().toISOString().slice(0, 10)} onChange={(event) => setDate(event.target.value)} required /><Button type="submit" isLoading={busy}>Find matching flights</Button></form>
     {results.length === 0 && !busy && <p className="mt-4 text-sm text-muted">{hasSearched ? 'No matching flights are available for that date and passenger count.' : 'Search for available options on the same route.'}</p>}
