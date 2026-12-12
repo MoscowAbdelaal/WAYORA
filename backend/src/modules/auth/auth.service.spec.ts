@@ -7,7 +7,7 @@ import { validate } from 'class-validator';
 import { Model } from 'mongoose';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
-import { User } from './schemas/user.schema';
+import { User, UserRole } from './schemas/user.schema';
 
 describe('AuthService registration', () => {
   let service: AuthService;
@@ -52,6 +52,7 @@ describe('AuthService registration', () => {
     const stored = users.create.mock.calls[0][0];
     expect(stored.name).toBe('Amina Hassan');
     expect(stored.email).toBe('amina@example.com');
+    expect(stored.role).toBe(UserRole.RegisteredUser);
     expect(stored.passwordHash).toMatch(/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
     expect(stored.passwordHash).not.toContain('Travel2026');
     expect(result).toEqual({
