@@ -20,7 +20,7 @@ export function RouteAccessBoundary({ children }: { children: ReactNode }) {
       clearLoginRedirectPending();
     }
     if (decision === 'authenticated-home' && user && !loginRedirectPending) {
-      router.replace(user.mustChangePassword ? '/account/change-password' : '/account');
+      router.replace(getDefaultAuthenticatedPath(user));
       return;
     }
     if (decision === 'login') {

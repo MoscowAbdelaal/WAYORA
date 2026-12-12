@@ -26,8 +26,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/auth/auth.service.ts",
     "test": "backend/src/modules/auth/auth.service.spec.ts",
-    "status": "Conditional",
-    "finding": "Backend login normalizes email, verifies password hashes, returns the same 401 for unknown email/wrong password, and denies suspended accounts with 403; frontend now presents the suspended reason distinctly. Focused backend authentication tests and frontend login tests pass, and full frontend lint/tests/build pass. Role-specific landing remains unresolved because the official workbook asks for each role's home page, while prior explicit frontend instructions and current login tests set `/` as the default for all roles; see docs/testing/acc-04-authentication-audit.md."
+    "status": "Implemented and verified",
+    "finding": "Backend login normalizes email, verifies password hashes, returns the same 401 for unknown email/wrong password, and denies suspended accounts with 403; frontend presents the suspended reason distinctly. Role-specific landing uses the shared route policy: registered users go to /account and administrators/moderators go to /dashboard. Safe booking returnTo and allowlisted next destinations take precedence, while forced-password accounts go to /account/change-password. Focused login and route-boundary tests pass 22/22; full frontend lint/tests/build pass. Evidence: docs/testing/acc-04-authentication-audit.md."
   },
   {
     "sheet": "Mandatory",

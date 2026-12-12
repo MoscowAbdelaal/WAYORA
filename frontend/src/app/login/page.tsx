@@ -8,7 +8,7 @@ import { TextField } from '../../components/ui/text-field';
 import { Button } from '../../components/ui/button';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { useAuth } from '../../components/auth/auth-provider';
-import { isSafeBackendReturnTo, isSafeLoginNext } from '../../lib/config/route-access';
+import { getDefaultAuthenticatedPath, isSafeBackendReturnTo, isSafeLoginNext } from '../../lib/config/route-access';
 import type { ApiError } from '../../types/api';
 
 function loginMessage(error: unknown) {
@@ -58,8 +58,8 @@ export default function LoginPage() {
       const returnTo = isSafeBackendReturnTo(search.returnTo) ? search.returnTo : undefined;
       const user = await login({ email: email.trim(), password, ...(returnTo ? { returnTo } : {}) });
       const destination = user.mustChangePassword
-        ? '/account/change-password'
-        : returnTo ?? (isSafeLoginNext(search.next) ? search.next : '/');
+        ? getDefaultAuthenticatedPath(user)
+        : returnTo ?? (isSafeLoginNext(search.next) ? search.next : getDefaultAuthenticatedPath(user));
       router.replace(destination);
     } catch (error) {
       const failure = error as Partial<ApiError>;
