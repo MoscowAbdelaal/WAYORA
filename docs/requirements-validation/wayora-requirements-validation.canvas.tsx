@@ -887,7 +887,8 @@ const requirements = [
     "deps": "ITN-05",
     "complexity": "Low",
     "path": "backend/src/itineraries/itinerary-activities.service.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Activity add/edit/delete supports required name, description, optional HH:mm time and optional decimal cost; service enforces ownership and validated atomic writes. Added editor coverage for creating an activity with optional description/time. Evidence: docs/testing/itn-10-itinerary-activities-audit.md; backend activity suite 41/41, editor 18/18, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",
