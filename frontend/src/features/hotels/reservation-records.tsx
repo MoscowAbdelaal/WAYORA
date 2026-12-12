@@ -87,7 +87,9 @@ function ReservationList() {
                           {reservation.hotelName ?? "Hotel reservation"} · {reservation.bookingReference}
                         </Link>
                         <p>{formatStayDate(reservation.checkIn)} to {formatStayDate(reservation.checkOut)}</p>
-                        <p>{reservation.rooms.length} {reservation.rooms.length === 1 ? "room" : "rooms"} · {formatMinorUnits(reservation.totalAmount.value, reservation.totalAmount.currency)}</p>
+                        <p>Rooms: {reservation.rooms.map((room) => room.name).join(", ")}</p>
+                        <p>Guests: {guestSummary(reservation.rooms)}</p>
+                        <p>Total: {formatMinorUnits(reservation.totalAmount.value, reservation.totalAmount.currency)}</p>
                       </div>
                       <StatusBadge status={reservation.status} />
                     </Card>
@@ -108,6 +110,14 @@ function ReservationList() {
       )}
     </ReservationPage>
   );
+}
+
+function guestSummary(rooms: HotelReservation["rooms"]): string {
+  const adults = rooms.reduce((total, room) => total + room.adults, 0);
+  const children = rooms.reduce((total, room) => total + room.children.length, 0);
+  const parts = [`${adults} ${adults === 1 ? "adult" : "adults"}`];
+  if (children > 0) parts.push(`${children} ${children === 1 ? "child" : "children"}`);
+  return parts.join(", ");
 }
 
 export function HotelReservationDetails({ id }: { id: string }) {

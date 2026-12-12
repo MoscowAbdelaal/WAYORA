@@ -697,7 +697,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/modules/hotel-bookings/hotel-reservation-read.service.ts",
     "test": "backend/src/modules/hotel-bookings/hotel-reservation-read.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Verified authenticated reservation grouping, ownership privacy and detail access; list cards now show room names and guest totals as required. Evidence: docs/testing/htl-20-my-hotel-reservations-audit.md; backend read tests 5/5, hotels HTTP E2E 44/44, frontend hotel reservations 15/15, ESLint and webpack production build pass. Default Turbopack build is blocked by its worker process permission failure."
   },
   {
     "sheet": "Mandatory",

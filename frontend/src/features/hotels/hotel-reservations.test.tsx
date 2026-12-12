@@ -183,10 +183,19 @@ describe("hotel reservation workflow", () => {
   });
 
   it("shows server groups and hides unavailable or foreign reservation details", async () => {
-    vi.mocked(listHotelReservations).mockResolvedValue({ upcoming: [record()], past: [], cancelled: [] });
+    vi.mocked(listHotelReservations).mockResolvedValue({
+      upcoming: [record({ rooms: [
+        { ...offer, name: "Room A", roomId: "room-a", adults: 2, children: [6] },
+        { ...secondOffer, roomId: "room-b", adults: 1, children: [] },
+      ] })],
+      past: [], cancelled: [],
+    });
     vi.mocked(getHotelReservation).mockRejectedValue({ statusCode: 404 });
     const list = render(<MyHotelReservations />);
     expect(await screen.findByRole("link", { name: /Nile View/ })).toHaveAttribute("href", `/hotel-bookings/${id}`);
+    expect(screen.getByText("Rooms: Room A, Room B")).toBeInTheDocument();
+    expect(screen.getByText("Guests: 3 adults, 1 child")).toBeInTheDocument();
+    expect(screen.getByText("Total: EGP 200.00")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Past" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cancelled" })).toBeInTheDocument();
     list.unmount();
