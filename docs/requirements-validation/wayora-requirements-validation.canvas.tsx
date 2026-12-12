@@ -1109,8 +1109,9 @@ const requirements = [
     "deps": "BLG-01",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/author-and-crud.test.tsx; frontend/src/features/blog/tag-posts-view.test.tsx; frontend/src/features/blog/blog-feed-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Post tags are normalized and validated at create/update to a maximum of five unique non-empty values of at most 30 characters. Tags are searchable with exact case-insensitive filtering and clickable tag links lead to matching posts. Revalidation: backend service suite 77/77, frontend author/tag/feed suites 18/18, backend/frontend lint and builds pass. Evidence: docs/testing/blg-08-post-tags-audit.md."
   },
   {
     "sheet": "Mandatory",
