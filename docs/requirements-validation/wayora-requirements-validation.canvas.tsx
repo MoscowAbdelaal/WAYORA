@@ -1232,8 +1232,9 @@ const requirements = [
     "deps": "FLT-02, FLT-03",
     "complexity": "Medium",
     "path": "backend/src/modules/flights/flight-details.service.ts",
-    "test": "backend/src/modules/flights/flight-details.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/flights/flight-details.service.spec.ts; frontend/src/lib/utils/flight-format.test.ts; frontend/src/features/bookings/booking-summary-view.test.tsx; frontend/src/features/bookings/flight-booking-records.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Backend search/detail and e-ticket already convert flight instants using each airport's IANA zone. Fixed frontend booking review, booking history, and booking details, which previously showed UTC/browser-local times. The UI now converts against seeded airport time zones and identifies the zone; absent/invalid airport data is reported as unavailable rather than guessed. Frontend suite 83 files/566 tests, lint and Webpack production build passed; backend suite 116 suites/1,389 tests, lint and build passed. Default Turbopack build was blocked by this environment's worker port binding restriction; Webpack build succeeded. No live seeded-data/browser verification performed. Evidence: docs/testing/gen-06-local-flight-time-audit.md."
   },
   {
     "sheet": "Mandatory",

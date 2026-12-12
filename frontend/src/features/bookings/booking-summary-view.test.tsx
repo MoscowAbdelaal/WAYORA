@@ -55,6 +55,7 @@ describe("BookingSummaryView (FLT-21)", () => {
     render(
       <BookingSummaryView
         summary={summary}
+        airportTimeZones={{ CAI: "Africa/Cairo", LHR: "Europe/London" }}
         onBack={onBack}
         onReviewPolicies={onProceed}
       />,
@@ -70,6 +71,10 @@ describe("BookingSummaryView (FLT-21)", () => {
     expect(screen.getAllByText(/12.5 kg/).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Price breakdown" })).toBeInTheDocument();
     expect(screen.getByText(/EGP\s*510\.00/)).toBeInTheDocument();
+    expect(screen.getAllByText(/CAI local time/)).toHaveLength(2);
+    expect(screen.getAllByText(/LHR local time/)).toHaveLength(2);
+    expect(screen.getAllByText(/Africa\/Cairo/)).toHaveLength(2);
+    expect(screen.getAllByText(/12:00 EET/)).toHaveLength(2);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Back to passenger details" }),

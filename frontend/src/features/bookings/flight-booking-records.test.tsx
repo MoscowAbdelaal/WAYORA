@@ -13,6 +13,12 @@ vi.mock('../../lib/api/flight-bookings', () => ({
   listFlightBookings: vi.fn(),
   quoteFlightCancellation: vi.fn(),
 }));
+vi.mock('../../lib/api/flights', () => ({
+  listAirports: vi.fn().mockResolvedValue([
+    { iata_code: 'CAI', time_zone: 'Africa/Cairo' },
+    { iata_code: 'LHR', time_zone: 'Europe/London' },
+  ]),
+}));
 
 describe('flight booking list links', () => {
   beforeEach(() => {
@@ -55,6 +61,8 @@ describe('flight booking list links', () => {
     expect(screen.getByText(/Passengers: Amira Hassan/)).toBeInTheDocument();
     expect(screen.getByText('Cabin: Economy')).toBeInTheDocument();
     expect(screen.getByText(/2027/)).toBeInTheDocument();
+    expect(screen.getByText(/CAI local time/)).toBeInTheDocument();
+    expect(screen.getByText(/11:00 EET.*Africa\/Cairo/)).toBeInTheDocument();
     expect(screen.getByText('Confirmed')).toBeInTheDocument();
   });
 
@@ -108,6 +116,8 @@ describe('flight booking list links', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     render(<FlightBookingDetails id="booking-1" />);
     await screen.findByText('Booking reference');
+    expect(await screen.findByText(/Departure:.*CAI local time/)).toBeInTheDocument();
+    expect(screen.getByText(/Arrival:.*LHR local time/)).toBeInTheDocument();
     const button = screen.getByRole('button', { name: 'Download e-ticket (PDF)' });
     expect(button).toBeInTheDocument();
     button.click();
