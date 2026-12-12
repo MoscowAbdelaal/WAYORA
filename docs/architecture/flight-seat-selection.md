@@ -2,12 +2,13 @@
 
 FLT-28 lets a registered user choose a seat for each passenger of their booking. It is an **optional bonus requirement**: nothing in the mandatory search, booking or cancellation flows depends on it.
 
-It is delivered in two parts:
+It is delivered in three parts:
 
 | Part | Content | Status |
 | --- | --- | --- |
 | 1 (PR #165) | Seat layouts, the seat-assignment model and its indexes, `GET /api/flights/:id/seats`, the FLT-05 seat-count guard, and release on FLT-06 cancellation | Implemented |
 | 2 | Passenger IDs on bookings, `PATCH /api/flight-bookings/:id/seat`, and the FLT-05 resize race fix | Implemented |
+| 3 (FLT-28) | Traveller seat picker in booking details, saved-seat reads, and outbound/return selection | Implemented; GitHub CI passed; manual QA pending |
 
 ## Seat data contract (approved)
 
@@ -24,7 +25,8 @@ It is delivered in two parts:
   Seats fill row by row, and the last row may be partial (e.g. 8 Economy seats = `1A`–`1F`, `2A`, `2B`).
 - **Storage:** the `flight_seat_assignments` collection (`FlightSeatAssignment`), one document per selected seat: `flightId`, `cabinId`, `seatId`, `bookingId`, `passengerId` (the passenger's `_id` in the booking), `assignedAt`.
   - Unique `(flightId, cabinId, seatId)`: two passengers can never hold the same seat. A duplicate-key error (11000) means **"seat no longer available" → 409**.
-  - Unique `(bookingId, passengerId)`: one seat per passenger.
+  - Unique `(bookingId, passengerId, flightId)`: at most one seat per passenger on each booking segment.
+  - On application startup, `FlightSeatAssignmentIndexMigration` removes the former unique `(bookingId, passengerId)` index. The segment-aware index above lets a passenger choose both outbound and return seats.
   - Seats are not embedded in the flight, so selecting a seat never rewrites the flight document.
 - **Seat count changes (FLT-05):** `PATCH /api/flights/:id/cabins/:cabinId` rejects (`409`, field `totalSeats`) a lower `totalSeats` that would remove a seat currently held by an active booking. Removed seats held only by inactive bookings are fine. A seat selected at the same instant as the resize cannot slip through either (see "Concurrency" below).
 
@@ -51,7 +53,7 @@ Response: `{ flightId, cabins: [{ cabinId, type, seatLetters, rows, seats: [{ se
 
 Implemented in the bookings module (`flight-booking-seats.controller.ts` / `flight-booking-seats.service.ts`) on the Flights module's layouts and assignments.
 
-- **Body:** `{ passengerId, seatId }`. `passengerId` is the passenger's `_id` from the booking's `passengers` array (returned by `POST /api/flight-bookings`).
+- **Body:** `{ passengerId, seatId, direction? }`. `passengerId` is the passenger's `_id` from the booking's `passengers` array (returned by `POST /api/flight-bookings`). `direction` is `outbound` or `return`; it defaults to `outbound` for existing callers. A return selection on a one-way booking returns 404.
 - **Checks, in order:**
 
   | Check | Failure |
@@ -67,16 +69,16 @@ Implemented in the bookings module (`flight-booking-seats.controller.ts` / `flig
   | Seat is in the booking cabin's layout at its current `totalSeats` | `404`, field `seatId` |
   | Seat not held by another active booking | `409 Seat … is no longer available`, field `seatId` |
 
-- **Response `200`:** `{ bookingId, passengerId, flightId, cabinId, seatId }`.
+- **Response `200`:** `{ bookingId, direction, passengerId, flightId, cabinId, seatId }`.
 
 ### Concurrency
 
 Everything after the checks runs in one MongoDB transaction:
 1. A conditional write to the flight: it must still match `bookableFlightFilter(now)` and the cabin must still have more seats than the seat's position (`seatOrdinal`). It sets `updatedAt`, so a concurrent FLT-06 cancellation or FLT-05 resize writing the same document conflicts with it.
 2. If the seat already has an assignment, it is either this passenger's (no-op, `200`), held by an active booking (`409`), or held by an inactive one, which is deleted (status-based release).
-3. This passenger's previous assignment is deleted and the new one inserted.
+3. This passenger's previous assignment on the selected flight segment is deleted and the new one inserted. The other segment's assignment is preserved.
 
-The unique `(flightId, cabinId, seatId)` index turns a seat taken concurrently into a duplicate key, `409 Seat no longer available`; the unique `(bookingId, passengerId)` index does the same for two concurrent changes of one passenger. Any failure rolls the whole transaction back, so a passenger never ends with two seats or none.
+The unique `(flightId, cabinId, seatId)` index turns a seat taken concurrently into a duplicate key, `409 Seat no longer available`; the unique `(bookingId, passengerId, flightId)` index does the same for two concurrent changes on one segment. Any failure rolls the whole transaction back, so a passenger never ends with two seats on the same segment.
 
 **Resize race (FLT-05):** when a lower `totalSeats` would remove seats, `PATCH /api/flights/:id/cabins/:cabinId` also requires the flight's `updatedAt` to equal the value read before the seat check. A seat selected in between changes it, so the resize fails with the existing `409 The cabin changed while it was being edited; reload and try again`.
 

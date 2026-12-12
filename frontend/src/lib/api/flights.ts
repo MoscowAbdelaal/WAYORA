@@ -5,6 +5,7 @@ import type {
   FlightDetails,
   FlightSearchQuery,
   FlightSearchResponse,
+  FlightSeatMap,
   RoundTripSearchResponse,
 } from '../../types/flights';
 
@@ -28,6 +29,15 @@ export async function getFlightDetails(flightId: string): Promise<FlightDetailsR
     if ((error as ApiError).statusCode === 404) return { status: 'not-found' };
     throw error;
   }
+}
+
+/** Current public seat availability for a flight (FLT-28); selection rechecks availability at save time. */
+export function getFlightSeatMap(flightId: string, signal?: AbortSignal): Promise<FlightSeatMap> {
+  return apiClient.get<FlightSeatMap>(
+    `/flights/${encodeURIComponent(flightId)}/seats`,
+    undefined,
+    { cache: 'no-store', ...(signal ? { signal } : {}) },
+  );
 }
 
 /** Seeded airports, sorted by IATA code (GET /api/airports, FLT-02). Reference data: cached for an hour. */

@@ -9,7 +9,7 @@ export type FlightSeatAssignmentDocument = HydratedDocument<FlightSeatAssignment
  * indexes:
  * - (flightId, cabinId, seatId) is unique: two passengers can never hold the same seat; a duplicate-key error
  *   means "seat no longer available" (409);
- * - (bookingId, passengerId) is unique: a passenger holds at most one seat per booking.
+ * - (bookingId, passengerId, flightId) is unique: a passenger holds at most one seat per booking segment.
  *
  * Release is status-based: an assignment only counts while its booking is Confirmed, or Pending Payment with an
  * unexpired hold (see activeSeatAssignmentStages). Assignments of expired or cancelled bookings are ignored and
@@ -41,4 +41,4 @@ export class FlightSeatAssignment {
 
 export const FlightSeatAssignmentSchema = SchemaFactory.createForClass(FlightSeatAssignment);
 FlightSeatAssignmentSchema.index({ flightId: 1, cabinId: 1, seatId: 1 }, { unique: true });
-FlightSeatAssignmentSchema.index({ bookingId: 1, passengerId: 1 }, { unique: true });
+FlightSeatAssignmentSchema.index({ bookingId: 1, passengerId: 1, flightId: 1 }, { unique: true });

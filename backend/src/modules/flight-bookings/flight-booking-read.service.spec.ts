@@ -8,6 +8,7 @@ import { FlightStatus } from '../flights/flight-status';
 import { TripType } from '../flights/round-trip';
 import { CabinType } from '../flights/cabin-type';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
+import { FlightSeatAssignment, FlightSeatAssignmentSchema } from '../flights/schemas/flight-seat-assignment.schema';
 import { FlightBookingStatus } from './flight-booking-status';
 import { FlightBookingReadService } from './flight-booking-read.service';
 import {
@@ -23,6 +24,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
   let flights: Model<Flight>;
   let airlines: Model<Airline>;
   let bookings: Model<FlightBooking>;
+  let assignments: Model<FlightSeatAssignment>;
   let service: FlightBookingReadService;
   let now: Date;
   let airlineId: Types.ObjectId;
@@ -50,13 +52,18 @@ describe('FlightBookingReadService (FLT-25)', () => {
       FlightBooking.name,
       FlightBookingSchema,
     ) as unknown as Model<FlightBooking>;
+    assignments = connection.model(
+      FlightSeatAssignment.name,
+      FlightSeatAssignmentSchema,
+    ) as unknown as Model<FlightSeatAssignment>;
     await Promise.all(
-      [flights, airlines, bookings].map((model) => model.createCollection()),
+      [flights, airlines, bookings, assignments].map((model) => model.createCollection()),
     );
     await Promise.all([
       flights.createIndexes(),
       airlines.createIndexes(),
       bookings.createIndexes(),
+      assignments.createIndexes(),
     ]);
   });
 
@@ -65,10 +72,11 @@ describe('FlightBookingReadService (FLT-25)', () => {
       flights.deleteMany({}),
       airlines.deleteMany({}),
       bookings.deleteMany({}),
+      assignments.deleteMany({}),
     ]);
     now = new Date('2040-01-01T00:00:00.000Z');
     const clock: FlightClock = { now: () => new Date(now) };
-    service = new FlightBookingReadService(bookings, flights, airlines, clock);
+    service = new FlightBookingReadService(bookings, flights, airlines, clock, undefined, assignments);
     airlineId = (
       await airlines.create({
         name: 'Wayora Air',
@@ -215,6 +223,11 @@ describe('FlightBookingReadService (FLT-25)', () => {
       FlightBookingStatus.PendingPayment,
       inbound,
     );
+    const [passenger] = stored.passengers;
+    await assignments.create([
+      { bookingId: stored._id, passengerId: passenger._id, flightId: outbound._id, cabinId: outbound.cabins[0]._id, seatId: '1A', assignedAt: now },
+      { bookingId: stored._id, passengerId: passenger._id, flightId: inbound._id, cabinId: inbound.cabins[0]._id, seatId: '2C', assignedAt: now },
+    ]);
     await bookings.updateOne(
       { _id: stored._id },
       {
@@ -257,6 +270,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
           lastName: 'Hassan',
           email: 'amira@example.test',
           extraBags: 1,
+          seats: [{ direction: 'outbound', seatId: '1A' }, { direction: 'return', seatId: '2C' }],
         },
         {
           firstName: 'Omar',

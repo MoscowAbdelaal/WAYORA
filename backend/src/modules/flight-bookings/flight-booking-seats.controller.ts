@@ -27,15 +27,17 @@ export class FlightBookingSeatsController {
   @Patch(':id/seat')
   @Authorize(UserRole.RegisteredUser)
   @ApiOperation({
-    summary: 'Select or change a seat for a passenger on your booking (FLT-28, optional)',
+    summary: 'Select or change a seat for a passenger on one booking segment (FLT-28)',
     description:
-      'Optional bonus requirement FLT-28. Assigns a seat in the booking\'s cabin to one passenger of the authenticated ' +
+      'Optional bonus requirement FLT-28. Assigns a seat in the selected booking segment to one passenger of the authenticated ' +
       "registered user's own booking. Allowed while the booking is Pending Payment with an unexpired hold, or " +
       'Confirmed, and the flight is effectively Scheduled with an active airline. Selection is free; one seat per ' +
-      'passenger. Selecting a different seat releases the passenger\'s previous seat in the same transaction; ' +
+      'passenger per booking segment. Selecting a different seat releases the passenger\'s previous seat on that ' +
+      'segment in the same transaction; ' +
       're-selecting the current seat changes nothing.\n\n' +
       'Availability is checked when the request is submitted, not when the seat map was loaded: a seat taken in the ' +
       'meantime returns 409. Seats of expired, cancelled or completed bookings are free again.\n\n' +
+      'The optional direction is outbound or return (defaults to outbound); round-trip passengers can select one seat per segment. ' +
       'Seat IDs are a row number plus a letter (e.g. `12A`), numbered per cabin; GET /api/flights/{id}/seats lists ' +
       "them. `passengerId` is the passenger's `_id` from the booking's `passengers` array.",
   })
