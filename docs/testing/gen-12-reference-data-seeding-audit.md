@@ -19,7 +19,7 @@ cd backend
 npm test -- --runInBand src/database/seeds/reference-data.seeder.spec.ts src/database/seeds/demo-data.seeder.spec.ts src/database/seeds/seed-safety.spec.ts
 ```
 
-Result: 3 suites / 33 tests passed. Coverage includes exact persisted country and currency values, derived supported currencies, cities and airports, idempotency, drift repair, invalid references, and seed-target safety. The same local `develop` base passed backend lint/build, 116 unit suites / 1,382 tests, 35 e2e suites / 505 tests, frontend lint, 81 test files / 537 tests, and production build during PAY-04 verification; GEN-12 changes only strengthen existing seed assertions and add this evidence record.
+Revalidated on current `develop` (2026-12-12): 3 suites / 33 tests passed. Coverage includes exact persisted country and currency values, derived supported currencies, cities and airports, idempotency, drift repair, invalid references, and seed-target safety. Backend lint/build passed. The full backend unit suite on the same source snapshot passed (118 suites / 1,401 tests), as did the full frontend suite (83 files / 567 tests), frontend lint, and Webpack production build. The seed was not run against a configured developer database; these tests use disposable in-memory MongoDB instances.
 
 ## Outcome
 
