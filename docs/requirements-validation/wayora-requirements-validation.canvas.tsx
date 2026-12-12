@@ -486,7 +486,9 @@ const requirements = [
     "deps": "GEN-08,GEN-12",
     "complexity": "Low",
     "path": "backend/src/modules/hotels/hotels.controller.ts",
-    "status": "Source evidence"
+    "test": "backend/test/hotels.e2e-spec.ts, frontend/src/features/hotels/hotel-manager.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Administrator profile creation and assigned-moderator profile editing cover name, address, canonical city/country, description, photo replacement, star classification, and amenities. Backend tests cover invalid fields, location mismatch, photos, and role/ownership denial. Focused backend E2E passed 36 tests and frontend manager tests passed 4 tests. Evidence: docs/testing/htl-01-hotel-profile-audit.md."
   },
   {
     "sheet": "Mandatory",
