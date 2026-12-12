@@ -48,6 +48,20 @@ export class AdminContentModerationService {
     return { id, type, deleted: true };
   }
 
+  async getContent(type: ModeratableContentType, id: string) {
+    const target = this.model(type);
+    const objectId = this.validId(id);
+    const projection = {
+      post: 'title body tags images status authorId isHidden deletedAt createdAt updatedAt',
+      comment: 'postId authorId content isHidden createdAt updatedAt',
+      review: 'hotelId userId rating text reply isHidden createdAt updatedAt',
+      itinerary: 'title countries startDate ownerId visibility days transportCosts numberOfDays cityIds isHidden createdAt updatedAt',
+    }[type];
+    const content = await target.findById(objectId).select(projection).lean().exec();
+    if (!content) throw new NotFoundException('Content not found');
+    return { id: objectId.toString(), type, content };
+  }
+
   private model(type: ModeratableContentType): Model<any> {
     if (!(MODERATABLE_CONTENT_TYPES as readonly string[]).includes(type)) {
       throw new BadRequestException('Unsupported content type');

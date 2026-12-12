@@ -362,6 +362,29 @@ describe('HotelsService (HTL-01)', () => {
       expect(second.items.map((item) => item.text)).toEqual(['Old']);
     });
 
+    it('allows a review author to read their hidden review, but not another user’s', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const reviewer = await account(UserRole.RegisteredUser);
+      const other = await account(UserRole.RegisteredUser);
+      const review = await reviews.create({
+        hotelId: created.id,
+        userId: reviewer.id,
+        reservationId: new Types.ObjectId(),
+        rating: 2,
+        text: 'Hidden review text',
+        isHidden: true,
+      });
+
+      await expect(service.findOwnedReview(review.id, reviewer)).resolves.toMatchObject({
+        id: review.id,
+        authorName: reviewer.name,
+        rating: 2,
+        text: 'Hidden review text',
+      });
+      await expect(service.findOwnedReview(review.id, other)).rejects.toBeInstanceOf(NotFoundException);
+      expect(JSON.stringify(await service.listReviews(created.id, { page: 1, limit: 10 }))).not.toContain('Hidden review text');
+    });
+
     it('shows deactivated review authors as Deleted user without exposing author IDs', async () => {
       const created = await service.create(admin, input(), [photo]);
       const deactivated = await users.create({

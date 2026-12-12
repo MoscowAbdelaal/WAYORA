@@ -540,6 +540,18 @@ export class BlogTagsController {
 export class BlogCommentsController {
   constructor(private readonly blog: BlogService) {}
 
+  @Get(':id')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Read an owned blog comment, including a hidden comment (GEN-10)' })
+  @ApiOkResponse({ type: BlogCommentResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may read their comments.' })
+  @ApiNotFoundResponse({ description: 'Comment not found or not owned by the authenticated user.' })
+  findOwnedComment(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.blog.findOwnedComment(id, request.authUser);
+  }
+
   @Patch(':id')
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')

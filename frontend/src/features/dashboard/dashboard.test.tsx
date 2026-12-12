@@ -24,6 +24,7 @@ vi.mock("../../lib/api/dashboard", async (original) => ({
   getAdminBookingAnalytics: vi.fn(),
   listReports: vi.fn(),
   getReport: vi.fn(),
+  getAdminContent: vi.fn(),
   listAuditLogs: vi.fn(),
   changeAccountStatus: vi.fn(),
   changeProviderStatus: vi.fn(),
@@ -58,7 +59,7 @@ const passwordChangeResponse = {
 };
 function expectNoPrivilegedRequests() {
   for (const operation of [
-    api.listAccounts, api.listAdminBookings, api.listReports, api.getReport,
+    api.listAccounts, api.listAdminBookings, api.listReports, api.getReport, api.getAdminContent,
     api.listAuditLogs, api.listFlightBookings, api.listHotelReservations,
     api.changeAccountStatus, api.changeProviderStatus, api.resetAdminPassword, api.createModerator,
     api.resolveReport, api.moderateContent,
@@ -91,6 +92,7 @@ beforeEach(() => {
     pagination: { ...pagination, total: 1, totalPages: 1 },
   });
   vi.mocked(api.getReport).mockResolvedValue(report);
+  vi.mocked(api.getAdminContent).mockResolvedValue({ id: target, type: "post", content: { title: "Reported post title", body: "Reported post body", isHidden: true } });
   vi.mocked(api.listAuditLogs).mockResolvedValue({ auditLogs: [], pagination });
   vi.mocked(api.getAdminSelectionOptions).mockResolvedValue({
     accounts: [{ id: target, name: "Traveler target", email: "traveler.target@example.com", role: "Registered User", status: "Active" }],
@@ -583,6 +585,8 @@ describe("Administrative operations and confirmation", () => {
         reportId,
         expect.any(AbortSignal),
       );
+      expect(api.getAdminContent).toHaveBeenCalledWith("post", target, expect.any(AbortSignal));
+      expect(await screen.findByText("Reported post body")).toBeInTheDocument();
       fill("Report resolution", action);
       review();
       expect(api.resolveReport).not.toHaveBeenCalled();

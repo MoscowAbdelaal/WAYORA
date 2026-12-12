@@ -358,6 +358,15 @@ export class BlogService {
     return this.toCommentResponse(comment, author.name);
   }
 
+  async findOwnedComment(commentId: string, author: AuthenticatedUser): Promise<BlogCommentResponseDto> {
+    if (!Types.ObjectId.isValid(commentId)) throw new NotFoundException('Comment not found');
+    const comment = await this.requireComments()
+      .findOne({ _id: new Types.ObjectId(commentId), authorId: author.id })
+      .exec();
+    if (!comment) throw new NotFoundException('Comment not found');
+    return this.toCommentResponse(comment, author.name);
+  }
+
   async deleteComment(
     commentId: string,
     author: AuthenticatedUser,

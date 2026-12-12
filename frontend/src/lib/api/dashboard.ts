@@ -63,6 +63,19 @@ export const getReport = (id: string, signal?: AbortSignal) =>
     undefined,
     { signal, cache: "no-store" },
   );
+export const getAdminContent = (
+  type: string,
+  id: string,
+  signal?: AbortSignal,
+) => {
+  if (!["post", "comment", "review", "itinerary"].includes(type))
+    throw new Error("Unsupported reported content type.");
+  return apiClient.get<{ id: string; type: string; content: Record<string, unknown> }>(
+    `/admin/content/${type}/${requireResourceId(id)}`,
+    undefined,
+    { signal, cache: "no-store" },
+  );
+};
 export const listAuditLogs = (params: DashboardFilters, signal?: AbortSignal) =>
   apiClient.get<{ auditLogs: AuditRow[]; pagination: PageInfo }>(
     "/admin/audit-logs",

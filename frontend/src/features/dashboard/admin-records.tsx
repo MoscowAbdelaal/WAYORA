@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Spinner } from "../../components/ui/spinner";
 import {
+  getAdminContent,
   getReport,
   listAccounts,
   listAdminBookings,
@@ -171,6 +172,8 @@ export function AdminRecords({
   });
   const busy = completed !== requestKey;
   const [report, setReport] = useState<ReportRow>();
+  const [reportedContent, setReportedContent] = useState<Record<string, unknown>>();
+  const [contentError, setContentError] = useState("");
   const [resolutionNotice, setResolutionNotice] = useState("");
   const [filterErrors, setFilterErrors] = useState<FieldErrors>({});
   const [filterError, setFilterError] = useState("");
@@ -183,11 +186,19 @@ export function AdminRecords({
     const controller = new AbortController();
     detailRequest.current = controller;
     setReport(undefined);
+    setReportedContent(undefined);
+    setContentError("");
     setDetailError("");
     setDetailBusy(true);
     try {
       const result = await getReport(id, controller.signal);
       if (!controller.signal.aborted) setReport(result);
+      try {
+        const target = await getAdminContent(result.contentType, result.contentId, controller.signal);
+        if (!controller.signal.aborted) setReportedContent(target.content);
+      } catch (failure) {
+        if (!controller.signal.aborted) setContentError(dashboardMessage(failure));
+      }
     } catch (failure) {
       if (!controller.signal.aborted) {
         setDetailError(dashboardMessage(failure));
@@ -448,6 +459,23 @@ export function AdminRecords({
               </>
             )}
           </dl>
+          <section aria-label="Reported content" className="space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+            <h3 className="font-semibold">Reported content</h3>
+            {reportedContent ? (
+              <dl className="grid gap-2 break-words text-sm sm:grid-cols-2">
+                {Object.entries(reportedContent).map(([key, value]) => (
+                  <Fragment key={key}>
+                    <dt className="font-medium">{key.replace(/([A-Z])/g, " $1")}</dt>
+                    <dd className="whitespace-pre-wrap">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            ) : contentError ? (
+              <p role="status">Reported content is unavailable: {contentError}</p>
+            ) : (
+              <p role="status">Loading reported content…</p>
+            )}
+          </section>
           {report.status === "Open" && (
             <ActionForm
               key={report.id}
