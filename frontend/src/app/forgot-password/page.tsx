@@ -19,7 +19,7 @@ export default function ForgotPasswordPage() {
     event.preventDefault();
     setError('');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Enter a valid email address.');
+      setError('Review the email address marked below.');
       return;
     }
 
@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
         <Link className="font-semibold text-brand underline underline-offset-4" href="/login">Return to sign in</Link>
       </div> : <form onSubmit={submit} noValidate className="mt-7 grid gap-5">
         {error && <FeedbackMessage tone="error" title="Request not completed">{error}</FeedbackMessage>}
-        <TextField id="forgot-password-email" label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" autoCapitalize="none" inputMode="email" required error={error && error === 'Enter a valid email address.' ? error : undefined} />
+        <TextField id="forgot-password-email" label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" autoCapitalize="none" inputMode="email" required error={error === 'Review the email address marked below.' ? 'Enter a valid email address.' : undefined} />
         <Button type="submit" isLoading={pending} className="w-full">{pending ? 'Sending request…' : 'Email me a reset link'}</Button>
         <Link className="text-center text-sm font-semibold text-brand underline underline-offset-4" href="/login">Back to sign in</Link>
       </form>}

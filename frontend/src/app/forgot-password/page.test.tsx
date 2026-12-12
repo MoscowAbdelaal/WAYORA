@@ -25,7 +25,9 @@ describe('ForgotPasswordPage', () => {
     render(<ForgotPasswordPage />);
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'not-an-email' } });
     fireEvent.click(screen.getByRole('button', { name: 'Email me a reset link' }));
-    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Request not completed' })).toBeInTheDocument();
+    expect(screen.getAllByText('Enter a valid email address.')).toHaveLength(1);
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('aria-invalid', 'true');
     expect(mockRequestPasswordReset).not.toHaveBeenCalled();
   });
 });

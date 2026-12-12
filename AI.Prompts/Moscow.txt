@@ -1875,6 +1875,18 @@ Date: 2026-12-12
 Student: Moscow
 Tool: Codex
 
+Related Requirement: ACC-07 — CI follow-up
+Prompt:
+Fix the GitHub Actions failures found after the ACC-07 and BON-02 pull requests. Resolve ambiguous frontend test selectors and missing authentication context in tests that now render session-aware controls. Reduce backend Jest memory pressure in CI without changing application behavior. Do not merge until all required GitHub Actions checks pass; keep local and manual test execution with the project owner.
+
+How the output was used:
+Updated the forgot-password and hotel-route test fixtures, made the favourites list test assert both distinct destination links, and configured the backend unit job to run serially with a 4 GB Node heap. The follow-up PR #316 is awaiting CI; no merge is authorized until every required check succeeds.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
 Related Requirement: BON-02 — Save hotels and itineraries to favourites
 Prompt:
 Complete the traveller favourites interface using the existing owner-scoped favourites APIs. Add save/remove controls to active hotel and public itinerary details, a protected list page for saved items, and registered-user-only navigation. Preserve backend authorization and visibility rules, use safe sign-in return paths for guests, and provide loading, empty, error, and retry states. Add API, UI, and route-authorization tests and document manual UI verification. Do not run tests or builds; testing is reserved for the project owner.

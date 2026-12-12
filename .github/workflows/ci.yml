@@ -39,7 +39,9 @@ jobs:
 
       - name: Run backend unit tests
         working-directory: backend
-        run: npm test
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm test -- --runInBand
 
   frontend-checks:
     name: Frontend Lint & Build

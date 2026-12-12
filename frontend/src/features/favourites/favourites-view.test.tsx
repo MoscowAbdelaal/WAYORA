@@ -16,7 +16,8 @@ describe('FavouritesView', () => {
     ] });
     remove.mockResolvedValue({ removed: true });
     render(<FavouritesView />);
-    expect(await screen.findByRole('link', { name: 'View details' })).toHaveAttribute('href', '/hotels/hotel1');
+    const detailLinks = await screen.findAllByRole('link', { name: 'View details' });
+    expect(detailLinks.map((link) => link.getAttribute('href'))).toEqual(['/hotels/hotel1', '/itineraries/explore/trip1']);
     expect(screen.getByText('Cairo Weekend')).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
     expect(remove).toHaveBeenCalledWith('hotel', 'hotel1');

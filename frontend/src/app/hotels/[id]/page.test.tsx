@@ -10,6 +10,7 @@ vi.mock('../../../lib/api/hotels', () => ({
   getAvailableRooms: vi.fn(),
   listHotelReviews: vi.fn().mockResolvedValue({ averageRating: 4.5, reviewCount: 2, items: [], total: 2, page: 1, limit: 10, totalPages: 1 }),
 }));
+vi.mock('../../../components/auth/auth-provider', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
