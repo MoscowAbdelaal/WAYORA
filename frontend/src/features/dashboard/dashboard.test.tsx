@@ -352,6 +352,42 @@ describe("Administrative operations and confirmation", () => {
       "suspend",
     );
   });
+  it("offers only the transition supported by the selected account status", async () => {
+    vi.mocked(api.getAdminSelectionOptions).mockResolvedValue({
+      accounts: [{ id: target, name: "Traveler target", email: "traveler.target@example.com", role: "Registered User", status: "Suspended" }],
+      airlines: [],
+      hotels: [],
+    });
+    await open("accounts");
+    fill("Verified account ID", target);
+    const action = screen.getByRole("combobox", { name: "Account action" });
+    fireEvent.focus(action);
+    expect(await screen.findByRole("option", { name: "reactivate" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "suspend" })).not.toBeInTheDocument();
+  });
+  it("refreshes account status choices after a status conflict", async () => {
+    vi.mocked(api.getAdminSelectionOptions)
+      .mockResolvedValueOnce({
+        accounts: [{ id: target, name: "Traveler target", email: "traveler.target@example.com", role: "Registered User", status: "Active" }],
+        airlines: [],
+        hotels: [],
+      })
+      .mockResolvedValueOnce({
+        accounts: [{ id: target, name: "Traveler target", email: "traveler.target@example.com", role: "Registered User", status: "Suspended" }],
+        airlines: [],
+        hotels: [],
+      });
+    vi.mocked(api.changeAccountStatus).mockRejectedValue({ statusCode: 409 });
+    await open("accounts");
+    fill("Verified account ID", target);
+    review();
+    confirm();
+    await screen.findByText(/status changed before the action completed/);
+    expect(api.getAdminSelectionOptions).toHaveBeenCalledTimes(2);
+    const action = screen.getByRole("combobox", { name: "Account action" });
+    fireEvent.focus(action);
+    expect(await screen.findByRole("option", { name: "reactivate" })).toBeInTheDocument();
+  });
   it("stops an action when the cookie account changes after review", async () => {
     await open("accounts");
     fill("Verified account ID", target);

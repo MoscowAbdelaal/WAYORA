@@ -1778,3 +1778,14 @@ Fix the account deactivation confirmation dialog appearing at the top-left of th
 How the output was used:
 Applied fixed viewport positioning with zero inset and automatic margins to the shared native confirmation dialog, with viewport-based maximum dimensions and scrolling for smaller windows. The existing modal flow and actions remain unchanged. Added a regression assertion. Frontend lint/build and 468 tests passed; backend lint/build, 1,371 unit tests, and 502 e2e tests passed.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Issue: Administrator account suspension/reactivation conflicts
+Prompt:
+Fix the admin account suspension/reactivation flow that returns a generic 409 conflict. Inspect the account status API and admin form; keep backend invalid-transition protections authoritative. Make the UI show only the action valid for the selected account’s current status, refresh the choices after success or a status conflict, and display a clear recovery message. Add regression tests for suspended-account reactivation and stale-status refresh, then run full frontend/backend lint, tests, and builds.
+
+How the output was used:
+Updated the admin form to derive available actions from the selected account status, refresh status choices after successful changes and 409 conflicts, and explain how to recover from a concurrent status change. Preserved backend conflict checks. Added dashboard regression coverage for action selection and refreshed stale status. Frontend lint/build passed with 470 tests; backend lint/build passed with 1,371 unit and 502 e2e tests.
+===============================================================
