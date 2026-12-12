@@ -14,20 +14,20 @@ The official workbook requires administrator accounts to be created during setup
 
 ## Verification
 
-Focused tests:
+Revalidation on current `develop` (2026-12-12):
+
+- `admin.seeder.spec.ts` and `auth.service.spec.ts`: 2 suites / 18 tests passed.
+- Backend lint and build passed.
+- Full backend unit suite on the same source snapshot: 118 suites / 1,401 tests passed.
+- Full frontend suite on the same source snapshot: 83 files / 567 tests passed; frontend lint and Webpack production build passed. No frontend source changed for ACC-18.
+
+The focused tests cover salted password hashing, idempotent seeding, refusal to reassign a non-admin account, missing/blank seed credentials, safe registration response, and the registered-user role default.
+
+Historical commands used for focused verification:
 
 - `cd backend && npm test -- --runInBand src/database/seeds/admin.seeder.spec.ts src/modules/auth/auth.service.spec.ts`
 - `cd backend && npm run lint`
 - `cd backend && npm run build`
-
-These cover salted password hashing, idempotent seeding, refusal to reassign a non-admin account, missing/blank seed credentials, safe registration response, and the registered-user role default.
-
-Repository-wide verification on this source:
-
-- Backend lint and build passed.
-- Backend unit tests passed: 116 suites / 1,381 tests.
-- Backend e2e tests passed: 35 suites / 505 tests.
-- Frontend lint passed; tests passed: 81 files / 537 tests; Webpack production build passed. No frontend source was changed for ACC-18.
 
 ## Outcome
 
