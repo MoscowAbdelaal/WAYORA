@@ -726,7 +726,7 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/payments/refund-execution.service.ts",
     "status": "Conditional",
-    "finding": "Refund execution and status handling exist. External Stripe refund settlement was not verified."
+    "finding": "Refund requests are created atomically with eligible owner/provider cancellations, use a stable Stripe idempotency key, and expose Pending/Refunded/Failed on booking details. Payment E2E suite payments.e2e-spec.ts passed all 15 tests in an isolated MongoDB replica set with the Stripe test gateway, including one positive cancellation refund, one hotel refund, retry/idempotency, success and terminal-failure notifications, duplicate webhook handling, and seeded synthetic-intent protection. The test suite does not contact Stripe. External test-mode refund settlement and the real signed-webhook round trip remain unverified, so this requirement stays Conditional until the team runs the documented Stripe test-mode scenario with its configured credentials and webhook listener."
   },
   {
     "sheet": "Mandatory",
