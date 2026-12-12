@@ -9,16 +9,16 @@
 - Booking totals are snapshotted at creation, so cabin price edits do not modify existing bookings.
 - Successful schedule changes notify owners of Confirmed bookings through the shared notification service. The production `AppModule` registers `FlightSeatHoldService` as the notification source.
 - The frontend flight management editor exposes the schedule and cabin edit flows.
-- The API currently rejects `departureAirport` and `arrivalAirport` as unknown fields, making airports immutable through this endpoint.
+- The API now accepts seeded airport changes only before any booking exists (including historical and return-segment bookings). The booking-history check and conditional route update run in one transaction; a race with booking creation conflicts on the flight document.
 
 ## Verification
 
-- `flight-editing.service.spec.ts`: 1 suite, 28 tests passed.
-- `flight-editing.e2e-spec.ts`: 1 suite, 28 tests passed.
-- `flight-local-times.spec.ts` covers edit-time timezone consistency (included in the earlier full suite).
-- `flight-editor.test.tsx`: 1 file, 16 tests passed.
-- Full verification previously passed on this implementation source: backend lint/build, 116 unit suites / 1,380 tests, 35 e2e suites / 503 tests; frontend lint/build and 81 test files / 535 tests.
+- `flight-editing.service.spec.ts` and `flight-booking.service.spec.ts`: 43 tests passed together.
+- `flight-editing.e2e-spec.ts`: 29 tests passed, including route changes before and after bookings.
+- Full backend: 119 unit suites / 1,407 tests and 35 e2e suites / 519 tests passed; lint and build passed.
+- Full frontend: 91 test files / 611 tests passed; lint and TypeScript checks passed. The webpack production build passed.
+- The default local Turbopack build could not bind its worker port in this environment. Standard GitHub Actions build checks remain the merge gate.
 
-## Outcome: Conditional
+## Outcome: Implemented; CI and owner UI verification pending
 
-The explicit edit, inventory, snapshot, and notification behaviors are implemented and verified. The airport clause is ambiguous: it specifies when airports may not change but does not explicitly say whether they may change before any booking. Current API documentation and implementation choose the stricter behavior (airports never change). The workbook does not resolve whether this is intended or should be expanded to allow pre-booking changes, so no API change was made.
+The workbook's restriction is enforced at the specified boundary: a moderator may change airports before the first booking and cannot change them after any booking exists. Route changes require both times in the new airports' local zones. Manual UI steps are in `docs/testing/flt-05-flight-editing-ui.md` and are for the project owner to run.

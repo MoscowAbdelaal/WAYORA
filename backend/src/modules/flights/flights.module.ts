@@ -39,8 +39,9 @@ import { FlightSeatAssignment, FlightSeatAssignmentSchema } from './schemas/flig
 @Module({})
 export class FlightsModule {
   /**
-   * The booking module registers its integrations here: FLIGHT_SEAT_HOLD_RELEASER and
-   * FLIGHT_BOOKING_NOTIFICATION_SOURCE (FLT-05), FLIGHT_CANCELLATION_HANDLER (FLT-06).
+   * The booking module registers its integrations here: FLIGHT_SEAT_HOLD_RELEASER,
+   * FLIGHT_BOOKING_NOTIFICATION_SOURCE and FLIGHT_BOOKING_EDIT_GUARD (FLT-05),
+   * FLIGHT_CANCELLATION_HANDLER (FLT-06).
    * See docs/architecture/flight-editing-integration.md and flight-cancellation-integration.md.
    */
   static forRoot(options: FlightsModuleOptions = {}): DynamicModule {

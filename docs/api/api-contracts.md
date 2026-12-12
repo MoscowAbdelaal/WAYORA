@@ -237,9 +237,11 @@ The other two FLT-04 rows are implemented with the requirements that carry their
 - **Effective rules:** `{ flightId, cabinId, source: "cabin" | "airline" | "none", extraBagPrice, currency, maxExtraBagsPerPassenger, maxWeightPerBagKg }`. With nothing configured, `maxExtraBagsPerPassenger` is `0` and `extraBagPrice` is `null`. The booking module reads them through `FlightBaggageService.getExtraBaggageRules(flightId, cabinId)`.
 
 **`PATCH /api/flights/:id` (FLT-05)** edits the schedule of a `Scheduled` flight. It is restricted to the moderator of the flight's airline.
-- **Body:** `{ "departureTime"?: "2030-12-01T15:00", "arrivalTime"?: "2030-12-01T19:15" }`, in each airport's local time and the FLT-03 format (`YYYY-MM-DDTHH:mm`, no offset). Times are converted with the stored airports' IANA time zones and stored in UTC.
-- **Not editable:** `flightNumber`, `airlineId`, `status`, `departureAirport`, and `arrivalAirport` are rejected as unknown fields (`400`). Airports never change through this API, so the rule "no airport change once a flight has a booking" always holds.
+- **Body:** optional `departureAirport` / `arrivalAirport` IATA codes plus optional `departureTime` / `arrivalTime` values in the relevant airport's local time and the FLT-03 format (`YYYY-MM-DDTHH:mm`, no offset). Times are converted with the airports' IANA time zones and stored in UTC.
+- **Airport changes:** `departureAirport` and/or `arrivalAirport` may be changed only while the flight has no booking in any state, including a booking on its return segment. A route change must include both `departureTime` and `arrivalTime` in the new airports' local time zones. The backend checks booking history and saves the change transactionally; a booking-history conflict returns `409`.
+- **Not editable:** `flightNumber`, `airlineId`, and `status` are rejected as unknown fields (`400`).
 - **Validation:**
+  - Changing either airport requires both local date-time fields; identical departure and arrival airports are rejected.
   - When only one time is sent, it is checked against the stored other time.
   - The departure must be in the future, and the arrival must be later than the departure in UTC.
   - Daylight-saving gaps and repeated times are rejected.
@@ -249,7 +251,8 @@ The other two FLT-04 rows are implemented with the requirements that carry their
   - `400` covers invalid fields; `401` means no session.
   - `403` covers any other role, another airline's flight, a moderator without an airline, or a deactivated airline.
   - `404` means the flight is missing.
-  - `409` covers a flight that is not `Scheduled`, a duplicate flight number, or a concurrent schedule change.
+  - `409` covers a flight that is not `Scheduled`, any existing booking on either segment when changing airports, a duplicate flight number, or a concurrent schedule change.
+  - `503` means the database, airport reference data, or required booking-history guard is unavailable.
 - **Notifications:** only after a successful save that actually changes a time, each Confirmed booking's owner receives one GEN-01 `flight_schedule_change` notification (`eventId` = flight ID, `bookingId`). It shows the old and new times in each airport's local time. Rejected or unchanged edits send nothing.
 
 **`PATCH /api/flights/:id/cabins/:cabinId` (FLT-04, FLT-05)** edits a cabin on a `Scheduled` flight. It is restricted to the moderator of the flight's airline.

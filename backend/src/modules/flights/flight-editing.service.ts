@@ -10,7 +10,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { Airport } from '../../common/reference/airport.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { NotificationCategory, NotificationType } from '../notifications/notification.constants';
@@ -19,8 +19,8 @@ import { AirportReferenceService } from './airport-reference.service';
 import { airportClock, assertAirportZones } from './airport-time';
 import { FlightScheduleUpdateResponseDto, ScheduleNotificationSummaryDto } from './dto/flight-schedule-update-response.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
-import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from './flight-booking-integration';
-import type { FlightBookingNotificationSource } from './flight-booking-integration';
+import { FLIGHT_BOOKING_EDIT_GUARD, FLIGHT_BOOKING_NOTIFICATION_SOURCE } from './flight-booking-integration';
+import type { FlightBookingEditGuard, FlightBookingNotificationSource } from './flight-booking-integration';
 import { FLIGHT_CLOCK, systemFlightClock } from './flight-clock';
 import type { FlightClock } from './flight-clock';
 import { assertFlightAllows, bookableFlightFilter } from './flight-status';
@@ -48,10 +48,14 @@ export class FlightEditingService {
     private readonly bookings?: FlightBookingNotificationSource,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @Inject(FLIGHT_CLOCK) private readonly clock: FlightClock = systemFlightClock,
+    @Optional() @Inject(FLIGHT_BOOKING_EDIT_GUARD)
+    private readonly bookingEditGuard?: FlightBookingEditGuard,
   ) {}
 
   /**
-   * Updates departure and/or arrival times entered in airport-local time. The full schedule is
+   * Updates departure and/or arrival times entered in airport-local time. Airports may change only
+   * before the first booking; a route change and its booking-history check share a Mongo transaction.
+   * The full schedule is
    * revalidated, the save is conditional on the times not having changed meanwhile, and owners of
    * Confirmed bookings are notified only after a successful save that actually changed a time.
    */
@@ -61,8 +65,9 @@ export class FlightEditingService {
     input: UpdateFlightDto,
   ): Promise<FlightScheduleUpdateResponseDto> {
     const flights = this.requireFlights();
-    if (input.departureTime === undefined && input.arrivalTime === undefined) {
-      throw validationFailed([{ field: 'body', messages: ['Provide departureTime and/or arrivalTime'] }]);
+    if (input.departureTime === undefined && input.arrivalTime === undefined &&
+      input.departureAirport === undefined && input.arrivalAirport === undefined) {
+      throw validationFailed([{ field: 'body', messages: ['Provide a schedule or airport change'] }]);
     }
     const airline = await this.flightsService.resolveOwnAirline(actor.id, 'edit flights');
     const flight = await this.findFlight(flightId);
@@ -71,7 +76,18 @@ export class FlightEditingService {
     }
     const now = this.clock.now();
     assertFlightAllows(flight, 'edit', now);
-    const { departureAirport, arrivalAirport } = await this.storedAirports(flight);
+    const requestedDeparture = input.departureAirport?.trim().toUpperCase() ?? flight.departureAirport;
+    const requestedArrival = input.arrivalAirport?.trim().toUpperCase() ?? flight.arrivalAirport;
+    const airportsChanged = requestedDeparture !== flight.departureAirport || requestedArrival !== flight.arrivalAirport;
+    if (airportsChanged && (input.departureTime === undefined || input.arrivalTime === undefined)) {
+      throw validationFailed([{ field: 'body', messages: ['When changing an airport, provide both departureTime and arrivalTime in the new airports’ local time zones'] }]);
+    }
+    if (requestedDeparture === requestedArrival) {
+      throw validationFailed([{ field: 'arrivalAirport', messages: ['arrivalAirport must differ from departureAirport'] }]);
+    }
+    const { departureAirport, arrivalAirport } = airportsChanged
+      ? await this.airports.requireAirports({ departureAirport: requestedDeparture, arrivalAirport: requestedArrival })
+      : await this.storedAirports(flight);
     // GEN-06: both zones are needed (input conversion, response, notification); never fall back to UTC or a guess.
     assertAirportZones([
       [departureAirport.iata_code, departureAirport.time_zone],
@@ -94,7 +110,7 @@ export class FlightEditingService {
     if (errors.length > 0 || !departure || !arrival) throw validationFailed(errors);
 
     const zones = { departure: departureAirport.time_zone, arrival: arrivalAirport.time_zone };
-    const unchanged = departure.utc.getTime() === flight.departureTime.getTime()
+    const unchanged = !airportsChanged && departure.utc.getTime() === flight.departureTime.getTime()
       && arrival.utc.getTime() === flight.arrivalTime.getTime();
     if (unchanged) {
       return {
@@ -103,30 +119,41 @@ export class FlightEditingService {
       };
     }
 
-    if (departure.localDate !== flight.departureLocalDate && await flights.exists({
+    const duplicateFilter = {
       _id: { $ne: flight._id },
       airlineId: flight.airlineId,
       flightNumber: flight.flightNumber,
       departureLocalDate: departure.localDate,
-    })) {
+    };
+    if (departure.localDate !== flight.departureLocalDate && await flights.exists(duplicateFilter)) {
       throw duplicateFlight(departure.localDate);
     }
 
     let updated: FlightDocument | null;
+    let session: ClientSession | undefined;
     try {
-      updated = await flights.findOneAndUpdate(
-        {
-          $and: [
-            bookableFlightFilter(now),
-            { _id: flight._id, airlineId: airline._id, departureTime: flight.departureTime, arrivalTime: flight.arrivalTime },
-          ],
-        },
-        { $set: { departureTime: departure.utc, arrivalTime: arrival.utc, departureLocalDate: departure.localDate } },
-        { returnDocument: 'after', runValidators: true },
-      );
+      if (airportsChanged) {
+        if (!this.bookingEditGuard) {
+          throw new ServiceUnavailableException('Flight route editing is unavailable because booking history cannot be checked');
+        }
+        session = await flights.db.startSession();
+        let transactionUpdate: FlightDocument | null = null;
+        await session.withTransaction(async () => {
+          if (await this.bookingEditGuard!.hasAnyBooking(flightId, session)) {
+            throw new ConflictException('Airports cannot be changed after a booking has been made for this flight');
+          }
+          transactionUpdate = await this.saveSchedule(flights, flight, airline._id, departure, arrival, requestedDeparture, requestedArrival, now, session);
+          if (!transactionUpdate) throw new ConflictException('The flight schedule changed while it was being edited; reload and try again');
+        });
+        updated = transactionUpdate;
+      } else {
+        updated = await this.saveSchedule(flights, flight, airline._id, departure, arrival, requestedDeparture, requestedArrival, now);
+      }
     } catch (error) {
       if (isDuplicateKeyError(error)) throw duplicateFlight(departure.localDate);
       throw error;
+    } finally {
+      await session?.endSession();
     }
     if (!updated) {
       const current = await this.findFlight(flightId);
@@ -136,6 +163,26 @@ export class FlightEditingService {
 
     const notifications = await this.notifyScheduleChange(flight, updated, zones);
     return { flight: toFlightResponse(updated, zones.departure, zones.arrival, now), notifications };
+  }
+
+  private saveSchedule(
+    flights: Model<Flight>, flight: FlightDocument, airlineId: Types.ObjectId,
+    departure: { utc: Date; localDate: string }, arrival: { utc: Date },
+    departureAirport: string, arrivalAirport: string, now: Date, session?: ClientSession,
+  ): Promise<FlightDocument | null> {
+    return flights.findOneAndUpdate(
+      {
+        $and: [bookableFlightFilter(now), {
+          _id: flight._id, airlineId, departureTime: flight.departureTime, arrivalTime: flight.arrivalTime,
+          updatedAt: flight.updatedAt,
+        }],
+      },
+      { $set: {
+        departureAirport, arrivalAirport, departureTime: departure.utc, arrivalTime: arrival.utc,
+        departureLocalDate: departure.localDate,
+      } },
+      { returnDocument: 'after', runValidators: true, ...(session ? { session } : {}) },
+    ).exec();
   }
 
   /** Sends one GEN-01 notification per Confirmed booking, after the change has been saved. */
