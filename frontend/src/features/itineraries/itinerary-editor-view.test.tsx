@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   getConvertedBudget: vi.fn(),
   deleteItineraryDay: vi.fn(),
   reorderItineraryDay: vi.fn(),
+  listActivityImages: vi.fn(),
+  uploadActivityImages: vi.fn(),
+  removeActivityImage: vi.fn(),
   updateBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
   addActivity: vi.fn(),
@@ -27,6 +30,9 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/api/itineraries')>(),
   deleteItineraryDay: mocks.deleteItineraryDay,
   reorderItineraryDay: mocks.reorderItineraryDay,
+  listActivityImages: mocks.listActivityImages,
+  uploadActivityImages: mocks.uploadActivityImages,
+  removeActivityImage: mocks.removeActivityImage,
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
   getConvertedBudget: mocks.getConvertedBudget,
@@ -59,6 +65,9 @@ describe('itinerary budget editing', () => {
     mocks.getConvertedBudget.mockReset();
     mocks.deleteItineraryDay.mockResolvedValue({ deleted: true });
     mocks.reorderItineraryDay.mockResolvedValue(itinerary);
+    mocks.listActivityImages.mockResolvedValue({ images: [] });
+    mocks.uploadActivityImages.mockResolvedValue({ images: [] });
+    mocks.removeActivityImage.mockResolvedValue({ message: 'Image removed successfully' });
     mocks.getReferenceCatalog.mockResolvedValue({
       countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }],
       cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
@@ -199,6 +208,29 @@ describe('itinerary budget editing', () => {
       time: '09:30',
     }));
     expect(await screen.findByText('Activity added.')).toBeInTheDocument();
+  });
+
+  it('uploads a supported image to an activity', async () => {
+    const activity = { _id: 'activity-1', name: 'Museum visit', description: '', time: null, cost: null, activities: [], attractionId: null };
+    mocks.getItinerary.mockResolvedValue({ ...itinerary, days: [{ ...itinerary.days[0], activities: [activity] }] });
+    const file = new File(['image'], 'museum.png', { type: 'image/png' });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.change(await screen.findByLabelText('Add images'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+
+    await waitFor(() => expect(mocks.uploadActivityImages).toHaveBeenCalledWith('activity-1', [file]));
+  });
+
+  it('removes an attached activity image', async () => {
+    const activity = { _id: 'activity-1', name: 'Museum visit', description: '', time: null, cost: null, activities: [], attractionId: null };
+    mocks.getItinerary.mockResolvedValue({ ...itinerary, days: [{ ...itinerary.days[0], activities: [activity] }] });
+    mocks.listActivityImages.mockResolvedValue({ images: [{ id: 'image-1', url: '/api/media/files/image.png', size: 5 }] });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove image' }));
+
+    await waitFor(() => expect(mocks.removeActivityImage).toHaveBeenCalledWith('activity-1', 'image-1'));
   });
 
   it('shows transport input validation beside the affected controls', async () => {
