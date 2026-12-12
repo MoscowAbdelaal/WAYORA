@@ -75,6 +75,18 @@ describe('ITN-21 public discovery, detail and independent cloning', () => {
     expect(detail.budget.byCurrency).toEqual(expect.arrayContaining([expect.objectContaining({ currency: 'EGP', total: '13.75' }), expect.objectContaining({ currency: 'EUR', total: '20.75' })]));
     expect(detail.ownerId).toBeUndefined(); expect(detail.author.email).toBeUndefined(); expect(detail.author.passwordHash).toBeUndefined();
   });
+  it('keeps a suspended user’s Public itinerary visible and available to clone', async () => {
+    const s = await source();
+    await users.updateOne({ _id: owner }, { $set: { status: AccountStatus.Suspended } });
+
+    const list = (await get('/itineraries/public/search').expect(200)).body;
+    expect(list.total).toBe(1);
+    expect((await get(`/itineraries/public/${s.id}`).expect(200)).body.author).toEqual({
+      _id: owner.toString(),
+      name: 'Original Author',
+    });
+    await clone(s.id).expect(201);
+  });
   it.each(['River', 'egypt', 'CAIRO'])('matches literal keyword %s in title or canonical reference display names', async (keyword) => {
     await source(); expect((await get('/itineraries/public/search').query({ keyword }).expect(200)).body.total).toBe(1);
   });

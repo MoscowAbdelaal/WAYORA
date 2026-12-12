@@ -255,6 +255,47 @@ describe('BlogService (BLG-01)', () => {
     expect(posts.countDocuments).toHaveBeenCalledWith(expect.objectContaining({ authorId: { $nin: [deactivatedId.toString()] } }));
   });
 
+  it('keeps published posts from suspended authors visible', async () => {
+    const authorId = new Types.ObjectId();
+    const post = storedPost({
+      authorId: authorId.toString(),
+      title: 'Still public after suspension',
+      body: 'Suspension does not hide existing content.',
+      status: BlogPostStatus.Published,
+    });
+    posts.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue({
+        skip: jest.fn().mockReturnValue({
+          limit: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([post]) }),
+        }),
+      }),
+    });
+    posts.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
+    users.find.mockImplementation((filter: Record<string, unknown>) => ({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(
+            'status' in filter
+              ? []
+              : [{ _id: authorId, name: 'Suspended author', status: AccountStatus.Suspended }],
+          ),
+        }),
+      }),
+    }));
+
+    const result = await service.findPublished({ page: 1, limit: 10 });
+
+    expect(users.find).toHaveBeenCalledWith({ status: AccountStatus.Deactivated });
+    expect(posts.find).toHaveBeenCalledWith(expect.objectContaining({
+      status: BlogPostStatus.Published,
+      isHidden: { $ne: true },
+    }));
+    expect(result.items).toEqual([expect.objectContaining({
+      title: 'Still public after suspension',
+      authorName: 'Suspended author',
+    })]);
+  });
+
   it('searches published posts by keyword across title, tags, and author name and ranks by interaction score then recency (BLG-09)', async () => {
     users.find.mockReturnValue({
       select: jest.fn().mockReturnValue({
