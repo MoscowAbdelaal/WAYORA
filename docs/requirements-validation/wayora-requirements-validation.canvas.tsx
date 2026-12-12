@@ -373,9 +373,10 @@ const requirements = [
     "req": "The system shall provide a flight details page showing airline, flight number, airports, local departure and arrival times, duration, each cabin category with price, seats remaining and baggage allowance, and the airline's cancellation policy.",
     "deps": "FLT-11",
     "complexity": "Low",
-    "path": "backend/src/modules/flights/flight-details.service.ts",
-    "test": "backend/src/modules/flights/flight-details.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-details.service.ts, backend/src/modules/flights/flight-availability.pipeline.ts, backend/src/modules/flights/flight-cancellation-policy.service.ts, frontend/src/features/flights/flight-details-view.tsx, frontend/src/app/flights/[id]/page.tsx",
+    "test": "backend/src/modules/flights/flight-details.service.spec.ts, backend/test/flight-details.e2e-spec.ts, frontend/src/app/flights/[id]/page.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The public details API provides airline/flight number, airport names/city/country, local departure/arrival times with zones, UTC-derived duration, all cabin categories with price/available seats/free baggage, and the airline cancellation policy. The frontend displays each field and allows selecting an available cabin when search context exists. Non-bookable, deactivated-provider, missing, and malformed flight IDs are hidden by a consistent 404. Focused verification passed: 16 backend unit, 5 e2e, and 13 frontend tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this implementation source. Evidence: docs/testing/flt-17-flight-details-audit.md."
   },
   {
     "sheet": "Mandatory",
