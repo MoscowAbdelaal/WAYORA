@@ -123,6 +123,24 @@ export class HotelsService {
     };
   }
 
+  async findOwnedReview(reviewId: string, actor: AuthenticatedUser) {
+    if (!Types.ObjectId.isValid(reviewId)) throw new NotFoundException('Review not found');
+    const review = await this.requireReviews().findOne({
+      _id: new Types.ObjectId(reviewId),
+      userId: new Types.ObjectId(actor.id),
+    }).exec();
+    if (!review) throw new NotFoundException('Review not found');
+    const reply = review.reply;
+    return {
+      id: review._id.toString(),
+      authorName: actor.name,
+      rating: review.rating,
+      text: review.text ?? '',
+      createdAt: (review.get('createdAt') as Date).toISOString(),
+      reply: reply?.text ? { text: reply.text, createdAt: new Date(reply.createdAt).toISOString() } : null,
+    };
+  }
+
   /** Public hotel details (HTL-02). Profile data is required; policy, reviews and rooms are included only when stored. */
   async getDetails(hotelId: string, query: HotelDetailsQueryDto = {}): Promise<HotelDetailsResponseDto> {
     const hotel = await this.findHotel(hotelId);

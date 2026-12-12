@@ -1289,7 +1289,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/admin/admin-content-moderation.service.ts",
     "test": "backend/src/modules/admin/admin-content-moderation.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and automatically verified; manual QA pending",
+    "finding": "Added administrator-only sanitized reads for reported content and connected the report detail panel to show the target before resolution. Added owner-only reads for hidden comments and hotel reviews; existing author-owned post and itinerary reads include hidden records. Public content reads remain filtered. Full backend/frontend tests, lint, and builds pass. Manual browser QA pending. Direct itinerary deletion currently sets its hidden marker rather than deleting the record; the workbook does not specify hard versus soft deletion, so this semantic remains open. Evidence: docs/testing/gen-10-hidden-content-access-audit.md."
   },
   {
     "sheet": "Mandatory",

@@ -58,6 +58,13 @@ describe("Dashboard API contracts", () => {
     expect(options.method).toBe("PATCH");
     expect(JSON.parse(options.body)).toEqual({ action: "hide" });
   });
+  it("loads sanitized reported content through the admin-only content endpoint", async () => {
+    await dashboard.getAdminContent("post", id);
+    const { url, options } = lastRequest();
+    expect(url.pathname).toBe(`/api/admin/content/post/${id}`);
+    expect(options).toMatchObject({ method: "GET", credentials: "include", cache: "no-store" });
+    expect(() => dashboard.getAdminContent("flight", id)).toThrow(/Unsupported/);
+  });
   it("keeps account and provider status endpoints distinct", async () => {
     await dashboard.changeAccountStatus(id, "suspend");
     expect(lastRequest().url.pathname).toBe(

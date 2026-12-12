@@ -22,6 +22,27 @@ describe('AdminContentModerationService (GEN-10)', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 
+  it('allows admin moderation previews of hidden posts using an explicit safe projection', async () => {
+    const hiddenPost = { _id: id, title: 'Reported title', body: 'Reported body', isHidden: true };
+    const exec = jest.fn().mockResolvedValue(hiddenPost);
+    const query = { select: jest.fn().mockReturnThis(), lean: jest.fn().mockReturnThis(), exec };
+    const posts = { findById: jest.fn().mockReturnValue(query) };
+    const service = new AdminContentModerationService(posts as any);
+
+    await expect(service.getContent('post', id)).resolves.toEqual({ id, type: 'post', content: hiddenPost });
+    expect(posts.findById).toHaveBeenCalledWith(expect.anything());
+    expect(query.select).toHaveBeenCalledWith('title body tags images status authorId isHidden deletedAt createdAt updatedAt');
+  });
+
+  it('returns not found for missing content and rejects invalid identifiers', async () => {
+    const query = { select: jest.fn().mockReturnThis(), lean: jest.fn().mockReturnThis(), exec: jest.fn().mockResolvedValue(null) };
+    const posts = { findById: jest.fn().mockReturnValue(query) };
+    const service = new AdminContentModerationService(posts as any);
+
+    await expect(service.getContent('post', id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getContent('post', 'bad-id')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('records a successful deletion after the target is deleted', async () => {
     const events: string[] = [];
     const comments = {

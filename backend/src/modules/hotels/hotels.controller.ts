@@ -39,7 +39,7 @@ import { MediaFilesInterceptor } from '../media/media-files.interceptor';
 import type { UploadedMediaFile } from '../media/media.constants';
 import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
-import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
+import { HotelDetailsResponseDto, HotelReviewItemResponseDto } from './dto/hotel-details-response.dto';
 import { HotelPublicReviewsResponseDto } from './dto/hotel-public-reviews-response.dto';
 import { ListHotelReviewsQueryDto } from './dto/list-hotel-reviews-query.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
@@ -99,6 +99,19 @@ export class HotelsController {
     private readonly availableRooms: HotelAvailableRoomsService,
     private readonly moderatorReservations: HotelModeratorReservationService,
   ) {}
+
+  @Get('reviews/mine/:reviewId')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Read an owned hotel review, including a hidden review (GEN-10)' })
+  @ApiParam({ name: 'reviewId', description: 'The owned review ID.' })
+  @ApiOkResponse({ type: HotelReviewItemResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may read their reviews.' })
+  @ApiNotFoundResponse({ description: 'Review not found or not owned by the authenticated user.' })
+  findOwnedReview(@Param('reviewId') reviewId: string, @Req() request: AuthenticatedRequest) {
+    return this.hotels.findOwnedReview(reviewId, request.authUser);
+  }
 
   @Post()
   @Authorize(UserRole.Administrator)

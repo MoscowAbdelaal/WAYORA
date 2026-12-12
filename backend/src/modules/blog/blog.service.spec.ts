@@ -57,6 +57,7 @@ describe('BlogService (BLG-01)', () => {
     comments = {
       create: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
       deleteOne: jest.fn(),
       findOneAndUpdate: jest.fn(),
       findOneAndDelete: jest.fn(),
@@ -614,6 +615,23 @@ describe('BlogService (BLG-01)', () => {
       createdAt,
       updatedAt,
     });
+  });
+
+  it('lets a comment author read their hidden comment while denying other owners', async () => {
+    const commentId = new Types.ObjectId();
+    const postId = new Types.ObjectId().toString();
+    comments.findOne.mockImplementation(({ authorId }: { authorId: string }) => ({
+      exec: jest.fn().mockResolvedValue(authorId === author.id ? {
+        _id: commentId, postId, authorId: author.id, content: 'Hidden by moderation', isHidden: true,
+        createdAt: new Date('2026-11-13T10:00:00Z'),
+      } : null),
+    }));
+
+    await expect(service.findOwnedComment(commentId.toString(), author)).resolves.toMatchObject({
+      id: commentId.toString(), postId, authorId: author.id, content: 'Hidden by moderation',
+    });
+    expect(comments.findOne).toHaveBeenCalledWith({ _id: commentId, authorId: author.id });
+    await expect(service.findOwnedComment(commentId.toString(), { ...author, id: 'someone-else' })).rejects.toThrow(NotFoundException);
   });
 
   it('rejects comment edits for invalid IDs, missing comments, or another user comment', async () => {
@@ -1203,7 +1221,7 @@ describe('BlogService (BLG-01)', () => {
       );
       expect(roles).toEqual([UserRole.RegisteredUser]);
     }
-    for (const handler of ['updateComment', 'deleteComment'] as const) {
+    for (const handler of ['findOwnedComment', 'updateComment', 'deleteComment'] as const) {
       const guards = Reflect.getMetadata(
         GUARDS_METADATA,
         BlogCommentsController.prototype[handler],
