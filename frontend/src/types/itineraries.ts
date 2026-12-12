@@ -73,6 +73,9 @@ export interface ItineraryCityGroup {
   numberOfDays: number;
   startDate: string;
   endDate: string;
+  budgetSubtotals?: ItineraryBudgetCurrencyTotals[];
+  budgetStatus?: 'complete' | 'incomplete';
+  unresolvedCosts?: Array<{ source: 'activity'; id: string; dayId: string; amount: string; reason: 'missing-currency' }>;
 }
 
 export interface Itinerary {
