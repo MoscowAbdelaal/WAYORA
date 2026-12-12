@@ -475,6 +475,45 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     });
   });
 
+  describe('room availability replacement (HTL-05)', () => {
+    it('rejects removing availability that covers a confirmed stay and preserves the saved periods', async () => {
+      const hotel = await createHotel();
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+      const room = await rooms.create({
+        hotelId: new Types.ObjectId(hotel.id), name: '301', type: 'Deluxe King', beds: 2,
+        maxOccupancy: 3, pricePerNight: 125000, currency: 'EGP',
+        availabilityPeriods: [{ startDate: '2027-01-01', endDate: '2027-01-30' }], blockedPeriods: [],
+        status: ProviderStatus.Active,
+      });
+      const confirmed = reviewReservation(
+        'HTL52345', new Types.ObjectId().toString(), hotel.id,
+        HotelReservationStatus.Confirmed, '2027-01-10', '2027-01-14',
+      );
+      confirmed.rooms[0].roomId = new Types.ObjectId(room.id);
+      const savedReservation = await reservations.create(confirmed);
+
+      await request(app.getHttpServer())
+        .patch(`/api/hotels/${hotel.id}/rooms/${room.id}`)
+        .set('Cookie', moderator)
+        .send({ beds: 3, maxOccupancy: 4, pricePerNight: 150000 })
+        .expect(200);
+      expect((await reservations.findById(savedReservation.id).lean())?.rooms[0].pricePerNight).toBe(10000);
+
+      await request(app.getHttpServer())
+        .patch(`/api/hotels/${hotel.id}/rooms/${room.id}/availability`)
+        .set('Cookie', moderator)
+        .send({ periods: [
+          { startDate: '2027-01-01', endDate: '2027-01-10' },
+          { startDate: '2027-01-14', endDate: '2027-01-30' },
+        ] })
+        .expect(409);
+
+      expect((await rooms.findById(room.id).lean())?.availabilityPeriods).toEqual([
+        { startDate: '2027-01-01', endDate: '2027-01-30' },
+      ]);
+    });
+  });
+
   describe('GET /api/hotels/:id', () => {
     it('returns saved policy and reviews, and does not invent rooms for a stay', async () => {
       const created = await createHotel();

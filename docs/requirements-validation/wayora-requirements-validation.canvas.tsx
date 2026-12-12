@@ -542,8 +542,9 @@ const requirements = [
     "deps": "HTL-03",
     "complexity": "Medium",
     "path": "backend/src/modules/hotels/hotel-rooms.service.ts",
-    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Assigned moderators can update room features and replace availability. Availability replacement runs under the reservation inventory lock, calculates removed date ranges, and rejects any overlap with a Confirmed stay using 409 without saving the change. An E2E test proves price edits do not rewrite an existing booking's price snapshot. Focused service tests passed (19), hotel E2E passed (41), full backend lint/build, 116 unit suites/1,384 tests, and 35 E2E suites/510 tests passed. Evidence: docs/testing/htl-05-room-editing-audit.md."
   },
   {
     "sheet": "Mandatory",

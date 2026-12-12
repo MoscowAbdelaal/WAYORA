@@ -15,6 +15,7 @@ export interface HotelRoomReservationGuard {
     startDate: string,
     endDate: string,
   ): Promise<ActiveHotelReservationStatus | undefined>;
+  hasConfirmedReservationOverlap(roomId: string, startDate: string, endDate: string): Promise<boolean>;
   hasActiveReservation(roomId: string): Promise<boolean>;
   hasReservationHistory(roomId: string): Promise<boolean>;
 }

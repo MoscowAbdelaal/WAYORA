@@ -53,6 +53,17 @@ export class HotelReservationGuard implements HotelRoomReservationGuard {
     return reservation ? claimStatus(reservation.status) : undefined;
   }
 
+  async hasConfirmedReservationOverlap(roomId: string, startDate: string, endDate: string): Promise<boolean> {
+    if (!Types.ObjectId.isValid(roomId)) return false;
+    const found = await this.requireReservations().exists({
+      'rooms.roomId': new Types.ObjectId(roomId),
+      status: HotelReservationStatus.Confirmed,
+      checkIn: { $lt: endDate },
+      checkOut: { $gt: startDate },
+    }).exec();
+    return found !== null;
+  }
+
   async hasActiveReservation(roomId: string): Promise<boolean> {
     return (await this.findClaim(roomId)) !== null;
   }
