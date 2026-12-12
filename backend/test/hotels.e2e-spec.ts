@@ -421,6 +421,60 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     });
   });
 
+  describe('room bookable periods (HTL-04)', () => {
+    it('lets the assigned moderator add and retrieve a period, and rejects overlaps or invalid dates', async () => {
+      const hotel = await createHotel();
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+      const room = await rooms.create({
+        hotelId: new Types.ObjectId(hotel.id), name: '301', type: 'Deluxe King', beds: 2,
+        maxOccupancy: 3, pricePerNight: 125000, currency: 'EGP', availabilityPeriods: [], blockedPeriods: [],
+        status: ProviderStatus.Active,
+      });
+      const path = `/api/hotels/${hotel.id}/rooms/${room.id}/availability`;
+      const first = { startDate: '2027-01-10', endDate: '2027-01-20' };
+
+      const created = await request(app.getHttpServer()).post(path).set('Cookie', moderator).send(first).expect(201);
+      expect(created.body).toMatchObject({ roomId: room.id, periods: [first], blockedPeriods: [] });
+      const listed = await request(app.getHttpServer()).get(path).set('Cookie', moderator).expect(200);
+      expect(listed.body).toMatchObject({ roomId: room.id, periods: [first], blockedPeriods: [] });
+
+      await request(app.getHttpServer())
+        .post(path)
+        .set('Cookie', moderator)
+        .send({ startDate: '2027-01-19', endDate: '2027-01-25' })
+        .expect(409);
+      await request(app.getHttpServer())
+        .post(path)
+        .set('Cookie', moderator)
+        .send({ startDate: '2027-02-30', endDate: '2027-03-02' })
+        .expect(400);
+    });
+
+    it('rejects unauthenticated, wrong-role, and cross-hotel requests', async () => {
+      const hotel = await createHotel();
+      const other = await createHotel('Desert Inn');
+      const room = await rooms.create({
+        hotelId: new Types.ObjectId(hotel.id), name: '301', type: 'Deluxe King', beds: 2,
+        maxOccupancy: 3, pricePerNight: 125000, currency: 'EGP', availabilityPeriods: [], blockedPeriods: [],
+        status: ProviderStatus.Active,
+      });
+      const path = `/api/hotels/${hotel.id}/rooms/${room.id}/availability`;
+      const period = { startDate: '2027-01-10', endDate: '2027-01-20' };
+
+      await request(app.getHttpServer()).post(path).send(period).expect(401);
+      await request(app.getHttpServer())
+        .post(path)
+        .set('Cookie', await login(UserRole.RegisteredUser))
+        .send(period)
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/hotels/${other.id}/rooms/${room.id}/availability`)
+        .set('Cookie', await login(UserRole.HotelModerator, other.id))
+        .send(period)
+        .expect(404);
+    });
+  });
+
   describe('GET /api/hotels/:id', () => {
     it('returns saved policy and reviews, and does not invent rooms for a stay', async () => {
       const created = await createHotel();
