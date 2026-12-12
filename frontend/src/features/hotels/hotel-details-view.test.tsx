@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hotelDetailsFixture } from './hotel-details.fixture';
 import { HotelDetailsView } from './hotel-details-view';
@@ -49,5 +49,27 @@ describe('HotelDetailsView reporting', () => {
     render(<HotelDetailsView hotel={hotelDetailsFixture()} dateFieldErrors={{ checkOut: 'Check-out must be after check-in.' }} />);
     expect(screen.getByLabelText('Check-out date')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Check-out must be after check-in.')).toBeInTheDocument();
+  });
+
+  it('paginates more than ten available rooms on hotel details', async () => {
+    const rooms = Array.from({ length: 11 }, (_, index) => ({ id: `room-${index + 1}`, name: `Room ${index + 1}`, type: 'Suite', beds: 2, maxOccupancy: 3, price: 1000, currency: 'EGP' }));
+    render(<HotelDetailsView hotel={hotelDetailsFixture({ roomAvailability: { status: 'ready', checkIn: '2027-01-01', checkOut: '2027-01-02', rooms } })} />);
+
+    expect(screen.getByText('Room 1')).toBeInTheDocument();
+    expect(screen.queryByText('Room 11')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Room 11')).toBeInTheDocument();
+    expect(screen.queryByText('Room 1')).not.toBeInTheDocument();
+  });
+
+  it('paginates more than ten dated room offers', async () => {
+    const rooms = Array.from({ length: 11 }, (_, index) => ({ id: `room-${index + 1}`, name: `Room ${index + 1}`, type: 'Suite', beds: 2, maxOccupancy: 3, pricePerNight: 1000, currency: 'EGP', totalStayPrice: 1000 }));
+    render(<HotelDetailsView hotel={hotelDetailsFixture()} stayRooms={{ checkIn: '2027-01-01', checkOut: '2027-01-02', nights: 1, rooms }} />);
+
+    expect(screen.getByText('Room 1')).toBeInTheDocument();
+    expect(screen.queryByText('Room 11')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Room 11')).toBeInTheDocument();
+    expect(screen.queryByText('Room 1')).not.toBeInTheDocument();
   });
 });
