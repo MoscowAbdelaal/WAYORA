@@ -1836,3 +1836,14 @@ Revalidate GEN-05 against the current develop code. Identify user-facing lists l
 How the output was used:
 Added ten-item pagination to flight booking history, hotel reservation history, hotel-moderator reservation records, and the notification inbox. Updated QA-0106 and BUG-QA-068 to reflect the cross-cutting workbook requirement; documented the affected views and noted the pending manual seeded high-volume check. Focused suites passed (75 tests); full frontend lint passed, all 483 tests passed, and the Webpack production build passed. The validation tracker records the implementation, with manual QA still pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-09 — Report posts, comments, hotel reviews, and public itineraries
+Prompt:
+Revalidate GEN-09 against the current develop code. Keep the existing backend reporting API and duplicate prevention. Add the missing frontend report actions for hotel reviews and public itineraries, restrict submission UI to registered users, give guests a safe sign-in return path, and keep staff roles from seeing report controls. Add focused frontend coverage, update the QA cases and requirement evidence, and run frontend lint, tests, build, plus focused backend report tests.
+
+How the output was used:
+Added review reporting to hotel detail pages and itinerary reporting to public itinerary details using the shared report form and existing API. Added role-aware visibility, guest sign-in return links, integration coverage for target IDs, and wrapper tests for successful submissions and staff/guest behavior. Updated API documentation, the validation tracker, and manual cases QA-1434/QA-1435. Frontend lint passed, all 491 frontend tests passed, the Webpack production build passed, and the focused backend reports service/controller suite passed (32 tests). Manual browser cases remain pending.
+===============================================================
