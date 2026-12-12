@@ -108,7 +108,9 @@ const requirements = [
     "deps": "ACC-04",
     "complexity": "Medium",
     "path": "docs/architecture/guest-login-return-flow.md",
-    "status": "Source evidence"
+    "test": "frontend/src/components/auth/route-access-boundary.test.tsx, frontend/src/lib/config/route-access.test.ts, frontend/src/features/flights/book-selection-button.test.tsx, frontend/src/features/hotels/hotel-reservations.test.tsx, frontend/src/features/blog/blog-feed-view.test.tsx, frontend/src/features/blog/blog-post-detail-view.test.tsx, frontend/src/features/reports/reportable-content-action.test.tsx, backend/src/modules/auth/auth-session.service.spec.ts, backend/test/auth.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Guests are redirected to login with route/query context. Flight and hotel booking flows use backend-validated returnTo; blog/review/post UI uses a strictly allowlisted frontend next route. Login only returns the user to that context after valid credentials; the user can retry the protected action, and backend operations have independent guards. External/protocol-relative/API/unknown routes are rejected. Focused frontend tests pass 83/83; auth service tests 23/23 and auth e2e 10/10. Evidence: docs/testing/acc-10-guest-login-return-audit.md."
   },
   {
     "sheet": "Mandatory",
