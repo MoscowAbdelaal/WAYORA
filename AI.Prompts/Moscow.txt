@@ -1847,3 +1847,14 @@ Revalidate GEN-09 against the current develop code. Keep the existing backend re
 How the output was used:
 Added review reporting to hotel detail pages and itinerary reporting to public itinerary details using the shared report form and existing API. Added role-aware visibility, guest sign-in return links, integration coverage for target IDs, and wrapper tests for successful submissions and staff/guest behavior. Updated API documentation, the validation tracker, and manual cases QA-1434/QA-1435. Frontend lint passed, all 491 frontend tests passed, the Webpack production build passed, and the focused backend reports service/controller suite passed (32 tests). Manual browser cases remain pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-02 — Email verification
+Prompt:
+Complete the registered-user email verification link flow using the existing backend endpoint and token lifecycle. Add a public `/verify-email` page for signed-in and signed-out users, handle missing, invalid/expired/used, successful, and temporary-failure states, refresh the current session after success, and remove the token from the visible URL without displaying it in page errors. Verify registration links use the configured frontend origin. Redact credential-like query values from shared API error paths. Add focused frontend/backend regression coverage and document manual Mailpit and booking-gate checks.
+
+How the output was used:
+Added the verification route and API helper, safe state/retry handling, URL token removal, authenticated session refresh, and no-referrer metadata. Added backend coverage for the configured frontend origin, public verification endpoint, and redacted token paths in error responses. Mailpit was unavailable; automated coverage was run before the user requested to take testing over. The full backend e2e suite was interrupted and is not counted as passed. User testing remains required for real email delivery, clicking the sent link, and the booking gate.
+===============================================================
