@@ -1346,7 +1346,7 @@ const requirements = [
     "path": "backend/src/common/currency/platform-currency.service.ts",
     "test": "backend/src/common/currency/platform-currency.service.spec.ts",
     "status": "Implemented and verified",
-    "finding": "A single configured PLATFORM_CURRENCY is validated against seeded country references and is used for flight/hotel prices and payment/refund records. Flight search, booking, payment, and refund flows reject currency mismatches. Review found hotel room price edits could preserve a legacy currency and search/list responses could expose it; room price changes now write the configured currency, while hotel search, availability, management reads, and non-price edits fail closed on mismatches. Focused hotel/currency tests passed (4 suites/42 tests), and repository-wide lint, build, unit (116 suites/1,382 tests), e2e (35 suites/505 tests), and frontend checks passed. Evidence: docs/testing/pay-04-platform-currency-audit.md."
+    "finding": "Revalidated on current develop: one configured PLATFORM_CURRENCY is checked against seeded country references and used for flight/hotel prices and transaction payments/refunds. Legacy hotel room price mismatches are repaired only by an explicit price edit; search, availability, moderator reads, and non-price edits fail closed. Focused hotel/currency suites passed (4 suites/44 tests), as did backend lint/build; full backend unit (118 suites/1,401 tests) and frontend (83 files/567 tests) results are recorded in docs/testing/pay-04-platform-currency-audit.md."
   },
   {
     "sheet": "Mandatory",

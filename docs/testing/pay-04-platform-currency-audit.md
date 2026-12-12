@@ -21,12 +21,12 @@ cd backend
 npm test -- --runInBand src/modules/hotels/hotel-rooms.service.spec.ts src/modules/hotels/hotel-search.service.spec.ts src/modules/hotels/hotel-available-rooms.service.spec.ts src/common/currency/platform-currency.service.spec.ts
 ```
 
-Result: 4 suites / 42 tests passed.
+Revalidated on current `develop` (2026-12-12): 4 suites / 44 tests passed.
 
 Repository-wide verification on this source:
 
-- Backend lint/build passed; unit tests: 116 suites / 1,382 tests passed; e2e: 35 suites / 505 tests passed.
-- Frontend lint passed; tests: 81 files / 537 tests passed; Webpack production build passed.
+- Backend lint/build passed. Full backend unit suite on the same source snapshot: 118 suites / 1,401 tests passed.
+- Full frontend suite on the same source snapshot: 83 files / 567 tests passed; frontend lint and Webpack production build passed.
 
 ## Outcome
 
