@@ -1360,8 +1360,8 @@ const requirements = [
     "deps": null,
     "complexity": "Medium",
     "path": "docs/usability-review.md",
-    "status": "Review needed",
-    "finding": "An existing usability review is available. No fresh moderated usability walkthrough was performed."
+    "status": "Partially verified",
+    "finding": "Existing usability review documents earlier improvements to onboarding, flight recovery, shared controls, status labels, and workflow guidance. Current frontend lint and all 81 test files/538 tests passed; production build and route generation passed with `npx next build --webpack`. Default Turbopack build is blocked by its CSS worker port-binding restriction in this environment. Manual seeded-browser retests remain open for BUG-QA-013, BUG-QA-081, BUG-QA-084, and BUG-QA-085; no new code defect was confirmed. GEN-15 is not fully verified until those retests and a fresh primary-workflow review are completed. Evidence: docs/testing/gen15-usability-revalidation.md and docs/usability-review.md."
   },
   {
     "sheet": "Mandatory",
