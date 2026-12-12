@@ -261,9 +261,10 @@ const requirements = [
     "req": "The system shall allow an airline moderator to define cabin categories per flight from the fixed set {Economy, Premium Economy, Business, First}, each used at most once per flight, with a seat count (whole number, >0), price (>0), free baggage allowance (bag count) and maximum weight (kg) per bag.",
     "deps": "FLT-03",
     "complexity": "Medium",
-    "path": "backend/src/modules/flights/flight-cabins.service.ts",
-    "test": "backend/src/modules/flights/flight-cabins.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/dto/configure-cabins.dto.ts, backend/src/modules/flights/flight-cabins.service.ts, backend/src/modules/flights/flight-cabins.controller.ts, frontend/src/features/flights/manage/cabin-editor.tsx",
+    "test": "backend/src/modules/flights/flight-cabins.service.spec.ts, backend/test/flight-cabins.e2e-spec.ts, frontend/src/features/flights/manage/flight-editor.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Cabin setup is available to the assigned airline moderator for their own Scheduled flight. DTO validation restricts categories to the four official values, requires unique categories per request, positive whole-number seats and price, and baggage allowance/weight constraints. Service and atomic persistence checks prevent category reuse across requests and allow adding missing categories later. Moderator UI supports adding missing cabin categories. Focused verification passed: 16 service unit tests, 39 e2e tests (including authorization/validation), and 16 frontend tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this implementation source. Evidence: docs/testing/flt-04-cabin-configuration-audit.md."
   },
   {
     "sheet": "Mandatory",
