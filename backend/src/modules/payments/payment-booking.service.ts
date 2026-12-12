@@ -9,10 +9,16 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { FlightBookingStatus } from '../flight-bookings/flight-booking-status';
 import { FlightBooking } from '../flight-bookings/schemas/flight-booking.schema';
+import { Flight } from '../flights/schemas/flight.schema';
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { TripType } from '../flights/round-trip';
 import { HotelReservationConfirmationService } from '../hotel-bookings/hotel-reservation-confirmation.service';
 import { HotelReservation } from '../hotel-bookings/schemas/hotel-reservation.schema';
+import {
+  NotificationCategory,
+  NotificationType,
+} from '../notifications/notification.constants';
+import { NotificationService } from '../notifications/notification.service';
 import { PolicyBookingType } from './dto/booking-policies.dto';
 import type { PaymentDocument } from './schemas/payment.schema';
 
@@ -23,6 +29,10 @@ export class PaymentBookingService {
   constructor(
     private readonly inventory: FlightInventoryService,
     private readonly hotelConfirmation: HotelReservationConfirmationService,
+    private readonly notifications: NotificationService,
+    @Optional()
+    @InjectModel(Flight.name)
+    private readonly flightRecords?: Model<Flight>,
     @Optional()
     @InjectModel(FlightBooking.name)
     private readonly flights?: Model<FlightBooking>,
@@ -69,7 +79,47 @@ export class PaymentBookingService {
         payment.bookingId,
         String(payment._id),
       );
+      return;
     }
+
+    const booking = await this.model(this.flights)
+      .findById(payment.bookingId)
+      .select(
+        'bookingReference flightId returnFlightId seats passengers totalAmount',
+      )
+      .lean()
+      .exec();
+    if (!booking) throw new NotFoundException('Confirmed flight booking not found');
+    const flightIds = [booking.flightId, booking.returnFlightId].filter(Boolean);
+    const flights = await this.model(this.flightRecords)
+      .find({ _id: { $in: flightIds } })
+      .select('flightNumber departureAirport arrivalAirport')
+      .lean<
+        Array<
+          Pick<Flight, 'flightNumber' | 'departureAirport' | 'arrivalAirport'>
+        >
+      >()
+      .exec();
+    if (flights.length !== flightIds.length)
+      throw new ServiceUnavailableException('Flight details are unavailable for the booking notification');
+    const route = flights
+      .map(
+        (flight) =>
+          `${flight.flightNumber}: ${flight.departureAirport} → ${flight.arrivalAirport}`,
+      )
+      .join('; ');
+    const reference = booking.bookingReference ?? String(payment.bookingId);
+    await this.notifications.createNotificationOnce(String(payment.userId), {
+      type: NotificationType.BookingConfirmation,
+      category: NotificationCategory.Booking,
+      title: `Flight booking ${reference} confirmed`,
+      message:
+        `Flight booking ${reference} is confirmed. ${route}. ` +
+        `${booking.seats} seat(s), ${booking.passengers?.length ?? booking.seats} passenger(s). ` +
+        `Total ${booking.totalAmount.value} ${booking.totalAmount.currency}.`,
+      eventId: `flight-payment:${payment._id}:confirmed`,
+      bookingId: String(payment.bookingId),
+    });
   }
 
   private async confirmFlight(
