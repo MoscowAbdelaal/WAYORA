@@ -1263,8 +1263,10 @@ const requirements = [
     "req": "Flights shall have a status of Scheduled, Cancelled or Departed. A flight becomes Departed once its departure time has passed; only Scheduled flights are searchable, editable or bookable.",
     "deps": "FLT-03",
     "complexity": "Low",
-    "path": "docs/architecture/flight-status-lifecycle.md",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-status.ts; backend/src/modules/flights/flight-departure.job.ts; backend/src/modules/flights/flight-search.service.ts; backend/src/modules/flights/flight-editing.service.ts; backend/src/modules/flight-bookings/flight-booking.service.ts",
+    "test": "backend/src/modules/flights/flight-status.spec.ts; backend/src/modules/flights/flight-status-enforcement.spec.ts; backend/test/flight-editing.e2e-spec.ts; backend/test/flight-search.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "The schema permits only Scheduled, Cancelled, and Departed; new flights default to Scheduled. Effective status becomes Departed at the UTC departure instant even before the scheduled worker runs. The worker idempotently persists Departed for overdue Scheduled flights. Search and all edit/booking operations require status Scheduled and departureTime > now, while overdue flights are reported/blocked as Departed. Focused lifecycle suites passed (2 suites/47 tests), including exact-boundary behavior, forbidden edits/bookings/cancellation, search exclusion, allowed state transitions, and the departure worker. Full backend suites passed (116 unit suites/1,381 tests; 35 e2e suites/505 tests); frontend full suite passed (81 files/537 tests), lint passed, and Webpack production build passed. Evidence: docs/testing/flt-30-flight-status-lifecycle-audit.md."
   },
   {
     "sheet": "Mandatory",
