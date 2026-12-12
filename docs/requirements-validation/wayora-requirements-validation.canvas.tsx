@@ -740,7 +740,7 @@ const requirements = [
     "path": "backend/src/modules/hotel-bookings/hotel-reservation-read.service.ts; frontend/src/features/hotels/reservation-records.tsx",
     "test": "backend/src/modules/hotel-bookings/hotel-reservation-read.service.spec.ts; frontend/src/features/hotels/hotel-reservations.test.tsx",
     "status": "Implemented and verified",
-    "finding": "The owner-only hotel reservation detail response includes that owner's submitted review. The traveler can edit the rating/text or delete it with an in-page confirmation; the hotel average is recalculated by the existing transactional endpoints. Backend tests cover owner-only review data and review recalculation; frontend tests cover edit and confirmed deletion."
+    "finding": "Verified checkout completion and owner-only one-review-per-reservation create/edit/delete, with transactional average recalculation. Evidence: docs/testing/htl-23-hotel-reviews-audit.md; completion/review tests 6/6, hotels E2E 44/44, frontend tests 15/15, lint and builds pass."
   },
   {
     "sheet": "Mandatory",
