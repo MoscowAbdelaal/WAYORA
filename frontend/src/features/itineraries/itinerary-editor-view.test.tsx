@@ -131,7 +131,7 @@ describe('itinerary budget editing', () => {
       dayId: 'day-1', bookingType: 'flight', bookingId: 'flight-1',
     }));
     expect(mocks.getBudgetSummary).toHaveBeenCalledTimes(2);
-    expect(await screen.findByText(/Flight: WAY-FLT-1 · MS777 CAI–LHR/)).toBeInTheDocument();
+    expect(await screen.findByText(/WAY-FLT-1 · MS777 CAI–LHR/)).toBeInTheDocument();
     expect(await screen.findByText('Booking linked to Day 1.')).toBeInTheDocument();
   });
 
