@@ -1274,8 +1274,9 @@ const requirements = [
     "deps": "ACC-04",
     "complexity": "Low",
     "path": "backend/src/modules/reports/reports.controller.ts",
-    "status": "Implemented and verified",
-    "finding": "Added user-facing report actions to hotel reviews and public itinerary details, reusing the existing report form and API. Only registered users can submit; guests receive a sign-in action that returns them to the content route, and administrator/moderator accounts do not see the report control. Existing backend validation enforces visible/reportable content and the one-report-per-item unique constraint. Frontend lint, all 491 tests, production build, and the focused backend report service/controller suite (32 tests) pass. Manual browser scenarios QA-1434 and QA-1435 remain pending."
+    "test": "backend/src/modules/reports/reports.service.spec.ts; frontend/src/features/blog/blog-post-detail-view.test.tsx; frontend/src/features/reports/reportable-content-action.test.tsx; frontend/src/features/itineraries/public-itinerary-detail-view.test.tsx; frontend/src/features/hotels/hotel-details-view.test.tsx",
+    "status": "Implemented and automatically verified; manual QA pending",
+    "finding": "Revalidated registered-user-only report routes for posts/comments/reviews/itineraries, reason validation, visible target validation, and the per-user/item duplicate database constraint. Found and fixed a gap where an existing comment could be reported by direct API even if its parent post was hidden, unpublished, or deleted; comments now require a publicly visible parent post. Backend report tests 34/34; full backend 117 suites/1,396 tests; frontend report tests 4 files/25 tests and full 83 files/566 tests; backend/frontend lint and builds passed (frontend with Webpack builder). Manual browser scenarios QA-1434 and QA-1435 remain pending. Evidence: docs/testing/gen-09-content-reporting-audit.md."
   },
   {
     "sheet": "Mandatory",
