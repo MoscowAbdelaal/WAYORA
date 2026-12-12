@@ -7,6 +7,7 @@ import { ItineraryEditorView } from './itinerary-editor-view';
 const mocks = vi.hoisted(() => ({
   getItinerary: vi.fn(),
   getBudgetSummary: vi.fn(),
+  getConvertedBudget: vi.fn(),
   updateBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
   searchItineraryHotels: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/api/itineraries')>(),
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
+  getConvertedBudget: mocks.getConvertedBudget,
   updateBudgetEntry: mocks.updateBudgetEntry,
   updateTransportCost: mocks.updateTransportCost,
   searchItineraryHotels: mocks.searchItineraryHotels,
@@ -46,6 +48,7 @@ describe('itinerary budget editing', () => {
     vi.resetAllMocks();
     mocks.getItinerary.mockResolvedValue(itinerary);
     mocks.getBudgetSummary.mockResolvedValue({ status: 'complete', byCurrency: [], unresolvedCosts: [], days: [] });
+    mocks.getConvertedBudget.mockReset();
     mocks.getReferenceCatalog.mockResolvedValue({
       countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }],
       cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
@@ -67,6 +70,40 @@ describe('itinerary budget editing', () => {
     }));
     expect(await screen.findByText('Budget item updated.')).toBeInTheDocument();
     expect(mocks.getItinerary).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the preferred-currency total, rate date, and cached-rate notice', async () => {
+    mocks.getConvertedBudget.mockResolvedValue({
+      status: 'complete', byCurrency: [], unresolvedCosts: [], days: [],
+      conversion: {
+        targetCurrency: 'USD', categories: { Food: '5.00' }, intercityTransport: '0.00', total: '5.00',
+        status: 'complete', days: [{ dayId: 'day-1', dayNumber: 1, date: '2026-12-20', total: '5.00', categories: { Food: '5.00' }, intercityTransport: '0.00' }],
+        appliedRates: [{ sourceCurrency: 'EGP', targetCurrency: 'USD', numerator: '1', denominator: '10', rateDate: '2026-12-11', kind: 'provider' }],
+        rateDate: '2026-12-11', snapshotId: 'fx-1', provider: 'test-provider', baseCurrency: 'USD',
+        fetchedAt: '2026-12-11T12:00:00.000Z', providerDate: '2026-12-11', cached: true, stale: true,
+        fallbackReason: 'provider-unavailable', rounding: 'half-up',
+      },
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Convert to my preferred currency' }));
+
+    expect(await screen.findByRole('heading', { name: 'Converted total · USD' })).toBeInTheDocument();
+    expect(screen.getByText('5.00 USD')).toBeInTheDocument();
+    expect(screen.getByText(/Rate date: 2026-12-11/)).toHaveTextContent('Cached rate data is being used.');
+    expect(screen.getByText('EGP → USD: 1/10 · 2026-12-11')).toBeInTheDocument();
+    expect(mocks.getConvertedBudget).toHaveBeenCalledWith('trip-1');
+  });
+
+  it('keeps original budget values and shows a useful message when conversion fails', async () => {
+    mocks.getConvertedBudget.mockRejectedValue({ statusCode: 503, message: 'Currency conversion is temporarily unavailable.' });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Convert to my preferred currency' }));
+
+    const conversionError = await screen.findByText(/Currency conversion is temporarily unavailable\./);
+    expect(conversionError).toHaveAttribute('role', 'alert');
+    expect(conversionError).toHaveTextContent('Original values remain unchanged.');
   });
 
   it('edits an existing intercity transport cost and refreshes the itinerary', async () => {
