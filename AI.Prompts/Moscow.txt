@@ -1974,3 +1974,14 @@ Revalidate BLG-13 against the current develop implementation. Verify that regist
 How the output was used:
 Added frontend tests for create-time itinerary selection, edit-time Attach now, and published Public itinerary display; updated the architecture note and validation tracker; and added docs/testing/blg13-itinerary-attachment-ui.md. GitHub Actions run 48980127397 passed frontend lint, all 607 frontend tests, frontend production build, backend lint/build/standalone tests, and all 1,405 backend unit tests. Owner browser verification remains pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-11 — Booking and reservation lifecycle
+Prompt:
+Complete the confirmed hotel reservation provider-cancellation lifecycle using the official workbook and PAY-03 refund rules. Restrict cancellation to the Hotel Moderator assigned to the reservation's hotel. Cancel only confirmed reservations, release claimed rooms transactionally, request a full refund through shared refund processing, notify the guest in-app, and make retries idempotent. Add the action to the existing hotel reservations dashboard with an explicit confirmation. Add focused backend and frontend regression tests, update the lifecycle evidence, and provide Swagger and UI verification steps. Do not merge until every required GitHub Actions check passes on the final PR commit.
+
+How the output was used:
+Added the assigned-hotel moderator cancellation endpoint, full-refund reason and persistence, atomic room release, guest notification, retry-safe responses, dashboard action, focused tests, and GEN-11 documentation. GitHub Actions verification and owner manual checks are pending.
+===============================================================
