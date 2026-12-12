@@ -1,3 +1,5 @@
+import type { Airport } from '../../types/flights';
+
 /**
  * Display formatting and currency-unit conversion for flight search and detail views. Time and duration values
  * come from the backend; price input conversion keeps API minor units exact.
@@ -130,4 +132,36 @@ export function utcOffsetOf(localIso: string | null): string | null {
   if (localIso.endsWith('Z')) return '+00:00';
   const match = /([+-]\d{2}:\d{2})$/.exec(localIso);
   return match ? match[1] : null;
+}
+
+/** Format a UTC instant in the departure or arrival airport's configured IANA zone. */
+export function formatAirportLocalTime(
+  instant: string,
+  airportCode: string,
+  timeZones: Readonly<Record<string, string>>,
+): string {
+  const timeZone = timeZones[airportCode.toUpperCase()];
+  if (!timeZone || !Number.isFinite(Date.parse(instant))) {
+    return `Local time unavailable (${airportCode})`;
+  }
+  try {
+    const formatted = new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone,
+      timeZoneName: 'short',
+    }).format(new Date(instant));
+    return `${formatted} (${timeZone}) · ${airportCode} local time`;
+  } catch {
+    return `Local time unavailable (${airportCode})`;
+  }
+}
+export function airportTimeZoneMap(airports: readonly Airport[]): Record<string, string> {
+  return Object.fromEntries(
+    airports.map(({ iata_code, time_zone }) => [iata_code.toUpperCase(), time_zone]),
+  );
 }

@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { describeCancellationTiers, formatDuration, formatLocalDateTime, formatMinorUnits, majorToMinorUnits, minorToMajorInput } from './flight-format';
+import { airportTimeZoneMap, describeCancellationTiers, formatAirportLocalTime, formatDuration, formatLocalDateTime, formatMinorUnits, majorToMinorUnits, minorToMajorInput } from './flight-format';
+import type { Airport } from '../../types/flights';
 
 describe('flight formatting', () => {
+  it('formats UTC instants in the appropriate airport zone and handles missing zone data explicitly', () => {
+    const timeZones = airportTimeZoneMap([
+      { iata_code: 'CAI', time_zone: 'Africa/Cairo' } as Airport,
+      { iata_code: 'LHR', time_zone: 'Europe/London' } as Airport,
+    ]);
+    expect(formatAirportLocalTime('2027-12-05T09:00:00.000Z', 'CAI', timeZones)).toMatch(/11:00 EET \(Africa\/Cairo\).*CAI local time/);
+    expect(formatAirportLocalTime('2027-07-15T09:00:00.000Z', 'CAI', timeZones)).toMatch(/12:00 EEST \(Africa\/Cairo\).*CAI local time/);
+    expect(formatAirportLocalTime('2027-12-05T13:00:00.000Z', 'LHR', timeZones)).toMatch(/13:00 GMT \(Europe\/London\).*LHR local time/);
+    expect(formatAirportLocalTime('2027-12-05T09:00:00.000Z', 'JFK', timeZones)).toBe('Local time unavailable (JFK)');
+  });
   it('shows airport-local wall-clock times exactly as given (no time-zone shift)', () => {
     expect(formatLocalDateTime('2030-12-05T00:30')).toBe('Thu, 5 Dec 2030, 00:30');
     expect(formatLocalDateTime('2030-07-15T23:59')).toBe('Mon, 15 Jul 2030, 23:59');

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "../../../components/ui/button";
 import { Spinner } from "../../../components/ui/spinner";
 import { BookingSummaryView } from "../../../features/bookings/booking-summary-view";
+import { listAirports } from "../../../lib/api/flights";
+import { airportTimeZoneMap } from "../../../lib/utils/flight-format";
 import { ProviderPolicyReview } from "../../../features/bookings/provider-policy-review";
 import {
   getFlightBookingSummary,
@@ -30,6 +32,7 @@ type SummaryState =
       status: "ready";
       draft: FlightBookingDraft;
       summary: FlightBookingSummary;
+      airportTimeZones: Record<string, string>;
     }
   | { status: "handed-off" };
 
@@ -57,8 +60,11 @@ export default function FlightBookingSummaryPage() {
         return;
       }
       try {
-        const summary = await getFlightBookingSummary(draft);
-        if (active) setState({ status: "ready", draft, summary });
+        const [summary, airports] = await Promise.all([
+          getFlightBookingSummary(draft),
+          listAirports().catch(() => []),
+        ]);
+        if (active) setState({ status: "ready", draft, summary, airportTimeZones: airportTimeZoneMap(airports) });
       } catch (error) {
         const message =
           (error as { message?: string }).message ??
@@ -134,6 +140,7 @@ export default function FlightBookingSummaryPage() {
     return (
       <BookingSummaryView
         summary={state.summary}
+        airportTimeZones={state.airportTimeZones}
         onBack={goBack}
         onReviewPolicies={reviewPolicies}
         creatingHold={creatingHold}
