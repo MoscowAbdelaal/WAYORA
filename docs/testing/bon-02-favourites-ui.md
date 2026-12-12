@@ -1,5 +1,7 @@
 # BON-02 Favourites: UI Test Instructions
 
+GitHub CI after merge identified missing auth context in the hotel-route tests and an ambiguous duplicate-link query in the favourites-list test. The ACC-07 CI follow-up PR #316 fixes these regressions; automated verification remains pending until its checks pass.
+
 ## Before you start
 
 1. Start MongoDB, backend, and frontend with the normal local setup.

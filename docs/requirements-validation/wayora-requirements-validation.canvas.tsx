@@ -1467,7 +1467,7 @@ const requirements = [
     "path": "backend/src/modules/auth/auth.controller.ts",
     "test": "backend/src/modules/auth/auth.controller.spec.ts",
     "status": "Implemented — user verification pending",
-    "finding": "Added public /forgot-password and /reset-password pages, frontend API helpers, generic account-enumeration-safe request confirmation, password/confirmation validation, safe invalid/expired/used and service-failure states, reset-token removal from the URL, and in-memory session clearing after reset. Backend remains authoritative for the 30-minute expiry, newer-request invalidation, token single use, hashing, and session revocation. Focused frontend tests were authored but not run at the user's request. User should follow docs/testing/acc-07-password-reset-ui.md and the final consolidated UI testing guide."
+    "finding": "Added public /forgot-password and /reset-password pages, frontend API helpers, generic account-enumeration-safe request confirmation, password/confirmation validation, safe invalid/expired/used and service-failure states, reset-token removal from the URL, and in-memory session clearing after reset. Backend remains authoritative for the 30-minute expiry, newer-request invalidation, token single use, hashing, and session revocation. GitHub CI initially failed on an ambiguous frontend validation assertion and backend heap exhaustion; PR #316 includes corrections and must pass CI before automated status is considered verified. User should follow docs/testing/acc-07-password-reset-ui.md and the final consolidated UI testing guide."
   },
   {
     "sheet": "Bonus",
@@ -1585,7 +1585,7 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/itineraries/favourites.controller.ts",
     "status": "Implemented — user verification pending",
-    "finding": "Added registered-user save/remove controls to hotel and public itinerary details, a protected /favourites list with links/removal/empty/error states, and route/navigation policy. API, list, and route tests were authored but not run at the user's request. Manual UI checks are documented in docs/testing/bon-02-favourites-ui.md and will also appear in the consolidated UI guide."
+    "finding": "Added registered-user save/remove controls to hotel and public itinerary details, a protected /favourites list with links/removal/empty/error states, and route/navigation policy. GitHub CI found missing auth context in hotel detail route tests and an ambiguous duplicate-link query; PR #316 addresses both and automated status remains pending its green checks. Manual UI checks are documented in docs/testing/bon-02-favourites-ui.md and will also appear in the consolidated UI guide."
   }
 ];
 const statuses = ["Gap", "Conditional", "Review needed", "Source evidence", "Implemented and verified"];
