@@ -948,6 +948,18 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       expect(listed.body.criteria).toMatchObject({ guests: 2, rooms: 1 });
       expect(listed.body.filters).toMatchObject({ minPrice: 15000, minRating: 4, sort: 'price', order: 'asc' });
 
+      const priceRange = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, minPrice: 10000, maxPrice: 15000, sort: 'price', order: 'desc' })
+        .expect(200);
+      expect(priceRange.body.items.map((item: { name: string }) => item.name)).toEqual(['Plain', 'Cheap']);
+
+      const ratingSort = await request(app.getHttpServer())
+        .get('/api/hotels/search')
+        .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, minRating: 4, sort: 'rating', order: 'desc' })
+        .expect(200);
+      expect(ratingSort.body.items.map((item: { name: string }) => item.name)).toEqual(['Rated']);
+
       const invalid = await request(app.getHttpServer())
         .get('/api/hotels/search')
         .query({ cityId: 'cairo', checkIn: '2026-12-01', checkOut: '2026-12-04', guests: 2, minPrice: 20, maxPrice: 10 })
