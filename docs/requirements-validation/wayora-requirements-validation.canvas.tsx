@@ -359,9 +359,10 @@ const requirements = [
     "req": "The system shall allow a guest or registered user to filter flight results by an inclusive minimum and maximum price while preserving the other search criteria, show an error if min > max, and sort results by price, duration or departure time.",
     "deps": "FLT-11",
     "complexity": "Medium",
-    "path": "backend/src/modules/flights/flight-search.service.ts",
-    "test": "backend/src/modules/flights/flight-search.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-search.service.ts, backend/src/modules/flights/dto/search-flights-query.dto.ts, backend/src/modules/flights/flight-search.controller.ts, frontend/src/features/flights/search-refinements.tsx, frontend/src/lib/flights/search-query.ts",
+    "test": "backend/src/modules/flights/flight-search-filters.spec.ts, backend/test/flight-search.e2e-spec.ts, frontend/src/features/flights/search-refinements.test.tsx, frontend/src/app/flights/search/page.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Search accepts inclusive minimum/maximum cabin fares, validates min <= max with field errors, and retains route/date/passenger/round-trip criteria while applying filters. Sort options are price (lowest listed eligible fare), UTC duration, and departure instant, with deterministic departure-time/flight-ID tie-breaking and pagination after sorting. UI presents amounts in platform currency units and converts to API minor units. Focused verification passed: 29 backend unit, 42 e2e, and 34 frontend tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this implementation source. Evidence: docs/testing/flt-15-flight-search-filters-audit.md."
   },
   {
     "sheet": "Mandatory",
