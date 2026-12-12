@@ -1880,7 +1880,7 @@ Prompt:
 Fix the GitHub Actions failures found after the ACC-07 and BON-02 pull requests. Resolve ambiguous frontend test selectors and missing authentication context in tests that now render session-aware controls. Reduce backend Jest memory pressure in CI without changing application behavior. Do not merge until all required GitHub Actions checks pass; keep local and manual test execution with the project owner.
 
 How the output was used:
-Updated the forgot-password and hotel-route test fixtures, made the favourites list test assert both distinct destination links, and configured the backend unit job to run serially with a 4 GB Node heap. The follow-up PR #316 is awaiting CI; no merge is authorized until every required check succeeds.
+Updated the forgot-password and hotel-route test fixtures, made the favourites list test assert both distinct destination links, and configured the backend unit job to run serially with a 4 GB Node heap. GitHub CI passed all frontend lint, tests, and build checks plus backend lint, build, standalone test, and unit tests. PR #316 merged into develop.
 ===============================================================
 
 Date: 2026-12-12
@@ -1893,4 +1893,16 @@ Complete the traveller favourites interface using the existing owner-scoped favo
 
 How the output was used:
 Added save/remove controls, persisted saved-state restoration, `/favourites` listing/removal with details links, registered-user navigation and route guards, focused regression tests, and manual testing steps. Test suites and build were not run per the owner's testing handoff. User should execute docs/testing/bon-02-favourites-ui.md and the consolidated manual UI guide.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: FLT-27 — Flight booking changes
+Prompt:
+Add the missing traveller UI for the existing confirmed flight-change API. On confirmed one-way booking details, let the owner search future flights on the same route and cabin, show current available choices and fare differences, submit with an idempotency key, use Stripe PaymentElement for a fare increase, and refresh after backend confirmation. Preserve the backend's ownership, availability, and lifecycle checks. Do not claim round-trip support because the current backend rejects round-trip changes; make the limitation clear and record it as pending backend work. Add focused regression tests and detailed manual UI steps. Do not run local tests/builds; wait for GitHub Actions checks before merging and leave manual testing to the project owner.
+
+How the output was used:
+Added the traveller flight-change panel, API helper, same-route/cabin search, fare-difference display, Stripe payment confirmation, refresh guidance, focused tests, and manual scenarios. The backend limitation for round-trip bookings is documented. Tests have not been run locally. GitHub CI must pass before merge and owner manual verification remains pending.
 ===============================================================

@@ -1467,7 +1467,7 @@ const requirements = [
     "path": "backend/src/modules/auth/auth.controller.ts",
     "test": "backend/src/modules/auth/auth.controller.spec.ts",
     "status": "Implemented — user verification pending",
-    "finding": "Added public /forgot-password and /reset-password pages, frontend API helpers, generic account-enumeration-safe request confirmation, password/confirmation validation, safe invalid/expired/used and service-failure states, reset-token removal from the URL, and in-memory session clearing after reset. Backend remains authoritative for the 30-minute expiry, newer-request invalidation, token single use, hashing, and session revocation. GitHub CI initially failed on an ambiguous frontend validation assertion and backend heap exhaustion; PR #316 includes corrections and must pass CI before automated status is considered verified. User should follow docs/testing/acc-07-password-reset-ui.md and the final consolidated UI testing guide."
+    "finding": "Added public /forgot-password and /reset-password pages, frontend API helpers, generic account-enumeration-safe request confirmation, password/confirmation validation, safe invalid/expired/used and service-failure states, reset-token removal from the URL, and in-memory session clearing after reset. Backend remains authoritative for the 30-minute expiry, newer-request invalidation, token single use, hashing, and session revocation. GitHub CI initially found an ambiguous frontend validation assertion and backend heap exhaustion; PR #316 corrected them and all frontend lint/tests/build and backend lint/build/standalone/unit tests passed. User should follow docs/testing/acc-07-password-reset-ui.md and the final consolidated UI testing guide."
   },
   {
     "sheet": "Bonus",
@@ -1494,8 +1494,8 @@ const requirements = [
     "complexity": "High",
     "path": "backend/src/modules/payments/flight-booking-change.service.ts",
     "test": "backend/src/modules/payments/flight-booking-change.service.spec.ts",
-    "status": "Gap",
-    "finding": "Backend flight-change flow and tests exist. No change-flight action was found on the traveller booking detail."
+    "status": "Partially implemented — verification pending",
+    "finding": "Added a traveller change-flight panel to confirmed booking details. It searches available same-route flights in the same cabin, shows the fare difference, submits a fresh Idempotency-Key, uses Stripe PaymentElement for fare increases, and refreshes bookings after equal/lower-fare changes. The current backend rejects round-trip changes, so the UI explains that limitation; full round-trip support remains a backend gap. Focused tests were authored but not run locally. GitHub CI must pass, then the owner should follow docs/testing/flt-27-flight-change-ui.md."
   },
   {
     "sheet": "Bonus",
@@ -1585,7 +1585,7 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/itineraries/favourites.controller.ts",
     "status": "Implemented — user verification pending",
-    "finding": "Added registered-user save/remove controls to hotel and public itinerary details, a protected /favourites list with links/removal/empty/error states, and route/navigation policy. GitHub CI found missing auth context in hotel detail route tests and an ambiguous duplicate-link query; PR #316 addresses both and automated status remains pending its green checks. Manual UI checks are documented in docs/testing/bon-02-favourites-ui.md and will also appear in the consolidated UI guide."
+    "finding": "Added registered-user save/remove controls to hotel and public itinerary details, a protected /favourites list with links/removal/empty/error states, and route/navigation policy. GitHub CI initially found missing auth context in hotel detail route tests and an ambiguous duplicate-link query; PR #316 fixed both, and all frontend lint/tests/build and backend lint/build/standalone/unit tests passed. Manual UI checks are documented in docs/testing/bon-02-favourites-ui.md and will also appear in the consolidated UI guide."
   }
 ];
 const statuses = ["Gap", "Conditional", "Review needed", "Source evidence", "Implemented and verified"];
