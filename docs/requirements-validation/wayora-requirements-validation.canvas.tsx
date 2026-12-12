@@ -584,8 +584,9 @@ const requirements = [
     "deps": "HTL-01",
     "complexity": "Low",
     "path": "backend/src/modules/hotels/hotels.service.ts",
-    "test": "backend/src/modules/hotels/hotels.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotels.service.spec.ts, backend/test/hotels.e2e-spec.ts, backend/test/booking-policies.e2e-spec.ts, frontend/src/features/hotels/hotel-manager.test.tsx, frontend/src/features/bookings/provider-policy-review.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Assigned hotel moderators set valid local check-in and check-out times independently of cancellation tiers. Public hotel details and booking policy responses expose the saved times; changing them updates the booking-policy revision. Hotel-manager and booking-policy-review UI tests pass. Backend unit (16 tests), relevant E2E (46 tests), and frontend (5 tests) passed. Evidence: docs/testing/htl-09-standard-times-audit.md."
   },
   {
     "sheet": "Mandatory",
