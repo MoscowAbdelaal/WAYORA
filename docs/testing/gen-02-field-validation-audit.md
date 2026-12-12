@@ -1,7 +1,7 @@
 # GEN-02 Field-Level Validation Audit
 
 **Requirement:** The system shall show field-level validation messages on all forms.
-**Audit base:** Local `develop` at `32cf706` plus the focused GEN-02 branch.
+**Audit base:** Local `develop` at `6fa22fe` (2026-12-12).
 **Scope:** All 30 application TSX files containing a form. The UI component test file containing sample form markup is excluded.
 
 ## Coverage inventory
@@ -46,20 +46,17 @@
 - Regression tests cover multi-field passenger mapping, comment/report errors, dashboard filters and selections, hotel detail/manager/reservation errors, itinerary editor/create errors, and the shared parser.
 - Stripe controls its card input internals. The application cannot attach React `aria-describedby` attributes inside Stripe's isolated payment element; Stripe's own element supplies inline field validation, with a page-level accessible summary for validation failures.
 
-## Verification
+## Revalidation
 
-Verified on the GEN-02 branch:
-
-- Focused regression tests: 4 files passed, 30 tests passed.
+- Current source inventory: 30 application form TSX files, plus one test fixture with form markup. All 30 application form files listed above were rechecked on current `develop`.
+- Focused frontend regressions: 7 files passed, 59 tests passed. Coverage included the shared field-error parser, dashboard validation, passenger fields, blog comments, hotel detail validation, itinerary creation, and itinerary editor validation.
 - Frontend lint: `npm run lint` passed.
-- Frontend tests: `npm test -- --run` passed (78 files, 515 tests).
 - Frontend production build: `npm run build -- --webpack` passed, including TypeScript validation.
+- Backend validation utility: `npm test -- --runInBand src/common/validation/validation-error.util.spec.ts` passed (1 suite, 2 tests).
 - Backend lint: `npm run lint` passed.
-- Backend unit tests: `npm test -- --runInBand` passed (116 suites, 1,371 tests).
-- Backend e2e tests: `npm run test:e2e -- --runInBand` passed (35 suites, 502 tests).
 - Backend build: `npm run build` passed.
 
-The form inventory was checked against the application TSX sources, and representative field mapping is covered across shared parsing, auth/account, dashboard, blog, hotel, itinerary, and flight form paths. The complete front-end suite passed after the last form changes.
+The full frontend suite was also run: 82 files and 556 tests passed, with one failure in the unrelated itinerary activity-image upload test (`itinerary-editor-view.test.tsx`). The focused itinerary editor suite passed on rerun (7 files/59 tests total), and the upload test passed when run alone. This appears transient and does not indicate a GEN-02 field-validation regression, but is recorded rather than hidden.
 
 ## Remaining limitation
 
