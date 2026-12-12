@@ -43,6 +43,14 @@ describe("Dashboard API contracts", () => {
     expect(options.credentials).toBe("include");
     expect(options.cache).toBe("no-store");
   });
+  it("loads provider booking analytics for a selected date range", async () => {
+    await dashboard.getAdminBookingAnalytics({ dateFrom: "2026-11-01", dateTo: "2026-11-30" });
+    const { url, options } = lastRequest();
+    expect(url.pathname).toBe("/api/admin/bookings/analytics");
+    expect(url.searchParams.get("dateFrom")).toBe("2026-11-01");
+    expect(url.searchParams.get("dateTo")).toBe("2026-11-30");
+    expect(options).toMatchObject({ credentials: "include", cache: "no-store", method: "GET" });
+  });
   it("sends only the report action to the resolution endpoint", async () => {
     await dashboard.resolveReport(id, "hide");
     const { url, options } = lastRequest();

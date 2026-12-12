@@ -1466,9 +1466,9 @@ const requirements = [
     "req": "The system shall provide an admin analytics dashboard showing bookings and revenue per provider over a selected period.",
     "deps": "ACC-17",
     "complexity": "Medium",
-    "path": "backend/src/modules/admin/admin-booking-analytics.controller.ts",
-    "status": "Gap",
-    "finding": "Booking and revenue analytics API exists. No corresponding analytics dashboard was found in the tracked frontend."
+    "path": "backend/src/modules/admin/admin-booking-analytics.controller.ts; frontend/src/features/dashboard/admin-booking-analytics.tsx",
+    "status": "Implemented",
+    "finding": "Administrator booking overview now includes a provider analytics panel using the existing guarded API. Date range is selected in UTC; provider type, booking count, and net revenue are displayed. Verified by dashboard/API tests, frontend lint, full frontend tests, and production build."
   },
   {
     "sheet": "Bonus",

@@ -98,6 +98,8 @@ Provider status endpoints accept `type` (`airline` or `hotel`) and a provider ID
 
 The response provides one row per booking type and provider, sorted by type, provider name, and provider ID. A missing provider profile leaves `providerName` as `null`. A period without bookings returns `200` with the requested `period` and an empty `providers` array.
 
+The administrator dashboard displays these results in **Dashboard → Booking overview**. Choose the UTC start and end dates and select **Apply period**. Each row shows provider, booking type, booking count, and net revenue. The dashboard uses this endpoint's existing administrator authorization and does not add a second analytics calculation.
+
 ```json
 {
   "period": { "dateFrom": "2026-11-01", "dateTo": "2026-11-30" },

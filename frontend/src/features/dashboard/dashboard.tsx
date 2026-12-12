@@ -20,6 +20,7 @@ import {
 import { AdminActions } from "./admin-actions";
 import { AdminRecords, type RecordsSection } from "./admin-records";
 import { ProviderRecords } from "./provider-records";
+import { AdminBookingAnalytics } from "./admin-booking-analytics";
 
 export function Dashboard({ section }: { section: string }) {
   const [user, setUser] = useState<DashboardUser>(),
@@ -181,6 +182,9 @@ export function Dashboard({ section }: { section: string }) {
           </p>
         </header>
         {active === "overview" && <Overview user={user} />}
+        {active === "bookings" && user.role === "Administrator" && (
+          <AdminBookingAnalytics />
+        )}
         {(["accounts", "bookings", "reports", "audit"] as string[]).includes(
           active,
         ) && (

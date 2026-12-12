@@ -1765,4 +1765,16 @@ Complete the authenticated in-app notification experience using the existing not
 
 How the output was used:
 Added `/notifications` with persisted list, unread count, read/unread state, individual mark-as-read actions, and loading/empty/error handling. The header now links authenticated users to the inbox and shows an unread badge. The route is protected for all authenticated roles; existing backend ownership checks remain authoritative. Added API and UI coverage and documented the route and endpoints.
+
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: BON-01 — Administrator booking and revenue analytics
+Prompt:
+Complete the administrator analytics dashboard using the existing booking analytics endpoint. Restrict the panel to administrators, provide a selectable inclusive UTC date range, and show booking count and net revenue grouped by provider and booking type. Reuse the existing API calculations and shared UI components. Add frontend API and dashboard tests, document the dashboard location, update the requirements-validation evidence, and run frontend lint, tests, and production build.
+
+How the output was used:
+Added provider analytics to the administrator booking overview. The panel queries the existing guarded analytics endpoint and displays provider, booking type, count, and formatted net revenue; invalid date ranges receive inline feedback. Added API contract and dashboard tests and documented how administrators access the panel.
 ===============================================================
