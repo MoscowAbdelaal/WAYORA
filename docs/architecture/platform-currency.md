@@ -13,9 +13,9 @@
 
 Use the shared `PlatformMoney` shape `{ value, currency }` for transaction amounts. The amount remains in the smallest unit used by the owning price contract; the currency must equal `PlatformCurrencyService.getCurrency()`. Never accept a transaction currency from the client.
 
-Flight cabin records persist `currency` beside their integer `price`, and cabin API responses include that code. Existing cabin records without currency, or with a different code, fail closed with `503`; migrate the stored prices before setting/changing the platform currency. Changing `PLATFORM_CURRENCY` without migrating saved amounts would change their meaning.
+Flight cabin records persist `currency` beside their integer `price`, and cabin API responses include that code. Flight search, details, cabin management, and booking fail closed with `503` when a stored cabin price differs from the configured code. Hotel rooms persist the code beside their nightly price; public search, available-room details, and moderator room reads also fail closed for mismatched saved prices. Updating a hotel room price writes the currently configured currency along with the new price, which lets a moderator repair a legacy mismatch. Migrate all existing prices before changing `PLATFORM_CURRENCY`; changing the setting without migrating saved amounts would change their meaning.
 
-Admin booking read adapters return `amount.currency`; the admin aggregation validates that it matches the configured code and fails closed on a mismatch. New hotel, flight-booking, payment, and refund modules must use `PlatformCurrencyService` when writing amounts, persist the selected code with each amount, and validate it before producing responses. Those feature modules are not present in this checkout, so their transactional writes cannot be wired here.
+Flight bookings, hotel reservations, payments, fare changes, and refunds persist the currency with each transaction amount. Booking and payment creation uses the configured code and rejects inventory or records that do not match it. Refund and cancellation processing validate the original paid currency before creating a refund. Admin booking reads validate their returned amounts and fail closed on mismatches.
 
 ## Itinerary budgets
 

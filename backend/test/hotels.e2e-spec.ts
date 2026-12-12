@@ -90,7 +90,11 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     storageDir = await mkdtemp(join(tmpdir(), 'wayora-hotels-e2e-'));
     sessions = new Map();
     const config = {
-      get: jest.fn((key: string) => (key === 'media.storageDir' ? storageDir : 'http://localhost:4000')),
+      get: jest.fn((key: string) => {
+        if (key === 'media.storageDir') return storageDir;
+        if (key === 'platformCurrency') return 'EGP';
+        return 'http://localhost:4000';
+      }),
     };
 
     const fixture = await Test.createTestingModule({
