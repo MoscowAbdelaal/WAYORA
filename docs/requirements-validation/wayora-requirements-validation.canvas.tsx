@@ -401,9 +401,10 @@ const requirements = [
     "req": "The system shall show a booking summary (flight, passengers, baggage, total) before payment.",
     "deps": "FLT-19",
     "complexity": "Low",
-    "path": "frontend/src/features/bookings/booking-summary-view.tsx",
-    "test": "frontend/src/features/bookings/booking-summary-view.test.tsx",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flight-bookings/flight-booking-summary.service.ts, backend/src/modules/flight-bookings/flight-bookings.controller.ts, frontend/src/app/flight-bookings/summary/page.tsx, frontend/src/features/bookings/booking-summary-view.tsx",
+    "test": "backend/src/modules/flight-bookings/flight-booking-summary.service.spec.ts, backend/test/flight-booking-retrieval.e2e-spec.ts, frontend/src/features/bookings/booking-summary-view.test.tsx, frontend/src/app/flight-bookings/summary/page.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The summary route waits for a successful server preview, then displays selected flight segment(s), passenger data, baggage and weights, fare and baggage charges, and the total. A missing draft or failed preview cannot start a seat hold; a successful preview proceeds through a seat hold and explicit provider-policy acceptance before payment handoff. Backend summary access is limited to Registered Users. Focused verification passed: 5 summary-service unit tests, 6 route e2e tests, and 4 frontend tests. Full verification on the implementation source passed backend lint/build, 116 unit suites / 1,381 tests and 35 e2e suites / 504 tests; frontend lint/build, 81 test files / 535 tests and TypeScript check. Evidence: docs/testing/flt-21-booking-summary-audit.md."
   },
   {
     "sheet": "Mandatory",

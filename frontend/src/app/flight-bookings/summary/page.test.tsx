@@ -192,4 +192,22 @@ describe("flight booking summary route (FLT-21)", () => {
     ).not.toBeInTheDocument();
     expect(getFlightBookingSummary).not.toHaveBeenCalled();
   });
+
+  it("keeps the payment path closed when the server summary is unavailable, then retries the preview", async () => {
+    saveFlightBookingDraft(draft);
+    vi.mocked(getFlightBookingSummary)
+      .mockRejectedValueOnce({ statusCode: 503, message: "Summary is temporarily unavailable." })
+      .mockResolvedValueOnce(summary);
+    render(<FlightBookingSummaryPage />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Summary is temporarily unavailable.");
+    expect(screen.queryByRole("heading", { name: "Review your flight booking" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review provider policies" })).not.toBeInTheDocument();
+    expect(holdFlightBooking).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Review your flight booking" })).toBeInTheDocument();
+    expect(getFlightBookingSummary).toHaveBeenCalledTimes(2);
+    expect(holdFlightBooking).not.toHaveBeenCalled();
+  });
 });
