@@ -12,7 +12,7 @@ The dynamic Next App Router entry is `/dashboard/[[...section]]`. The server ren
 | `/dashboard/accounts` | Administrator | Account list, supported filters/pagination, verified-ID suspend/reactivate controls |
 | `/dashboard/providers` | Administrator | Verified airline/hotel ID deactivation/reactivation; provider impact is distinct from account status |
 | `/dashboard/moderators` | Administrator | Moderator creation with role, canonical provider ID and temporary password |
-| `/dashboard/bookings` | Administrator | Frontend read-only overview integration; real data is BLOCKED until both production booking-read adapters are registered |
+| `/dashboard/bookings` | Administrator | Read-only overview backed by the registered ACC-17 flight-booking and hotel-reservation adapters; booking-detail navigation still needs stable source IDs |
 | `/dashboard/reports` | Administrator | Open queue by default, supported filters, authoritative report detail and dismiss/hide/delete resolution |
 | `/dashboard/moderation` | Administrator | Confirmed direct hide/delete for post/comment/review/itinerary |
 | `/dashboard/audit` | Administrator | Read-only audit list, supported action/target filters and allowlisted details |
@@ -45,7 +45,7 @@ These are current backend/parallel-screen limitations, not invented endpoints or
 
 | Gap | Evidence in this checkout | Current handling / required follow-up |
 | --- | --- | --- |
-| Admin booking overview has no production repositories | AppModule calls AdminModule.forRoot() without either required booking-read provider | Real overview returns 503; do not substitute fake data or claim live integration PASS. Backend owners must register the existing flight/hotel read contracts. |
+| Admin booking detail navigation omits source IDs | `AdminBookingRecord` returns the booking reference but not the source booking ID; existing detail endpoints require IDs | The ACC-17 overview itself is wired to both production adapters. Keep the overview read-only; coordinate stable source IDs and links separately without treating a booking reference as an ID. |
 | Account rows have no identifier | AdminAccountsService.listAccounts maps only name/email/role/status/registrationDate | No per-row action can safely derive an ID. A separate control accepts an independently verified ID and explicitly states the limitation. Backend owners should expose a stable ID and authorized details before directory-driven account actions can be complete. |
 | No admin account deletion/detail route | AdminAccountsController exposes listing plus two status PATCH routes | No fake delete/detail endpoint or self-deactivation substitute. Requested deletion remains unsupported. |
 | No existing-moderator reassignment API | AdminModeratorsController exposes POST only | Initial creation/role/provider assignment supported. Reassignment remains unavailable. |

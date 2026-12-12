@@ -205,8 +205,10 @@ const requirements = [
     "req": "The system shall allow an admin to view a read-only list of all flight and hotel bookings (reference, user, provider, dates, amount, status), filterable by type, status and date range.",
     "deps": "FLT-23, HTL-17",
     "complexity": "Low",
-    "path": "backend/src/modules/admin/admin-bookings.controller.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/admin/admin-bookings.controller.ts, backend/src/modules/admin/admin-bookings.service.ts, backend/src/modules/flight-bookings/flight-booking-admin-read.adapter.ts, backend/src/modules/hotel-bookings/hotel-reservation-admin-read.adapter.ts, backend/src/app.module.ts",
+    "test": "backend/src/modules/admin/admin-bookings.service.spec.ts, backend/src/modules/admin/admin-booking-read-adapters.integration.spec.ts, backend/test/admin-bookings.e2e-spec.ts, backend/test/app.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "The administrator-only read-only endpoint lists flight and hotel bookings with references, user/provider, service dates, amount/currency and source status. Both source-owned adapters are registered through AppModule; the former adapter-related 503 blocker is resolved. Filtering by type/status/inclusive date overlap and pagination are covered. Stable source booking IDs for frontend detail links remain a separate UI integration limitation. Full verification passed: backend lint/build, 116 unit suites/1,380 tests, 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests. Evidence: docs/testing/acc-17-admin-bookings-audit.md."
   },
   {
     "sheet": "Mandatory",

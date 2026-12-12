@@ -2,6 +2,10 @@
 
 Date: 2026-11-27. This report requests coordination; it does not implement or approve backend changes. No endpoint below is invented. Existing frontend failures remain visible.
 
+## Status update (2026-12-12)
+
+The ACC-17 production-adapter gap described below has been resolved in the current checkout. `AppModule` imports the flight and hotel source modules into `AdminModule` and binds both exported read adapters to their repository tokens. The adapters and admin endpoint have isolated integration/e2e coverage; the app composition-root test now asserts both production tokens resolve to their source adapters. See `docs/architecture/admin-booking-read-adapters.md` and `docs/testing/acc-17-admin-bookings-audit.md`. The old 2026-11-27 finding below is retained as historical evidence. The separate dashboard detail-navigation gap remains: the normalized row does not expose source booking IDs.
+
 ## Blocking: production admin booking repositories
 
 `backend/src/app.module.ts:64` calls `AdminModule.forRoot()` with no options. `AdminBookingsService` optionally injects `FLIGHT_BOOKING_READ_REPOSITORY` and `HOTEL_RESERVATION_READ_REPOSITORY` from `modules/admin/booking-read-repository.ts`. Neither token has a production provider registration in this checkout. Calling the service without adapters produces 503: flight booking data is unavailable until its module registers the ACC-17 read adapter. Selecting hotel requires the missing hotel adapter too. This blocks the real overview, not just detail navigation.
