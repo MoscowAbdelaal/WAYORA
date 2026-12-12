@@ -668,8 +668,9 @@ const requirements = [
     "deps": "HTL-16, PAY-01, PAY-02, GEN-01",
     "complexity": "Medium",
     "path": "backend/src/modules/hotel-bookings/hotel-reservation-confirmation.service.ts",
-    "test": "backend/src/modules/hotel-bookings/hotel-reservation-confirmation.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotel-bookings/hotel-reservation-confirmation.service.spec.ts, backend/test/payments.e2e-spec.ts, frontend/src/features/hotels/hotel-reservations.test.tsx",
+    "status": "Conditional",
+    "finding": "Verified payment confirms the entire reservation, retains its unique reference, releases every room hold, displays Confirmed status/reference/all rooms, and sends one GEN-01 notification with booking details. Confirmation, payment webhook/return, retries, and page rendering tests passed (5 service, 15 payment E2E, 15 frontend). The reference is generated when the hold is created, not first generated after payment; the workbook does not clarify whether its wording mandates that timing. Evidence: docs/testing/htl-17-payment-confirmation-audit.md."
   },
   {
     "sheet": "Mandatory",
