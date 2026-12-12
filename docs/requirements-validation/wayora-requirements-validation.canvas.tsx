@@ -1095,8 +1095,9 @@ const requirements = [
     "deps": "BLG-05",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/blog-post-detail-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Comment edit/delete queries require the authenticated comment author. Invalid, missing, or another user's comment IDs return unavailable; deleting a comment decrements the post count atomically and restores the comment if count maintenance fails. The UI offers edit/delete only to the owner and confirms deletion. Revalidation: backend service suite 77/77, post detail UI suite 11/11, backend/frontend lint and builds pass. Evidence: docs/testing/blg-07-comment-ownership-audit.md."
   },
   {
     "sheet": "Mandatory",
