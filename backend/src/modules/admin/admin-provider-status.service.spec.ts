@@ -18,6 +18,9 @@ describe('AdminProviderStatusService', () => {
   let airlines: { findById: jest.Mock; updateOne: jest.Mock };
   let users: { find: jest.Mock };
   let hotelCollection: { findOne: jest.Mock; updateOne: jest.Mock };
+  let flightCollection: { distinct: jest.Mock };
+  let flightBookingCollection: { distinct: jest.Mock };
+  let hotelReservationCollection: { distinct: jest.Mock };
   let notifications: { createNotification: jest.Mock };
   let auditLog: { record: jest.Mock };
 
@@ -37,15 +40,60 @@ describe('AdminProviderStatusService', () => {
       findOne: jest.fn().mockResolvedValue({ status: ProviderStatus.Active }),
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     };
+    flightCollection = { distinct: jest.fn().mockResolvedValue([]) };
+    flightBookingCollection = { distinct: jest.fn().mockResolvedValue([]) };
+    hotelReservationCollection = { distinct: jest.fn().mockResolvedValue([]) };
     notifications = { createNotification: jest.fn().mockResolvedValue({}) };
     auditLog = { record: jest.fn().mockResolvedValue({}) };
     service = new AdminProviderStatusService(
       airlines as unknown as Model<Airline>,
       users as unknown as Model<User>,
-      { collection: jest.fn().mockReturnValue(hotelCollection) } as unknown as Connection,
+      { collection: jest.fn((name: string) => ({
+        hotels: hotelCollection,
+        flights: flightCollection,
+        flight_bookings: flightBookingCollection,
+        hotel_reservations: hotelReservationCollection,
+      })[name]) } as unknown as Connection,
       notifications as unknown as NotificationService,
       auditLog as unknown as AdminAuditLogService,
     );
+  });
+
+  it('notifies travelers with active airline bookings, including return-leg matches', async () => {
+    const flightId = new Types.ObjectId();
+    const travelerId = new Types.ObjectId();
+    flightCollection.distinct.mockResolvedValue([flightId]);
+    flightBookingCollection.distinct.mockResolvedValue([travelerId]);
+
+    await service.deactivate(ProviderType.Airline, id, 'admin-id');
+
+    expect(flightCollection.distinct).toHaveBeenCalledWith('_id', { airlineId: expect.any(Types.ObjectId) });
+    expect(flightBookingCollection.distinct).toHaveBeenCalledWith('userId', {
+      status: { $in: ['Pending Payment', 'Confirmed'] },
+      $or: [{ flightId: { $in: [flightId] } }, { returnFlightId: { $in: [flightId] } }],
+    });
+    expect(notifications.createNotification).toHaveBeenCalledWith(travelerId.toString(), expect.objectContaining({
+      type: 'provider_suspension',
+      message: expect.stringContaining('Existing Confirmed bookings remain valid'),
+    }));
+    expect(airlines.updateOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifies travelers with active hotel reservations without changing their reservations', async () => {
+    const travelerId = new Types.ObjectId();
+    hotelReservationCollection.distinct.mockResolvedValue([travelerId]);
+
+    await service.deactivate(ProviderType.Hotel, id, 'admin-id');
+
+    expect(hotelReservationCollection.distinct).toHaveBeenCalledWith('userId', {
+      hotelId: expect.any(Types.ObjectId),
+      status: { $in: ['Pending Payment', 'Confirmed'] },
+    });
+    expect(notifications.createNotification).toHaveBeenCalledWith(travelerId.toString(), expect.objectContaining({
+      type: 'provider_suspension',
+      message: expect.stringContaining('new bookings are unavailable'),
+    }));
+    expect(hotelCollection.updateOne).toHaveBeenCalledTimes(1);
   });
 
   it.each([ProviderType.Airline, ProviderType.Hotel])('deactivates an active %s and notifies its assigned moderator', async (type) => {
