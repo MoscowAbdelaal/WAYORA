@@ -81,7 +81,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/modules/auth/auth.controller.ts",
     "test": "backend/src/modules/auth/auth.controller.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "The access-token-protected endpoint validates the current password and a new password of at least eight characters containing a letter and digit, hashes the replacement, and revokes active sessions. The account page enforces these rules and accurately reports an incorrect current password. Page tests pass 3/3, focused backend auth tests pass 23/23, and full frontend lint, 80 files/526 tests and build passed; full backend gates passed on same develop source. Evidence: docs/testing/acc-08-password-change-audit.md."
   },
   {
     "sheet": "Mandatory",
