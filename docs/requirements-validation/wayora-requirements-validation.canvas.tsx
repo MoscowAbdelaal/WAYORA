@@ -177,8 +177,10 @@ const requirements = [
     "req": "The system shall allow an admin to suspend and reactivate a moderator account (a suspended moderator cannot log in) and, separately, to deactivate and reactivate a hotel or airline. A deactivated provider's listings are hidden from search and cannot be booked; existing Confirmed bookings remain valid. Affected parties receive an in-app notification.",
     "deps": "ACC-13, GEN-01",
     "complexity": "Medium",
-    "path": "backend/src/modules/admin/admin-provider-status.controller.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/admin/admin-provider-status.controller.ts, backend/src/modules/admin/admin-provider-status.service.ts, backend/src/modules/admin/admin-accounts.service.ts, backend/src/modules/flights/flight-availability.pipeline.ts, backend/src/modules/hotels/hotel-search.service.ts, backend/src/modules/flight-bookings/flight-booking.service.ts, backend/src/modules/hotel-bookings/hotel-reservation.service.ts",
+    "test": "backend/src/modules/admin/admin-provider-status.service.spec.ts, backend/src/modules/admin/admin-accounts.service.spec.ts, backend/test/admin-provider-status.e2e-spec.ts, backend/src/modules/flights/flight-search.service.spec.ts, backend/src/modules/hotels/hotel-search.service.spec.ts, backend/src/modules/flight-bookings/flight-booking.service.spec.ts, backend/src/modules/hotel-bookings/hotel-reservation.service.spec.ts, backend/src/modules/auth/auth.service.spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Administrator controls support moderator suspension/reactivation and hotel/airline deactivation/reactivation with invalid-transition checks and audit records. Suspended moderators are denied login. Deactivated hotels/airlines are hidden from search; booking creation checks provider status; existing Confirmed bookings are not modified. Deactivation now notifies assigned moderators and users with Pending Payment or Confirmed bookings, including round trips when the airline is either leg. Full verification passed: backend lint/build, 116 unit suites/1,378 tests, 35 e2e suites/502 tests; frontend lint/build and 81 test files/535 tests. Evidence: docs/testing/acc-15-provider-status-audit.md."
   },
   {
     "sheet": "Mandatory",
