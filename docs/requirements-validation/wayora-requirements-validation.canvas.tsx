@@ -289,9 +289,10 @@ const requirements = [
     "req": "The system shall allow an airline moderator to cancel a Scheduled flight after confirmation. The flight becomes Cancelled and is hidden from search; all its Confirmed bookings become Cancelled with a 100% refund (PAY-03); pending seat holds are released; passengers receive an in-app notification.",
     "deps": "FLT-23, PAY-03, GEN-01, FLT-30",
     "complexity": "Medium",
-    "path": "backend/src/modules/flights/flight-cancellation.service.ts",
-    "test": "backend/src/modules/flights/flight-cancellation.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-cancellation.service.ts, backend/src/modules/flight-bookings/flight-booking-cancellation.service.ts, backend/src/modules/flights/flight-status.ts, backend/src/app.module.ts",
+    "test": "backend/src/modules/flights/flight-cancellation.service.spec.ts, backend/test/flight-cancellation.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "The assigned airline moderator must confirm cancellation of their own effectively Scheduled flight. A conditional status update and booking, refund-request, hold, round-trip inventory, and seat-selection changes run in one transaction. Confirmed bookings become Cancelled with a 100% PAY-03 refund request; pending holds expire and are released; affected booking owners receive post-commit in-app notifications. Cancelled flights are no longer bookable/searchable, and concurrent repeat cancellations cannot duplicate refunds. Focused verification passed: 18 service and 11 e2e tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this implementation source. Evidence: docs/testing/flt-06-flight-cancellation-audit.md."
   },
   {
     "sheet": "Mandatory",
