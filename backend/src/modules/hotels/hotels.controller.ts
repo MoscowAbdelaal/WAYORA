@@ -523,7 +523,7 @@ export class HotelsController {
   @Get(':id/availability')
   @Authorize(UserRole.HotelModerator)
   @ApiCookieAuth('accessCookie')
-  @ApiOperation({ summary: 'Inspect room status for a date range (HTL-08)' })
+  @ApiOperation({ summary: 'Inspect room status for a date range (HTL-08)', description: 'Returns Available, Booked (with booking reference), or Blocked for every room. Active means Confirmed or Pending Payment with an unexpired hold.' })
   @ApiParam({ name: 'id', description: 'Hotel ID.' })
   @ApiQuery({ name: 'startDate', required: true, example: '2026-06-01', description: 'Inclusive range start.' })
   @ApiQuery({ name: 'endDate', required: true, example: '2026-06-05', description: 'Exclusive range end.' })
@@ -532,6 +532,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may inspect room status.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The hotel reservation status integration is unavailable.' })
   getRoomStatus(
     @Param('id') hotelId: string,
     @Query() query: HotelRoomStatusQueryDto,

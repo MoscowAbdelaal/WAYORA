@@ -570,8 +570,9 @@ const requirements = [
     "deps": "HTL-04",
     "complexity": "Medium",
     "path": "backend/src/modules/hotels/hotel-rooms.service.ts",
-    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts, backend/src/modules/hotel-bookings/hotel-reservation.guard.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "The assigned hotel moderator can inspect a valid date range and see Available, Booked with reservation reference, or Blocked for each room. HotelReservationGuard supplies Confirmed and unexpired Pending Payment overlaps; expired holds are not Booked. A missing adapter returns 503 rather than misleading statuses. E2E and related unit tests passed; full backend unit (116 suites/1,385 tests), E2E (35 suites/513 tests), lint and build passed. Evidence: docs/testing/htl-08-room-status-audit.md."
   },
   {
     "sheet": "Mandatory",

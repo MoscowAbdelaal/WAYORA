@@ -349,9 +349,12 @@ export class HotelRoomsService implements HotelRoomAvailability {
     const startDate = normalizeDate(query.startDate, 'startDate');
     const endDate = normalizeDate(query.endDate, 'endDate');
     if (startDate >= endDate) throw new BadRequestException('endDate must be after startDate');
+    if (!this.reservations) {
+      throw new ServiceUnavailableException('Hotel reservation status is unavailable because its adapter is not configured');
+    }
     const [roomRecords, bookings] = await Promise.all([
       rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).lean().exec(),
-      this.reservations?.reservationsForRange(hotelId, startDate, endDate) ?? Promise.resolve([]),
+      this.reservations.reservationsForRange(hotelId, startDate, endDate),
     ]);
     const bookingByRoom = new Map(bookings.map((booking) => [booking.roomId, booking.reservationReference]));
     return {
