@@ -233,8 +233,10 @@ const requirements = [
     "req": "The system shall provide a predefined, read-only list of airports (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and flight search shall accept only airports from this list.",
     "deps": "GEN-12",
     "complexity": "Low",
-    "path": "backend/src/modules/flights/airports.controller.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/airports.controller.ts, backend/src/modules/flights/airport-reference.service.ts, backend/src/modules/flights/flights.service.ts, backend/src/modules/flights/flight-search.service.ts, backend/src/database/seeds/reference-data.seeder.ts, backend/src/database/seeds/data/Airports.csv",
+    "test": "backend/src/modules/flights/airport-reference.service.spec.ts, backend/src/database/seeds/reference-data.seeder.spec.ts, backend/test/airports.e2e-spec.ts, backend/test/flights.e2e-spec.ts, backend/test/flight-search.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Setup validates and seeds the official Airports.csv together with canonical city/country data and IANA zones. GET /api/airports is public and read-only; no airport write routes exist. Flight creation and search resolve codes through the shared seeded reference service and reject unknown values. Focused verification passed: 32 unit/seed tests and 81 e2e tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests passed; frontend lint/build and 81 files/535 tests passed on this source. Evidence: docs/testing/flt-02-airport-reference-audit.md."
   },
   {
     "sheet": "Mandatory",
