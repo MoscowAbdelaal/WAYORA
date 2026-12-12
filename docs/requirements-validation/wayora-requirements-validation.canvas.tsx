@@ -1347,8 +1347,8 @@ const requirements = [
     "deps": null,
     "complexity": "Medium",
     "path": "docs/architecture/gen-14-information-architecture.md",
-    "status": "Review needed",
-    "finding": "Navigation conventions and tests exist. Back/cancel behavior and preservation of unrelated data were not exercised across all workflows."
+    "status": "Implemented and verified",
+    "finding": "Role-aware navigation groups current routes and handles nested active routes. The shared responsive header supports keyboard operation, Escape/outside/route closure, and focus return. Flight and hotel detail routes preserve search criteria in return links; booking draft and hotel retry state persist across the related flow. Focused tests passed (8 files/60 tests), and the full frontend baseline passed lint, 81 files/538 tests, and production build. No specific code gap was found. A moderated usability study and manual visual walkthrough of every route were not performed. Evidence: docs/architecture/gen-14-information-architecture.md."
   },
   {
     "sheet": "Mandatory",
