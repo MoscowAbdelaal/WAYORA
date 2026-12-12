@@ -1929,3 +1929,14 @@ Complete the traveller-facing FLT-28 seat-selection flow using the existing seat
 How the output was used:
 Added a booking-details seat picker and persisted seat display, segment-aware backend selection and reads, migration from the former per-passenger unique index, focused API/UI/E2E tests, and docs/testing/flt-28-seat-selection.md. Local tests/builds were not run. GitHub Actions run 48975135681 passed frontend lint, all 601 frontend tests and production build, plus backend lint/build/standalone tests and all 1,405 backend unit tests. Owner manual testing remains pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-27 — Link flight and hotel bookings to itinerary days
+Prompt:
+Complete the missing itinerary-editor controls for ITN-27 using the existing owner-scoped booking-link endpoints and budget integration. Let a registered itinerary owner link their Confirmed or Completed flight bookings and hotel reservations to a selected day, show existing links, and unlink an association without changing the source booking. Hide ineligible and already-linked bookings, refresh links and budget after changes, preserve backend ownership and eligibility enforcement, add focused frontend regression tests, update the requirement evidence, and write manual UI test steps. Do not run local tests or builds; do not merge until every required GitHub Actions check passes on the final PR commit.
+
+How the output was used:
+Added per-day flight and hotel booking selectors, existing-link display and unlink controls, status filtering, budget refresh, focused editor tests, requirement evidence, and docs/testing/itn-27-booking-links-ui.md. GitHub Actions verification is pending; do not merge while any required check is failing or incomplete.
+===============================================================

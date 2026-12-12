@@ -1534,10 +1534,10 @@ const requirements = [
     "req": "The system shall allow booked flights and hotels to be linked to itinerary days, feeding the budget.",
     "deps": "FLT-23, HTL-17, ITN-05",
     "complexity": "Medium",
-    "path": "backend/src/itineraries/itinerary-bookings.service.ts",
-    "test": "backend/src/itineraries/itinerary-bookings.service.spec.ts",
-    "status": "Gap",
-    "finding": "Booking links and budget integration exist in the backend. No booking link controls were found in the itinerary editor."
+    "path": "backend/src/itineraries/itinerary-bookings.service.ts; frontend/src/features/itineraries/itinerary-editor-view.tsx",
+    "test": "backend/src/itineraries/itinerary-bookings.service.spec.ts; frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
+    "status": "Implemented — GitHub CI pending",
+    "finding": "Added day-level controls to link owned Confirmed/Completed flight bookings and hotel reservations, list and unlink existing references, hide ineligible and already-linked items, and refresh the server-derived budget after changes. Backend ownership, lifecycle status and budget rules remain authoritative. GitHub Actions verification is pending. Manual scenarios: docs/testing/itn-27-booking-links-ui.md."
   },
   {
     "sheet": "Bonus",
