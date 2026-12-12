@@ -27,6 +27,7 @@ export function AdminActions({
   const [options, setOptions] = useState<AdminSelectionOptions>();
   const [optionsError, setOptionsError] = useState("");
   const [providerType, setProviderType] = useState("airline");
+  const [selectedAccountId, setSelectedAccountId] = useState("");
   const [moderatorRole, setModeratorRole] = useState("Airline Moderator");
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [reportsLoaded, setReportsLoaded] = useState(false);
@@ -55,6 +56,15 @@ export function AdminActions({
     return () => { active = false; };
   }, [section]);
   const accountChoices = options?.accounts.map((item) => ({ value: item.id, label: `${item.name} · ${item.email}`, description: `${item.role} · ${item.status}` })) ?? [];
+  const selectedAccount = options?.accounts.find((item) => item.id === selectedAccountId);
+  const accountActions = selectedAccount?.status === "Active"
+    ? ["suspend"]
+    : selectedAccount?.status === "Suspended"
+      ? ["reactivate"]
+      : [];
+  const refreshOptions = () => getAdminSelectionOptions().then(setOptions).catch(() => {
+    setOptionsError("Target choices could not be refreshed. Retry before continuing.");
+  });
   const airlineChoices = options?.airlines.map((item) => ({ value: item.id, label: item.name, description: `${item.code} · ${item.status}` })) ?? [];
   const hotelChoices = options?.hotels.map((item) => ({ value: item.id, label: item.name, description: [item.cityName, item.countryCode, item.status].filter(Boolean).join(" · ") })) ?? [];
   if (section === "accounts")
@@ -68,22 +78,47 @@ export function AdminActions({
           const id = requireResourceId(values.id);
           const action =
             values.action === "reactivate" ? "reactivate" : "suspend";
+          const account = options?.accounts.find((item) => item.id === id);
+          const expectedAction = account?.status === "Active"
+            ? "suspend"
+            : account?.status === "Suspended"
+              ? "reactivate"
+              : undefined;
+          if (!expectedAction || action !== expectedAction) {
+            throw {
+              statusCode: 409,
+              message: "This account is not in a state that supports that action. Refresh the account choices and try again.",
+            };
+          }
           return {
             description: `${action === "suspend" ? "Suspend" : "Reactivate"} account ${id}? Suspension revokes its sessions and blocks access. This does not change provider status.`,
             run: async () => {
-              const result = await changeAccountStatus(id, action);
-              return `Account ${result.id}: ${result.status}.`;
+              try {
+                const result = await changeAccountStatus(id, action);
+                await refreshOptions();
+                return `Account ${result.id}: ${result.status}.`;
+              } catch (failure) {
+                if ((failure as { statusCode?: number })?.statusCode === 409) {
+                  await refreshOptions();
+                  throw {
+                    statusCode: 409,
+                    message: "This account’s status changed before the action completed. The account choices were refreshed; select the available action and try again.",
+                  };
+                }
+                throw failure;
+              }
             },
           };
         }}
       >
-        <AdminChoicePicker id="account-target" label="Account" name="id" options={accountChoices} required loading={!options && !optionsError} loadError={optionsError} onRetry={() => { setOptionsError(""); getAdminSelectionOptions().then(setOptions).catch(() => setOptionsError("Target choices could not be loaded.")); }} placeholder="Choose an account" searchPlaceholder="Search by name or email" />
+        <AdminChoicePicker id="account-target" label="Account" name="id" options={accountChoices} required loading={!options && !optionsError} loadError={optionsError} onRetry={() => { setOptionsError(""); void refreshOptions(); }} onSelect={setSelectedAccountId} placeholder="Choose an account" searchPlaceholder="Search by name or email" />
         <Select
           label="Account action"
           name="action"
-          options={["suspend", "reactivate"]}
-          defaultValue="suspend"
+          options={accountActions}
+          value={accountActions[0] ?? ""}
         />
+        {selectedAccount?.status === "Deactivated" && <p className="text-sm text-zinc-600 dark:text-zinc-400">Deactivated accounts cannot be suspended or reactivated here.</p>}
       </ActionForm>
     );
   if (section === "providers")

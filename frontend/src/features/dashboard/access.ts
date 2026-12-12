@@ -53,8 +53,12 @@ export function dashboardMessage(error: unknown): string {
     return "Access denied. Your current account or provider assignment does not permit this action.";
   if (code === 404)
     return "The resource was not found or is not available to your account.";
-  if (code === 409)
-    return "The resource changed or the action conflicts with its current state. Refresh before trying again.";
+  if (code === 409) {
+    const conflictMessage = (error as { message?: unknown })?.message;
+    return typeof conflictMessage === "string"
+      ? conflictMessage
+      : "The resource changed or the action conflicts with its current state. Refresh before trying again.";
+  }
   if (code === 503) return "This service is unavailable. Try again later.";
   const message = (error as { message?: unknown })?.message;
   if (typeof message === "string") return message;
