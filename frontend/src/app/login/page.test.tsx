@@ -93,4 +93,15 @@ describe('LoginPage', () => {
     expect(await screen.findByText(/email address or password is incorrect/i)).toBeInTheDocument();
     expect(mocks.replace).not.toHaveBeenCalled();
   });
+
+  it('shows the specific suspended-account message returned by the backend', async () => {
+    mocks.login.mockRejectedValue({ statusCode: 403, message: 'Account suspended' });
+    render(<LoginPage />);
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'traveler@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText(/this account has been suspended/i)).toBeInTheDocument();
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
 });

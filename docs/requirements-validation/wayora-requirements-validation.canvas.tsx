@@ -26,7 +26,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/auth/auth.service.ts",
     "test": "backend/src/modules/auth/auth.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Conditional",
+    "finding": "Backend login normalizes email, verifies password hashes, returns the same 401 for unknown email/wrong password, and denies suspended accounts with 403; frontend now presents the suspended reason distinctly. Focused backend authentication tests and frontend login tests pass, and full frontend lint/tests/build pass. Role-specific landing remains unresolved because the official workbook asks for each role's home page, while prior explicit frontend instructions and current login tests set `/` as the default for all roles; see docs/testing/acc-04-authentication-audit.md."
   },
   {
     "sheet": "Mandatory",
