@@ -501,7 +501,8 @@ const requirements = [
     "complexity": "Low",
     "path": "frontend/src/app/hotels/[id]/page.tsx",
     "test": "frontend/src/app/hotels/[id]/page.test.tsx",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "The public hotel details page renders the profile, photos, amenities, check-in/out times, cancellation policy, rating, and reviews. When dates are present it loads room availability for the complete stay and preserves the search query for returning. Frontend route/component tests passed (2 files/12 tests); backend hotel E2E passed 36 tests on the same source commit. Evidence: docs/testing/htl-02-hotel-details-audit.md."
   },
   {
     "sheet": "Mandatory",
