@@ -25,7 +25,7 @@ The private pages use the existing cookie session provider and owner-scoped itin
 
 The backend has no country or city catalog endpoint. Per the approved integration choice for this issue, country and city selectors derive unique canonical values from `GET /api/airports`. This covers all eight cities in the current seed data. A future canonical city without an airport would not be selectable until a dedicated cities endpoint is added. Currency codes are entered as three-letter values because no currency catalog endpoint is exposed; the backend validates each value against seeded currency reference data and the UI presents backend errors without changing saved amounts.
 
-Optional booking links and blog-post attachment are not shown because they are outside the required itinerary planning flows. The existing PDF endpoint is integrated; no unsupported controls are displayed.
+The itinerary editor includes optional day-level links to the caller's Confirmed/Completed flight bookings and hotel reservations; the existing owner-scoped API resolves their costs in the budget. Blog authoring includes an optional selector for the caller's owned itineraries, and published post details show a summary only when that itinerary is Public. These cross-module controls use their existing APIs without copying source records. The existing PDF endpoint is also integrated.
 
 ## Verification
 

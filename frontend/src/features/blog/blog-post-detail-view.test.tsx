@@ -74,6 +74,24 @@ describe('BlogPostDetailView (likes, comments, reporting, visibility)', () => {
     expect(await screen.findByText('Post unavailable')).toBeInTheDocument();
   });
 
+  it('shows a linked itinerary summary only when the published post exposes a Public itinerary', async () => {
+    mockGetPublishedPost.mockResolvedValue({
+      ...sampleDetail,
+      itineraryId: 'trip-1',
+      itinerary: {
+        id: 'trip-1', title: 'Cairo Week', countries: ['EG'],
+        startDate: '2026-12-20T00:00:00.000Z', numberOfDays: 4, visibility: 'Public',
+      },
+    });
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    render(<BlogPostDetailView postId="post-1" />);
+
+    expect(await screen.findByText('Attached Public Itinerary')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Cairo Week' })).toBeInTheDocument();
+    expect(screen.getByText(/4 days/)).toBeInTheDocument();
+  });
+
   it('supports optimistic like with rollback on failure', async () => {
     mockGetPublishedPost.mockResolvedValue(sampleDetail);
     mockGetCurrentUser.mockResolvedValue({
