@@ -229,8 +229,16 @@ describe('Itinerary authorization (HTTP)', () => {
     model.findOne.mockImplementation((filter: { ownerId: Types.ObjectId }) => ({ lean: () => ({ exec: async () => filter.ownerId.equals(ownerId) ? row : null }) }));
     const result = await request(app.getHttpServer()).get('/api/itineraries').set('Cookie', cookie).expect(200);
     expect(result.body).toMatchObject({ total: 1, page: 1, limit: 10, totalPages: 1 });
-    expect(result.body.items[0]).toMatchObject({ countries: [{ code: 'EG', name: 'Seeded Egypt' }], numberOfDays: 0, visibility: 'Private' });
+    expect(result.body.items[0]).toMatchObject({
+      title: input.title,
+      countries: [{ code: 'EG', name: 'Seeded Egypt' }],
+      startDate: input.startDate,
+      days: [],
+      numberOfDays: 0,
+      visibility: 'Private',
+    });
     expect(model.find).toHaveBeenCalledWith({ ownerId });
+    expect(chain.sort).toHaveBeenCalledWith({ updatedAt: -1, _id: -1 });
     await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`).set('Cookie', cookie).expect(200);
     await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`)
       .set('Cookie', `access_token=${Object.values(UserRole).indexOf(role)}:other`).expect(404);
