@@ -778,7 +778,9 @@ const requirements = [
     "deps": "FLT-04, FLT-08, FLT-09, HTL-09, HTL-10",
     "complexity": "Low",
     "path": "backend/src/modules/payments/booking-policy.service.ts",
-    "status": "Source evidence"
+    "test": "backend/test/booking-policies.e2e-spec.ts; backend/test/payments.e2e-spec.ts; frontend/src/features/bookings/provider-policy-review.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Verified explicit current-revision acceptance with a persisted timestamp and policy snapshot, stale-term rejection, UI checkbox gate, and payment blocking until accepted. Evidence: docs/testing/pay-02-provider-policy-acceptance-audit.md; policy E2E 2/2, payment E2E 15/15, frontend acceptance tests 2/2, lint/build checks pass."
   },
   {
     "sheet": "Mandatory",
