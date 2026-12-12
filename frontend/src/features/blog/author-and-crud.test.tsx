@@ -9,6 +9,7 @@ const mockGetAuthorProfile = vi.fn();
 const mockListMyPosts = vi.fn();
 const mockDeleteBlogPost = vi.fn();
 const mockCreateBlogPost = vi.fn();
+const mockRemovePostImage = vi.fn();
 const mockListOwnedItineraries = vi.fn();
 
 vi.mock('next/navigation', () => ({
@@ -22,13 +23,14 @@ vi.mock('../../lib/api/blog', () => ({
   createBlogPost: (...args: unknown[]) => mockCreateBlogPost(...args),
   updateBlogPost: vi.fn(),
   attachPostImages: vi.fn(),
-  removePostImage: vi.fn(),
+  removePostImage: (...args: unknown[]) => mockRemovePostImage(...args),
   attachPostItinerary: vi.fn(),
   listOwnedItinerariesForAttachment: () => mockListOwnedItineraries(),
 }));
 
 describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     mockListOwnedItineraries.mockResolvedValue(null);
   });
@@ -186,6 +188,38 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument();
+  });
+
+  it('requires confirmation before removing an attached blog image', async () => {
+    const post = {
+      id: 'post-1', title: 'Draft', body: 'Story body', tags: [], status: 'Draft' as const,
+      authorId: 'writer-1', images: [{ assetId: 'image-1', url: '/media/image-1.webp' }],
+      createdAt: '2026-12-01T00:00:00.000Z', likeCount: 0, commentCount: 0,
+    };
+    mockRemovePostImage.mockResolvedValue({ images: [] });
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<BlogPostForm mode="edit" initialPost={post} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove image' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('Remove this image from the post?');
+    expect(mockRemovePostImage).not.toHaveBeenCalled();
+  });
+
+  it('removes an attached blog image only after confirmation', async () => {
+    const post = {
+      id: 'post-1', title: 'Draft', body: 'Story body', tags: [], status: 'Draft' as const,
+      authorId: 'writer-1', images: [{ assetId: 'image-1', url: '/media/image-1.webp' }],
+      createdAt: '2026-12-01T00:00:00.000Z', likeCount: 0, commentCount: 0,
+    };
+    mockRemovePostImage.mockResolvedValue({ images: [] });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<BlogPostForm mode="edit" initialPost={post} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove image' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('Remove this image from the post?');
+    await waitFor(() => expect(mockRemovePostImage).toHaveBeenCalledWith('post-1', 'image-1'));
   });
 
   it('maps server post validation failures to the title and body fields', async () => {

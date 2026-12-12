@@ -162,6 +162,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
 
   async function handleRemoveExistingImage(assetId: string) {
     if (!initialPost || isUpdatingImages) return;
+    if (!window.confirm('Remove this image from the post?')) return;
     setIsUpdatingImages(true);
     setImageError(null);
     setSuccessMessage(null);
