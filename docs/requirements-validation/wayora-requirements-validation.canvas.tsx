@@ -1137,7 +1137,9 @@ const requirements = [
     "deps": "BLG-01, GEN-08",
     "complexity": "Medium",
     "path": "backend/src/modules/blog/blog.controller.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/author-and-crud.test.tsx; frontend/src/features/blog/edit-blog-post-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Owned blog posts accept image attachments through the shared MediaUploadService and allow attached images to be removed. The backend enforces ownership, attachment count, and that the removed asset belongs to that post; it cleans up uploads on persistence failures. Revalidation: backend service suite 77/77, author/edit UI suites 7/7, backend/frontend lint and builds pass. Evidence: docs/testing/blg-10-blog-images-audit.md."
   },
   {
     "sheet": "Mandatory",
