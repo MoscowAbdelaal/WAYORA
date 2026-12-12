@@ -83,6 +83,7 @@ describe("HotelReviewsSection (HTL-24)", () => {
       ...firstPage.items[0],
       reply: { text: "We appreciate your feedback", createdAt: "2026-12-03T00:00:00Z" },
     };
+    vi.mocked(listHotelReviews).mockResolvedValueOnce({ ...firstPage, items: [answeredReview] });
     render(<HotelReviewsSection hotelId="hotel-1" ratingSummary="5 out of 5" reviewCount={1} initialReviews={[answeredReview]} />);
 
     expect(await screen.findByText("Hotel reply: We appreciate your feedback")).toBeInTheDocument();
