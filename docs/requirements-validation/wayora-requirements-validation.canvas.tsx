@@ -752,7 +752,8 @@ const requirements = [
     "deps": "HTL-23",
     "complexity": "Low",
     "path": "backend/src/modules/hotel-bookings/hotel-review.controller.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "The public endpoint already provided newest-first paginated data; connected it to hotel details with page controls, counts, loading/empty/error states, and retry. Evidence: docs/testing/htl-24-public-hotel-reviews-audit.md; hotel E2E 44/44, frontend 542/542, lint and builds pass."
   },
   {
     "sheet": "Mandatory",

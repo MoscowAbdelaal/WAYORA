@@ -5,7 +5,7 @@ import { TextField } from '../../components/ui/text-field';
 import { hotelReservationHref, type HotelSearchValues } from '../../lib/hotels/search-query';
 import { describeCancellationTiers, formatRating, formatStayDate } from '../../lib/utils/hotel-format';
 import type { DatedStayRooms, HotelDetails } from '../../types/hotels';
-import { ReportableContentAction } from '../reports/reportable-content-action';
+import { HotelReviewsSection } from './hotel-reviews-section';
 
 /** Presentational hotel details. Room prices for a stay come from the dated availability response. */
 export function HotelDetailsView({
@@ -90,34 +90,7 @@ export function HotelDetailsView({
         )}
       </Card>
 
-      <Card title="Reviews" subtitle={formatRating(hotel)}>
-        {hotel.reviews.length > 0 ? (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {hotel.reviews.map((review) => (
-              <li key={review.id} className="py-4">
-                {review.authorName && (
-                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{review.authorName}</p>
-                )}
-                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{review.rating} out of 5</p>
-                <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{review.text}</p>
-                {review.reply?.text && (
-                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">Hotel reply: {review.reply.text}</p>
-                )}
-                <div className="mt-3">
-                  <ReportableContentAction contentType="review" contentId={review.id} returnPath={`/hotels/${encodeURIComponent(hotel.id)}`} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">No reviews have been written yet.</p>
-        )}
-        {hotel.reviewCount > hotel.reviews.length && (
-          <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
-            Showing the latest {hotel.reviews.length} of {hotel.reviewCount} reviews.
-          </p>
-        )}
-      </Card>
+      <HotelReviewsSection key={hotel.id} hotelId={hotel.id} ratingSummary={formatRating(hotel)} reviewCount={hotel.reviewCount} initialReviews={hotel.reviews} />
 
       <Card title="Available rooms" subtitle="Rooms are listed only when they are free for every night of the stay.">
         <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hotelDetailsFixture } from '../../features/hotels/hotel-details.fixture';
 import { apiClient } from './client';
-import { getHotelDetails, hotelDetailsPath } from './hotels';
+import { getHotelDetails, hotelDetailsPath, listHotelReviews } from './hotels';
 
 vi.mock('./client', () => ({ apiClient: { get: vi.fn() } }));
 const get = vi.mocked(apiClient.get);
@@ -69,5 +69,12 @@ describe('hotel details API (HTL-02)', () => {
     expect(hotelDetailsPath('hotel-1', { checkIn: '2026-12-01', checkOut: '2026-12-04' })).toBe(
       '/hotels/hotel-1?checkIn=2026-12-01&checkOut=2026-12-04',
     );
+  });
+
+  it('requests a page of public hotel reviews without caching', async () => {
+    const result = { averageRating: 4.5, reviewCount: 12, items: [], total: 12, page: 2, limit: 10, totalPages: 2 };
+    get.mockResolvedValue(result);
+    await expect(listHotelReviews('abc/1', 2, 10)).resolves.toEqual(result);
+    expect(get).toHaveBeenCalledWith('/hotels/abc%2F1/reviews', { page: '2', limit: '10' }, { cache: 'no-store' });
   });
 });

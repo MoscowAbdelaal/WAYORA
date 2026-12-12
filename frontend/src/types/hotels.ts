@@ -25,6 +25,16 @@ export interface HotelReview {
   reply?: HotelReviewReply | null;
 }
 
+export interface HotelPublicReviewsPage {
+  averageRating: number | null;
+  reviewCount: number;
+  items: HotelReview[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface AvailableHotelRoom {
   id: string;
   name: string;

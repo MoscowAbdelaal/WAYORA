@@ -5,7 +5,11 @@ import { hotelDetailsFixture } from '../../../features/hotels/hotel-details.fixt
 import { getAvailableRooms, getHotelDetails } from '../../../lib/api/hotels';
 import HotelDetailsPage from './page';
 
-vi.mock('../../../lib/api/hotels', () => ({ getHotelDetails: vi.fn(), getAvailableRooms: vi.fn() }));
+vi.mock('../../../lib/api/hotels', () => ({
+  getHotelDetails: vi.fn(),
+  getAvailableRooms: vi.fn(),
+  listHotelReviews: vi.fn().mockResolvedValue({ averageRating: 4.5, reviewCount: 2, items: [], total: 2, page: 1, limit: 10, totalPages: 1 }),
+}));
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
