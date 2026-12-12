@@ -1246,7 +1246,9 @@ const requirements = [
     "deps": "ACC-15, ACC-16, GEN-10",
     "complexity": "Low",
     "path": "backend/src/modules/admin/admin-audit-log.controller.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/admin/admin-audit-log.service.spec.ts; backend/src/modules/admin/admin-audit-log.controller.spec.ts; backend/src/modules/admin/admin-accounts.service.spec.ts; backend/src/modules/admin/admin-provider-status.service.spec.ts; backend/src/modules/admin/admin-content-moderation.service.spec.ts; backend/src/modules/reports/reports.service.spec.ts",
+    "status": "Implemented and verified with documented persistence limitation",
+    "finding": "Verified append-only audit records with actor/action/target/time fields, admin-only paginated reads, account/provider suspend-reactivate events, GEN-10 content hide/delete, and report dismissal. Tightened account, provider, and content services to fail before mutation when audit logging is not configured; reordered report-dismissal logging so a concurrent failed resolution creates no success record. Tests cover admin-only read authorization, each action family, missing audit service, and failed report resolution. Audit inserts follow target writes rather than sharing a Mongo transaction, so an insert outage can leave a successful state change without its audit record; the API returns 503 and the operator recovery policy is documented. Backend full tests, lint, and build passed. Evidence: docs/architecture/audit-logging.md and docs/testing/gen-07-admin-audit-log-audit.md."
   },
   {
     "sheet": "Mandatory",

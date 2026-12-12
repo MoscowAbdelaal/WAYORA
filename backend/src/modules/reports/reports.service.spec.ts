@@ -558,6 +558,15 @@ describe('User Content Reporting (GEN-09)', () => {
       expect(moderation.hide).not.toHaveBeenCalled();
     });
 
+    it('does not create a dismissal audit record when a concurrent resolution wins', async () => {
+      const { reports, audit, service } = fixture();
+      reports.findOneAndUpdate.mockReturnValue(result(null));
+
+      await expect(service.resolveReport('admin-1', reportId.toString(), { action: 'dismiss' }))
+        .rejects.toBeInstanceOf(ConflictException);
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
     it('rejects an unsupported resolution action before changing the report', async () => {
       const { reports, moderation, service } = fixture();
       await expect(service.resolveReport('admin-1', reportId.toString(), { action: 'restore' as never })).rejects.toBeInstanceOf(BadRequestException);
