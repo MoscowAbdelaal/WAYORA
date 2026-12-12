@@ -1039,7 +1039,9 @@ const requirements = [
     "deps": "BLG-01",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.controller.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/author-and-crud.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The authenticated My Posts endpoint lists posts scoped to the caller, including drafts, with title, status, created date, like count and comment count. The frontend distinguishes private drafts from published posts and only links published entries to their public view. Revalidation: backend blog service suite 77/77, owner CRUD UI suite 6/6, backend/frontend lint and builds pass. Evidence: docs/testing/blg-03-my-posts-list-audit.md."
   },
   {
     "sheet": "Mandatory",
