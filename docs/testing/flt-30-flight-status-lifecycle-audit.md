@@ -14,9 +14,10 @@ Flights use Scheduled, Cancelled, and Departed statuses. A flight becomes Depart
 
 ## Verification
 
-- `flight-status.spec.ts` and `flight-status-enforcement.spec.ts`: 2 suites / 47 tests passed. They cover statuses/transitions, exact departure boundary, scheduled and overdue behavior, operation rejection, search exclusion, and job idempotency.
-- Related flight editing and search e2e suites are covered by full backend verification: 116 unit suites / 1,381 tests and 35 e2e suites / 505 tests passed.
-- Full frontend suite passed (81 files / 537 tests), frontend lint passed, and Webpack production build passed.
+- Revalidation on `develop` (2026-12-12): `flight-status.spec.ts` and `flight-status-enforcement.spec.ts` passed (2 suites / 47 tests). They cover statuses/transitions, exact departure boundary, scheduled and overdue behavior, operation rejection, search exclusion, and job idempotency.
+- `flight-editing.e2e-spec.ts` and `flight-search.e2e-spec.ts` passed (2 suites / 70 tests).
+- Full backend suite on the same source snapshot: 118 suites / 1,401 tests passed; backend lint and build passed.
+- Full frontend suite on the same source snapshot: 83 files / 567 tests passed; frontend lint and Webpack production build passed.
 
 ## Status
 
