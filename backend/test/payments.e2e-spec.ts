@@ -699,6 +699,19 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     expect(
       await database.collection('payments').findOne({ bookingId }),
     ).toMatchObject({ status: 'Succeeded', stripePaymentId: intent.id });
+    const confirmationNotifications = await database
+      .collection('notifications')
+      .find({ bookingId: String(bookingId), type: 'booking_confirmation' })
+      .toArray();
+    expect(confirmationNotifications).toHaveLength(1);
+    expect(confirmationNotifications[0]).toMatchObject({
+      userId: String(userId),
+      category: 'booking',
+      title: expect.stringMatching(/^Flight booking .+ confirmed$/),
+      message: expect.stringContaining('CAI → LHR'),
+      eventId: expect.stringMatching(/^flight-payment:.+:confirmed$/),
+    });
+    expect(confirmationNotifications[0].message).toContain('Total 15000 EGP');
   });
 
   it('confirms held hotel rooms and executes the shared provider-cancellation refund exactly once', async () => {
