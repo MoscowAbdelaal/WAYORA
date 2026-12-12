@@ -8,7 +8,7 @@ It is delivered in three parts:
 | --- | --- | --- |
 | 1 (PR #165) | Seat layouts, the seat-assignment model and its indexes, `GET /api/flights/:id/seats`, the FLT-05 seat-count guard, and release on FLT-06 cancellation | Implemented |
 | 2 | Passenger IDs on bookings, `PATCH /api/flight-bookings/:id/seat`, and the FLT-05 resize race fix | Implemented |
-| 3 (FLT-28) | Traveller seat picker in booking details, saved-seat reads, and outbound/return selection | In progress |
+| 3 (FLT-28) | Traveller seat picker in booking details, saved-seat reads, and outbound/return selection | Implemented; GitHub CI passed; manual QA pending |
 
 ## Seat data contract (approved)
 
