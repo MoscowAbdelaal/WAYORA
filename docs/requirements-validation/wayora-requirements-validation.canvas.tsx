@@ -847,7 +847,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/itineraries/itineraries.service.ts",
     "test": "backend/src/itineraries/itineraries.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Day deletion requires explicit confirmation at UI and service boundaries and performs an atomic embedded-day removal; the response derives survivor numbers/dates and budget totals from remaining days. Added a focused assertion that the deleted day's budget is removed from overall and per-day totals. Evidence: docs/testing/itn-07-itinerary-day-deletion-audit.md; deletion integration 19/19, editor UI 16/16, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",

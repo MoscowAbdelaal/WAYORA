@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Itinerary } from '../../types/itineraries';
 import { ItineraryEditorView } from './itinerary-editor-view';
 
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getItinerary: vi.fn(),
   getBudgetSummary: vi.fn(),
   getConvertedBudget: vi.fn(),
+  deleteItineraryDay: vi.fn(),
   updateBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
   addActivity: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../../lib/api/reference-data', async (importOriginal) => ({
 }));
 vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/api/itineraries')>(),
+  deleteItineraryDay: mocks.deleteItineraryDay,
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
   getConvertedBudget: mocks.getConvertedBudget,
@@ -46,11 +48,14 @@ const itinerary: Itinerary = {
 };
 
 describe('itinerary budget editing', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.getItinerary.mockResolvedValue(itinerary);
     mocks.getBudgetSummary.mockResolvedValue({ status: 'complete', byCurrency: [], unresolvedCosts: [], days: [] });
     mocks.getConvertedBudget.mockReset();
+    mocks.deleteItineraryDay.mockResolvedValue({ deleted: true });
     mocks.getReferenceCatalog.mockResolvedValue({
       countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }],
       cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
@@ -58,6 +63,26 @@ describe('itinerary budget editing', () => {
     });
     mocks.updateBudgetEntry.mockResolvedValue({ ...budgetEntry, amount: 30 });
     mocks.searchItineraryHotels.mockReset();
+  });
+
+  it('does not delete a day when the user cancels the confirmation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete day' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('Delete Day 1 and its activities and budget entries?');
+    expect(mocks.deleteItineraryDay).not.toHaveBeenCalled();
+  });
+
+  it('deletes a day only after confirmation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete day' }));
+
+    await waitFor(() => expect(mocks.deleteItineraryDay).toHaveBeenCalledWith('trip-1', 'day-1'));
+    expect(await screen.findByText('Day deleted.')).toBeInTheDocument();
   });
 
   it('edits an existing day budget entry and refreshes the itinerary', async () => {
