@@ -47,6 +47,17 @@ describe('flight booking list links', () => {
     expect(screen.queryByRole('combobox', { name: /sort/i })).not.toBeInTheDocument();
   });
 
+  it('shows flight number, passenger names, cabin, date, and status in the booking list', async () => {
+    render(<MyFlightBookings />);
+
+    await screen.findByRole('link', { name: /CAI → LHR · ABCD2345/ });
+    expect(screen.getByText('WY101 · WAYORA Air')).toBeInTheDocument();
+    expect(screen.getByText(/Passengers: Amira Hassan/)).toBeInTheDocument();
+    expect(screen.getByText('Cabin: Economy')).toBeInTheDocument();
+    expect(screen.getByText(/2027/)).toBeInTheDocument();
+    expect(screen.getByText('Confirmed')).toBeInTheDocument();
+  });
+
   it('paginates the grouped flight history in ten-item pages without losing or duplicating records', async () => {
     const upcoming = Array.from({ length: 12 }, (_, index) => booking({ id: `upcoming-${index + 1}`, bookingReference: `UP${index + 1}` }));
     const past = Array.from({ length: 7 }, (_, index) => booking({ id: `past-${index + 1}`, bookingReference: `PA${index + 1}` }));
@@ -135,7 +146,7 @@ function booking(overrides: Partial<FlightBookingRecord> = {}): FlightBookingRec
       },
       cabin: { id: 'cabin-1', type: 'Economy' },
     }],
-    passengers: [],
+    passengers: [{ id: 'passenger-1', firstName: 'Amira', lastName: 'Hassan', email: 'amira@example.test', extraBags: 0 }],
     totalAmount: { value: 15000, currency: 'EGP' },
     createdAt: '2026-12-01T00:00:00.000Z',
     holdExpiresAt: null,

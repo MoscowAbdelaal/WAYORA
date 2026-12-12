@@ -35,7 +35,10 @@ function FlightBookingList() {
 }
 function BookingCard({ booking }: { booking: FlightBookingRecord }) {
   const route = booking.segments.map((segment) => `${segment.flight.departureAirport} → ${segment.flight.arrivalAirport}`).join(" · ");
-  return <Card className="flex flex-wrap items-start justify-between gap-4"><div><Link className="font-semibold text-brand underline" href={`/flight-bookings/${booking.id}`}>{route} · {booking.bookingReference}</Link><p>{booking.segments.map((s) => new Date(s.flight.departureTime).toLocaleString()).join(" · ")}</p><p>{formatMinorUnits(booking.totalAmount.value, booking.totalAmount.currency)}</p></div><StatusBadge status={booking.status} /></Card>;
+  const flights = booking.segments.map((segment) => `${segment.flight.flightNumber} · ${segment.flight.airline.name}`).join(" · ");
+  const cabins = [...new Set(booking.segments.map((segment) => segment.cabin.type))].join(" · ");
+  const passengers = booking.passengers.map((passenger) => `${passenger.firstName} ${passenger.lastName}`).join(", ");
+  return <Card className="flex flex-wrap items-start justify-between gap-4"><div className="space-y-1"><Link className="font-semibold text-brand underline" href={`/flight-bookings/${booking.id}`}>{route} · {booking.bookingReference}</Link><p>{flights}</p><p>{booking.segments.map((s) => new Date(s.flight.departureTime).toLocaleString()).join(" · ")}</p><p>Passengers: {passengers || booking.passengers.length}</p><p>Cabin: {cabins}</p><p>{formatMinorUnits(booking.totalAmount.value, booking.totalAmount.currency)}</p></div><StatusBadge status={booking.status} /></Card>;
 }
 export function FlightBookingDetails({ id }: { id: string }) {
   return <ProtectedRoute><BookingDetails key={id} id={id} /></ProtectedRoute>;

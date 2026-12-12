@@ -443,9 +443,10 @@ const requirements = [
     "req": "The system shall allow a registered user to view their flight bookings grouped as Upcoming, Past and Cancelled, showing reference, flight, date, passengers, cabin and status, and to open full details.",
     "deps": "FLT-23",
     "complexity": "Low",
-    "path": "backend/src/modules/flight-bookings/flight-booking-read.service.ts",
-    "test": "backend/src/modules/flight-bookings/flight-booking-read.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flight-bookings/flight-booking-read.service.ts; backend/src/modules/flight-bookings/flight-bookings.controller.ts; frontend/src/features/bookings/flight-booking-records.tsx",
+    "test": "backend/src/modules/flight-bookings/flight-booking-read.service.spec.ts; backend/test/flight-booking-retrieval.e2e-spec.ts; frontend/src/features/bookings/flight-booking-records.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The API restricts the booking list to the authenticated Registered User, groups/sorts Upcoming, Past, and Cancelled records, and returns dates, passengers, segments, cabins, reference, and status. Full detail reads are owner-only for registered users (admins may inspect through the explicit administrator route); missing and non-owner IDs both return 404. The list UI previously omitted passenger and cabin details. It now shows passenger names, cabin, flight numbers/airline, route/date, reference, and status, linking each card to full details. Backend read unit tests passed (7), retrieval e2e tests passed (6), frontend full suite passed (81 files/537 tests), frontend lint passed, and the Webpack production build passed."
   },
   {
     "sheet": "Mandatory",
