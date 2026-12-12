@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hotelDetailsFixture } from './hotel-details.fixture';
 import { HotelDetailsView } from './hotel-details-view';
+import { listHotelReviews } from '../../lib/api/hotels';
+
+vi.mock('../../lib/api/hotels', () => ({ listHotelReviews: vi.fn() }));
 
 vi.mock('next/image', () => ({
   default: ({ alt, src }: { alt: string; src: string }) => <span role="img" aria-label={alt} data-src={src} />,
@@ -14,6 +17,18 @@ vi.mock('../reports/reportable-content-action', () => ({
 }));
 
 describe('HotelDetailsView reporting', () => {
+  beforeEach(() => {
+    vi.mocked(listHotelReviews).mockResolvedValue({
+      averageRating: 4.5,
+      reviewCount: 2,
+      items: hotelDetailsFixture().reviews,
+      total: 2,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+    });
+  });
+
   it('shows public review author labels', () => {
     render(<HotelDetailsView hotel={hotelDetailsFixture({ reviews: [{ id: 'review-2', authorName: 'Deleted user', rating: 5, text: 'Retained review', createdAt: '2026-11-02T10:00:00.000Z' }] })} />);
 

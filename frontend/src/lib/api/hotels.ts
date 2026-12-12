@@ -2,7 +2,7 @@ import type { HotelSearchQuery } from '../hotels/search-query';
 import { apiClient } from './client';
 import type { ApiError } from '../../types/api';
 import { apiFieldErrors } from './field-errors';
-import type { DatedStayRooms, HotelDetails, HotelSearchResponse } from '../../types/hotels';
+import type { DatedStayRooms, HotelDetails, HotelPublicReviewsPage, HotelSearchResponse } from '../../types/hotels';
 
 export function hotelDetailsPath(hotelId: string, stay?: { checkIn?: string; checkOut?: string }): string {
   const path = `/hotels/${encodeURIComponent(hotelId)}`;
@@ -65,6 +65,15 @@ function errorText(error: ApiError): string {
 /** Public search. Prices and availability are whatever the API calculated for these exact dates. */
 export function searchHotels(query: HotelSearchQuery): Promise<HotelSearchResponse> {
   return apiClient.get<HotelSearchResponse>('/hotels/search', { ...query }, { cache: 'no-store' });
+}
+
+/** Public paginated hotel reviews, newest first (HTL-24). */
+export function listHotelReviews(hotelId: string, page = 1, limit = 10, signal?: AbortSignal) {
+  return apiClient.get<HotelPublicReviewsPage>(
+    `/hotels/${encodeURIComponent(hotelId)}/reviews`,
+    { page: String(page), limit: String(limit) },
+    signal ? { cache: 'no-store', signal } : { cache: 'no-store' },
+  );
 }
 
 /** Rooms that are free for every night of this stay. An empty list means none qualify. */
