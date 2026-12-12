@@ -18,6 +18,9 @@ export class FlightBookingPassengerReadDto {
 
   @ApiProperty({ example: 1, minimum: 0 })
   extraBags!: number;
+
+  @ApiProperty({ type: [Number], example: [12.5], description: 'Extra bag weights in kg. Passport/ID numbers and date of birth are not included in booking reads.' })
+  extraBagWeightsKg!: number[];
 }
 
 export class FlightBookingReadAirlineDto {

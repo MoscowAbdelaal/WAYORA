@@ -387,9 +387,10 @@ const requirements = [
     "req": "The system shall allow a registered user, during booking, to enter each passenger's full name, date of birth and passport/ID number and optionally add extra baggage (bags and weight) per passenger up to the airline's maximum, with any baggage fee added to the booking total.",
     "deps": "FLT-11, FLT-08",
     "complexity": "Medium",
-    "path": "backend/src/modules/flight-bookings/flight-booking-summary.service.ts",
-    "test": "backend/src/modules/flight-bookings/flight-booking-summary.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flight-bookings/dto/create-flight-booking.dto.ts, backend/src/modules/flight-bookings/schemas/flight-booking.schema.ts, backend/src/modules/flight-bookings/booking-pricing.ts, backend/src/modules/flight-bookings/flight-booking-summary.service.ts, backend/src/modules/flight-bookings/flight-booking.service.ts, frontend/src/features/bookings/passenger-details.tsx, frontend/src/features/bookings/booking-summary-view.tsx",
+    "test": "backend/src/modules/flight-bookings/flight-booking-summary.service.spec.ts, backend/test/flight-booking-retrieval.e2e-spec.ts, frontend/src/features/bookings/passenger-details.test.tsx, frontend/src/features/bookings/booking-summary-view.test.tsx, frontend/src/lib/booking-draft.test.ts",
+    "status": "Implemented and verified",
+    "finding": "Booking forms collect each passenger's name, date of birth, passport/ID, extra-bag count, and one weight per bag. DTO validation requires the identity fields and positive weights; backend pricing checks that the weight count matches the bag count, then checks each bag against each selected segment cabin's max baggage weight and provider bag-count policy and includes fees in the booking total. New booking records persist these fields. Booking summary/read responses and e-tickets do not expose date of birth or passport/ID; legacy booking records remain readable. Focused verification passed: backend summary/booking unit tests and flight-booking retrieval e2e; frontend booking tests. Full verification passed: backend lint/build, 116 unit suites / 1,381 tests and 35 e2e suites / 504 tests; frontend lint/build, 81 test files / 535 tests and TypeScript check. Evidence: docs/testing/flt-19-passenger-details-audit.md."
   },
   {
     "sheet": "Mandatory",

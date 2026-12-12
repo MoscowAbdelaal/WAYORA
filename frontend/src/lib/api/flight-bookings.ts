@@ -7,7 +7,7 @@ export interface FlightBookingRecord {
   tripType: "one-way" | "round-trip";
   status: "Pending Payment" | "Confirmed" | "Completed" | "Expired" | "Cancelled";
   segments: Array<{ direction: "outbound" | "return"; flight: { id: string; flightNumber: string; airline: { name: string; code: string }; departureAirport: string; arrivalAirport: string; departureTime: string; arrivalTime: string }; cabin: { id: string; type: string } }>;
-  passengers: Array<{ id: string; firstName: string; lastName: string; email: string; extraBags: number }>;
+  passengers: Array<{ id: string; firstName: string; lastName: string; email: string; extraBags: number; extraBagWeightsKg?: number[] }>;
   totalAmount: BookingMoney;
   createdAt: string;
   holdExpiresAt: string | null;

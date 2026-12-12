@@ -308,7 +308,10 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
         firstName: 'Sample',
         lastName: `Traveller ${String(globalIndex + 1).padStart(3, '0')}`,
         email: user.email,
+        dateOfBirth: '1990-01-01',
+        passportOrIdNumber: `SEED${String(globalIndex + 1).padStart(8, '0')}`,
         extraBags: 0,
+        extraBagWeightsKg: [],
       }];
       const record: Record<string, unknown> = {
         _id: id,
@@ -362,7 +365,9 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
       returnCabinId: null,
       seats: 1,
       passengers: [{ _id: deterministicId('passenger-v2', `${index + 1}:1`), firstName: user.spec.name.split(' ')[0],
-        lastName: `Guest ${String(index + 1).padStart(4, '0')}`, email: user.email, extraBags: 0 }],
+        lastName: `Guest ${String(index + 1).padStart(4, '0')}`, email: user.email,
+        dateOfBirth: '1990-01-01', passportOrIdNumber: `SEED${String(index + 1).padStart(8, '0')}`,
+        extraBags: 0, extraBagWeightsKg: [] }],
       status: FlightBookingStatus.Confirmed,
       totalAmount: { value: cabin.price, currency: options.currency },
       holdExpiresAt: new Date(createdAt.getTime() + 10 * 60_000),

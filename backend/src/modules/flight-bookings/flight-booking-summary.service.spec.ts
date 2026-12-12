@@ -38,6 +38,7 @@ function makeFlight(flightNumber: string, departure: string, arrival: string) {
         type: 'Economy',
         price: 25_000,
         currency: 'EGP',
+        maxBaggageWeightKg: 23,
         extraBaggage: null,
       },
     ],
@@ -107,7 +108,10 @@ describe('FlightBookingSummaryService (FLT-21)', () => {
     firstName: '  Sara ',
     lastName: ' Ali ',
     email: 'SARA@example.com ',
+    dateOfBirth: '1990-04-10',
+    passportOrIdNumber: 'A12345678',
     extraBags: 1,
+    extraBagWeightsKg: [12.5],
   };
 
   beforeEach(() => {
@@ -130,6 +134,8 @@ describe('FlightBookingSummaryService (FLT-21)', () => {
       email: 'sara@example.com',
       baggageFee: { value: 500, currency: 'EGP' },
     });
+    expect(summary.passengers[0]).not.toHaveProperty('dateOfBirth');
+    expect(summary.passengers[0]).not.toHaveProperty('passportOrIdNumber');
     expect(summary.segments[0]).toMatchObject({
       flight: { flightNumber: 'MS777', airline: { name: 'Wayora Air' } },
       cabin: { type: 'Economy' },
@@ -173,6 +179,22 @@ describe('FlightBookingSummaryService (FLT-21)', () => {
         passengers: [{ ...onePassenger, extraBags: 3 }],
       } as CreateFlightBookingSummaryDto),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects missing and overweight extra-bag weights with field errors', async () => {
+    const request = {
+      flightId: outbound._id.toString(),
+      cabinId: outbound.cabins[0]._id.toString(),
+      passengers: [onePassenger],
+    } as CreateFlightBookingSummaryDto;
+    await expect(service.createSummary({
+      ...request,
+      passengers: [{ ...onePassenger, extraBagWeightsKg: [] }],
+    })).rejects.toMatchObject({ response: { field: 'passengers.0.extraBagWeightsKg' } });
+    await expect(service.createSummary({
+      ...request,
+      passengers: [{ ...onePassenger, extraBagWeightsKg: [23.1] }],
+    })).rejects.toMatchObject({ response: { field: 'passengers.0.extraBagWeightsKg.0' } });
   });
 
   it('rejects cancelled flights and incomplete round-trip selection', async () => {

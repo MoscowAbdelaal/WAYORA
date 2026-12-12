@@ -216,7 +216,10 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
           firstName: 'Amira',
           lastName: 'Hassan',
           email: 'amira@example.test',
+          dateOfBirth: '1990-04-10',
+          passportOrIdNumber: 'PRIVATE-ID-1234',
           extraBags: 1,
+          extraBagWeightsKg: [12.5],
         },
       ],
       status: FlightBookingStatus.Confirmed,
@@ -240,6 +243,11 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
     return cookie ? call.set('Cookie', cookie) : call;
   }
 
+  function preview(body: unknown, cookie?: string) {
+    const call = request(app.getHttpServer()).post('/api/flight-bookings/summary').send(body);
+    return cookie ? call.set('Cookie', cookie) : call;
+  }
+
   it('requires an authenticated registered user and returns all empty groups', async () => {
     await list().expect(401);
     await list(login(UserRole.AirlineModerator).cookie).expect(403);
@@ -247,6 +255,19 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
     await list(user.cookie)
       .expect(200)
       .expect({ upcoming: [], past: [], cancelled: [] });
+  });
+
+  it('requires passenger date of birth and passport or ID before previewing', async () => {
+    const traveler = login();
+    const invalid = await preview({
+      flightId: new Types.ObjectId().toString(),
+      cabinId: new Types.ObjectId().toString(),
+      passengers: [{ firstName: 'Amira', lastName: 'Hassan', email: 'amira@example.test', extraBags: 1 }],
+    }, traveler.cookie).expect(400);
+    expect(invalid.body.error.map((error: { field: string }) => error.field)).toEqual(expect.arrayContaining([
+      'passengers.0.dateOfBirth',
+      'passengers.0.passportOrIdNumber',
+    ]));
   });
 
   it('returns only the signed-in owner’s booking with persisted status and reference', async () => {
@@ -276,6 +297,8 @@ describe('GET /api/flight-bookings (e2e, FLT-25)', () => {
       (await bookings.findById(ownBooking._id).lean())?.bookingReference,
     ).toBe(returnedBooking.bookingReference);
     expect(JSON.stringify(response.body)).not.toContain(other.id);
+    expect(JSON.stringify(response.body)).not.toContain('PRIVATE-ID-1234');
+    expect(JSON.stringify(response.body)).not.toContain('dateOfBirth');
   });
 
   it('returns details to the owner and administrator, but hides another user’s booking', async () => {

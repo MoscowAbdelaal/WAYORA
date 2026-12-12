@@ -33,9 +33,22 @@ export class FlightBookingPassenger {
   @Prop({ required: true, trim: true, lowercase: true, maxlength: 254 })
   email!: string;
 
+  /** Optional for legacy booking records; new booking requests require it through the DTO. */
+  @Prop({ match: /^\d{4}-\d{2}-\d{2}$/ })
+  dateOfBirth?: string;
+
+  /** Sensitive identity data is retained for booking operations but omitted from read DTOs and tickets. */
+  /** Optional for legacy booking records; new booking requests require it through the DTO. */
+  @Prop({ trim: true, minlength: 1, maxlength: 64 })
+  passportOrIdNumber?: string;
+
   /** Number of paid extra bags selected for this passenger. */
   @Prop({ required: true, min: 0, validate: Number.isInteger, default: 0 })
   extraBags!: number;
+
+  /** One weight per extra bag, each bounded by the selected cabin's per-bag weight limit. */
+  @Prop({ type: [Number], default: [], validate: (value: number[]) => value.every((weight) => Number.isFinite(weight) && weight > 0) })
+  extraBagWeightsKg!: number[];
 }
 
 /**

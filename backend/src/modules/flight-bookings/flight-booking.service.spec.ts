@@ -435,7 +435,10 @@ describe('FlightBookingService (FLT-22)', () => {
       firstName: 'Amira',
       lastName: 'Hassan',
       email: 'amira@example.test',
+      dateOfBirth: '1990-01-01',
+      passportOrIdNumber: 'A12345678',
       extraBags: 0,
+      extraBagWeightsKg: [],
     };
   }
 });

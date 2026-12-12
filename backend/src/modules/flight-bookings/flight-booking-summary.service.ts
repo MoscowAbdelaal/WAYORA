@@ -108,6 +108,7 @@ export class FlightBookingSummaryService {
         {
           cabinPrice: outboundCabin.price,
           cabinCurrency: outboundCabin.currency,
+          maxBaggageWeightKg: outboundCabin.maxBaggageWeightKg,
           baggagePolicy: outboundBaggage,
         },
         ...(inboundCabin
@@ -115,6 +116,7 @@ export class FlightBookingSummaryService {
               {
                 cabinPrice: inboundCabin.price,
                 cabinCurrency: inboundCabin.currency,
+                maxBaggageWeightKg: inboundCabin.maxBaggageWeightKg,
                 baggagePolicy: inboundBaggage,
               },
             ]
@@ -152,8 +154,13 @@ export class FlightBookingSummaryService {
     ];
     return {
       tripType: isReturn ? TripType.RoundTrip : TripType.OneWay,
+      // Do not echo date of birth or passport/ID number in the summary response.
       passengers: passengers.map((passenger, index) => ({
-        ...passenger,
+        firstName: passenger.firstName,
+        lastName: passenger.lastName,
+        email: passenger.email,
+        extraBags: passenger.extraBags,
+        extraBagWeightsKg: passenger.extraBagWeightsKg,
         baggageFee: {
           value: pricing.baggageByPassenger[index],
           currency: configuredCurrency,
@@ -216,11 +223,13 @@ export class FlightBookingSummaryService {
       extraBaggage: {
         value: baggageValue,
         currency: cabin.currency,
+        maxWeightPerBagKg: cabin.maxBaggageWeightKg,
         passengers: passengers.map((passenger, index) => ({
           passengerIndex: index,
           firstName: passenger.firstName,
           lastName: passenger.lastName,
           bags: passenger.extraBags,
+          weightsKg: passenger.extraBagWeightsKg,
         })),
       },
     };

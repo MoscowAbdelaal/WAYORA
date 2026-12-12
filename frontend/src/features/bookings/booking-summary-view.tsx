@@ -98,6 +98,7 @@ export function BookingSummaryView({
                       {passenger.firstName} {passenger.lastName}:{" "}
                       {passenger.bags}{" "}
                       {passenger.bags === 1 ? "extra bag" : "extra bags"}
+                      {(passenger.weightsKg?.length ?? 0) > 0 && ` · ${passenger.weightsKg!.map((weight) => `${weight} kg`).join(", ")}`}
                     </span>
                   </li>
                 ))}
@@ -136,6 +137,11 @@ export function BookingSummaryView({
                   {passenger.extraBags === 1 ? "extra bag" : "extra bags"}{" "}
                   selected per segment
                 </p>
+                {passenger.extraBagWeightsKg.length > 0 && (
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                    Bag weights: {passenger.extraBagWeightsKg.map((weight) => `${weight} kg`).join(", ")}
+                  </p>
+                )}
               </div>
               <p className="text-sm font-medium">
                 Baggage fees:{" "}

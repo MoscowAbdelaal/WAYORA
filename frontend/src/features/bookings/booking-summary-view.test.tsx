@@ -10,6 +10,7 @@ const summary: FlightBookingSummary = {
       firstName: "Sara",
       lastName: "Ali",
       email: "sara@example.com",
+      extraBagWeightsKg: [12.5],
       extraBags: 1,
       baggageFee: { value: 1_000, currency: "EGP" },
     },
@@ -34,8 +35,9 @@ const summary: FlightBookingSummary = {
     extraBaggage: {
       value: 500,
       currency: "EGP",
+      maxWeightPerBagKg: 23,
       passengers: [
-        { passengerIndex: 0, firstName: "Sara", lastName: "Ali", bags: 1 },
+        { passengerIndex: 0, firstName: "Sara", lastName: "Ali", bags: 1, weightsKg: [12.5] },
       ],
     },
   })),
