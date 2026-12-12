@@ -1067,8 +1067,9 @@ const requirements = [
     "deps": "BLG-01",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/blog-post-detail-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Registered users can comment on published posts. Validation requires trimmed content between 1 and 500 characters; Draft/missing posts and unauthenticated requests are rejected. Comments are returned chronologically and comment counts are updated atomically. Revalidation: backend blog service suite 77/77, post detail UI suite 11/11, backend/frontend lint and builds pass. Evidence: docs/testing/blg-05-post-comments-audit.md."
   },
   {
     "sheet": "Mandatory",
