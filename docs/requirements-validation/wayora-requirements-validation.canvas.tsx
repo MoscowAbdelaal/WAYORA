@@ -94,7 +94,9 @@ const requirements = [
     "deps": "ACC-04",
     "complexity": "Low",
     "path": "backend/src/modules/users/user-profile.controller.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/users/user-profile.service.spec.ts, backend/src/modules/users/dto/update-profile.dto.spec.ts, backend/test/users.e2e-spec.ts, frontend/src/app/account/page.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "All authenticated roles use GET/PATCH /api/users/me guarded by AccessTokenGuard. The DTO trims and validates names, international phone numbers, and three-letter currency codes; the service additionally requires the currency to exist in seeded country reference data and updates only the permitted fields. The global strict ValidationPipe rejects unknown fields and invalid multi-field payloads atomically. Account UI exposes profile editing with supported-currency choices and field-level backend errors. Focused backend DTO/service/e2e tests and 3 account-page tests pass; evidence: docs/testing/acc-09-profile-edit-audit.md."
   },
   {
     "sheet": "Mandatory",
