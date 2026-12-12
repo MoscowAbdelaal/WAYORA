@@ -1426,7 +1426,7 @@ const requirements = [
     "complexity": "Medium",
     "path": "docs/architecture/gen-16-feedback-states.md",
     "status": "Partially verified",
-    "finding": "Shared FeedbackMessage/ErrorState, loading controls, field-level validation, and recovery paths are present across major flows. Frontend lint and the full suite passed (81 files/538 tests); production compilation and 27 static routes passed with `npx next build --webpack` after Turbopack's CSS worker hit an environment port-binding restriction. Still unverified: a fresh all-workflow desktop/tablet/mobile walkthrough, seeded passenger error retest BUG-QA-081, and live Stripe checkout/settlement/reconciliation retests BUG-QA-080/083/086. Evidence: docs/architecture/gen-16-feedback-states.md."
+    "finding": "Revalidated on 2026-12-12. Focused feedback/validation/passenger/hotel/search/payment checks passed (8 files/56 tests); frontend lint passed; the current source snapshot full frontend suite passed (83 files/567 tests), and production compilation/route generation passed with `next build --webpack`. Default Turbopack could not launch its CSS worker due to environment port-binding restrictions. Still unverified: a fresh all-workflow desktop/tablet/mobile browser walkthrough, seeded passenger error retest BUG-QA-081, and live Stripe checkout/settlement/reconciliation retests BUG-QA-080/083/086. Evidence: docs/architecture/gen-16-feedback-states.md."
   },
   {
     "sheet": "Mandatory",
