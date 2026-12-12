@@ -34,7 +34,7 @@ export function createFlight(input: CreateFlightInput): Promise<CreatedFlight> {
 }
 
 /** FLT-05. Only the times that changed are sent. */
-export function updateFlightSchedule(flightId: string, input: { departureTime?: string; arrivalTime?: string }): Promise<ScheduleUpdateResult> {
+export function updateFlightSchedule(flightId: string, input: { departureTime?: string; arrivalTime?: string; departureAirport?: string; arrivalAirport?: string }): Promise<ScheduleUpdateResult> {
   return apiClient.patch<ScheduleUpdateResult>(`/flights/${encodeURIComponent(flightId)}`, input);
 }
 

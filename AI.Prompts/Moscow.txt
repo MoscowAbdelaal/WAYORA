@@ -1985,3 +1985,14 @@ Complete the confirmed hotel reservation provider-cancellation lifecycle using t
 How the output was used:
 Added the assigned-hotel moderator cancellation endpoint, full-refund reason and persistence, atomic room release, guest notification, retry-safe responses, dashboard action, focused tests, and GEN-11 documentation. GitHub Actions verification and owner manual checks are pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-05 — Flight editing
+Prompt:
+Complete FLT-05 by allowing an airline moderator to change a Scheduled flight's departure or arrival airport only before any booking exists. Check all booking states and both round-trip segments. Require both airport-local schedule times when changing a route, preserve seeded-airport and timezone validation, and enforce the booking-history check transactionally with the route update. Keep existing cabin price/seat-count, ownership, schedule, and confirmed-booking notification behavior intact. Add focused backend and frontend regression tests, update API and architecture documentation, and write manual UI steps for the project owner. Do not perform browser verification. Do not merge until every required GitHub Actions check passes on the exact final PR head.
+
+How the output was used:
+Added a transaction-aware booking-history guard and pre-booking airport edit support to the backend and airline moderator UI, with focused tests and updated API, architecture, audit, and owner test instructions. Local automated checks passed; GitHub Actions and owner UI verification remain pending.
+===============================================================

@@ -141,6 +141,15 @@ describe('FlightBookingService (FLT-22)', () => {
     ).toMatchObject({ totalSeats: 2, bookedSeats: 0, heldSeats: 1 });
   });
 
+  it('recognizes historical bookings in every lifecycle state for FLT-05 route guards', async () => {
+    const flight = await makeFlight('WA110', 2);
+    expect(await holds.hasAnyBooking(flight.id)).toBe(false);
+    const created = await service.create(new Types.ObjectId().toString(), input(flight), 'route-edit-history');
+    expect(await holds.hasAnyBooking(flight.id)).toBe(true);
+    await bookings.updateOne({ _id: new Types.ObjectId(created.id) }, { $set: { status: FlightBookingStatus.Expired } });
+    expect(await holds.hasAnyBooking(flight.id)).toBe(true);
+  });
+
   it('rejects a sold-out Economy cabin without creating a booking or holding seats', async () => {
     const flight = await makeFlight('WA112', 1);
     await flights.updateOne(

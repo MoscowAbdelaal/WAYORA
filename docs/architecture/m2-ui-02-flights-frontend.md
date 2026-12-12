@@ -45,7 +45,7 @@ If the chosen outbound has gone, its cabin is missing or it has too few seats, a
 
 - `FlightList`, `CreateFlightForm`, `FlightEditor` and `AirlinePolicies` are exported from `features/flights/manage/`. The airline dashboard overview links to `/flights/manage` and `/flights/manage/policies`.
 - The `FlightEditor` sections are:
-  - schedule (FLT-05; airports read-only, notification warning before saving);
+  - schedule (FLT-05; airports editable before the first booking, notification warning before saving time changes);
   - cabins (FLT-05 price and seats, FLT-04 add category);
   - per-cabin extra-baggage override (FLT-08);
   - cancellation (FLT-06; confirmation dialog, `{ confirmCancellation: true }`).
@@ -56,7 +56,7 @@ If the chosen outbound has gone, its cabin is missing or it has too few seats, a
 ## Not supported (shown honestly, not faked)
 
 - **FLT-12(b) passenger types.** Search takes one seat count and the booking API has no date of birth or type field, so the form shows "Passengers (seats)" and says separate adult/child/infant fares are not offered yet. The shared helper `passenger-type.ts` is waiting for the booking module (Azzazy).
-- **FLT-05 "airports cannot be changed once booked".** The API never allows airport changes, which is stricter, so airports are always read-only.
+- **FLT-05 airport boundary.** The schedule editor offers seeded-airport choices. A route change requires both airport-local times; the API remains authoritative and returns `409` once any booking exists.
 - **FLT-17 status.** The details response has no `status` field. Only bookable flights are returned, so the page shows Scheduled and says why.
 - **FLT-28 seat selection (bonus).** It belongs to the booking flow and is not part of these screens.
 - **Prices** are entered and filtered in minor units (as the API takes them), with the formatted amount shown next to the field once the currency is known.

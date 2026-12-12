@@ -70,7 +70,7 @@ export function FlightEditor({ flightId, created = false }: { flightId: string; 
         <div><dt className="text-xs uppercase tracking-wide text-zinc-500">Departs</dt><dd><ManagedTime airport={flight.departureAirport} point={flight.schedule.departure} /></dd></div>
         <div><dt className="text-xs uppercase tracking-wide text-zinc-500">Arrives</dt><dd><ManagedTime airport={flight.arrivalAirport} point={flight.schedule.arrival} /></dd></div>
       </dl>
-      <ScheduleEditor flight={flight} editable={editable} onSaved={reload} />
+      <ScheduleEditor key={`${flight.departureAirport}:${flight.arrivalAirport}:${flight.schedule.departure.utc}:${flight.schedule.arrival.utc}`} flight={flight} editable={editable} onSaved={reload} />
       <CabinEditor key={flight.cabins.map((cabin) => cabin.id).join(',')} flight={flight} editable={editable} onSaved={reload} />
       <CancelFlight flight={flight} onCancelled={reload} />
     </Container>

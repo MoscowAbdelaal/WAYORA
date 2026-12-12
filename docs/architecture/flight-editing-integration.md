@@ -1,6 +1,6 @@
 # Flight Editing and Booking Integration (FLT-05)
 
-FLT-05 lets an airline moderator edit the departure and arrival times, cabin prices and cabin seat counts of their own airline's `Scheduled` flights. The rules depend on booking data owned by the flight-booking module (FLT-19 to FLT-25, GEN-11), which does not exist yet. Following the ACC-17 adapter pattern, the Flights module defines the contracts and the booking module implements them.
+FLT-05 lets an airline moderator edit the departure and arrival times, cabin prices and cabin seat counts of their own airline's `Scheduled` flights. Booking data is owned by the flight-booking module (FLT-19 to FLT-25, GEN-11). Following the ACC-17 adapter pattern, the Flights module defines the contracts and the booking module implements them.
 
 ## Inventory counters on cabins
 
@@ -20,6 +20,7 @@ Defined in `modules/flights/flight-booking-integration.ts`:
 | --- | --- | --- |
 | `FLIGHT_SEAT_HOLD_RELEASER` | `releaseExpiredHolds(flightId): Promise<void>`: release holds past their 10-minute expiry and decrement `heldSeats` | Called before a seat-count change so expired holds don't count |
 | `FLIGHT_BOOKING_NOTIFICATION_SOURCE` | `listConfirmedBookings(flightId): Promise<{ bookingId, userId }[]>`: **Confirmed** bookings only, where `userId` is the registered user who booked | Schedule-change notifications |
+| `FLIGHT_BOOKING_EDIT_GUARD` | `hasAnyBooking(flightId, session): Promise<boolean>`: all booking states and either trip segment | Airport route edits, checked transactionally |
 
 Register them through `FlightsModule.forRoot()`:
 
@@ -29,13 +30,12 @@ FlightsModule.forRoot({
   providers: [
     { provide: FLIGHT_SEAT_HOLD_RELEASER, useExisting: FlightSeatHoldService },
     { provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE, useExisting: FlightBookingNotificationReader },
+    { provide: FLIGHT_BOOKING_EDIT_GUARD, useExisting: FlightSeatHoldService },
   ],
 });
 ```
 
-If they are not registered, which is the case today:
-- No holds can exist, so `heldSeats` stays `0`.
-- Schedule edits are saved, and the response reports `skippedReason: "No flight booking integration registered"`. `FlightEditingService` also logs a warning on every time change, so a missing registration is easy to spot.
+The application registers all three integrations through `AppModule`. If the edit guard is missing in another deployment, airport changes fail closed with `503`; time-only updates continue using the notification source behavior described below.
 
 ## Price snapshot (FLT-22/FLT-23)
 
@@ -45,6 +45,6 @@ Cabin price edits change only `cabins.$.price`. Existing bookings stay unchanged
 
 After a time edit has been saved and actually changed a time, `FlightEditingService` creates one `flight_schedule_change` notification (category `flight`) per Confirmed booking. It goes to the booking owner, because passengers are not accounts (FLT-19). Each notification sets `eventId` to the flight ID and `bookingId` to the booking, and its message lists the old and new local times at both airports. Nothing is sent for rejected edits, unchanged times, or cabin edits. If creating a notification fails, the saved edit is kept, and the failure is counted in the response and logged.
 
-## Not editable
+## Route edit boundary
 
-Flight number, airline, status and airports cannot be changed through FLT-05. Airport editing isn't listed among FLT-05's editable fields, so the rule "airports cannot change once a flight has a booking" always holds. Cancellation is FLT-06; adding cabins is FLT-04.
+Flight number, airline and status cannot be changed through FLT-05. Departure and arrival airports may be changed only before any booking exists for either segment; the booking module provides `FLIGHT_BOOKING_EDIT_GUARD` and the check runs in the same Mongo transaction as the conditional flight update. Route changes must include both local times so they are revalidated in the new airport zones. Cancellation is FLT-06; adding cabins is FLT-04.

@@ -12,6 +12,7 @@ import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import {
   FLIGHT_BOOKING_NOTIFICATION_SOURCE,
+  FLIGHT_BOOKING_EDIT_GUARD,
   FLIGHT_CANCELLATION_HANDLER,
   FLIGHT_SEAT_HOLD_RELEASER,
 } from './modules/flights/flight-booking-integration';
@@ -52,6 +53,10 @@ const flightsModule = FlightsModule.forRoot({
     },
     {
       provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE,
+      useExisting: FlightSeatHoldService,
+    },
+    {
+      provide: FLIGHT_BOOKING_EDIT_GUARD,
       useExisting: FlightSeatHoldService,
     },
   ],

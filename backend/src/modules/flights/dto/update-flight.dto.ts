@@ -5,10 +5,20 @@ import { LOCAL_DATE_TIME_PATTERN } from '../airport-time';
 const LOCAL_TIME_MESSAGE = '$property must be an airport-local date-time in the format YYYY-MM-DDTHH:mm, without a UTC offset';
 
 /**
- * Editable flight schedule fields (FLT-05). Only departure and arrival times can be changed here;
- * the flight number, airline, airports, and status are not editable and are rejected as unknown fields.
+ * Editable flight schedule fields (FLT-05). Airports can change only before any booking exists; when changing
+ * either airport, both airport-local date-times must also be submitted for revalidation in the new zones.
  */
 export class UpdateFlightDto {
+  @ApiPropertyOptional({ example: 'CAI', description: 'New seeded departure airport IATA code. Only editable before any booking exists.' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  departureAirport?: string;
+
+  @ApiPropertyOptional({ example: 'LHR', description: 'New seeded arrival airport IATA code. Only editable before any booking exists.' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  arrivalAirport?: string;
+
   @ApiPropertyOptional({
     example: '2030-12-01T15:00',
     pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$',

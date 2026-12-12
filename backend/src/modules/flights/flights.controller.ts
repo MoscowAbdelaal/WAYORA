@@ -60,7 +60,7 @@ export class FlightsController {
       'Not an airline moderator, not assigned to an existing airline, or the assigned airline has been deactivated.',
   })
   @ApiConflictResponse({ description: 'Your airline already has this flight number on the same local departure date.' })
-  @ApiServiceUnavailableResponse({ description: 'The database or airport reference data is unavailable.' })
+  @ApiServiceUnavailableResponse({ description: 'The database or airport reference data is unavailable, or booking history cannot be checked for a route change.' })
   create(@Body() input: CreateFlightDto, @Req() request: AuthenticatedRequest): Promise<FlightResponseDto> {
     return this.flights.create(request.authUser, input);
   }
@@ -69,10 +69,11 @@ export class FlightsController {
   @Authorize(UserRole.AirlineModerator)
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
-    summary: "Edit the departure/arrival times of your airline's Scheduled flight (FLT-05, airline moderators only)",
+    summary: "Edit your airline's Scheduled flight (FLT-05, airline moderators only)",
     description:
-      'Editable fields: departureTime and arrivalTime only, entered in each airport\'s local time (YYYY-MM-DDTHH:mm, no ' +
-      'UTC offset) and stored in UTC. Flight number, airline, airports and status are not editable. When one time is ' +
+      'Editable fields: departureTime and arrivalTime, entered in each airport\'s local time (YYYY-MM-DDTHH:mm, no ' +
+      'UTC offset) and stored in UTC. Airports may be changed only before any booking exists; route changes require ' +
+      'both local date-times to be supplied again. Flight number, airline and status are not editable. When one time is ' +
       'sent it is validated against the stored other time: the departure must be in the future and the arrival later ' +
       'than the departure in UTC; a new local departure date must not duplicate the flight number for your airline. ' +
       'When a time actually changes, owners of Confirmed bookings receive an in-app schedule-change notification after ' +
@@ -83,8 +84,9 @@ export class FlightsController {
   @ApiOkResponse({ type: FlightScheduleUpdateResponseDto, description: 'Saved schedule and notification summary.' })
   @ApiBadRequestResponse({
     description:
-      'Field-level validation errors: no time provided, invalid local date-time, a time skipped or repeated by a ' +
-      'daylight-saving change, a past departure, an arrival not later than the departure, or a non-editable field.',
+      'Field-level validation errors: no schedule or airport change provided, invalid airport or local date-time, ' +
+      'route change without both times, identical airports, a time skipped or repeated by a daylight-saving change, ' +
+      'a past departure, an arrival not later than the departure, or a non-editable field.',
   })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({
@@ -92,7 +94,7 @@ export class FlightsController {
   })
   @ApiNotFoundResponse({ description: 'Flight not found.' })
   @ApiConflictResponse({
-    description: `${FLIGHT_STATUS_CONFLICT_DOC} Also: the flight number already exists on the new local date, or the schedule changed concurrently.`,
+    description: `${FLIGHT_STATUS_CONFLICT_DOC} Also: airport changes are prohibited once any booking exists, the flight number already exists on the new local date, or the schedule changed concurrently.`,
   })
   @ApiServiceUnavailableResponse({ description: 'The database or airport reference data is unavailable.' })
   updateSchedule(

@@ -48,6 +48,14 @@ export interface FlightBookingNotificationSource {
   listConfirmedBookings(flightId: string): Promise<ConfirmedFlightBooking[]>;
 }
 
+/** Checks the full booking history before a scheduled flight's route is edited (FLT-05). */
+export const FLIGHT_BOOKING_EDIT_GUARD = 'FLIGHT_BOOKING_EDIT_GUARD';
+
+export interface FlightBookingEditGuard {
+  /** Includes every booking state and both legs; use the transaction session for race-safe route edits. */
+  hasAnyBooking(flightId: string, session?: ClientSession): Promise<boolean>;
+}
+
 /**
  * Round-trip booking contract (FLT-12), defined here for FLT-19/21/22/23/26 to implement; nothing in the
  * Flights module consumes it. A round-trip search result provides every identifier in it. Rules (full text in
