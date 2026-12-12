@@ -303,9 +303,10 @@ const requirements = [
     "req": "The system shall allow an airline moderator to define a price per extra bag (>0) and a maximum number of extra bags per passenger (>=0). Each extra bag has the same maximum weight as the cabin's free baggage allowance.",
     "deps": "FLT-04",
     "complexity": "Low",
-    "path": "backend/src/modules/flights/flight-baggage.service.ts",
-    "test": "backend/src/modules/flights/flight-baggage.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-baggage.service.ts, backend/src/modules/airlines/airline-baggage-policy.service.ts, backend/src/modules/airlines/dto/baggage-policy.dto.ts, backend/src/modules/airlines/schemas/extra-baggage-policy.schema.ts, frontend/src/features/flights/manage/cabin-editor.tsx, frontend/src/features/flights/manage/airline-policies.tsx",
+    "test": "backend/src/modules/flights/flight-baggage.service.spec.ts, backend/test/extra-baggage.e2e-spec.ts, frontend/src/features/flights/manage/flight-editor.test.tsx, frontend/src/features/flights/manage/airline-policies.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Assigned airline moderators can configure an airline-wide extra-baggage default and a per-cabin override. DTO/schema validation requires a positive integer price and a nonnegative integer per-passenger limit, with 0 meaning none. Effective extra-bag weight always comes from the cabin's maxBaggageWeightKg; no separate value can drift. Cabin override removal restores the airline default or disables extra bags. Focused verification passed: 15 service, 18 e2e, and 21 frontend tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this implementation source. Evidence: docs/testing/flt-08-extra-baggage-audit.md."
   },
   {
     "sheet": "Mandatory",
