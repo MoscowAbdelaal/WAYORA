@@ -683,8 +683,8 @@ const requirements = [
     "complexity": "High",
     "path": "backend/src/modules/hotel-bookings/hotel-reservation-hold.service.ts",
     "test": "backend/src/modules/hotel-bookings/hotel-reservation-hold.service.spec.ts",
-    "status": "Source evidence",
-    "finding": "Room-hold implementation and automated integration evidence exist. Treat the suite as sampled concurrency coverage."
+    "status": "Implemented and verified",
+    "finding": "Verified atomic 10-minute multi-room Pending Payment holds, all-or-nothing conflict handling, date validation, and transactional expiration/release. Evidence: docs/testing/htl-18-hotel-hold-expiration-audit.md; hold/reservation integration tests pass (11 tests)."
   },
   {
     "sheet": "Mandatory",
