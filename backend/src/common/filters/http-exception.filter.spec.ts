@@ -37,6 +37,27 @@ describe('HttpExceptionFilter', () => {
     );
   });
 
+  it('redacts credential-like query parameters from error paths', () => {
+    const response = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+    const request = { url: '/api/auth/verify-email?token=single-use-secret&source=email' };
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => response,
+        getRequest: () => request,
+      }),
+    } as unknown as ArgumentsHost;
+
+    new HttpExceptionFilter().catch(new BadRequestException('Invalid or expired verification link'), host);
+
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      path: '/api/auth/verify-email?token=%5BREDACTED%5D&source=email',
+    }));
+    expect(JSON.stringify(response.json.mock.calls[0][0])).not.toContain('single-use-secret');
+  });
+
   it('silently ignores a request-body abort after the client disconnects', () => {
     const response = {
       status: jest.fn().mockReturnThis(),
