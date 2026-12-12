@@ -12,9 +12,13 @@ import { isSafeBackendReturnTo, isSafeLoginNext } from '../../lib/config/route-a
 import type { ApiError } from '../../types/api';
 
 function loginMessage(error: unknown) {
-  const status = (error as Partial<ApiError>)?.statusCode;
+  const failure = error as Partial<ApiError>;
+  const status = failure?.statusCode;
   if (status === 401) return 'The email address or password is incorrect. Check them and try again.';
-  if (status === 403) return 'This account cannot sign in right now. Contact the WAYORA team if you need help.';
+  if (status === 403) {
+    if (failure.message === 'Account suspended') return 'This account has been suspended. Contact the WAYORA team if you believe this is a mistake.';
+    return 'This account cannot sign in right now. Contact the WAYORA team if you need help.';
+  }
   if (status === 429) return 'There have been too many attempts. Wait a little before trying again.';
   if (status === 503 || status === 0) return 'Sign in is temporarily unavailable. Try again shortly.';
   const message = (error as Partial<ApiError>)?.message;
