@@ -52,8 +52,8 @@ describe('RouteAccessBoundary login redirects', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/'));
-    expect(mocks.replace).not.toHaveBeenCalledWith('/account');
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/account'));
+    expect(mocks.replace).not.toHaveBeenCalledWith('/dashboard');
   });
 
   it('preserves a booking returnTo destination through the authenticated route boundary', async () => {
@@ -118,7 +118,7 @@ describe('RouteAccessBoundary login redirects', () => {
   });
 
   it.each(['Administrator', 'Hotel Moderator', 'Airline Moderator'] as const)(
-    'redirects an authenticated %s from registration to account management',
+    'redirects an authenticated %s from registration to its role home',
     async (role) => {
       mocks.pathname = '/register';
       mocks.currentUser.mockResolvedValue({ ...registeredUser, role });
@@ -130,7 +130,7 @@ describe('RouteAccessBoundary login redirects', () => {
         </AuthProvider>,
       );
 
-      await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/account'));
+      await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/dashboard'));
       expect(screen.queryByText('Registration form')).not.toBeInTheDocument();
     },
   );
