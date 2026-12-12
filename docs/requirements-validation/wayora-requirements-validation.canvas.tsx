@@ -1206,8 +1206,8 @@ const requirements = [
     "deps": null,
     "complexity": "Low",
     "path": "frontend/src/app/flights/[id]/states.test.tsx",
-    "status": "Review needed",
-    "finding": "Empty states exist and are tested for selected screens. All lists and searches were not exercised."
+    "status": "Implemented and verified",
+    "finding": "Rechecked list, search, result, and nested collection states across flights, hotels, itineraries, bookings, blog, notifications, recommendations, and provider panels. Empty states distinguish no results from loading/errors and use contextual guidance; secondary panels use concise local messages. Full frontend suite passed (83 files/560 tests), lint and build passed. No live UI empty-data walkthrough was performed. Evidence: docs/testing/gen-04-friendly-empty-states-audit.md."
   },
   {
     "sheet": "Mandatory",
