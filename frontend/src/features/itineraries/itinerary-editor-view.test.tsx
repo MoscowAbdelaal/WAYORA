@@ -65,6 +65,7 @@ describe('itinerary budget editing', () => {
       attractions: [],
     });
     mocks.updateBudgetEntry.mockResolvedValue({ ...budgetEntry, amount: 30 });
+    mocks.addActivity.mockResolvedValue({ _id: 'activity-new', name: 'Visit the museum' });
     mocks.searchItineraryHotels.mockReset();
   });
 
@@ -182,6 +183,22 @@ describe('itinerary budget editing', () => {
 
     expect(await screen.findByText('Activity name is too long.')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('creates an activity with its optional description and local time', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: '  Visit the museum  ' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Explore the Egyptian collection.' } });
+    fireEvent.change(screen.getByLabelText('Local time (optional)'), { target: { value: '09:30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add activity' }));
+
+    await waitFor(() => expect(mocks.addActivity).toHaveBeenCalledWith('trip-1', 'day-1', {
+      name: 'Visit the museum',
+      description: 'Explore the Egyptian collection.',
+      time: '09:30',
+    }));
+    expect(await screen.findByText('Activity added.')).toBeInTheDocument();
   });
 
   it('shows transport input validation beside the affected controls', async () => {
