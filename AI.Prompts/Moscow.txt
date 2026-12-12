@@ -1870,3 +1870,15 @@ Complete the public password-recovery experience using the existing backend rese
 How the output was used:
 Added public forgot/reset pages, API helpers, login recovery link, generic success and safe failure states, password confirmation, reset-token URL cleanup, post-reset session clearing, regression tests, and manual test instructions. Automated tests were authored but were not run, per the owner's testing handoff. User should execute docs/testing/acc-07-password-reset-ui.md and the consolidated manual UI guide.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: BON-02 — Save hotels and itineraries to favourites
+Prompt:
+Complete the traveller favourites interface using the existing owner-scoped favourites APIs. Add save/remove controls to active hotel and public itinerary details, a protected list page for saved items, and registered-user-only navigation. Preserve backend authorization and visibility rules, use safe sign-in return paths for guests, and provide loading, empty, error, and retry states. Add API, UI, and route-authorization tests and document manual UI verification. Do not run tests or builds; testing is reserved for the project owner.
+
+How the output was used:
+Added save/remove controls, persisted saved-state restoration, `/favourites` listing/removal with details links, registered-user navigation and route guards, focused regression tests, and manual testing steps. Test suites and build were not run per the owner's testing handoff. User should execute docs/testing/bon-02-favourites-ui.md and the consolidated manual UI guide.
+===============================================================
