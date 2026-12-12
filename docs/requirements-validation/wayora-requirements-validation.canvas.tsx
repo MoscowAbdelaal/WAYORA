@@ -149,8 +149,10 @@ const requirements = [
     "req": "The system shall allow an admin to create a hotel or airline moderator account (name, email, role) linked to exactly one hotel or airline, with a temporary password set by the admin. The moderator must change the password on first login.",
     "deps": "ACC-04, FLT-01, HTL-01",
     "complexity": "Medium",
-    "path": "backend/src/modules/admin/admin-moderators.controller.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/admin/admin-moderators.controller.ts, backend/src/modules/admin/admin-moderators.service.ts, frontend/src/features/dashboard/admin-actions.tsx, backend/src/modules/auth/access-token.guard.ts",
+    "test": "backend/src/modules/admin/admin-moderators.service.spec.ts, backend/src/modules/admin/dto/create-moderator.dto.spec.ts, backend/test/admin-moderators.e2e-spec.ts, backend/src/modules/auth/access-token.guard.spec.ts, frontend/src/features/dashboard/dashboard.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The administrator-only endpoint validates moderator role, name/email, one role-specific provider ID, and temporary-password rules; it verifies provider existence, stores one assignedProviderId, normalizes email, enforces the unique email index, hashes with salted scrypt, and marks the account mustChangePassword. The access-token guard blocks other routes until password change. UI confirmation and result omit the temporary password and the field clears after success. Swagger response example corrected to match the actual safe response. ACC-13 focused tests passed: 18 backend service/DTO tests, 8 e2e authorization/validation tests, 56 frontend dashboard tests. Evidence: docs/testing/acc-13-moderator-creation-audit.md."
   },
   {
     "sheet": "Mandatory",
