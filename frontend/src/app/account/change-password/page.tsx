@@ -15,7 +15,10 @@ import { apiFieldErrors } from '../../../lib/api/field-errors';
 function passwordError(error: unknown) {
   const failure = error as Partial<ApiError>;
   if (failure.statusCode === 400) return Array.isArray(failure.message) ? failure.message.join(' ') : failure.message || 'The current password or new password is not valid.';
-  if (failure.statusCode === 401) return 'Your session ended. Sign in again before changing your password.';
+  if (failure.statusCode === 401) {
+    if (failure.message === 'Current password is incorrect') return 'Your current password is incorrect.';
+    return 'Your session ended. Sign in again before changing your password.';
+  }
   if (failure.statusCode === 503 || failure.statusCode === 0) return 'Password update is temporarily unavailable. Try again shortly.';
   return messageFor(error, 'Your password was not changed. Try again.');
 }
