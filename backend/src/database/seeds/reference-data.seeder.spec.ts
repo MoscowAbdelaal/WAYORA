@@ -65,8 +65,11 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
     expect(officialAirportRows).toHaveLength(8);
     expect(stored).toEqual(expected);
     expect(stored.find((airport) => airport.iata_code === 'FRA')?.time_zone).toBe('Europe/Berlin');
-    expect(await models.cities.countDocuments()).toBe(datasets.cities.length);
-    expect(await models.countries.countDocuments()).toBe(datasets.countries.length);
+    const storedCountries = await models.countries.find({}, { _id: 0, code: 1, name: 1, currency: 1 }).sort({ code: 1 }).lean();
+    expect(storedCountries).toEqual([...datasets.countries].sort((a, b) => a.code.localeCompare(b.code)));
+    expect(getSupportedCurrencyCodes(storedCountries)).toEqual(['AED', 'EGP', 'EUR', 'GBP', 'JPY', 'SAR', 'USD']);
+    const storedCities = await models.cities.find({}, { _id: 0, city_id: 1, name: 1, country_code: 1 }).sort({ city_id: 1 }).lean();
+    expect(storedCities).toEqual([...datasets.cities].sort((a, b) => a.city_id.localeCompare(b.city_id)));
     const storedAttractions = await models.attractions
       .find({}, { _id: 0, attraction_id: 1, name: 1, city_id: 1 })
       .sort({ attraction_id: 1 })
