@@ -39,13 +39,14 @@ The flight provider-cancellation workflow also closes unpaid bookings as `Expire
 
 ## Verification
 
-The pre-change develop snapshot had passing lifecycle/payment suites and full CI as recorded below. This branch adds focused end-to-end authorization, refund, inventory, notification, replay, and dashboard coverage; final verification is pending the GitHub Actions result for the PR head. Do not mark GEN-11 fully verified or merge until all required checks pass on that exact commit. Owner UI verification is also pending.
+The implementation was merged through PR #324 after GitHub Actions run 48986506621 passed the required backend lint/build/standalone/unit and frontend lint/unit/build jobs on the final PR head. Owner UI verification is pending.
 
 - Focused backend unit/service suites: 7 suites, 62 tests passed (hotel lifecycle matrix, expiry, confirmation, completion; flight booking creation/completion and flight cancellation service).
 - Flight provider-cancellation and payment e2e suites: 2 suites, 26 tests passed.
 - Cancellation-policy e2e suite: 1 suite, 17 tests passed.
 - Full backend suite on the same source snapshot: 118 suites, 1,401 tests passed; backend lint/build passed.
 - Full frontend suite on the same source snapshot: 83 files, 567 tests passed; frontend lint and Webpack production build passed.
+- GitHub Actions run 48986506621 passed on PR #324 final head `cf79f0e6f34eafa5d62551214a6a6b6b3d8ba39d`; merge commit `c593e27eda7deeb8cc44b26dcbde2cb161ce19ef`.
 - The refund is handed to the existing shared refund worker; live Stripe execution is not exercised by these tests.
 - Flight provider cancellation still closes unpaid bookings as `Expired` before the original payment-hold deadline. This terminal-state behavior remains documented pending clarification because GEN-11 ties `Expired` to hold timeout.
 

@@ -2,7 +2,7 @@
 
 ## Automated evidence
 
-The itinerary editor tests cover eligible flight selection, exclusion of a cancelled booking, linking to a day, showing an existing hotel link, unlinking it, and refreshing the itinerary budget data. GitHub Actions is the verification gate for this change; do not merge until every required check on the final PR commit passes.
+The itinerary editor tests cover eligible flight selection, exclusion of a cancelled booking, linking to a day, showing an existing hotel link, unlinking it, and refreshing the itinerary budget data. GitHub Actions run 48977640539 passed on PR #320 final head `54b1154a94c6a05441c5d564d68bda506605b3f8`; the PR was merged as `f352009`.
 
 ## Manual browser steps
 
