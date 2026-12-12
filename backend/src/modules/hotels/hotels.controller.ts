@@ -507,7 +507,7 @@ export class HotelsController {
   @ApiBody({ type: UpdateHotelRoomAvailabilityDto })
   @ApiOkResponse({ type: HotelRoomAvailabilityResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid or reversed availability period.' })
-  @ApiConflictResponse({ description: 'Submitted availability periods overlap.' })
+  @ApiConflictResponse({ description: 'Periods overlap each other or a room block, or availability would be removed from dates with a confirmed reservation.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may edit availability.' })
   @ApiNotFoundResponse({ description: 'Hotel or room not found.' })

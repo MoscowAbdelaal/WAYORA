@@ -28,7 +28,7 @@ describe('HotelRoomsService (HTL-03)', () => {
   let service: HotelRoomsService;
   let hotelId: Types.ObjectId;
   let moderator: AuthenticatedUser;
-  let reservationGuard: { withInventoryLock: jest.Mock; activeOverlapStatus: jest.Mock; hasActiveReservation: jest.Mock; hasReservationHistory: jest.Mock };
+  let reservationGuard: { withInventoryLock: jest.Mock; activeOverlapStatus: jest.Mock; hasConfirmedReservationOverlap: jest.Mock; hasActiveReservation: jest.Mock; hasReservationHistory: jest.Mock };
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
@@ -53,6 +53,7 @@ describe('HotelRoomsService (HTL-03)', () => {
     reservationGuard = {
       withInventoryLock: jest.fn(async (_roomId: string, operation: () => Promise<unknown>) => operation()),
       activeOverlapStatus: jest.fn().mockResolvedValue(undefined),
+      hasConfirmedReservationOverlap: jest.fn().mockResolvedValue(false),
       hasActiveReservation: jest.fn().mockResolvedValue(false),
       hasReservationHistory: jest.fn().mockResolvedValue(false),
     };
@@ -264,6 +265,21 @@ describe('HotelRoomsService (HTL-03)', () => {
     await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, {
       periods: [{ startDate: '2026-06-01', endDate: '2026-07-01' }, { startDate: '2026-06-15', endDate: '2026-08-01' }],
     })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('does not remove availability used by a confirmed reservation', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const current = { startDate: '2027-01-01', endDate: '2027-01-30' };
+    await service.addAvailability(moderator, hotelId.toString(), room.id, current);
+    reservationGuard.hasConfirmedReservationOverlap.mockResolvedValue(true);
+
+    await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, {
+      periods: [{ startDate: '2027-01-01', endDate: '2027-01-10' }, { startDate: '2027-01-14', endDate: '2027-01-30' }],
+    })).rejects.toThrow('Availability cannot be removed for dates with a confirmed reservation');
+
+    expect(reservationGuard.withInventoryLock).toHaveBeenCalledWith(room.id, expect.any(Function));
+    expect(reservationGuard.hasConfirmedReservationOverlap).toHaveBeenCalledWith(room.id, '2027-01-10', '2027-01-14');
+    await expect(service.availability(moderator, hotelId.toString(), room.id)).resolves.toMatchObject({ periods: [current] });
   });
 
   it('returns available and blocked status for the requested range', async () => {

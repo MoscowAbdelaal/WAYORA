@@ -290,13 +290,8 @@ export class HotelRoomsService implements HotelRoomAvailability {
     roomId: string,
     input: UpdateHotelRoomAvailabilityDto,
   ): Promise<HotelRoomAvailabilityResponseDto> {
-    const rooms = this.requireRooms();
+    this.requireRooms();
     if (!Types.ObjectId.isValid(hotelId) || !Types.ObjectId.isValid(roomId)) throw new NotFoundException('Room not found');
-    this.resourceAccess.assertHotelModeratorProfileAccess(
-      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
-      hotelId,
-    );
-    await this.requireHotel(hotelId);
     const periods = input.periods.map((period) => ({
       startDate: normalizeDate(period.startDate, 'startDate'),
       endDate: normalizeDate(period.endDate, 'endDate'),
@@ -310,22 +305,33 @@ export class HotelRoomsService implements HotelRoomAvailability {
         throw new ConflictException('Availability periods overlap');
       }
     }
-    const result = await rooms.updateOne(
-      {
-        _id: new Types.ObjectId(roomId),
-        hotelId: new Types.ObjectId(hotelId),
-        $nor: sorted.map(period => ({
-          blockedPeriods: { $elemMatch: { startDate: { $lt: period.endDate }, endDate: { $gt: period.startDate } } },
-        })),
-      },
-      { $set: { availabilityPeriods: sorted } },
-    ).exec();
-    if (result.matchedCount === 0) {
-      const exists = await rooms.exists({ _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) }).exec();
-      if (!exists) throw new NotFoundException('Room not found');
-      throw new ConflictException('A submitted availability period overlaps a room block');
-    }
-    return this.availability(actor, hotelId, roomId);
+    const guard = this.requireReservationGuard();
+    return guard.withInventoryLock(roomId, async () => {
+      const { room } = await this.authorizedRoom(actor, hotelId, roomId);
+      const removed = removedAvailabilityRanges(room.availabilityPeriods ?? [], sorted);
+      for (const range of removed) {
+        if (await guard.hasConfirmedReservationOverlap(roomId, range.startDate, range.endDate)) {
+          throw new ConflictException('Availability cannot be removed for dates with a confirmed reservation');
+        }
+      }
+
+      const result = await this.requireRooms().updateOne(
+        {
+          _id: new Types.ObjectId(roomId),
+          hotelId: new Types.ObjectId(hotelId),
+          $nor: sorted.map(period => ({
+            blockedPeriods: { $elemMatch: { startDate: { $lt: period.endDate }, endDate: { $gt: period.startDate } } },
+          })),
+        },
+        { $set: { availabilityPeriods: sorted } },
+      ).exec();
+      if (result.matchedCount === 0) {
+        const exists = await this.requireRooms().exists({ _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) }).exec();
+        if (!exists) throw new NotFoundException('Room not found');
+        throw new ConflictException('A submitted availability period overlaps a room block');
+      }
+      return this.availability(actor, hotelId, roomId);
+    });
   }
 
   async status(
@@ -390,6 +396,26 @@ function normalizeDate(value: string, field: string): string {
     throw new BadRequestException(`${field} must be a valid calendar date`);
   }
   return value;
+}
+
+function removedAvailabilityRanges(
+  current: readonly { startDate: string; endDate: string }[],
+  replacement: readonly { startDate: string; endDate: string }[],
+): { startDate: string; endDate: string }[] {
+  const removed: { startDate: string; endDate: string }[] = [];
+  for (const existing of current) {
+    let cursor = existing.startDate;
+    for (const next of replacement) {
+      if (next.endDate <= cursor || next.startDate >= existing.endDate) continue;
+      const coveredStart = next.startDate < existing.startDate ? existing.startDate : next.startDate;
+      const coveredEnd = next.endDate > existing.endDate ? existing.endDate : next.endDate;
+      if (coveredStart > cursor) removed.push({ startDate: cursor, endDate: coveredStart });
+      if (coveredEnd > cursor) cursor = coveredEnd;
+      if (cursor >= existing.endDate) break;
+    }
+    if (cursor < existing.endDate) removed.push({ startDate: cursor, endDate: existing.endDate });
+  }
+  return removed;
 }
 
 function toResponse(room: HotelRoomDocument): HotelRoomResponseDto {
