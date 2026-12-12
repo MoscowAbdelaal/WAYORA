@@ -67,7 +67,8 @@ const requirements = [
     "deps": "ACC-04, ACC-14",
     "complexity": "Low",
     "path": "backend/src/modules/admin/admin-password-reset.controller.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "The admin-only backend endpoint validates the temporary password, stores a salted hash, and sets mustChangePassword. The Accounts dashboard now exposes an admin UI for resetting an existing user/moderator; the confirmation and response never display the password and the field clears on success. Focused dashboard/API tests passed (73); full frontend lint, 79 files/523 tests/build and backend lint/build, 1,371 unit tests, 502 e2e tests passed. Evidence: docs/testing/acc-07a-admin-password-reset-audit.md."
   },
   {
     "sheet": "Mandatory",

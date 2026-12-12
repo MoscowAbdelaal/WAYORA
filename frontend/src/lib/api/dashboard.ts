@@ -76,6 +76,11 @@ export const changeAccountStatus = (
   apiClient.patch<{ id: string; status: string }>(
     `/admin/accounts/${requireResourceId(id)}/${action}`,
   );
+export const resetAdminPassword = (id: string, temporaryPassword: string) =>
+  apiClient.post<{ message: string }>(
+    `/admin/users/${requireResourceId(id)}/reset-password`,
+    { temporaryPassword },
+  );
 export const changeProviderStatus = (
   type: "airline" | "hotel",
   id: string,

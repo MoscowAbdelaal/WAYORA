@@ -27,6 +27,7 @@ vi.mock("../../lib/api/dashboard", async (original) => ({
   listAuditLogs: vi.fn(),
   changeAccountStatus: vi.fn(),
   changeProviderStatus: vi.fn(),
+  resetAdminPassword: vi.fn(),
   createModerator: vi.fn(),
   resolveReport: vi.fn(),
   moderateContent: vi.fn(),
@@ -58,7 +59,7 @@ function expectNoPrivilegedRequests() {
   for (const operation of [
     api.listAccounts, api.listAdminBookings, api.listReports, api.getReport,
     api.listAuditLogs, api.listFlightBookings, api.listHotelReservations,
-    api.changeAccountStatus, api.changeProviderStatus, api.createModerator,
+    api.changeAccountStatus, api.changeProviderStatus, api.resetAdminPassword, api.createModerator,
     api.resolveReport, api.moderateContent,
   ]) expect(operation).not.toHaveBeenCalled();
 }
@@ -95,6 +96,7 @@ beforeEach(() => {
     airlines: [{ id: target, name: "Target Airline", code: "TA", status: "Active" }],
     hotels: [{ id: target, name: "Target Hotel", cityId: "cairo", cityName: "Cairo", countryCode: "EG", status: "Active" }],
   });
+  vi.mocked(api.resetAdminPassword).mockResolvedValue({ message: "Temporary password set. The account holder must change it after logging in." });
   vi.mocked(flightManagement.listMyFlights).mockResolvedValue({
     items: [{ id: target, flightNumber: "TA100", airlineId: owner, departureAirport: "CAI", arrivalAirport: "LHR", schedule: { departure: { utc: "2027-01-01T10:00:00.000Z", local: "2027-01-01T12:00+02:00", timeZone: "Africa/Cairo" }, arrival: { utc: "2027-01-01T14:00:00.000Z", local: "2027-01-01T14:00+00:00", timeZone: "Europe/London" }, durationMinutes: 240 }, status: "Scheduled", cancelledAt: null, cabins: [] }],
     total: 1, page: 1, limit: 10, totalPages: 1,
@@ -115,6 +117,7 @@ async function open(section: string) {
 function fill(label: string, value: string) {
   const selectorLabels: Record<string, [string, string]> = {
     "Verified account ID": ["Account", "Traveler target"],
+    "Account to reset": ["Account to reset", "Traveler target"],
     "Verified provider ID": ["Hotel", "Target Hotel"],
     "Assigned provider ID": ["Assigned hotel", "Target Hotel"],
     "Assigned-airline flight ID": ["Assigned flight", "TA100"],
@@ -138,8 +141,8 @@ function fill(label: string, value: string) {
   }
   fireEvent.change(field, { target: { value } });
 }
-function review() {
-  fireEvent.click(screen.getByRole("button", { name: "Review action" }));
+function review(index = 0) {
+  fireEvent.click(screen.getAllByRole("button", { name: "Review action" })[index]);
 }
 function confirm() {
   fireEvent.click(screen.getByRole("button", { name: "Confirm action" }));
@@ -264,6 +267,22 @@ describe("Server-session dashboard boundaries", () => {
 });
 
 describe("Administrative operations and confirmation", () => {
+  it("resets a selected account password in the dashboard without exposing it in the confirmation or result", async () => {
+    await open("accounts");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Account" }), { key: "Escape" });
+    fill("Account to reset", "Traveler target");
+    fill("Temporary password", "TempPass2026");
+    review(1);
+
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Traveler target");
+    expect(dialog).not.toHaveTextContent("TempPass2026");
+    confirm();
+
+    expect(await screen.findByText(/must change it after logging in/i)).toBeInTheDocument();
+    expect(api.resetAdminPassword).toHaveBeenCalledExactlyOnceWith(target, "TempPass2026");
+    expect(screen.getByLabelText("Temporary password")).toHaveValue("");
+  });
   it("shows admin provider analytics and applies a selected period", async () => {
     vi.mocked(api.getAdminBookingAnalytics).mockResolvedValue({
       period: { dateFrom: "2026-11-01", dateTo: "2026-11-30" },
