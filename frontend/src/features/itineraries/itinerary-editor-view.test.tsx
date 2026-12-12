@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   uploadActivityImages: vi.fn(),
   removeActivityImage: vi.fn(),
   updateBudgetEntry: vi.fn(),
+  addBudgetEntry: vi.fn(),
+  deleteBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
   addActivity: vi.fn(),
   searchItineraryHotels: vi.fn(),
@@ -38,6 +40,8 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   getConvertedBudget: mocks.getConvertedBudget,
   addActivity: mocks.addActivity,
   updateBudgetEntry: mocks.updateBudgetEntry,
+  addBudgetEntry: mocks.addBudgetEntry,
+  deleteBudgetEntry: mocks.deleteBudgetEntry,
   updateTransportCost: mocks.updateTransportCost,
   searchItineraryHotels: mocks.searchItineraryHotels,
 }));
@@ -74,6 +78,8 @@ describe('itinerary budget editing', () => {
       attractions: [],
     });
     mocks.updateBudgetEntry.mockResolvedValue({ ...budgetEntry, amount: 30 });
+    mocks.addBudgetEntry.mockResolvedValue({ ...budgetEntry, _id: 'budget-new' });
+    mocks.deleteBudgetEntry.mockResolvedValue({ deleted: true });
     mocks.addActivity.mockResolvedValue({ _id: 'activity-new', name: 'Visit the museum' });
     mocks.searchItineraryHotels.mockReset();
   });
@@ -127,6 +133,55 @@ describe('itinerary budget editing', () => {
     }));
     expect(await screen.findByText('Budget item updated.')).toBeInTheDocument();
     expect(mocks.getItinerary).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds a day budget entry in the selected source currency', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+    fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '12.5' } });
+    fireEvent.focus(document.getElementById('budget-currency-day-1')!);
+    fireEvent.click(screen.getByRole('option', { name: 'EGP' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add budget item' }));
+
+    await waitFor(() => expect(mocks.addBudgetEntry).toHaveBeenCalledWith('trip-1', 'day-1', {
+      category: 'Food', amount: 12.5, currency: 'EGP',
+    }));
+    expect(await screen.findByText('Budget item added.')).toBeInTheDocument();
+  });
+
+  it('removes a day budget entry after confirmation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mocks.getItinerary.mockResolvedValue({
+      ...itinerary,
+      days: [{ ...itinerary.days[0], budgetEntries: [budgetEntry] }],
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => expect(mocks.deleteBudgetEntry).toHaveBeenCalledWith('budget-1'));
+    expect(await screen.findByText('Budget item removed.')).toBeInTheDocument();
+  });
+
+  it('shows itinerary totals by category and day, including intercity transport', async () => {
+    const totals = {
+      currency: 'EGP', categories: { Food: '10.00', Accommodation: '0.00', 'In-city Transport': '2.00', Activities: '3.00' },
+      intercityTransport: '5.00', total: '20.00',
+    };
+    mocks.getBudgetSummary.mockResolvedValue({
+      status: 'complete', byCurrency: [totals], unresolvedCosts: [],
+      days: [{ dayId: 'day-1', dayNumber: 1, date: '2026-12-20', status: 'complete', byCurrency: [totals], unresolvedCosts: [] }],
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    const summary = await screen.findByRole('heading', { name: 'Budget summary' });
+    const summaryCard = summary.parentElement?.parentElement;
+    expect(summaryCard).toHaveTextContent('Food');
+    expect(summaryCard).toHaveTextContent('Intercity transport');
+    const dailyTotals = screen.getByText('Totals by day').closest('details')!;
+    fireEvent.click(screen.getByText('Totals by day'));
+    expect(dailyTotals).toHaveAttribute('open');
+    expect(dailyTotals).toHaveTextContent('Food');
+    expect(dailyTotals).toHaveTextContent('Intercity transport');
+    expect(dailyTotals).toHaveTextContent('20.00');
   });
 
   it('shows server budget validation errors beneath their matching fields', async () => {
