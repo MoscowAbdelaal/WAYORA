@@ -915,7 +915,7 @@ const requirements = [
     "path": "frontend/src/features/itineraries/itinerary-editor-view.tsx",
     "test": "frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
     "status": "Implemented and verified",
-    "finding": "The owner itinerary editor can edit a budget entry's category, amount and currency through the existing owner-authorized PATCH endpoint. Successful edits reload the itinerary and server-calculated totals; failures preserve the entered form values. Frontend regression tests cover editing and refreshing. Full backend/frontend verification passed."
+    "finding": "Owner editor supports add/edit/delete of non-negative budget entries in seeded currencies. Added visible per-category and intercity-transport breakdowns for itinerary totals and each day; server totals also include activity costs and linked transport/booking sources. Evidence: docs/testing/itn-14-itinerary-budget-audit.md; backend budget/calculator/booking integration suites 65/65, editor tests 23/23, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",
