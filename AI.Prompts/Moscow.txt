@@ -1949,5 +1949,5 @@ Prompt:
 Revalidate the existing ITN-28 PDF export on develop. Confirm that the itinerary editor's download action uses the authenticated API client and saved itinerary data, add focused UI regression coverage for the download handoff, and add direct owner-facing browser steps alongside the existing Swagger acceptance cases. Preserve backend authorization and PDF behavior. Do not run local tests or builds; wait for all required GitHub Actions checks before merging, and keep manual browser testing pending for the project owner.
 
 How the output was used:
-Added a frontend editor regression test for the PDF download action, expanded docs/testing/itn28-swagger.md with UI click-through steps, and updated the requirement evidence. The change is committed on a focused branch; GitHub Actions and manual browser verification are pending.
+Added a frontend editor regression test for the PDF download action, expanded docs/testing/itn28-swagger.md with UI click-through steps, and updated the requirement evidence. GitHub Actions run 48978812598 passed frontend lint, all 604 frontend tests, frontend production build, backend lint/build/standalone tests, and all 1,405 backend unit tests. Manual browser verification remains pending.
 ===============================================================

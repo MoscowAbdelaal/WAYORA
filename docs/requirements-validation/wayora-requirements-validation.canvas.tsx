@@ -1550,8 +1550,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/itineraries/itinerary-pdf.controller.ts; backend/src/itineraries/itinerary-pdf.renderer.ts; frontend/src/features/itineraries/itinerary-editor-view.tsx",
     "test": "backend/src/itineraries/itinerary-pdf.integration.spec.ts; backend/src/itineraries/itinerary-pdf.renderer.spec.ts; frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
-    "status": "Implemented — GitHub CI pending; manual QA pending",
-    "finding": "The owner editor downloads the saved itinerary as a PDF through the authenticated API client; the backend enforces owner/Public access and produces a paginated PDF with saved itinerary data and budget. Existing backend evidence records 27 focused tests and a full run of 1,194 tests across 95 suites, plus lint/build. Added frontend regression coverage for the Download PDF handoff; current PR CI and browser verification are pending. Manual steps: docs/testing/itn28-swagger.md."
+    "status": "Implemented and automatically verified; manual QA pending",
+    "finding": "The owner editor downloads the saved itinerary as a PDF through the authenticated API client; the backend enforces owner/Public access and produces a paginated PDF with saved itinerary data and budget. GitHub Actions run 48978812598 passed frontend lint, 604 tests across 91 files, and production build, plus backend lint/build, ITN-16 standalone tests, and 1,405 tests across 119 suites. Earlier backend evidence records 27 focused PDF tests. Owner browser verification remains pending. Manual steps: docs/testing/itn28-swagger.md."
   },
   {
     "sheet": "Bonus",
