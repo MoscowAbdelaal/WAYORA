@@ -612,8 +612,9 @@ const requirements = [
     "deps": "HTL-03, HTL-04, HTL-06, HTL-18",
     "complexity": "High",
     "path": "backend/src/modules/hotels/hotel-search.service.ts",
-    "test": "backend/src/modules/hotels/hotel-search.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-search.service.spec.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Public search returns identical results to guests and registered users. It validates canonical city/country, real non-past check-in and later check-out dates, positive guest/room counts (rooms defaults to 1), and returns only active hotels with enough rooms available throughout the whole stay to fit the requested occupancy. Service and HTTP tests cover validation and availability behavior. Evidence: docs/testing/htl-11-hotel-search-audit.md."
   },
   {
     "sheet": "Mandatory",
