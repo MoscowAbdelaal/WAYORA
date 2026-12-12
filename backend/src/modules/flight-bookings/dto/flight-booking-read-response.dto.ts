@@ -98,6 +98,9 @@ export class FlightBookingReadResponseDto {
   @ApiProperty({ type: [FlightBookingPassengerReadDto] })
   passengers!: FlightBookingPassengerReadDto[];
 
+  @ApiProperty({ example: 2, description: 'Number of seats held or booked across each flight segment.' })
+  seats!: number;
+
   @ApiProperty({ example: { value: 50500, currency: 'EGP' } })
   totalAmount!: { value: number; currency: string };
 

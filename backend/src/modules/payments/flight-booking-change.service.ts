@@ -14,6 +14,7 @@ import { RefundBookingType, RefundReason } from './refund-status';
 import { RefundService } from './refund.service';
 import { StripeTestGateway } from './stripe-test-gateway';
 import { FlightBookingChange, FlightBookingChangeDocument, FlightBookingChangeStatus } from './schemas/flight-booking-change.schema';
+import { FlightBookingSegmentDirection } from '../flight-bookings/dto/select-seat.dto';
 
 @Injectable()
 export class FlightBookingChangeService {
@@ -27,32 +28,40 @@ export class FlightBookingChangeService {
     @Optional() @InjectModel(FlightBookingChange.name) private readonly changes?: Model<FlightBookingChange>,
   ) {}
 
-  async request(actor: AccessActor, bookingId: string, replacementFlightId: string, replacementCabinId: string, idempotencyKey: string) {
+  async request(actor: AccessActor, bookingId: string, replacementFlightId: string, replacementCabinId: string, idempotencyKey: string, direction = FlightBookingSegmentDirection.Outbound) {
     if (actor.role !== UserRole.RegisteredUser) throw new ConflictException('Only registered users may change a flight booking');
+    if (!Object.values(FlightBookingSegmentDirection).includes(direction)) throw new BadRequestException('A valid booking segment direction is required');
     if (!Types.ObjectId.isValid(bookingId) || !Types.ObjectId.isValid(replacementFlightId) || !Types.ObjectId.isValid(replacementCabinId)) throw new NotFoundException('Booking or replacement flight not found');
     if (!idempotencyKey || idempotencyKey.length > 128 || !/^[\x21-\x7e]+$/.test(idempotencyKey)) throw new BadRequestException('A valid Idempotency-Key header is required');
     const bookings = this.require(this.bookings, 'Flight bookings');
     const flights = this.require(this.flights, 'Flights');
     const changes = this.require(this.changes, 'Flight booking changes');
     const ownerId = new Types.ObjectId(actor.id);
+    const existing = await changes.findOne({ bookingId: new Types.ObjectId(bookingId), userId: ownerId, idempotencyKey }).exec();
+    if (existing) return this.view(existing);
     const booking = await bookings.findOne({ _id: new Types.ObjectId(bookingId), userId: ownerId }).lean().exec();
     if (!booking) throw new NotFoundException('Booking not found');
     if (booking.status !== FlightBookingStatus.Confirmed) throw new ConflictException('Only Confirmed bookings can be changed');
-    if (booking.returnFlightId) throw new ConflictException('Round-trip booking changes are not supported');
-    const [original, replacement] = await Promise.all([flights.findById(booking.flightId).lean().exec(), flights.findById(new Types.ObjectId(replacementFlightId)).lean().exec()]);
+    const isReturn = direction === FlightBookingSegmentDirection.Return;
+    const originalFlightId = isReturn ? booking.returnFlightId : booking.flightId;
+    const originalCabinId = isReturn ? booking.returnCabinId : booking.cabinId;
+    if (isReturn && (!booking.returnFlightId || !booking.returnCabinId)) throw new ConflictException('A return segment is not available on this booking');
+    if (!originalFlightId || !originalCabinId) throw new ConflictException('The selected booking segment is unavailable');
+    if (String(originalFlightId) === replacementFlightId) throw new ConflictException('Choose a different flight for this change');
+    const [original, replacement] = await Promise.all([flights.findById(originalFlightId).lean().exec(), flights.findById(new Types.ObjectId(replacementFlightId)).lean().exec()]);
     if (!original || !replacement) throw new NotFoundException('Flight not found');
     if (original.departureAirport !== replacement.departureAirport || original.arrivalAirport !== replacement.arrivalAirport) throw new ConflictException('Replacement flight must use the same route');
     if (replacement.status !== FlightStatus.Scheduled || replacement.departureTime <= new Date()) throw new ConflictException('Replacement flight is not bookable');
-    const oldCabin = original.cabins.find((cabin) => cabin._id.equals(booking.cabinId));
+    const oldCabin = original.cabins.find((cabin) => cabin._id.equals(originalCabinId));
     const newCabin = replacement.cabins.find((cabin) => cabin._id.equals(new Types.ObjectId(replacementCabinId)));
     if (!oldCabin || !newCabin) throw new NotFoundException('Cabin not found');
     if (oldCabin.type !== newCabin.type) throw new ConflictException('Replacement flight must use the same cabin');
     if (oldCabin.currency !== newCabin.currency) throw new ConflictException('Replacement fare currency must match the original booking');
+    if (oldCabin.currency !== booking.totalAmount.currency) throw new ConflictException('The booking and flight fares must use the same currency');
     const difference = (newCabin.price - oldCabin.price) * booking.seats;
+    if (!Number.isSafeInteger(difference) || !Number.isSafeInteger(booking.totalAmount.value + difference) || booking.totalAmount.value + difference < 0) throw new ConflictException('The fare adjustment is outside the supported amount range');
     await this.currency.assertConfigured(newCabin.currency);
-    let change = await changes.findOne({ bookingId: booking._id, userId: ownerId, idempotencyKey }).exec();
-    if (change) return this.view(change);
-    change = await changes.create({ bookingId: booking._id, userId: ownerId, originalFlightId: booking.flightId, originalCabinId: booking.cabinId, replacementFlightId: replacement._id, replacementCabinId: newCabin._id, seats: booking.seats, amountDifference: difference, currency: newCabin.currency, status: FlightBookingChangeStatus.PendingPayment, stripePaymentId: null, idempotencyKey, appliedAt: null });
+    const change = await changes.create({ bookingId: booking._id, userId: ownerId, originalFlightId, originalCabinId, direction, replacementFlightId: replacement._id, replacementCabinId: newCabin._id, seats: booking.seats, amountDifference: difference, currency: newCabin.currency, status: FlightBookingChangeStatus.PendingPayment, stripePaymentId: null, idempotencyKey, appliedAt: null });
     if (difference <= 0) {
       await this.apply(change, difference < 0);
       return this.view(await changes.findById(change._id).orFail().exec());
@@ -84,12 +93,18 @@ export class FlightBookingChangeService {
       await session.withTransaction(async () => {
         const current = await changes.findOne({ _id: change._id, status: { $in: [FlightBookingChangeStatus.PendingPayment, FlightBookingChangeStatus.Applied] } }).session(session).exec();
         if (!current || current.status === FlightBookingChangeStatus.Applied) return;
-        const booking = await bookings.findOne({ _id: current.bookingId, userId: current.userId, status: FlightBookingStatus.Confirmed, flightId: current.originalFlightId, cabinId: current.originalCabinId }).session(session).exec();
+        const segmentFields = current.direction === FlightBookingSegmentDirection.Return
+          ? { returnFlightId: current.originalFlightId, returnCabinId: current.originalCabinId }
+          : { flightId: current.originalFlightId, cabinId: current.originalCabinId };
+        const booking = await bookings.findOne({ _id: current.bookingId, userId: current.userId, status: FlightBookingStatus.Confirmed, ...segmentFields }).session(session).exec();
         if (!booking) throw new ConflictException('The booking is no longer eligible for this change');
         await this.inventory.reserveSeats(String(current.replacementFlightId), String(current.replacementCabinId), current.seats, session);
         await this.inventory.confirmHeldSeats(String(current.replacementFlightId), String(current.replacementCabinId), current.seats, session);
         await this.inventory.releaseBookedSeats(String(current.originalFlightId), String(current.originalCabinId), current.seats, session);
-        await bookings.updateOne({ _id: booking._id, status: FlightBookingStatus.Confirmed }, { $set: { flightId: current.replacementFlightId, cabinId: current.replacementCabinId } }, { session }).exec();
+        const replacementFields = current.direction === FlightBookingSegmentDirection.Return
+          ? { returnFlightId: current.replacementFlightId, returnCabinId: current.replacementCabinId }
+          : { flightId: current.replacementFlightId, cabinId: current.replacementCabinId };
+        await bookings.updateOne({ _id: booking._id, status: FlightBookingStatus.Confirmed, ...segmentFields }, { $set: replacementFields, $inc: { 'totalAmount.value': current.amountDifference } }, { session }).exec();
         if (refundDifference) await this.refunds.requestRefund({ bookingId: booking._id, bookingType: RefundBookingType.Flight, userId: booking.userId, paidAmount: { value: Math.abs(current.amountDifference), currency: current.currency }, percentage: 100, reason: RefundReason.FareAdjustment }, session);
         await changes.updateOne({ _id: current._id, status: current.status }, { $set: { status: FlightBookingChangeStatus.Applied, appliedAt: new Date() } }, { session }).exec();
       });

@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import { FlightBookingSegmentDirection } from '../../flight-bookings/dto/select-seat.dto';
 
 export enum FlightBookingChangeStatus {
   PendingPayment = 'Pending Payment',
@@ -15,6 +16,7 @@ export class FlightBookingChange {
   @Prop({ type: Types.ObjectId, required: true, index: true }) userId!: Types.ObjectId;
   @Prop({ type: Types.ObjectId, required: true }) originalFlightId!: Types.ObjectId;
   @Prop({ type: Types.ObjectId, required: true }) originalCabinId!: Types.ObjectId;
+  @Prop({ type: String, enum: Object.values(FlightBookingSegmentDirection), default: FlightBookingSegmentDirection.Outbound }) direction!: FlightBookingSegmentDirection;
   @Prop({ type: Types.ObjectId, required: true }) replacementFlightId!: Types.ObjectId;
   @Prop({ type: Types.ObjectId, required: true }) replacementCabinId!: Types.ObjectId;
   @Prop({ required: true, min: 1, validate: Number.isInteger }) seats!: number;

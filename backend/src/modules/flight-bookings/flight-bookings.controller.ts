@@ -60,7 +60,7 @@ export class FlightBookingsController {
   @Patch(':id/change-flight')
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')
-  @ApiOperation({ summary: 'Change a Confirmed flight booking with fare adjustment (FLT-27)' })
+  @ApiOperation({ summary: 'Change one segment of a Confirmed flight booking with fare adjustment (FLT-27)' })
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Printable retry key for the change request.' })
   @ApiOkResponse({ description: 'Change accepted, applied, or awaiting Stripe fare-difference payment.' })
   @ApiUnauthorizedResponse()
@@ -74,7 +74,7 @@ export class FlightBookingsController {
     @Body() input: ChangeFlightBookingDto,
   ) {
     assertEmailVerified(request.authUser);
-    return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '');
+    return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '', input.direction);
   }
 
   @Get()
