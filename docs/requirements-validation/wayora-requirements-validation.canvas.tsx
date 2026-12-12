@@ -122,7 +122,9 @@ const requirements = [
     "deps": "ACC-04",
     "complexity": "Medium",
     "path": "docs/architecture/authorization-integration.md",
-    "status": "Source evidence"
+    "test": "backend/src/modules/authorization/resource-access.policy.spec.ts, backend/src/modules/flight-bookings/flight-booking-read.service.spec.ts, backend/src/modules/hotel-bookings/hotel-reservation-read.service.spec.ts, backend/src/modules/hotel-bookings/hotel-moderator-reservation.service.spec.ts, backend/src/itineraries/itineraries.service.spec.ts, backend/src/itineraries/itineraries-read.service.spec.ts, backend/test/admin-bookings.e2e-spec.ts, backend/test/flight-booking-retrieval.e2e-spec.ts, backend/test/flight-manifest.e2e-spec.ts, backend/test/itinerary-visibility.e2e-spec.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Traveler booking reads are owner-filtered; administrators can read bookings through ACC-17; airline and hotel moderators are scoped to provider assignments loaded from persistence; private itineraries and nested operations remain owner-only across roles, with no admin override. Mismatched/private resources return 404 where hiding existence is appropriate; role/assignment failures return 403. Focused tests pass: 38 unit and 84 e2e. Evidence: docs/testing/acc-11-resource-ownership-audit.md."
   },
   {
     "sheet": "Mandatory",
