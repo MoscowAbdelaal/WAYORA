@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Combobox } from "../../components/ui/combobox";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import {
+  downloadFlightPassengersCsv,
   listFlightBookings,
   listHotelReservations,
 } from "../../lib/api/dashboard";
@@ -47,6 +48,8 @@ export function ProviderRecords({
   const [selectedFlightId, setSelectedFlightId] = useState("");
   const [selectionError, setSelectionError] = useState("");
   const [flightsError, setFlightsError] = useState("");
+  const [csvError, setCsvError] = useState("");
+  const [downloadingCsv, setDownloadingCsv] = useState(false);
   useEffect(() => {
     if (kind !== "airline") return;
     let active = true;
@@ -56,6 +59,26 @@ export function ProviderRecords({
   const requestPage = kind === "airline" ? page : 1;
   const requestKey = JSON.stringify({ kind, selection, page: requestPage, revision });
   const busy = !!selection && completed !== requestKey;
+  async function downloadPassengerList() {
+    if (!flight || !selection || downloadingCsv) return;
+    setDownloadingCsv(true);
+    setCsvError("");
+    try {
+      const file = await downloadFlightPassengersCsv(selection.id);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `passengers-${flight.flight.flightNumber}-${flight.flight.departureLocalDate}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (failure) {
+      setCsvError(dashboardMessage(failure));
+    } finally {
+      setDownloadingCsv(false);
+    }
+  }
   useEffect(() => {
     if (!selection) return;
     const controller = new AbortController();
@@ -185,6 +208,10 @@ export function ProviderRecords({
             {flight.flight.flightNumber} · {flight.flight.departureAirport} to{" "}
             {flight.flight.arrivalAirport}
           </h2>
+          <Button variant="outline" onClick={() => void downloadPassengerList()} isLoading={downloadingCsv}>
+            Download passenger list (CSV)
+          </Button>
+          {csvError && <FeedbackMessage tone="error" title="Passenger list unavailable">{csvError}</FeedbackMessage>}
           <Link
             className="inline-block rounded text-blue-700 underline focus:ring-2 focus:ring-blue-600 dark:text-blue-300"
             href={`/flights/${flight.flight.flightId}`}

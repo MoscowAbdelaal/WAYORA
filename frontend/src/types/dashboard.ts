@@ -100,6 +100,7 @@ export interface FlightManifest {
     flightNumber: string;
     departureAirport: string;
     arrivalAirport: string;
+    departureLocalDate: string;
     status: string;
   };
   cabins: { cabinId: string; type: string; seatsRemaining: number }[];
