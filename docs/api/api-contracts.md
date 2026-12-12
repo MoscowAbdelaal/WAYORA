@@ -658,6 +658,8 @@ Tag values are normalized to lowercase and duplicates are rejected after normali
 
 `POST /api/reports` and `POST /api/reports/:type/:id` allow authenticated registered users to report inappropriate or policy-violating content across the platform. Supported content types include blog posts (`post`), blog comments (`comment`), hotel reviews (`review`), and public itineraries (`itinerary`).
 
+The frontend exposes review reporting beside reviews on `/hotels/:id` and itinerary reporting on `/itineraries/explore/:id`. The shared report form is shown to registered users; guests can follow a sign-in link back to the content, while administrator and moderator accounts do not see the report control. Existing post and comment report controls remain available on their blog detail views.
+
 - **Authentication & Authorization**: Requires an active registered user access cookie (`access_token`). Unauthenticated requests receive `401 Unauthorized`; non-registered user roles receive `403 Forbidden`.
 - **Payload & Parameters**:
   - `POST /api/reports` accepts JSON `{ contentType: 'post' | 'comment' | 'review' | 'itinerary', contentId: string, reason: string }` (aliases `type` and `id` are supported).

@@ -1178,8 +1178,8 @@ const requirements = [
     "deps": "ACC-04",
     "complexity": "Low",
     "path": "backend/src/modules/reports/reports.controller.ts",
-    "status": "Gap",
-    "finding": "Report API and blog post/comment actions exist. No report action was found in the tracked hotel review or public itinerary screens."
+    "status": "Implemented and verified",
+    "finding": "Added user-facing report actions to hotel reviews and public itinerary details, reusing the existing report form and API. Only registered users can submit; guests receive a sign-in action that returns them to the content route, and administrator/moderator accounts do not see the report control. Existing backend validation enforces visible/reportable content and the one-report-per-item unique constraint. Frontend lint, all 491 tests, production build, and the focused backend report service/controller suite (32 tests) pass. Manual browser scenarios QA-1434 and QA-1435 remain pending."
   },
   {
     "sheet": "Mandatory",

@@ -5,6 +5,7 @@ import { TextField } from '../../components/ui/text-field';
 import { hotelReservationHref, type HotelSearchValues } from '../../lib/hotels/search-query';
 import { describeCancellationTiers, formatRating, formatStayDate } from '../../lib/utils/hotel-format';
 import type { DatedStayRooms, HotelDetails } from '../../types/hotels';
+import { ReportableContentAction } from '../reports/reportable-content-action';
 
 /** Presentational hotel details. Room prices for a stay come from the dated availability response. */
 export function HotelDetailsView({
@@ -97,6 +98,9 @@ export function HotelDetailsView({
                 {review.reply?.text && (
                   <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">Hotel reply: {review.reply.text}</p>
                 )}
+                <div className="mt-3">
+                  <ReportableContentAction contentType="review" contentId={review.id} returnPath={`/hotels/${encodeURIComponent(hotel.id)}`} />
+                </div>
               </li>
             ))}
           </ul>

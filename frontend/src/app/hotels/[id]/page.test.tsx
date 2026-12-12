@@ -15,6 +15,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
+vi.mock('../../../features/reports/reportable-content-action', () => ({
+  ReportableContentAction: () => null,
+}));
 
 const loadHotel = vi.mocked(getHotelDetails);
 const loadRooms = vi.mocked(getAvailableRooms);
