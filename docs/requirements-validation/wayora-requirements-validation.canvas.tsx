@@ -1386,8 +1386,8 @@ const requirements = [
     "deps": null,
     "complexity": "Medium",
     "path": "docs/architecture/gen-17-visual-style.md",
-    "status": "Review needed",
-    "finding": "Shared components and style conventions exist. No fresh all-page visual consistency pass was performed."
+    "status": "Partially verified",
+    "finding": "Light/dark semantic palette tokens, shared typography, responsive shell, and reusable controls are defined and used across the frontend. Frontend lint and 81 test files/538 tests passed; Webpack production build generated all 27 static routes. Manual confirmation for administrator field alignment (BUG-QA-013) and a fresh visual review of all routes, roles, and viewports remain outstanding. Evidence: docs/architecture/gen-17-visual-style.md."
   },
   {
     "sheet": "Bonus",
