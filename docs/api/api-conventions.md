@@ -79,6 +79,7 @@ All error responses from the backend follow a deterministic JSON format:
 
 ## 5. Security & Cookie Conventions (ACC-19)
 - Authentication is handled exclusively through `httpOnly`, `Secure`, `SameSite=Strict` cookies.
+- The backend sets `Secure` when `NODE_ENV=production`. Local development over plain HTTP omits only `Secure` so localhost authentication works; deployments must use HTTPS and production mode.
 - No bearer tokens in headers and no tokens stored in client `localStorage` or `sessionStorage`.
 - Frontend checks authentication state by calling `GET /api/auth/me`.
 

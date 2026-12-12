@@ -1334,8 +1334,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/auth/auth-session.service.ts",
     "test": "backend/src/modules/auth/auth-session.service.spec.ts",
-    "status": "Conditional",
-    "finding": "Auth cookies are HttpOnly and SameSite=Strict, and the frontend uses /auth/me. The Secure flag is enabled only when NODE_ENV is production."
+    "status": "Implemented and verified",
+    "finding": "Access/refresh tokens are set only as HttpOnly, SameSite=Strict cookies; Secure is enabled in production and omitted only for plain-HTTP local development. Login responses do not return tokens, the frontend restores the permitted identity through GET /api/auth/me, and auth/session code does not persist tokens or passwords in browser storage. Tests assert production/development cookie flags and /auth/me restoration without browser-storage writes. Focused backend auth tests passed (2 suites/28 tests) and auth e2e passed (10 tests); frontend auth/client tests passed (6 tests). Backend lint/build passed; the full backend baseline passed (116 unit suites/1,382 tests and 35 e2e suites/505 tests). Frontend lint/build passed and all 81 files/538 tests passed on rerun; one initial run had a transient unrelated dashboard test failure. A live HTTPS production deployment was not exercised here. Evidence: docs/testing/acc-19-cookie-storage-audit.md."
   },
   {
     "sheet": "Mandatory",
