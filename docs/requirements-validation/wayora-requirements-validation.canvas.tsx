@@ -1466,8 +1466,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/auth/auth.controller.ts",
     "test": "backend/src/modules/auth/auth.controller.spec.ts",
-    "status": "Gap",
-    "finding": "The backend has request and reset APIs with token lifecycle tests. The tracked frontend has no forgot-password or reset-password entry point."
+    "status": "Implemented — user verification pending",
+    "finding": "Added public /forgot-password and /reset-password pages, frontend API helpers, generic account-enumeration-safe request confirmation, password/confirmation validation, safe invalid/expired/used and service-failure states, reset-token removal from the URL, and in-memory session clearing after reset. Backend remains authoritative for the 30-minute expiry, newer-request invalidation, token single use, hashing, and session revocation. Focused frontend tests were authored but not run at the user's request. User should follow docs/testing/acc-07-password-reset-ui.md and the final consolidated UI testing guide."
   },
   {
     "sheet": "Bonus",

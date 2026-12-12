@@ -1858,3 +1858,15 @@ Complete the registered-user email verification link flow using the existing bac
 How the output was used:
 Added the verification route and API helper, safe state/retry handling, URL token removal, authenticated session refresh, and no-referrer metadata. Added backend coverage for the configured frontend origin, public verification endpoint, and redacted token paths in error responses. Mailpit was unavailable; automated coverage was run before the user requested to take testing over. The full backend e2e suite was interrupted and is not counted as passed. User testing remains required for real email delivery, clicking the sent link, and the booking gate.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: ACC-07 — Email password reset
+Prompt:
+Complete the public password-recovery experience using the existing backend reset APIs. Add a forgot-password page with a generic account-enumeration-safe confirmation and a reset-password page that handles missing, invalid, expired, used, and temporarily unavailable links. Enforce password rules in the UI while preserving backend token expiry, single-use, invalidation, hashing, and session revocation. Remove reset tokens from the visible URL, never expose them in UI errors, clear signed-in client state after success, add focused frontend regression tests, and document detailed user-run UI test steps. Do not run tests or builds; testing is reserved for the project owner.
+
+How the output was used:
+Added public forgot/reset pages, API helpers, login recovery link, generic success and safe failure states, password confirmation, reset-token URL cleanup, post-reset session clearing, regression tests, and manual test instructions. Automated tests were authored but were not run, per the owner's testing handoff. User should execute docs/testing/acc-07-password-reset-ui.md and the consolidated manual UI guide.
+===============================================================
