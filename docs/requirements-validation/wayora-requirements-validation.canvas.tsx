@@ -1151,8 +1151,9 @@ const requirements = [
     "deps": "BLG-01, ITN-20",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/author-and-crud.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The public author profile returns the author's display name and join date, paginated Published posts, and paginated Public itineraries while excluding private account fields and non-public content. Added backend regression coverage for public post/itinerary filters and the profile shape. Revalidation: backend blog service suite 78/78, author profile UI suite 6/6, backend/frontend lint and builds pass. Evidence: docs/testing/blg-12-public-author-page-audit.md."
   },
   {
     "sheet": "Mandatory",

@@ -905,6 +905,30 @@ describe('BlogService (BLG-01)', () => {
     expect(posts.findOne).toHaveBeenCalledWith(expect.objectContaining({ authorId: author.id, deletedAt: null }));
   });
 
+  it('returns a public author profile with only published posts and public itineraries', async () => {
+    const authorId = new Types.ObjectId();
+    const post = storedPost({ _id: new Types.ObjectId(), authorId: authorId.toString(), status: BlogPostStatus.Published, title: 'Public story' });
+    const itinerary = { _id: new Types.ObjectId(), title: 'Public Cairo trip', countries: ['EG'], startDate: new Date('2026-12-01'), days: [{ cityId: 'cairo' }] };
+    const pageQuery = <T,>(items: T[]) => ({
+      sort: jest.fn().mockReturnValue({ skip: jest.fn().mockReturnValue({ limit: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(items) }) }) }),
+    });
+    users.findOne.mockReturnValue({ select: jest.fn().mockReturnValue({ lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({
+      _id: authorId, name: 'Public author', createdAt: new Date('2025-01-01'), status: AccountStatus.Active,
+    }) }) }) });
+    posts.find.mockReturnValue(pageQuery([post]));
+    posts.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
+    itineraries.find = jest.fn().mockReturnValue(pageQuery([itinerary]));
+    itineraries.countDocuments = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
+
+    const result = await service.getAuthorProfile(authorId.toString(), { postsPage: 1, postsLimit: 10, itinerariesPage: 1, itinerariesLimit: 10 });
+
+    expect(result.author).toMatchObject({ id: authorId.toString(), name: 'Public author', joinedAt: new Date('2025-01-01') });
+    expect(result.posts.items[0]).toMatchObject({ title: 'Public story', status: BlogPostStatus.Published });
+    expect(result.itineraries.items[0]).toMatchObject({ title: 'Public Cairo trip', visibility: 'Public', numberOfDays: 1 });
+    expect(posts.find).toHaveBeenCalledWith({ authorId: authorId.toString(), status: BlogPostStatus.Published, deletedAt: null, isHidden: { $ne: true } });
+    expect(itineraries.find).toHaveBeenCalledWith({ ownerId: authorId, visibility: 'Public', isHidden: { $ne: true } });
+  });
+
   it('returns an empty first page when the author has no posts', async () => {
     const exec = jest.fn().mockResolvedValue([]);
     const lean = jest.fn().mockReturnValue({ exec });
