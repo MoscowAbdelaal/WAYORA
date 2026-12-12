@@ -1564,8 +1564,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.controller.ts; backend/src/modules/blog/blog.service.ts; frontend/src/features/blog/blog-post-form.tsx; frontend/src/features/blog/blog-post-detail-view.tsx",
     "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/author-and-crud.test.tsx; frontend/src/features/blog/blog-post-detail-view.test.tsx",
-    "status": "Implemented — GitHub CI pending; manual QA pending",
-    "finding": "The authoring form offers the registered author their own itineraries and persists the selected itinerary on create, update, or Attach now. The backend verifies post and itinerary ownership and stores only the reference; published post reads include a summary only for a Public itinerary. Backend tests cover ownership, malformed/missing references, privacy and projection. Added frontend tests for create/edit attachment and Public summary display. Current GitHub CI and owner browser verification are pending. Manual steps: docs/testing/blg13-itinerary-attachment-ui.md."
+    "status": "Implemented and automatically verified; manual QA pending",
+    "finding": "The authoring form offers the registered author their own itineraries and persists the selected itinerary on create, update, or Attach now. The backend verifies post and itinerary ownership and stores only the reference; published post reads include a summary only for a Public itinerary. GitHub Actions run 48980127397 passed frontend lint, 607 tests across 91 files, and production build, plus backend lint/build/standalone tests and 1,405 tests across 119 suites. Owner browser verification remains pending. Manual steps: docs/testing/blg13-itinerary-attachment-ui.md."
   },
   {
     "sheet": "Bonus",
