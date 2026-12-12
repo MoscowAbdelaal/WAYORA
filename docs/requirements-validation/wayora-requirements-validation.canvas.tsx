@@ -317,8 +317,10 @@ const requirements = [
     "req": "The system shall allow an airline moderator to define cancellation tiers, each with a unique days-before-departure threshold (integer >=0) and a refund percentage (0-100%). The refund for a cancellation uses the tier with the highest threshold not exceeding the days remaining; if no tier applies, the refund is 0%.",
     "deps": "FLT-01",
     "complexity": "Medium",
-    "path": "backend/src/modules/airlines/airline-cancellation-policy.service.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/airlines/airline-cancellation-policy.service.ts, backend/src/modules/airlines/cancellation-refund.ts, backend/src/modules/airlines/dto/cancellation-policy.dto.ts, backend/src/modules/flights/flight-cancellation-policy.service.ts, frontend/src/features/flights/manage/airline-policies.tsx",
+    "test": "backend/src/modules/flights/flight-cancellation-policy.service.spec.ts, backend/src/modules/airlines/cancellation-refund.spec.ts, backend/test/cancellation-policy.e2e-spec.ts, frontend/src/features/flights/manage/airline-policies.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Assigned airline moderators configure a full tier list with unique integer day thresholds >=0 and refund percentages 0-100; thresholds are stored sorted and versioned with a compare-and-set to prevent concurrent saves from claiming one version. Evaluation selects the highest applicable threshold using calendar days in the departure airport's IANA zone; no matching tier or cancellation at/after departure yields 0%. Booking-time snapshots preserve the policy version for later cancellation calculations. Focused verification passed: 29 backend unit, 17 e2e, and 5 frontend tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this implementation source. Evidence: docs/testing/flt-09-cancellation-policy-audit.md."
   },
   {
     "sheet": "Mandatory",
