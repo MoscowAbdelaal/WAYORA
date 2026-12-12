@@ -793,7 +793,7 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/payments/refund-execution.service.ts",
     "status": "Conditional",
-    "finding": "Refund requests are created atomically with eligible owner/provider cancellations, use a stable Stripe idempotency key, and expose Pending/Refunded/Failed on booking details. Payment E2E suite payments.e2e-spec.ts passed all 15 tests in an isolated MongoDB replica set with the Stripe test gateway, including one positive cancellation refund, one hotel refund, retry/idempotency, success and terminal-failure notifications, duplicate webhook handling, and seeded synthetic-intent protection. The test suite does not contact Stripe. External test-mode refund settlement and the real signed-webhook round trip remain unverified, so this requirement stays Conditional until the team runs the documented Stripe test-mode scenario with its configured credentials and webhook listener."
+    "finding": "Verified atomic refund requests, stable Stripe idempotency, Pending/Refunded/Failed status display, and in-app notifications. Evidence: docs/testing/pay-03-refund-lifecycle-audit.md; payments E2E 15/15, booking/refund frontend tests 33/33, lint and backend build pass. Automated tests use a deterministic Stripe gateway and do not contact Stripe; real test-mode refund settlement and signed webhook delivery remain unverified, so this stays Conditional until the team runs the configured Stripe account scenario."
   },
   {
     "sheet": "Mandatory",
