@@ -1,6 +1,6 @@
 # ACC-07 Password Recovery: UI Test Instructions
 
-These steps are for manual verification of the public password-recovery flow. GitHub CI ran after merge and exposed an ambiguous validation assertion and a backend unit-test heap limit; the ACC-07 CI follow-up PR #316 addresses these. Do not treat automated verification as complete until that PR's GitHub checks pass. Manual UI testing remains with the project owner.
+These steps are for manual verification of the public password-recovery flow. The initial post-merge GitHub run exposed an ambiguous validation assertion and a backend unit-test heap limit. Both were corrected in PR #316; GitHub CI passed and the PR merged. Manual UI testing remains with the project owner.
 
 ## Before you start
 

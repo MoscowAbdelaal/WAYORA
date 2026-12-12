@@ -8,6 +8,7 @@ vi.mock('../../components/auth/protected-route', () => ({
 }));
 vi.mock('../../lib/api/flight-bookings', () => ({
   cancelFlightBooking: vi.fn(),
+  changeFlightBooking: vi.fn(),
   downloadFlightETicket: vi.fn(),
   getFlightBooking: vi.fn(),
   listFlightBookings: vi.fn(),
@@ -18,6 +19,9 @@ vi.mock('../../lib/api/flights', () => ({
     { iata_code: 'CAI', time_zone: 'Africa/Cairo' },
     { iata_code: 'LHR', time_zone: 'Europe/London' },
   ]),
+  getFlightDetails: vi.fn().mockResolvedValue({ status: 'not-found' }),
+  searchFlights: vi.fn(),
+  isRoundTripResponse: (result: { tripType?: string }) => result.tripType === 'round-trip',
 }));
 
 describe('flight booking list links', () => {

@@ -24,6 +24,11 @@ export const downloadFlightETicket = (id: string) => apiClient.getBlob(`/flight-
 export const quoteFlightCancellation = (id: string) => apiClient.get<CancellationQuote>(`/flight-bookings/${encodeURIComponent(id)}/cancellation-quote`, undefined, { cache: "no-store" });
 export const cancelFlightBooking = (id: string) => apiClient.post<CancellationResult>(`/flight-bookings/${encodeURIComponent(id)}/cancel`);
 
+export type FlightChangeResponse = { id: string; bookingId: string; status: 'Pending Payment' | 'Applied' | 'Cancelled'; amountDifference: number; currency: string; clientSecret: string | null };
+export function changeFlightBooking(id: string, replacementFlightId: string, replacementCabinId: string, idempotencyKey: string) {
+  return apiClient.patch<FlightChangeResponse>(`/flight-bookings/${encodeURIComponent(id)}/change-flight`, { replacementFlightId, replacementCabinId }, { headers: { 'Idempotency-Key': idempotencyKey } });
+}
+
 export function createPassengerDraft(input: Omit<FlightBookingDraft, "passengers">, passengers: FlightBookingDraft["passengers"]): FlightBookingDraft {
   return { ...input, passengers };
 }
