@@ -1951,3 +1951,14 @@ Revalidate the existing ITN-28 PDF export on develop. Confirm that the itinerary
 How the output was used:
 Added a frontend editor regression test for the PDF download action, expanded docs/testing/itn28-swagger.md with UI click-through steps, and updated the requirement evidence. GitHub Actions run 48978812598 passed frontend lint, all 604 frontend tests, frontend production build, backend lint/build/standalone tests, and all 1,405 backend unit tests. Manual browser verification remains pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: BLG-13 — Attach an itinerary to a blog post
+Prompt:
+Revalidate BLG-13 against the current develop implementation. Verify that registered authors can select only their own itineraries while creating or editing a post, that backend ownership and identifier validation remain authoritative, and that published post details expose an attached itinerary summary only when it is Public. Add focused frontend regression coverage for create, edit/Attach now, and Public summary display. Correct stale itinerary architecture notes, update requirement evidence, and document manual UI verification. Do not run local tests or builds; wait for all required GitHub Actions checks to pass before merging.
+
+How the output was used:
+Added frontend tests for create-time itinerary selection, edit-time Attach now, and published Public itinerary display; updated the architecture note and validation tracker; and added docs/testing/blg13-itinerary-attachment-ui.md. GitHub Actions and manual browser verification are pending.
+===============================================================

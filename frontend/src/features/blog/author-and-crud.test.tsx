@@ -9,6 +9,8 @@ const mockGetAuthorProfile = vi.fn();
 const mockListMyPosts = vi.fn();
 const mockDeleteBlogPost = vi.fn();
 const mockCreateBlogPost = vi.fn();
+const mockUpdateBlogPost = vi.fn();
+const mockAttachPostItinerary = vi.fn();
 const mockRemovePostImage = vi.fn();
 const mockListOwnedItineraries = vi.fn();
 
@@ -21,10 +23,10 @@ vi.mock('../../lib/api/blog', () => ({
   listMyPosts: (...args: unknown[]) => mockListMyPosts(...args),
   deleteBlogPost: (...args: unknown[]) => mockDeleteBlogPost(...args),
   createBlogPost: (...args: unknown[]) => mockCreateBlogPost(...args),
-  updateBlogPost: vi.fn(),
+  updateBlogPost: (...args: unknown[]) => mockUpdateBlogPost(...args),
   attachPostImages: vi.fn(),
   removePostImage: (...args: unknown[]) => mockRemovePostImage(...args),
-  attachPostItinerary: vi.fn(),
+  attachPostItinerary: (...args: unknown[]) => mockAttachPostItinerary(...args),
   listOwnedItinerariesForAttachment: () => mockListOwnedItineraries(),
 }));
 
@@ -33,6 +35,8 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
     mockListOwnedItineraries.mockResolvedValue(null);
+    mockUpdateBlogPost.mockResolvedValue(undefined);
+    mockAttachPostItinerary.mockResolvedValue(undefined);
   });
 
   it('renders public author profile with published posts and public itineraries only', async () => {
@@ -188,6 +192,46 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument();
+  });
+
+  it('includes the selected owned itinerary when creating a blog post', async () => {
+    mockListOwnedItineraries.mockResolvedValue([
+      { id: 'trip-1', title: 'Cairo Week', visibility: 'Public', numberOfDays: 4 },
+    ]);
+    mockCreateBlogPost.mockResolvedValue({ id: 'post-new', status: 'Draft' });
+    render(<BlogPostForm mode="create" />);
+
+    fireEvent.focus(await screen.findByRole('combobox', { name: 'Attach an itinerary (optional)' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cairo Week (Public)' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A week in Cairo' } });
+    fireEvent.change(screen.getByLabelText('Story body'), { target: { value: 'Our saved trip plan.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => expect(mockCreateBlogPost).toHaveBeenCalledWith({
+      title: 'A week in Cairo',
+      body: 'Our saved trip plan.',
+      status: 'Draft',
+      tags: [],
+      itineraryId: 'trip-1',
+    }, []));
+  });
+
+  it('attaches a selected owned itinerary to an existing post', async () => {
+    const post = {
+      id: 'post-1', title: 'Cairo notes', body: 'Story body', tags: [], status: 'Draft' as const,
+      authorId: 'writer-1', images: [], createdAt: '2026-12-01T00:00:00.000Z', likeCount: 0, commentCount: 0,
+    };
+    mockListOwnedItineraries.mockResolvedValue([
+      { id: 'trip-1', title: 'Cairo Week', visibility: 'Private', numberOfDays: 4 },
+    ]);
+    render(<BlogPostForm mode="edit" initialPost={post} />);
+
+    fireEvent.focus(await screen.findByRole('combobox', { name: 'Attach an itinerary (optional)' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cairo Week (Private)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach now' }));
+
+    await waitFor(() => expect(mockAttachPostItinerary).toHaveBeenCalledWith('post-1', 'trip-1'));
+    expect(await screen.findByText('Itinerary reference attached to post.')).toBeInTheDocument();
   });
 
   it('requires confirmation before removing an attached blog image', async () => {
