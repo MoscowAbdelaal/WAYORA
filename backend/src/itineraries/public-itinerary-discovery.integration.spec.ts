@@ -143,9 +143,15 @@ describe('ITN-21 public discovery, detail and independent cloning', () => {
     await get(`/itineraries/public/${s.id}`).expect(404); await clone(s.id).expect(404);
     await trips.deleteOne({ _id: s._id }); await get(`/itineraries/public/${s.id}`).expect(404); await clone(s.id).expect(404);
   });
-  it('immediately removes a newly private itinerary from search/view/clone', async () => {
-    const s = await source(); await get(`/itineraries/public/${s.id}`).expect(200);
-    await trips.updateOne({ _id: s._id }, { $set: { visibility: 'Private' } });
+  it('owner can publish and immediately make the itinerary private through the API', async () => {
+    const s = await source('Private');
+    const update = (visibility: 'Public' | 'Private') => request(app.getHttpServer()).patch(`/api/itineraries/${s.id}`)
+      .set('Cookie', 'access_token=owner').send({ visibility });
+    await get('/itineraries/public/search').expect(200).then((response) => expect(response.body.total).toBe(0));
+    await update('Public').expect(200);
+    expect((await get('/itineraries/public/search').expect(200)).body.total).toBe(1);
+    await get(`/itineraries/public/${s.id}`).expect(200);
+    await update('Private').expect(200);
     expect((await get('/itineraries/public/search').expect(200)).body.total).toBe(0);
     await get(`/itineraries/public/${s.id}`).expect(404); await clone(s.id).expect(404);
   });

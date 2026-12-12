@@ -805,7 +805,6 @@ const requirements = [
     "deps": "ACC-04, GEN-12",
     "complexity": "Low",
     "path": "backend/src/itineraries/itineraries.service.ts",
-    "test": "backend/src/itineraries/itineraries.service.spec.ts",
     "status": "Implemented and verified",
     "finding": "Added backend validation that itinerary creation and country edits reference canonical seeded country codes; unknown codes are rejected before writes. Required title (max 100), start date, private default, owner-only edit/delete, UI delete confirmation, public-search exclusion after deletion, and independent clones are supported. Evidence: docs/testing/itn-01-itinerary-lifecycle-audit.md; service tests 8/8, itinerary HTTP E2E 54/54, lint and build pass."
   },
@@ -956,7 +955,9 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/itineraries/itineraries.service.ts",
     "test": "backend/src/itineraries/itineraries.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "test": "backend/src/itineraries/public-itinerary-discovery.integration.spec.ts; frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
+    "finding": "The owner can change itinerary visibility through the authenticated update endpoint and editor controls. Public discovery is read-only to other users, and setting Private immediately removes the itinerary from search, detail and clone endpoints. Added end-to-end API coverage for the Public→Private lifecycle and frontend coverage for the publishing control. Evidence: docs/testing/itn-20-itinerary-visibility-audit.md; API integration suite 34/34, editor suite 26/26, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",
