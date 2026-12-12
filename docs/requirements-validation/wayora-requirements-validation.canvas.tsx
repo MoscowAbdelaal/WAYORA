@@ -874,7 +874,8 @@ const requirements = [
     "deps": "ITN-05",
     "complexity": "Medium",
     "path": "backend/src/itineraries/itinerary-city-grouping.service.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Backend derives consecutive city visits with day counts and per-currency subtotals. Added a shared city-group display to private and public itinerary details, showing dates, day range/count, each currency subtotal, and incomplete-cost status. Evidence: docs/testing/itn-09-city-group-display-audit.md; backend grouping 15/15 and budget calculator 6/6, frontend group/editor/public detail 20/20, lint and builds pass."
   },
   {
     "sheet": "Mandatory",

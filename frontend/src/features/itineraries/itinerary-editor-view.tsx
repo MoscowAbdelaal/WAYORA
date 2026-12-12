@@ -30,6 +30,7 @@ import { ItineraryAccess } from './itinerary-access';
 import { ItineraryFlightSearchPanel } from './itinerary-flight-search-panel';
 import { getCityAttractionSuggestions } from './itinerary-attractions';
 import { ItineraryHotelSearchPanel } from './itinerary-hotel-search-panel';
+import { ItineraryCityGroups } from './itinerary-city-groups';
 
 const BUDGET_CATEGORIES = ['Food', 'Accommodation', 'In-city Transport', 'Activities'] as const;
 
@@ -167,6 +168,7 @@ export function ItineraryEditorView({ id }: { id: string }) {
         <AddDayForm catalog={catalog} disabled={saving || dirty || itinerary.days.length >= 60} onSubmit={(input, onFieldErrors) => mutate(() => addItineraryDay(id, input), 'Day added.', onFieldErrors)} />
       </section>
       <aside className="space-y-5">
+        <ItineraryCityGroups groups={itinerary.cityGroups} />
         <Card title="Trip details" subtitle="Title and start date determine the itinerary dates.">
           <form className="space-y-4" noValidate onSubmit={saveDetails}>
             <TextField id="trip-title" label="Title" value={title} maxLength={100} onChange={(event) => { setTitle(event.target.value); setDetailsErrors((current) => ({ ...current, title: '' })); setDirty(true); }} required error={detailsErrors.title} />
