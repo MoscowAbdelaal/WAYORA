@@ -819,7 +819,8 @@ const requirements = [
     "deps": "ITN-01",
     "complexity": "Low",
     "path": "backend/src/itineraries/itineraries.controller.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Owner-scoped paginated list sorts by updatedAt descending (with stable _id tie-break), returns title/countries/start date/days/visibility, and each item opens owner-scoped full details. E2E coverage asserts fields, order, and cross-owner denial. Evidence: docs/testing/itn-03-owner-itinerary-list-audit.md; itinerary HTTP E2E 54/54, lint and build pass."
   },
   {
     "sheet": "Mandatory",
