@@ -969,7 +969,9 @@ const requirements = [
     "deps": "ITN-20",
     "complexity": "Medium",
     "path": "backend/src/itineraries/public-itineraries.controller.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "test": "backend/src/itineraries/public-itinerary-discovery.integration.spec.ts; frontend/src/features/itineraries/public-itinerary-detail-view.test.tsx",
+    "finding": "Guest and authenticated search supports safe keyword matching over title/country/city, duration and country/city filters, and paginated results. Public detail exposes author, days, activities and original-currency budget without edit controls. Registered users can clone into an independent private itinerary with fresh IDs, server-derived attribution and copied day/activity/budget/transport data. Added frontend regression coverage for the signed-in clone action. Evidence: docs/testing/itn-21-public-itinerary-discovery-audit.md; API integration suite 34/34, detail UI suite 2/2, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",
