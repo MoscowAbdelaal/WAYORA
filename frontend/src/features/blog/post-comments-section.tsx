@@ -19,6 +19,9 @@ import {
 } from '../../lib/utils/blog-format';
 import { ReportContentPanel } from './report-content-panel';
 import { apiFieldErrors } from '../../lib/api/field-errors';
+import { PaginationControls } from './pagination-controls';
+
+const COMMENTS_PER_PAGE = 10;
 
 export interface PostCommentsSectionProps {
   postId: string;
@@ -34,6 +37,7 @@ export function PostCommentsSection({
   onCommentCountChange,
 }: PostCommentsSectionProps) {
   const [comments, setComments] = useState<BlogComment[]>(initialComments);
+  const [page, setPage] = useState(1);
   const [newContent, setNewContent] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -52,6 +56,9 @@ export function PostCommentsSection({
 
   const isRegisteredUser =
     currentUser !== null && currentUser.role === 'Registered User';
+  const totalPages = Math.max(1, Math.ceil(comments.length / COMMENTS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleComments = comments.slice((currentPage - 1) * COMMENTS_PER_PAGE, currentPage * COMMENTS_PER_PAGE);
 
   async function handleCreateComment(event: FormEvent) {
     event.preventDefault();
@@ -77,6 +84,7 @@ export function PostCommentsSection({
     try {
       const created = await createPostComment(postId, trimmed);
       setComments((prev) => [...prev, created]);
+      setPage(Math.ceil((comments.length + 1) / COMMENTS_PER_PAGE));
       setNewContent('');
       setStatusMessage('Comment posted.');
       onCommentCountChange?.(1);
@@ -217,7 +225,7 @@ export function PostCommentsSection({
         />
       ) : (
         <ul className="space-y-4">
-          {comments.map((comment) => {
+          {visibleComments.map((comment) => {
             const isOwner =
               isRegisteredUser && currentUser?.id === comment.authorId;
             const isEditing = editingId === comment.id;
@@ -373,6 +381,7 @@ export function PostCommentsSection({
           })}
         </ul>
       )}
+      {comments.length > 0 && <PaginationControls page={currentPage} totalPages={totalPages} total={comments.length} itemLabel="comments" onPageChange={setPage} />}
     </section>
   );
 }

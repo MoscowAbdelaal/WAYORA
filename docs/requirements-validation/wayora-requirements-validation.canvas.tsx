@@ -1220,7 +1220,7 @@ const requirements = [
     "complexity": "Low",
     "path": "docs/qa/bugs-found.csv",
     "status": "Implemented and verified",
-    "finding": "Revalidation found four user-facing lists that could exceed 10 rows: traveler flight bookings, traveler hotel reservations, hotel-moderator reservations, and the notification inbox. Each now displays at most 10 rows per page with navigation and preserved ordering. Existing flight, hotel, itinerary, blog, and administrator list pages already use page size 10 or less. Focused regression tests and the full frontend lint, test, and production build gates pass. The existing APIs that return grouped/full arrays remain unchanged; pagination is applied in the UI. Manual high-volume verification for QA-0106 remains pending."
+    "finding": "Revalidated high-volume collections and fixed missing pagination for blog comments, hotel-manager room inventory, hotel room-status results, and dated/undated room offers on hotel details. Existing traveler flight/hotel booking lists, hotel-moderator reservations, notification inbox, search/list pages, and admin/provider pages use page size 10. Automated 11-item regressions verify limits/navigation; full frontend suite passed (83 files/565 tests), lint and build passed. Manual QA-0106 with the seeded high-volume account remains pending. Scope assumption: the requirement applies to independently browsable record/result collections; inline itinerary schedule and planning subcollections remain within their document view, and the workbook does not clarify whether they require separate pagination. Evidence: docs/testing/gen-05-pagination-audit.md."
   },
   {
     "sheet": "Mandatory",

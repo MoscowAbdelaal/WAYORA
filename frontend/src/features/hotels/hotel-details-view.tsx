@@ -1,11 +1,17 @@
+'use client';
+
 import Link from 'next/link';
 import Image from 'next/image';
+import { useState } from 'react';
 import { Card } from '../../components/ui/card';
 import { TextField } from '../../components/ui/text-field';
+import { PaginationControls } from '../blog/pagination-controls';
 import { hotelReservationHref, type HotelSearchValues } from '../../lib/hotels/search-query';
 import { describeCancellationTiers, formatRating, formatStayDate } from '../../lib/utils/hotel-format';
 import type { DatedStayRooms, HotelDetails } from '../../types/hotels';
 import { HotelReviewsSection } from './hotel-reviews-section';
+
+const ROOMS_PER_PAGE = 10;
 
 /** Presentational hotel details. Room prices for a stay come from the dated availability response. */
 export function HotelDetailsView({
@@ -182,6 +188,7 @@ function RoomResults({
   guests?: string;
   roomsRequested?: string;
 }) {
+  const [page, setPage] = useState(1);
   if (stayRooms) {
     return <DatedRooms stay={stayRooms} hotelId={hotelId} guests={guests} roomsRequested={roomsRequested} />;
   }
@@ -210,9 +217,13 @@ function RoomResults({
       </p>
     );
   }
+  const totalPages = Math.max(1, Math.ceil(rooms.length / ROOMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRooms = rooms.slice((currentPage - 1) * ROOMS_PER_PAGE, currentPage * ROOMS_PER_PAGE);
   return (
+    <>
     <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-      {rooms.map((room) => (
+      {visibleRooms.map((room) => (
         <li key={room.id} className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-medium text-zinc-900 dark:text-zinc-100">{room.name}</p>
@@ -226,6 +237,8 @@ function RoomResults({
         </li>
       ))}
     </ul>
+    <PaginationControls page={currentPage} totalPages={totalPages} total={rooms.length} itemLabel="available rooms" onPageChange={setPage} />
+    </>
   );
 }
 
@@ -240,6 +253,7 @@ function DatedRooms({
   guests?: string;
   roomsRequested?: string;
 }) {
+  const [page, setPage] = useState(1);
   if (stay.rooms.length === 0) {
     return (
       <p className="text-sm text-zinc-700 dark:text-zinc-300">
@@ -247,13 +261,16 @@ function DatedRooms({
       </p>
     );
   }
+  const totalPages = Math.max(1, Math.ceil(stay.rooms.length / ROOMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRooms = stay.rooms.slice((currentPage - 1) * ROOMS_PER_PAGE, currentPage * ROOMS_PER_PAGE);
   return (
     <div className="space-y-4">
       <p className="text-sm text-zinc-600 dark:text-zinc-300">
         {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}. Prices are the nightly amounts returned for this stay. This page does not hold a room.
       </p>
       <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-        {stay.rooms.map((room) => (
+        {visibleRooms.map((room) => (
           <li key={room.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-medium text-zinc-900 dark:text-zinc-100">{room.name}</p>
@@ -274,6 +291,7 @@ function DatedRooms({
           </li>
         ))}
       </ul>
+      <PaginationControls page={currentPage} totalPages={totalPages} total={stay.rooms.length} itemLabel="available rooms" onPageChange={setPage} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/card';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { Skeleton } from '../../components/ui/skeleton';
+import { PaginationControls } from '../blog/pagination-controls';
 import { TextField } from '../../components/ui/text-field';
 import { CityPicker, CountryPicker, RoomTypeSelect } from '../../components/ui/reference-pickers';
 import { getReferenceCatalog } from '../../lib/api/reference-data';
@@ -32,6 +33,8 @@ import { describeCancellationTiers } from '../../lib/utils/hotel-format';
 import type { HotelDetails, ManagedHotelRoom, RoomAvailabilityPlan, RoomDateStatus } from '../../types/hotels';
 import type { ReferenceCatalog } from '../../types/reference-data';
 
+const ROOMS_PER_PAGE = 10;
+
 /** Assigned-hotel editor. The hotel id comes from the signed-in account, never from the address. */
 export function HotelManager({ hotelId }: { hotelId: string }) {
   const [hotel, setHotel] = useState<HotelDetails | null>(null);
@@ -39,8 +42,10 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
   const [profileCityId, setProfileCityId] = useState('');
   const [profileCountryCode, setProfileCountryCode] = useState('');
   const [rooms, setRooms] = useState<ManagedHotelRoom[]>([]);
+  const [roomPage, setRoomPage] = useState(1);
   const [plans, setPlans] = useState<Record<string, RoomAvailabilityPlan>>({});
   const [dateStatus, setDateStatus] = useState<RoomDateStatus[] | null>(null);
+  const [dateStatusPage, setDateStatusPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -51,6 +56,13 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
   const [roomTypeChoice, setRoomTypeChoice] = useState('');
   const [newRoomType, setNewRoomType] = useState('');
   const [cancellationTiers, setCancellationTiers] = useState<Array<{ daysBeforeCheckIn: string; refundPercentage: string }>>([]);
+
+  const totalRoomPages = Math.max(1, Math.ceil(rooms.length / ROOMS_PER_PAGE));
+  const currentRoomPage = Math.min(roomPage, totalRoomPages);
+  const visibleRooms = rooms.slice((currentRoomPage - 1) * ROOMS_PER_PAGE, currentRoomPage * ROOMS_PER_PAGE);
+  const totalDateStatusPages = Math.max(1, Math.ceil((dateStatus?.length ?? 0) / ROOMS_PER_PAGE));
+  const currentDateStatusPage = Math.min(dateStatusPage, totalDateStatusPages);
+  const visibleDateStatus = dateStatus?.slice((currentDateStatusPage - 1) * ROOMS_PER_PAGE, currentDateStatusPage * ROOMS_PER_PAGE);
 
   async function refresh() {
     const [nextHotel, nextRooms] = await Promise.all([getManagedHotel(hotelId), listManagedRooms(hotelId)]);
@@ -218,8 +230,9 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
         {rooms.length === 0 ? (
           <p className="text-sm text-zinc-500">No rooms have been created yet.</p>
         ) : (
+          <>
           <ul className="space-y-6">
-            {rooms.map((room) => (
+            {visibleRooms.map((room) => (
               <li key={room.id} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -257,6 +270,8 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
               </li>
             ))}
           </ul>
+          <PaginationControls page={currentRoomPage} totalPages={totalRoomPages} total={rooms.length} itemLabel="hotel rooms" onPageChange={setRoomPage} />
+          </>
         )}
       </Card>
 
@@ -267,15 +282,18 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
           <div className="sm:col-span-3 flex justify-end"><Button type="submit" isLoading={busy}>Show status</Button></div>
         </form>
         {dateStatus && (
+          <>
           <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
             {dateStatus.length === 0 && <li className="py-3 text-sm text-zinc-500">No rooms were returned for this range.</li>}
-            {dateStatus.map((row) => (
+            {visibleDateStatus?.map((row) => (
               <li key={row.roomId} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <span>{row.roomName}</span>
                 <span>{row.status}{row.reservationReference ? ` · ${row.reservationReference}` : ''}</span>
               </li>
             ))}
           </ul>
+          {dateStatus.length > 0 && <PaginationControls page={currentDateStatusPage} totalPages={totalDateStatusPages} total={dateStatus.length} itemLabel="room status results" onPageChange={setDateStatusPage} />}
+          </>
         )}
       </Card>
     </Container>
@@ -446,6 +464,7 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
     }
     setBusy(true);
     setNotice(null);
+    setDateStatusPage(1);
     setFormFieldErrors((current) => ({ ...current, status: {} }));
     try {
       const status = await getRoomDateStatus(hotelId, range);

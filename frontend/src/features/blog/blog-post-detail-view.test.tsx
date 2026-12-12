@@ -108,6 +108,29 @@ describe('BlogPostDetailView (likes, comments, reporting, visibility)', () => {
     expect(screen.queryByRole('link', { name: 'Deleted user' })).not.toBeInTheDocument();
   });
 
+  it('paginates conversations with more than ten comments', async () => {
+    mockGetPublishedPost.mockResolvedValue({
+      ...sampleDetail,
+      comments: Array.from({ length: 11 }, (_, index) => ({
+        id: `comment-${index + 1}`,
+        postId: 'post-1',
+        authorId: `user-${index + 1}`,
+        authorName: `Traveler ${index + 1}`,
+        content: `Comment ${index + 1}`,
+        createdAt: `2026-05-${String(index + 2).padStart(2, '0')}T12:00:00.000Z`,
+      })),
+    });
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    render(<BlogPostDetailView postId="post-1" />);
+
+    expect(await screen.findByText('Comment 1')).toBeInTheDocument();
+    expect(screen.queryByText('Comment 11')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Comment 11')).toBeInTheDocument();
+    expect(screen.queryByText('Comment 1')).not.toBeInTheDocument();
+  });
+
   it.each(['Hotel Moderator', 'Airline Moderator', 'Administrator'])(
     'shows read-only comment messaging to a signed-in %s without a guest sign-in prompt',
     async (role) => {

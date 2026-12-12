@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getManagedHotel, listManagedRooms, setHotelCancellationTiers, setHotelTimes } from '../../lib/api/hotel-management';
+import { getManagedHotel, getRoomDateStatus, listManagedRooms, setHotelCancellationTiers, setHotelTimes } from '../../lib/api/hotel-management';
 import { hotelDetailsFixture } from './hotel-details.fixture';
 import { HotelManager } from './hotel-manager';
 
@@ -57,6 +57,38 @@ describe('Hotel manager', () => {
 
     expect(await screen.findByText('Cancellation policy saved.')).toBeInTheDocument();
     expect(saveTiers).toHaveBeenCalledWith('assigned-hotel', [{ daysBeforeCheckIn: 7, refundPercentage: 50 }]);
+  });
+
+  it('paginates hotel room management when the inventory exceeds ten rooms', async () => {
+    loadHotel.mockResolvedValue(hotelDetailsFixture());
+    loadRooms.mockResolvedValue(Array.from({ length: 11 }, (_, index) => ({
+      id: `room-${index + 1}`, hotelId: 'assigned-hotel', name: `Room ${index + 1}`, type: 'Suite',
+      beds: 2, maxOccupancy: 3, pricePerNight: 10000, currency: 'EGP', status: 'Active',
+    })));
+
+    render(<HotelManager hotelId="assigned-hotel" />);
+
+    expect(await screen.findByText('Room 1')).toBeInTheDocument();
+    expect(screen.queryByText('Room 11')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Room 11')).toBeInTheDocument();
+    expect(screen.queryByText('Room 1')).not.toBeInTheDocument();
+  });
+
+  it('paginates room status results when the range returns more than ten rooms', async () => {
+    loadHotel.mockResolvedValue(hotelDetailsFixture());
+    loadRooms.mockResolvedValue([]);
+    vi.mocked(getRoomDateStatus).mockResolvedValue({ rooms: Array.from({ length: 11 }, (_, index) => ({ roomId: `room-${index + 1}`, roomName: `Room ${index + 1}`, status: 'Available' })) });
+
+    render(<HotelManager hotelId="assigned-hotel" />);
+    fireEvent.change(await screen.findByLabelText('Start'), { target: { value: '2027-01-01' } });
+    fireEvent.change(screen.getByLabelText('End'), { target: { value: '2027-01-03' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show status' }));
+
+    expect(await screen.findByText('Room 1')).toBeInTheDocument();
+    expect(screen.queryByText('Room 11')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Room 11')).toBeInTheDocument();
   });
 
   it('associates backend check-in validation with the matching time field', async () => {
