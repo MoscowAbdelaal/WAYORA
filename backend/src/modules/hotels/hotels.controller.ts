@@ -144,8 +144,8 @@ export class HotelsController {
     summary: 'List reservations for the moderator’s assigned hotel (HTL-22)',
     description:
       'The hotel id must match the hotel stored on the authenticated moderator’s account. ' +
-      'The list reads the current reservation status and the guests assigned to each room. ' +
-      'It does not include the guest account. An empty hotel returns an empty items array.',
+      'The list reads the current reservation status and guest assignments for each room, and includes the booking account display name only. ' +
+      'It does not include the guest email or account id. An empty hotel returns an empty items array.',
   })
   @ApiParam({ name: 'id', description: "The moderator's assigned hotel ID." })
   @ApiOkResponse({ type: HotelModeratorReservationListDto })

@@ -127,6 +127,7 @@ export interface HotelReservations {
   items: {
     id: string;
     bookingReference: string;
+    guestName: string | null;
     status: string;
     checkIn: string;
     checkOut: string;

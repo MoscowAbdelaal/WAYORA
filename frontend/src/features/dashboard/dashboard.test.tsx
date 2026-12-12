@@ -724,6 +724,7 @@ describe("Repaired dashboard filters and loading", () => {
         {
           id: owner,
           bookingReference: "OLD-HOTEL",
+          guestName: "Traveler Moscow",
           status: "Confirmed",
           checkIn: "2026-12-01",
           checkOut: "2026-12-02",
@@ -747,6 +748,7 @@ describe("Repaired dashboard filters and loading", () => {
     });
     fireEvent.click(load);
     await screen.findByText("OLD-HOTEL");
+    expect(screen.getByText("Traveler Moscow")).toBeInTheDocument();
     fireEvent.click(load);
     await screen.findByText("Loading provider records…");
     expect(load).toBeDisabled();
@@ -855,6 +857,7 @@ describe("Provider-scoped views", () => {
     vi.mocked(api.listHotelReservations).mockResolvedValue({ items: Array.from({ length: 25 }, (_, index) => ({
       id: `reservation-${index + 1}`,
       bookingReference: `HOTEL${index + 1}`,
+      guestName: `Guest ${index + 1}`,
       status: "Confirmed",
       checkIn: "2026-12-01",
       checkOut: "2026-12-02",

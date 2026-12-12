@@ -725,7 +725,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/modules/hotel-bookings/hotel-moderator-reservation.service.ts",
     "test": "backend/src/modules/hotel-bookings/hotel-moderator-reservation.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Verified assigned-hotel-only moderator access and added the booking account display name (without email/account ID) to reservation API and dashboard. Evidence: docs/testing/htl-22-hotel-moderator-reservations-audit.md; service tests 3/3, hotels E2E 44/44, dashboard tests 56/56, lint and builds pass."
   },
   {
     "sheet": "Mandatory",

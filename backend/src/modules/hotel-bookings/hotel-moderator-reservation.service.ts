@@ -44,7 +44,13 @@ export class HotelModeratorReservationService {
       .sort({ checkIn: 1, _id: 1 })
       .lean<StoredReservation[]>()
       .exec();
-    return { items: records.map(toModeratorReservation) };
+    const userIds = [...new Set(records.map((record) => record.userId.toString()))]
+      .map((id) => new Types.ObjectId(id));
+    const guests = userIds.length === 0
+      ? []
+      : await this.requireUsers().find({ _id: { $in: userIds } }).select('name').lean().exec();
+    const guestNames = new Map(guests.map((guest) => [guest._id.toString(), guest.name]));
+    return { items: records.map((record) => toModeratorReservation(record, guestNames.get(record.userId.toString()) ?? null)) };
   }
 
   private async assignedHotelId(userId: string): Promise<string | undefined> {
@@ -68,12 +74,20 @@ export class HotelModeratorReservationService {
     }
     return this.reservations;
   }
+
+  private requireUsers(): Model<User> {
+    if (!this.users) {
+      throw new ServiceUnavailableException('Hotel reservations are unavailable because the database is not configured');
+    }
+    return this.users;
+  }
 }
 
-function toModeratorReservation(record: StoredReservation): HotelModeratorReservationDto {
+function toModeratorReservation(record: StoredReservation, guestName: string | null): HotelModeratorReservationDto {
   return {
     id: record._id.toString(),
     bookingReference: record.bookingReference,
+    guestName,
     status: record.status,
     checkIn: record.checkIn,
     checkOut: record.checkOut,
