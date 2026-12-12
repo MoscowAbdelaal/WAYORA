@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getBudgetSummary: vi.fn(),
   getConvertedBudget: vi.fn(),
   deleteItineraryDay: vi.fn(),
+  reorderItineraryDay: vi.fn(),
   updateBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
   addActivity: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../../lib/api/reference-data', async (importOriginal) => ({
 vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/api/itineraries')>(),
   deleteItineraryDay: mocks.deleteItineraryDay,
+  reorderItineraryDay: mocks.reorderItineraryDay,
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
   getConvertedBudget: mocks.getConvertedBudget,
@@ -56,6 +58,7 @@ describe('itinerary budget editing', () => {
     mocks.getBudgetSummary.mockResolvedValue({ status: 'complete', byCurrency: [], unresolvedCosts: [], days: [] });
     mocks.getConvertedBudget.mockReset();
     mocks.deleteItineraryDay.mockResolvedValue({ deleted: true });
+    mocks.reorderItineraryDay.mockResolvedValue(itinerary);
     mocks.getReferenceCatalog.mockResolvedValue({
       countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }],
       cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
@@ -83,6 +86,23 @@ describe('itinerary budget editing', () => {
 
     await waitFor(() => expect(mocks.deleteItineraryDay).toHaveBeenCalledWith('trip-1', 'day-1'));
     expect(await screen.findByText('Day deleted.')).toBeInTheDocument();
+  });
+
+  it('moves a day to an adjacent position and refreshes the itinerary', async () => {
+    mocks.getItinerary.mockResolvedValue({
+      ...itinerary,
+      numberOfDays: 2,
+      days: [
+        ...itinerary.days,
+        { ...itinerary.days[0], _id: 'day-2', dayNumber: 2, date: '2026-12-21' },
+      ],
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move day 1 down' }));
+
+    await waitFor(() => expect(mocks.reorderItineraryDay).toHaveBeenCalledWith('trip-1', 'day-1', 2));
+    expect(await screen.findByText('Day order updated.')).toBeInTheDocument();
   });
 
   it('edits an existing day budget entry and refreshes the itinerary', async () => {
