@@ -1053,8 +1053,9 @@ const requirements = [
     "deps": "BLG-01",
     "complexity": "Low",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/author-and-crud.test.tsx; frontend/src/features/blog/edit-blog-post-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Authors can load full owned drafts, edit their own posts, and soft-delete their own posts; missing, deleted, and other-author records are not disclosed or mutated. The My Posts UI separates private drafts and asks for delete confirmation. Revalidation: backend blog service suite 77/77, author/edit UI suites 7/7, backend/frontend lint and builds pass. Evidence: docs/testing/blg-04-edit-delete-posts-audit.md."
   },
   {
     "sheet": "Mandatory",
