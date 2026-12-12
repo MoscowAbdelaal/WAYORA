@@ -1260,8 +1260,9 @@ const requirements = [
     "deps": null,
     "complexity": "Medium",
     "path": "backend/src/modules/media/media-upload.service.ts",
-    "test": "backend/src/modules/media/media-upload.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/media/media-upload.service.spec.ts; backend/test/media-upload.e2e-spec.ts",
+    "status": "Implemented and verified; size-unit clarification open",
+    "finding": "Revalidated the existing shared media pipeline; no application-code gap found. It verifies JPG/PNG file signatures against declared MIME, rejects files above 5 MiB (5*1024*1024 bytes), caps multipart requests at five files, enforces five-image slots for hotel/post/activity and one logo per airline, writes files to configured server storage, persists metadata, and serves only ready assets from generated safe URLs with nosniff. Media unit tests: 18/18; HTTP upload e2e tests: 3/3; full backend suite 117 suites/1,395 tests, backend lint and build passed during adjacent GEN-07 verification. Workbook says 5 MB without defining decimal MB (5,000,000 bytes) vs binary MiB (5,242,880 bytes); implementation follows the common binary interpretation and this ambiguity is recorded for product clarification. No live filesystem deployment/browser check performed. Evidence: docs/testing/gen-08-image-upload-audit.md."
   },
   {
     "sheet": "Mandatory",
