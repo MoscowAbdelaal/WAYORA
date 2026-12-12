@@ -331,6 +331,7 @@ export class ItinerariesService {
     actor: AuthenticatedUser,
     input: CreateItineraryDto,
   ): Promise<ItineraryDocument> {
+    await this.validateCountries(input.countries);
     return this.requireItineraryModel().create({
       ...input,
       ownerId: new Types.ObjectId(actor.id),
@@ -350,9 +351,25 @@ export class ItinerariesService {
 
     const itinerary = await this.findById(id);
     this.assertOwner(actor, itinerary.ownerId.toString());
+    if (input.countries !== undefined) await this.validateCountries(input.countries);
 
     Object.assign(itinerary, input);
     return itinerary.save();
+  }
+
+  private async validateCountries(codes: string[]): Promise<void> {
+    if (!this.countries) {
+      throw new ServiceUnavailableException('Country reference data unavailable');
+    }
+    const uniqueCodes = [...new Set(codes)];
+    const knownCountries = await this.countries
+      .find({ code: { $in: uniqueCodes } })
+      .lean()
+      .exec();
+    const knownCodes = new Set(knownCountries.map((country) => country.code));
+    if (uniqueCodes.some((code) => !knownCodes.has(code))) {
+      throw new BadRequestException('countries must reference canonical country codes');
+    }
   }
 
   async remove(
