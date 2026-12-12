@@ -1494,8 +1494,8 @@ const requirements = [
     "complexity": "High",
     "path": "backend/src/modules/payments/flight-booking-change.service.ts",
     "test": "backend/src/modules/payments/flight-booking-change.service.spec.ts",
-    "status": "Partially implemented — verification pending",
-    "finding": "Added a traveller change-flight panel to confirmed booking details. It searches available same-route flights in the same cabin, shows the fare difference, submits a fresh Idempotency-Key, uses Stripe PaymentElement for fare increases, and refreshes bookings after equal/lower-fare changes. The current backend rejects round-trip changes, so the UI explains that limitation; full round-trip support remains a backend gap. Focused tests were authored but not run locally. GitHub CI must pass, then the owner should follow docs/testing/flt-27-flight-change-ui.md."
+    "status": "Implemented and automatically verified; manual QA pending",
+    "finding": "The traveller can change either outbound or return segment of a Confirmed round-trip booking independently; direction defaults to outbound for API compatibility. The transaction changes only the selected segment's flight, cabin, and inventory, and adjusts the booking total by the signed fare difference. The UI searches the selected leg and uses the persisted seat count. Ownership, route/cabin/currency, availability, status, idempotency, refund, and verified Stripe webhook checks remain server-enforced. GitHub Actions run 48983249977 passed on PR #323 head 2d0ac67432108e678f57d612226f3114cc185dbe: frontend lint, 607 tests across 91 files and production build; backend lint/build, standalone tests, and 1,406 unit tests across 119 suites. Manual browser scenarios remain pending in docs/testing/flt-27-flight-change-ui.md."
   },
   {
     "sheet": "Bonus",
