@@ -1399,8 +1399,8 @@ const requirements = [
     "deps": null,
     "complexity": "Medium",
     "path": "docs/architecture/gen-14-information-architecture.md",
-    "status": "Implemented and verified",
-    "finding": "Role-aware navigation groups current routes and handles nested active routes. The shared responsive header supports keyboard operation, Escape/outside/route closure, and focus return. Flight and hotel detail routes preserve search criteria in return links; booking draft and hotel retry state persist across the related flow. Focused tests passed (8 files/60 tests), and the full frontend baseline passed lint, 81 files/538 tests, and production build. No specific code gap was found. A moderated usability study and manual visual walkthrough of every route were not performed. Evidence: docs/architecture/gen-14-information-architecture.md."
+    "status": "Partially verified",
+    "finding": "Revalidated on 2026-12-12. Role-aware navigation groups current routes and handles nested active routes. The responsive header supports keyboard operation, Escape/outside/route closure, and focus return. Flight and hotel detail routes preserve search criteria in return links; booking drafts are retained across booking navigation. Focused frontend tests passed (8 files/62 tests); the current source snapshot full frontend suite passed lint and 83 files/567 tests. Production build passed using `next build --webpack`; default Turbopack could not launch its CSS worker in this environment. No specific information-architecture behavior gap was identified. A moderated usability study and manual visual walkthrough of routes/viewports remain unverified, so subjective ease-of-use is only partially verified. Evidence: docs/architecture/gen-14-information-architecture.md."
   },
   {
     "sheet": "Mandatory",

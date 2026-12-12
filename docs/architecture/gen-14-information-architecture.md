@@ -26,16 +26,20 @@ intuitive ways to move backward or cancel without losing unrelated user data.
 
 ## Verification
 
-Focused frontend tests passed: 8 files and 60 tests covering navigation,
-responsive header behavior, flight and hotel detail return links, booking draft
-storage, booking summary, and search pages. The full frontend baseline on this
-same develop commit passed lint, all 81 test files (538 tests), and production
-build, as recorded by the preceding ACC-19 verification run.
+Revalidated on 2026-12-12. Focused frontend tests passed: 8 files and 62 tests
+covering navigation, responsive header behavior, flight and hotel detail return
+links, booking draft storage, booking summary, and search pages. The current
+source snapshot's full frontend baseline passed lint and all 83 test files (567
+tests). Its production build passed with `next build --webpack`; the default
+Turbopack build could not launch its CSS worker in this environment (`Operation
+not permitted`), as recorded in
+`docs/testing/acc-19-cookie-storage-audit.md`.
 
 ## Assessment and limits
 
 The requirement is implemented and covered by source-level and automated
-behavior checks. This review did not perform a moderated usability study or a
-manual visual walkthrough of every route at every viewport size; those remain
-useful product QA, but no specific unmet requirement was identified in the
+behavior checks. This revalidation did not perform a moderated usability study
+or a manual visual walkthrough of every route at every viewport size; those
+remain open before treating the subjective usability aspects as fully verified.
+No specific unmet information-architecture behavior was identified in the
 repository review.
