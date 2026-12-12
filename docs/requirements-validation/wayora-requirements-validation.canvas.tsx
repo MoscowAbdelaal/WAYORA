@@ -626,8 +626,9 @@ const requirements = [
     "deps": "HTL-11, HTL-23",
     "complexity": "Medium",
     "path": "backend/src/modules/hotels/hotel-search.service.ts",
-    "test": "backend/src/modules/hotels/hotel-search.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-search.service.spec.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Search price filters use the cheapest available combination that fits the requested rooms and guests. Inclusive min/max bounds are validated. Minimum rating excludes unrated hotels, and price/rating sorting supports both directions with deterministic ties. Service and HTTP tests passed for bounds, filters, ordering, and invalid values. Evidence: docs/testing/htl-12-hotel-search-filters-audit.md."
   },
   {
     "sheet": "Mandatory",
