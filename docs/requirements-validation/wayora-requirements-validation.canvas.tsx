@@ -861,7 +861,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/itineraries/itineraries.service.ts",
     "test": "backend/src/itineraries/itineraries.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Owner-authorized day moves validate one-based positions, preserve stable day IDs/content, and atomically reject stale sequences. Derived dates/numbers and city groupings follow the new order; UI exposes adjacent move controls. Added frontend interaction coverage. Evidence: docs/testing/itn-08-day-reordering-audit.md; reorder integration 26/26, editor UI 17/17, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",
