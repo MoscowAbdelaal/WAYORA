@@ -62,3 +62,17 @@ Current verification: **132 tests across 6 suites passed**, including **61 ITN-2
 A live public flight search on port 4000 returned 200 with an empty result, without the missing-platform-currency error. USD occurs in official Countries.csv and the process started after the environment-file edit. A separate read-only database probe did not complete, and no assertion is made that every stored fare matches USD. Existing stored transaction currencies must match the configured platform currency; no automatic currency conversion or migration was performed.
 
 The original missing-currency 503 was reproduced in an isolated service instance with blank configuration, without changing the running application environment. Live OpenAPI marks departureDate and returnDate optional. Restart the backend before manual checks of the newly fixed one-way edge case. Manual itinerary search acceptance remains pending. No secrets, environment-file contents, connection strings or database records were exposed or modified.
+
+## Revalidation on current local develop (2026-12-12)
+
+ITN-26 was applied to a clean branch based on current local `develop`. Its overlap with ITN-25 was resolved by keeping both itinerary search panels and both API calls/tests in the editor and client.
+
+| Check | Result | Status |
+| --- | --- | --- |
+| Frontend lint | Passed | PASS |
+| Full frontend suite | 74 files, 481 tests passed after fixing the hotel retry test to scope the stay-panel alert | PASS |
+| Webpack production build | Completed | PASS |
+| Focused backend adapter and integration tests | 2 suites, 61 tests passed | PASS |
+| Backend lint/build and full unit/e2e suites | Passed against the same unchanged backend source: 1,371 unit and 502 e2e tests | PASS |
+
+Live Swagger scenarios remain pending. Actual login-cookie behavior and live flight inventory have not been verified in a running browser session. Do not treat these manual scenarios as completed based on isolated automated coverage.

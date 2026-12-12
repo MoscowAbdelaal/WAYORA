@@ -1,9 +1,24 @@
+import type { FlightSearchResponse, TripType } from './flights';
+
 export type ItineraryVisibility = 'Private' | 'Public';
 
 export interface ItineraryCity {
   city_id: string;
   name: string;
   country_code: string;
+}
+
+export interface ItineraryFlightSearchResponse {
+  itineraryId: string;
+  destinationCity: ItineraryCity;
+  departureAirport: string;
+  tripType: TripType;
+  departureDate: string;
+  returnDate: string | null;
+  destinationAirports: string[];
+  status: 'searched' | 'unsupported-destination';
+  reason: 'no-airports-for-city' | 'no-distinct-destination-airport' | null;
+  results: Array<{ arrivalAirport: string; search: FlightSearchResponse }>;
 }
 
 export interface ItineraryCountry {

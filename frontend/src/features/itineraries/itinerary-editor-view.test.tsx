@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Itinerary } from '../../types/itineraries';
@@ -143,7 +143,9 @@ describe('itinerary budget editing', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Search available stays' }));
     expect(await screen.findByText('Hotel availability is unavailable.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    const hotelAlert = screen.getAllByRole('alert').find((alert) => alert.textContent?.includes('Hotel availability is unavailable.'));
+    expect(hotelAlert).toBeDefined();
+    fireEvent.click(within(hotelAlert!).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No available stays in this group')).toBeInTheDocument();
     expect(mocks.searchItineraryHotels).toHaveBeenCalledTimes(2);
   });
