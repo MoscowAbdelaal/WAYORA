@@ -76,6 +76,14 @@ export function listHotelReviews(hotelId: string, page = 1, limit = 10, signal?:
   );
 }
 
+/** Save the assigned hotel's single public reply to a review (HTL-26). */
+export function replyToHotelReview(reviewId: string, text: string) {
+  return apiClient.post<{ reviewId: string; text: string; createdAt: string }>(
+    `/reviews/${encodeURIComponent(reviewId)}/reply`,
+    { text },
+  );
+}
+
 /** Rooms that are free for every night of this stay. An empty list means none qualify. */
 export function getAvailableRooms(hotelId: string, stay: { checkIn: string; checkOut: string }, signal?: AbortSignal): Promise<DatedStayRooms> {
   return apiClient.get<DatedStayRooms>(

@@ -1520,8 +1520,9 @@ const requirements = [
     "deps": "HTL-23",
     "complexity": "Low",
     "path": "backend/src/modules/hotel-bookings/hotel-review.controller.ts",
-    "status": "Gap",
-    "finding": "Moderator reply API exists and public hotel details display a saved reply. No moderator reply composer was found in the tracked frontend."
+    "test": "backend/src/modules/hotel-bookings/hotel-review.service.spec.ts, frontend/src/features/hotels/hotel-reviews-section.test.tsx, frontend/src/lib/api/hotels.test.ts",
+    "status": "Implemented — verification pending",
+    "finding": "Added a reply composer to public hotel reviews for only the hotel moderator whose assignedProviderId matches the hotel. The UI trims and limits replies to 1,000 characters, displays a pending state and saved public reply, and handles duplicate-reply conflicts with a refresh action. It uses the existing POST /api/reviews/:id/reply endpoint; backend role, assignment, and one-reply rules remain authoritative. Focused frontend tests are authored; wait for GitHub Actions before marking automated checks passed. Manual owner steps: docs/testing/htl-26-review-reply-ui.md."
   },
   {
     "sheet": "Bonus",

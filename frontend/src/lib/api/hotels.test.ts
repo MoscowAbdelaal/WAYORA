@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hotelDetailsFixture } from '../../features/hotels/hotel-details.fixture';
 import { apiClient } from './client';
-import { getHotelDetails, hotelDetailsPath, listHotelReviews } from './hotels';
+import { getHotelDetails, hotelDetailsPath, listHotelReviews, replyToHotelReview } from './hotels';
 
-vi.mock('./client', () => ({ apiClient: { get: vi.fn() } }));
+vi.mock('./client', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
 const get = vi.mocked(apiClient.get);
+const post = vi.mocked(apiClient.post);
 
 describe('hotel details API (HTL-02)', () => {
   beforeEach(() => {
     get.mockReset();
+    post.mockReset();
   });
 
   it('fetches the hotel and stay dates without caching', async () => {
@@ -76,5 +78,13 @@ describe('hotel details API (HTL-02)', () => {
     get.mockResolvedValue(result);
     await expect(listHotelReviews('abc/1', 2, 10)).resolves.toEqual(result);
     expect(get).toHaveBeenCalledWith('/hotels/abc%2F1/reviews', { page: '2', limit: '10' }, { cache: 'no-store' });
+  });
+
+  it('posts a reply to the existing review reply endpoint', async () => {
+    const response = { reviewId: 'review/1', text: 'Thank you', createdAt: '2026-12-03T00:00:00.000Z' };
+    post.mockResolvedValue(response);
+
+    await expect(replyToHotelReview('review/1', 'Thank you')).resolves.toEqual(response);
+    expect(post).toHaveBeenCalledWith('/reviews/review%2F1/reply', { text: 'Thank you' });
   });
 });
