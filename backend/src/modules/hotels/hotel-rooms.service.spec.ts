@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import { ProviderStatus } from '../../common/provider-status';
@@ -220,6 +220,24 @@ describe('HotelRoomsService (HTL-03)', () => {
       id: room.id, hotelId: room.hotelId, beds: 3, maxOccupancy: 4, pricePerNight: 150000, currency: 'EGP',
     });
     await expect(service.update(moderator, hotelId.toString(), room.id, {})).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('repairs a legacy room currency on price edit and rejects mismatched room prices on reads', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await service.addAvailability(moderator, hotelId.toString(), room.id, {
+      startDate: '2026-06-01', endDate: '2026-07-01',
+    });
+    await rooms.updateOne({ _id: new Types.ObjectId(room.id) }, { $set: { currency: 'USD' } });
+
+    await expect(service.list(moderator, hotelId.toString())).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.roomsForStay(hotelId.toString(), '2026-06-10', '2026-06-12'))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.update(moderator, hotelId.toString(), room.id, { beds: 3 }))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect((await rooms.findById(room.id).lean())?.beds).toBe(2);
+
+    await expect(service.update(moderator, hotelId.toString(), room.id, { pricePerNight: 150000 }))
+      .resolves.toMatchObject({ pricePerNight: 150000, currency: 'EGP' });
   });
 
   it('replaces availability atomically and rejects overlapping submitted periods', async () => {

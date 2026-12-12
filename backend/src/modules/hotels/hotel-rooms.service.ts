@@ -74,7 +74,10 @@ export class HotelRoomsService implements HotelRoomAvailability {
       hotelId,
     );
     await this.requireHotel(hotelId);
-    return (await rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).exec()).map(toResponse);
+    const currency = await this.currency.getCurrency();
+    const records = await rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).exec();
+    records.forEach((room) => assertRoomCurrency(room.currency, currency));
+    return records.map(toResponse);
   }
 
   async update(actor: AuthenticatedUser, hotelId: string, roomId: string, input: UpdateHotelRoomDto): Promise<HotelRoomResponseDto> {
@@ -85,14 +88,25 @@ export class HotelRoomsService implements HotelRoomAvailability {
       hotelId,
     );
     await this.requireHotel(hotelId);
+    const currency = await this.currency.getCurrency();
     const updates = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
     if (Object.keys(updates).length === 0) throw new BadRequestException('At least one room field is required');
+    const roomFilter = { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) };
+    if (input.pricePerNight !== undefined) {
+      // A moderator explicitly supplying a replacement price supplies it in the current platform currency.
+      updates.currency = currency;
+    } else {
+      const existing = await rooms.findOne(roomFilter).select('currency').exec();
+      if (!existing) throw new NotFoundException('Room not found');
+      assertRoomCurrency(existing.currency, currency);
+    }
     const room = await rooms.findOneAndUpdate(
-      { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) },
+      { ...roomFilter, ...(input.pricePerNight === undefined ? { currency } : {}) },
       { $set: updates },
       { returnDocument: 'after', runValidators: true },
     ).exec();
     if (!room) throw new NotFoundException('Room not found');
+    assertRoomCurrency(room.currency, currency);
     return toResponse(room);
   }
 
@@ -222,12 +236,14 @@ export class HotelRoomsService implements HotelRoomAvailability {
     const ids = hotelIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
     const grouped = new Map<string, AvailableHotelRoom[]>();
     if (ids.length === 0) return grouped;
+    const currency = await this.currency.getCurrency();
     const candidates = await this.requireRooms().find({
       hotelId: { $in: ids },
       status: { $ne: ProviderStatus.Deactivated },
       availabilityPeriods: { $elemMatch: { startDate: { $lt: endDate }, endDate: { $gt: startDate } } },
       $nor: [{ blockedPeriods: { $elemMatch: { startDate: { $lt: endDate }, endDate: { $gt: startDate } } } }],
     }).sort({ name: 1, _id: 1 }).lean().exec();
+    candidates.forEach((room) => assertRoomCurrency(room.currency, currency));
     const covered = candidates.filter((room) => stayCoveredByPeriods(room.availabilityPeriods ?? [], startDate, endDate));
     const guard = this.reservationGuard;
     const free = guard
@@ -385,6 +401,12 @@ function toResponse(room: HotelRoomDocument): HotelRoomResponseDto {
 
 function hotelNotFound(): NotFoundException {
   return new NotFoundException('Hotel not found');
+}
+
+function assertRoomCurrency(roomCurrency: string | undefined, configuredCurrency: string): void {
+  if (roomCurrency !== configuredCurrency) {
+    throw new ServiceUnavailableException('A room price does not use the platform currency');
+  }
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

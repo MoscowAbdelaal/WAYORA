@@ -323,6 +323,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may create rooms.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database or platform currency configuration/reference data is unavailable.' })
   @ApiOkResponse({ type: HotelRoomResponseDto })
   createRoom(
     @Param('id') id: string,
@@ -341,6 +342,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may list rooms.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database or a stored room price uses a different currency from the platform.' })
   listRooms(@Param('id') id: string, @Req() request: AuthenticatedRequest): Promise<HotelRoomResponseDto[]> {
     return this.rooms.list(request.authUser, id);
   }
@@ -363,7 +365,7 @@ export class HotelsController {
   @ApiOkResponse({ type: AvailableHotelRoomsResponseDto, description: 'Qualifying rooms, or an empty rooms array.' })
   @ApiBadRequestResponse({ description: 'Invalid stay dates, or a room selection that is unavailable or cannot fit the guests.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
-  @ApiServiceUnavailableResponse({ description: 'The database or reference data is unavailable.' })
+  @ApiServiceUnavailableResponse({ description: 'The database, reference data, or a stored room price using another currency is unavailable.' })
   roomsForStay(
     @Param('id') id: string,
     @Query() query: AvailableHotelRoomsQueryDto,
@@ -383,6 +385,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may edit rooms.' })
   @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The platform currency is unavailable or the stored room price uses another currency.' })
   updateRoom(
     @Param('id') hotelId: string,
     @Param('roomId') roomId: string,
