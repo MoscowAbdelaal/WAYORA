@@ -1123,8 +1123,9 @@ const requirements = [
     "deps": "BLG-01",
     "complexity": "Medium",
     "path": "backend/src/modules/blog/blog.service.ts",
-    "test": "backend/src/modules/blog/blog.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/blog/blog.service.spec.ts; frontend/src/features/blog/blog-feed-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Published-post search matches keyword against title, tags, and author name, excludes drafts, returns title/author/date/excerpt, and ranks by likes+comments descending with newest-first tie breaking. Empty results are valid and shown clearly. Revalidation: backend service suite 77/77, feed UI suite 11/11, backend/frontend lint and builds pass. Evidence: docs/testing/blg-09-blog-search-audit.md."
   },
   {
     "sheet": "Mandatory",
