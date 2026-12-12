@@ -209,6 +209,14 @@ describe('HotelRoomsService (HTL-03)', () => {
     });
     await expect(service.addAvailability(moderator, otherHotel.id, room.id, { startDate: '2026-06-01', endDate: '2026-07-01' }))
       .rejects.toBeInstanceOf(ForbiddenException);
+    const otherModerator = await users.create({
+      name: 'Other Moderator', email: `${new Types.ObjectId()}@example.com`, passwordHash: 'test',
+      role: UserRole.HotelModerator, assignedProviderId: otherHotel._id, termsAndPrivacyConsent: true,
+    });
+    await expect(service.addAvailability(
+      { ...moderator, id: otherModerator.id }, otherHotel.id, room.id,
+      { startDate: '2026-06-01', endDate: '2026-07-01' },
+    )).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.availability(moderator, hotelId.toString(), new Types.ObjectId().toString()))
       .rejects.toBeInstanceOf(NotFoundException);
   });

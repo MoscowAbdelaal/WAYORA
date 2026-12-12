@@ -142,6 +142,7 @@ export class HotelRoomsService implements HotelRoomAvailability {
     if (result.matchedCount === 0) {
       const room = await rooms.findById(roomId).select('_id hotelId availabilityPeriods').lean().exec();
       if (!room) throw new NotFoundException('Room not found');
+      if (room.hotelId.toString() !== hotelId) throw new NotFoundException('Room not found');
       throw new ConflictException('Availability period overlaps an existing period or room block');
     }
     return this.availability(actor, hotelId, roomId);

@@ -528,8 +528,9 @@ const requirements = [
     "deps": "HTL-03",
     "complexity": "Medium",
     "path": "backend/src/modules/hotels/hotel-rooms.service.ts",
-    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Assigned moderators can create and retrieve sorted half-open bookable periods. Date validation and atomic conditional writes prevent invalid or overlapping ranges; adjacent ranges are allowed. HTTP/service coverage exposed and fixed a foreign-room path that returned the wrong 409 instead of 404. Focused service tests passed (18), hotel E2E passed (40), and full backend lint/build plus unit (116 suites/1,383 tests) and E2E (35 suites/509 tests) passed. Evidence: docs/testing/htl-04-room-availability-audit.md."
   },
   {
     "sheet": "Mandatory",
