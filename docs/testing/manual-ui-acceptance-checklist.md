@@ -2,11 +2,11 @@
 
 This checklist is for the project owner to run after automated checks pass. No browser walkthrough was performed while preparing it. Follow the requirements' focused guides linked below for detailed expected responses and edge cases.
 
-## What the “22 / 24” count meant
+## What the “22 / 24” count means
 
-The validation canvas contains 115 requirement IDs: 104 mandatory and 11 bonus. The previous count treated every row not carrying the exact status `Implemented and verified` as an unfinished feature. That was wrong: it combined implemented work awaiting owner UI evidence, external service checks, and specification questions with actual implementation work. A row count is not a code-gap count.
+The official workbook contains 115 requirement IDs: 104 mandatory and 11 bonus. The traceability canvas now has all 115 IDs. Its current statuses break down as 91 `Implemented and verified`, 6 automated verification with owner UI checks pending, 4 CI verification with owner UI checks pending, 2 user verification pending, 5 conditional, 5 partially verified, and 2 implemented with a documented limitation or clarification. I previously gave both 22 and 24 because I counted the nonstandard status rows inconsistently. **24 is the reproducible count of rows not carrying the exact `Implemented and verified` label; it does not mean 24 unfinished features.**
 
-For the audited requirements below, the source tracker currently records no confirmed unimplemented code item. That does not mean every behavior has been manually accepted: the owner checks and external-provider runs in this document are still open. Requirements with unresolved wording are listed separately in “Clarifications to resolve.”
+The current audit found no confirmed unimplemented code item among those 24 rows. They represent owner UI/manual checks, external-service checks, unresolved wording, or documented limits. That does not mean every behavior has been manually accepted: the owner checks and external-provider runs in this document are still open. Requirements with unresolved wording are listed separately in “Clarifications to resolve.”
 
 ## 1. Start the app safely
 

@@ -1522,8 +1522,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/modules/hotel-bookings/hotel-review.controller.ts",
     "test": "backend/src/modules/hotel-bookings/hotel-review.service.spec.ts, frontend/src/features/hotels/hotel-reviews-section.test.tsx, frontend/src/lib/api/hotels.test.ts",
-    "status": "Implemented — verification pending",
-    "finding": "Added a reply composer to public hotel reviews for only the hotel moderator whose assignedProviderId matches the hotel. The UI trims and limits replies to 1,000 characters, displays a pending state and saved public reply, and handles duplicate-reply conflicts with a refresh action. It uses the existing POST /api/reviews/:id/reply endpoint; backend role, assignment, and one-reply rules remain authoritative. Focused frontend tests are authored; wait for GitHub Actions before marking automated checks passed. Manual owner steps: docs/testing/htl-26-review-reply-ui.md."
+    "status": "Implemented and CI verified; owner UI pending",
+    "finding": "The reply composer is available on public hotel reviews only to the moderator assigned to that hotel. Replies are trimmed and limited to 1,000 characters; the UI shows pending/saved states and handles duplicate-reply conflicts with a refresh action. The existing POST /api/reviews/:id/reply endpoint remains authoritative for role, provider assignment, and one-reply rules. Revalidated on current develop: the focused frontend review section suite passed 6/6 and the focused backend hotel-review service suite passed 5/5. Full frontend passed 91 files/611 tests, lint, and the Webpack production build; backend passed 119 unit suites/1,407 tests, 35 e2e suites/519 tests, lint, and build. GitHub Actions for current develop commit 4bfc170 passed both jobs. Manual owner UI steps remain: docs/testing/htl-26-review-reply-ui.md."
   },
   {
     "sheet": "Bonus",
