@@ -331,9 +331,10 @@ const requirements = [
     "req": "The system shall allow a guest or registered user to search flights by selecting a departure airport, arrival airport, departure date (local date at the departure airport) and number of passengers; list Scheduled flights of active airlines on that date whose available seats (total - booked - held) are sufficient; allow the user to select a flight and cabin category to continue; or show \"no flights found\" when no match exists.",
     "deps": "FLT-02, FLT-03, FLT-04, FLT-22",
     "complexity": "High",
-    "path": "backend/src/modules/flights/flight-search.service.ts",
-    "test": "backend/src/modules/flights/flight-search.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-search.service.ts, backend/src/modules/flights/flight-availability.pipeline.ts, backend/src/modules/flights/flight-search.controller.ts, frontend/src/features/flights/flight-search-form.tsx, frontend/src/features/flights/flight-search-results.tsx, frontend/src/features/flights/book-selection-button.tsx",
+    "test": "backend/src/modules/flights/flight-search.service.spec.ts, backend/test/flights.e2e-spec.ts, frontend/src/features/flights/flight-search-form.test.tsx, frontend/src/features/flights/search-refinements.test.tsx, frontend/src/app/flights/search/page.test.tsx, frontend/src/features/flights/book-selection-button.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Public search validates canonical airport references, route difference, local calendar date and passenger count. It searches effectively Scheduled flights of active airlines within the departure airport's local-day UTC range and computes per-cabin availability from total minus booked and active held seats. Search supports flight/cabin selection and returns a consistent empty result when there are no matches. Focused verification passed: 20 backend unit, 30 e2e, and 45 frontend tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests; frontend lint/build and 81 test files/535 tests passed on this implementation source. Evidence: docs/testing/flt-11-flight-search-audit.md."
   },
   {
     "sheet": "Mandatory",
