@@ -29,6 +29,7 @@ import { HotelReservationReadService } from '../src/modules/hotel-bookings/hotel
 import { HotelReservationService } from '../src/modules/hotel-bookings/hotel-reservation.service';
 import { HotelReservation, HotelReservationSchema } from '../src/modules/hotel-bookings/schemas/hotel-reservation.schema';
 import { HotelReservationStatus } from '../src/modules/hotel-bookings/hotel-reservation-status';
+import { HOTEL_ROOM_STATUS_RESERVATIONS } from '../src/modules/hotels/hotel-room-status';
 import { HotelRoomsService } from '../src/modules/hotels/hotel-rooms.service';
 import { HotelsController } from '../src/modules/hotels/hotels.controller';
 import { HotelsService } from '../src/modules/hotels/hotels.service';
@@ -103,6 +104,7 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
         HotelsService,
         HotelReservationGuard,
         hotelReservationGuardProvider,
+        { provide: HOTEL_ROOM_STATUS_RESERVATIONS, useExisting: HotelReservationGuard },
         HotelRoomsService,
         HotelCancellationPolicyService,
         HotelSearchService,
@@ -554,6 +556,62 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
       await request(app.getHttpServer())
         .delete(`/api/hotels/${hotel.id}/rooms/${unusedRoom.id}`).set('Cookie', moderator).expect(200);
       expect(await rooms.exists({ _id: unusedRoom._id })).toBeNull();
+    });
+  });
+
+  describe('GET /api/hotels/:id/availability (HTL-08)', () => {
+    it('reports Available, Booked with reference, and Blocked for the selected date range', async () => {
+      let referenceSuffix = 23472;
+      async function addReservation(roomId: string, hotelId: string, status: HotelReservationStatus) {
+        const user = await users.create({
+          name: 'Room guest', email: `${new Types.ObjectId()}@example.com`, passwordHash: 'hash',
+          role: UserRole.RegisteredUser, termsAndPrivacyConsent: true,
+        });
+        const reservation = reviewReservation(
+          `HTL${referenceSuffix++}`, user.id, hotelId, status, '2027-01-10', '2027-01-12',
+        );
+        reservation.rooms[0].roomId = new Types.ObjectId(roomId);
+        return reservations.create(reservation);
+      }
+
+      const hotel = await createHotel();
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+      const roomsForStatus = await Promise.all(['Available', 'Confirmed', 'Pending', 'Expired', 'Blocked'].map((name) => rooms.create({
+        hotelId: new Types.ObjectId(hotel.id), name, type: 'Double', beds: 1, maxOccupancy: 2,
+        pricePerNight: 10000, currency: 'EGP',
+        availabilityPeriods: [{ startDate: '2027-01-01', endDate: '2027-02-01' }],
+        blockedPeriods: name === 'Blocked' ? [{ startDate: '2027-01-11', endDate: '2027-01-12' }] : [],
+        status: ProviderStatus.Active,
+      })));
+      const statusByName = new Map(roomsForStatus.map((room) => [room.name, room]));
+      await addReservation(statusByName.get('Confirmed')!.id, hotel.id, HotelReservationStatus.Confirmed);
+      await addReservation(statusByName.get('Pending')!.id, hotel.id, HotelReservationStatus.PendingPayment);
+      const expired = reviewReservation(
+        `HTL${referenceSuffix++}`, new Types.ObjectId().toString(), hotel.id,
+        HotelReservationStatus.PendingPayment, '2027-01-10', '2027-01-12',
+      );
+      expired.rooms[0].roomId = new Types.ObjectId(statusByName.get('Expired')!.id);
+      expired.holdExpiresAt = new Date('2026-11-20T11:59:00.000Z');
+      await reservations.create(expired);
+
+      const path = `/api/hotels/${hotel.id}/availability`;
+      await request(app.getHttpServer()).get(path).query({ startDate: '2027-01-10', endDate: '2027-01-12' }).expect(401);
+      await request(app.getHttpServer())
+        .get(path).set('Cookie', await login(UserRole.RegisteredUser)).query({ startDate: '2027-01-10', endDate: '2027-01-12' }).expect(403);
+      await request(app.getHttpServer())
+        .get(path).set('Cookie', moderator).query({ startDate: '2027-02-30', endDate: '2027-03-01' }).expect(400);
+
+      const response = await request(app.getHttpServer())
+        .get(path).set('Cookie', moderator).query({ startDate: '2027-01-10', endDate: '2027-01-12' }).expect(200);
+      expect(response.body.rooms).toEqual(expect.arrayContaining([
+        { roomId: statusByName.get('Available')!.id, roomName: 'Available', status: 'Available' },
+        { roomId: statusByName.get('Confirmed')!.id, roomName: 'Confirmed', status: 'Booked', reservationReference: expect.any(String) },
+        { roomId: statusByName.get('Pending')!.id, roomName: 'Pending', status: 'Booked', reservationReference: expect.any(String) },
+        { roomId: statusByName.get('Expired')!.id, roomName: 'Expired', status: 'Available' },
+        { roomId: statusByName.get('Blocked')!.id, roomName: 'Blocked', status: 'Blocked' },
+      ]));
+      expect(response.body.rooms.find((room: { roomName: string }) => room.roomName === 'Confirmed').reservationReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+      expect(JSON.stringify(response.body)).not.toMatch(/userId|email|paymentId/);
     });
   });
 

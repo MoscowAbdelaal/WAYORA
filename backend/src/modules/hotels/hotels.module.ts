@@ -32,6 +32,7 @@ import { HotelRoom, HotelRoomSchema } from './schemas/hotel-room.schema';
 import { HotelReview, HotelReviewSchema } from './schemas/hotel-review.schema';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
 import { HOTEL_ROOM_AVAILABILITY } from './hotel-room-availability';
+import { HOTEL_ROOM_STATUS_RESERVATIONS } from './hotel-room-status';
 
 @Module({})
 export class HotelsModule {
@@ -63,6 +64,7 @@ export class HotelsModule {
         HotelsService,
         HotelReservationGuard,
         hotelReservationGuardProvider,
+        { provide: HOTEL_ROOM_STATUS_RESERVATIONS, useExisting: HotelReservationGuard },
         HotelRoomsService,
         HotelCancellationPolicyService,
         HotelSearchService,
