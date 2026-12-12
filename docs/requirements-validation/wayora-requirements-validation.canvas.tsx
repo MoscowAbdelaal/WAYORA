@@ -191,8 +191,10 @@ const requirements = [
     "req": "The system shall allow an admin to suspend and reactivate registered users (for example, for abusive content). Suspended users cannot log in, their existing bookings remain valid, and their content stays visible unless hidden through GEN-10.",
     "deps": "ACC-14",
     "complexity": "Low",
-    "path": "backend/src/modules/admin/admin-accounts.controller.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/admin/admin-accounts.controller.ts, backend/src/modules/admin/admin-accounts.service.ts, backend/src/modules/auth/auth-session.service.ts, backend/src/modules/blog/blog.service.ts, backend/src/itineraries/itineraries.service.ts",
+    "test": "backend/src/modules/admin/admin-accounts.service.spec.ts, backend/src/modules/auth/auth-session.service.spec.ts, backend/src/modules/blog/blog.service.spec.ts, backend/src/itineraries/public-itinerary-discovery.integration.spec.ts, backend/test/admin-accounts.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Administrators can suspend/reactivate registered users. Suspension revokes active sessions and prevents login, while existing bookings are not modified. Public blog posts and Public itineraries from suspended users remain visible; content hidden under GEN-10 remains hidden. Deactivation is a separate status and retains its existing visibility behavior. Focused verification: 4 backend suites/151 tests; full verification passed with backend lint/build, 116 backend unit suites/1,380 tests, 35 backend e2e suites/502 tests, and frontend lint/build with 81 test files/535 tests. Evidence: docs/testing/acc-16-user-suspension-audit.md."
   },
   {
     "sheet": "Mandatory",
