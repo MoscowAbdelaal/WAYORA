@@ -1940,3 +1940,14 @@ Complete the missing itinerary-editor controls for ITN-27 using the existing own
 How the output was used:
 Added per-day flight and hotel booking selectors, existing-link display and unlink controls, status filtering, budget refresh, focused editor tests, requirement evidence, and docs/testing/itn-27-booking-links-ui.md. GitHub Actions verification is pending; do not merge while any required check is failing or incomplete.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-28 — Export or print itinerary as PDF
+Prompt:
+Revalidate the existing ITN-28 PDF export on develop. Confirm that the itinerary editor's download action uses the authenticated API client and saved itinerary data, add focused UI regression coverage for the download handoff, and add direct owner-facing browser steps alongside the existing Swagger acceptance cases. Preserve backend authorization and PDF behavior. Do not run local tests or builds; wait for all required GitHub Actions checks before merging, and keep manual browser testing pending for the project owner.
+
+How the output was used:
+Added a frontend editor regression test for the PDF download action, expanded docs/testing/itn28-swagger.md with UI click-through steps, and updated the requirement evidence. The change is committed on a focused branch; GitHub Actions and manual browser verification are pending.
+===============================================================

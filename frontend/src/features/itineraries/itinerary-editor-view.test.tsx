@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   listItineraryBookingLinks: vi.fn(),
   addItineraryBookingLink: vi.fn(),
   removeItineraryBookingLink: vi.fn(),
+  downloadItineraryPdf: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
@@ -54,6 +55,7 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   getItinerary: mocks.getItinerary,
   getBudgetSummary: mocks.getBudgetSummary,
   getConvertedBudget: mocks.getConvertedBudget,
+  downloadItineraryPdf: mocks.downloadItineraryPdf,
   updateItinerary: mocks.updateItinerary,
   addActivity: mocks.addActivity,
   updateBudgetEntry: mocks.updateBudgetEntry,
@@ -112,6 +114,32 @@ describe('itinerary budget editing', () => {
     mocks.listItineraryBookingLinks.mockResolvedValue({ items: [] });
     mocks.addItineraryBookingLink.mockResolvedValue({ _id: 'link-flight-1', dayId: 'day-1', bookingType: 'flight', bookingId: 'flight-1' });
     mocks.removeItineraryBookingLink.mockResolvedValue({ deleted: true });
+    mocks.downloadItineraryPdf.mockResolvedValue(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+  });
+
+  it('downloads the current saved itinerary PDF through the authenticated API helper', async () => {
+    const originalCreate = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const originalRevoke = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    const createObjectUrl = vi.fn(() => 'blob:itinerary-pdf');
+    const revokeObjectUrl = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      render(<ItineraryEditorView id="trip-1" />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Download PDF' }));
+
+      await waitFor(() => expect(mocks.downloadItineraryPdf).toHaveBeenCalledWith('trip-1'));
+      expect(createObjectUrl).toHaveBeenCalledWith(expect.any(Blob));
+      expect(click).toHaveBeenCalledOnce();
+      expect(revokeObjectUrl).toHaveBeenCalledWith('blob:itinerary-pdf');
+    } finally {
+      if (originalCreate) Object.defineProperty(URL, 'createObjectURL', originalCreate);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+      if (originalRevoke) Object.defineProperty(URL, 'revokeObjectURL', originalRevoke);
+      else Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
   });
 
   it('links an eligible owned flight booking to a day and refreshes the budget data', async () => {

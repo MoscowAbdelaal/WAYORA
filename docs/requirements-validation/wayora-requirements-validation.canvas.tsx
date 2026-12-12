@@ -1548,8 +1548,10 @@ const requirements = [
     "req": "The system shall allow a user to export or print an itinerary as PDF.",
     "deps": "ITN-03",
     "complexity": "Medium",
-    "path": "frontend/src/features/itineraries/itinerary-editor-view.tsx",
-    "status": "Source evidence"
+    "path": "backend/src/itineraries/itinerary-pdf.controller.ts; backend/src/itineraries/itinerary-pdf.renderer.ts; frontend/src/features/itineraries/itinerary-editor-view.tsx",
+    "test": "backend/src/itineraries/itinerary-pdf.integration.spec.ts; backend/src/itineraries/itinerary-pdf.renderer.spec.ts; frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
+    "status": "Implemented — GitHub CI pending; manual QA pending",
+    "finding": "The owner editor downloads the saved itinerary as a PDF through the authenticated API client; the backend enforces owner/Public access and produces a paginated PDF with saved itinerary data and budget. Existing backend evidence records 27 focused tests and a full run of 1,194 tests across 95 suites, plus lint/build. Added frontend regression coverage for the Download PDF handoff; current PR CI and browser verification are pending. Manual steps: docs/testing/itn28-swagger.md."
   },
   {
     "sheet": "Bonus",
