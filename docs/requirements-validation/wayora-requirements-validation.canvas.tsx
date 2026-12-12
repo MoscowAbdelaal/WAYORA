@@ -654,8 +654,9 @@ const requirements = [
     "deps": "HTL-11, HTL-03, HTL-15",
     "complexity": "High",
     "path": "backend/src/modules/hotel-bookings/hotel-reservation.service.ts",
-    "test": "backend/src/modules/hotel-bookings/hotel-reservation.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotel-bookings/hotel-reservation.service.spec.ts, backend/test/hotels.e2e-spec.ts, frontend/src/features/hotels/hotel-reservations.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Registered users create one Pending Payment reservation for multiple rooms at one hotel and date range. Each room's guest assignments enforce ages 0–17, at least one guest, room occupancy, and at least one adult across the reservation. The server snapshots nightly prices and calculates the combined total, with transactional all-or-nothing holds. Replica-set service tests (6), hotel HTTP tests (44), and reservation UI tests (14) passed. Evidence: docs/testing/htl-16-multi-room-reservation-audit.md."
   },
   {
     "sheet": "Mandatory",
