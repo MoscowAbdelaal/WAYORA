@@ -183,9 +183,7 @@ export class ReportsService {
         ? ReportStatus.Hidden
         : ReportStatus.Deleted;
 
-    if (input.action === 'dismiss') {
-      await this.recordDismissalAudit(actorId, id);
-    } else {
+    if (input.action !== 'dismiss') {
       if (!this.moderation) {
         throw new ServiceUnavailableException('Content moderation is unavailable because the database is not configured');
       }
@@ -202,6 +200,7 @@ export class ReportsService {
       { returnDocument: 'after' },
     ).exec();
     if (!updated) throw new ConflictException('This report was resolved by another administrator');
+    if (input.action === 'dismiss') await this.recordDismissalAudit(actorId, id);
     return this.mapReport(updated);
   }
 

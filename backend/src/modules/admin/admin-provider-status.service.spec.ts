@@ -139,6 +139,21 @@ describe('AdminProviderStatusService', () => {
     expect(auditLog.record).toHaveBeenCalledWith('admin-id', 'provider_reactivated', 'airline', id);
   });
 
+  it('does not change provider state when audit logging is not configured', async () => {
+    const serviceWithoutAudit = new AdminProviderStatusService(
+      airlines as unknown as Model<Airline>,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    );
+
+    await expect(serviceWithoutAudit.deactivate(ProviderType.Airline, id, 'admin-id'))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(airlines.findById).not.toHaveBeenCalled();
+    expect(airlines.updateOne).not.toHaveBeenCalled();
+  });
+
   it('rejects malformed and unknown provider IDs', async () => {
     await expect(service.deactivate(ProviderType.Airline, 'bad-id', 'admin-id')).rejects.toBeInstanceOf(BadRequestException);
     airlines.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(null) });

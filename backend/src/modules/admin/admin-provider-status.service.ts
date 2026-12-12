@@ -37,6 +37,7 @@ export class AdminProviderStatusService {
   }
 
   private async changeStatus(type: ProviderType, id: string, actorId: string, nextStatus: ProviderStatus) {
+    const auditLog = this.requireAuditLog();
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException({ message: ['id must be a valid provider ID'], errors: [{ field: 'id', messages: ['id must be a valid provider ID'] }] });
     }
@@ -56,7 +57,7 @@ export class AdminProviderStatusService {
     if (!modified) throw new ConflictException('Provider status changed while the request was being processed');
 
     const targetType = type === ProviderType.Airline ? AdminAuditTargetType.Airline : AdminAuditTargetType.Hotel;
-    await this.auditLog?.record(
+    await auditLog.record(
       actorId,
       nextStatus === ProviderStatus.Deactivated ? AdminAuditAction.ProviderDeactivated : AdminAuditAction.ProviderReactivated,
       targetType,
@@ -152,6 +153,13 @@ export class AdminProviderStatusService {
 
   private unavailable() {
     return new ServiceUnavailableException('Provider status controls are unavailable because the database or notifications are not configured');
+  }
+
+  private requireAuditLog(): AdminAuditLogService {
+    if (!this.auditLog) {
+      throw new ServiceUnavailableException('Administrative audit logging is unavailable');
+    }
+    return this.auditLog;
   }
 }
 

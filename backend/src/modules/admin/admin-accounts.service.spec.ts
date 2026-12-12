@@ -231,6 +231,20 @@ describe('AdminAccountsService', () => {
       expect(authSessions.updateMany).not.toHaveBeenCalled();
     });
 
+    it('does not change account state when audit logging is not configured', async () => {
+      const serviceWithoutAudit = new AdminAccountsService(
+        users as unknown as Model<User>,
+        notificationService as unknown as NotificationService,
+        undefined,
+        authSessions as unknown as Model<AuthSession>,
+      );
+
+      await expect(serviceWithoutAudit.suspendAccount(activeAccount._id, 'admin-id'))
+        .rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(users.findById).not.toHaveBeenCalled();
+      expect(users.updateOne).not.toHaveBeenCalled();
+    });
+
     it('rejects malformed and unknown IDs', async () => {
       await expect(service.suspendAccount('bad-id', 'admin-id')).rejects.toBeInstanceOf(BadRequestException);
       users.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(null) });

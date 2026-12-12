@@ -22,6 +22,30 @@ describe('AdminContentModerationService (GEN-10)', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 
+  it('records a successful deletion after the target is deleted', async () => {
+    const events: string[] = [];
+    const comments = {
+      deleteOne: jest.fn().mockReturnValue({ exec: jest.fn().mockImplementation(async () => {
+        events.push('deleted');
+        return { deletedCount: 1 };
+      }) }),
+    };
+    const audit = { record: jest.fn().mockImplementation(async () => { events.push('audited'); }) };
+    const service = new AdminContentModerationService(undefined, comments as any, undefined, undefined, audit as any);
+
+    await expect(service.remove('admin', 'comment', id)).resolves.toEqual({ id, type: 'comment', deleted: true });
+    expect(events).toEqual(['deleted', 'audited']);
+    expect(audit.record).toHaveBeenCalledWith('admin', AdminAuditAction.ContentDeleted, AdminAuditTargetType.BlogComment, id);
+  });
+
+  it('does not delete content when audit logging is not configured', async () => {
+    const comments = { deleteOne: jest.fn() };
+    const service = new AdminContentModerationService(undefined, comments as any);
+
+    await expect(service.remove('admin', 'comment', id)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(comments.deleteOne).not.toHaveBeenCalled();
+  });
+
   it('fails closed when the target collection is unavailable', async () => {
     const service = new AdminContentModerationService();
     await expect(service.remove('admin', 'review', id)).rejects.toBeInstanceOf(ServiceUnavailableException);
