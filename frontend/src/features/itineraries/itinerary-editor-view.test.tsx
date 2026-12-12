@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   addBudgetEntry: vi.fn(),
   deleteBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
+  addTransportCost: vi.fn(),
+  deleteTransportCost: vi.fn(),
   addActivity: vi.fn(),
   searchItineraryHotels: vi.fn(),
   getReferenceCatalog: vi.fn(),
@@ -43,6 +45,8 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   addBudgetEntry: mocks.addBudgetEntry,
   deleteBudgetEntry: mocks.deleteBudgetEntry,
   updateTransportCost: mocks.updateTransportCost,
+  addTransportCost: mocks.addTransportCost,
+  deleteTransportCost: mocks.deleteTransportCost,
   searchItineraryHotels: mocks.searchItineraryHotels,
 }));
 
@@ -72,9 +76,11 @@ describe('itinerary budget editing', () => {
     mocks.listActivityImages.mockResolvedValue({ images: [] });
     mocks.uploadActivityImages.mockResolvedValue({ images: [] });
     mocks.removeActivityImage.mockResolvedValue({ message: 'Image removed successfully' });
+    mocks.addTransportCost.mockResolvedValue({ _id: 'transport-new' });
+    mocks.deleteTransportCost.mockResolvedValue({ deleted: true });
     mocks.getReferenceCatalog.mockResolvedValue({
-      countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }],
-      cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }],
+      countries: [{ code: 'EG', name: 'Egypt', currency: 'EGP' }, { code: 'AE', name: 'United Arab Emirates', currency: 'AED' }],
+      cities: [{ city_id: 'cairo', name: 'Cairo', country_code: 'EG' }, { city_id: 'dubai', name: 'Dubai', country_code: 'AE' }],
       attractions: [],
     });
     mocks.updateBudgetEntry.mockResolvedValue({ ...budgetEntry, amount: 30 });
@@ -357,6 +363,41 @@ describe('itinerary budget editing', () => {
     }));
     expect(await screen.findByText('Transport cost updated.')).toBeInTheDocument();
     expect(mocks.getItinerary).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds an intercity transport cost with canonical cities, day, amount, and currency', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.change(await screen.findByLabelText('Mode'), { target: { value: 'Train' } });
+    fireEvent.change(screen.getByLabelText('Cost'), { target: { value: '18.5' } });
+    fireEvent.focus(document.getElementById('transport-from')!);
+    fireEvent.click(screen.getByRole('option', { name: /Cairo/ }));
+    fireEvent.focus(document.getElementById('transport-to')!);
+    fireEvent.click(screen.getByRole('option', { name: /Dubai/ }));
+    fireEvent.focus(document.getElementById('transport-day')!);
+    fireEvent.click(screen.getByRole('option', { name: /Day 1 · Cairo/ }));
+    fireEvent.focus(document.getElementById('transport-currency')!);
+    fireEvent.click(screen.getByRole('option', { name: 'EGP' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add transport' }));
+
+    await waitFor(() => expect(mocks.addTransportCost).toHaveBeenCalledWith('trip-1', {
+      mode: 'Train', fromCityId: 'cairo', toCityId: 'dubai', amount: 18.5, currency: 'EGP', dayId: 'day-1',
+    }));
+    expect(await screen.findByText('Transport cost added.')).toBeInTheDocument();
+  });
+
+  it('removes an intercity transport cost after confirmation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mocks.getItinerary.mockResolvedValue({
+      ...itinerary,
+      transportCosts: [{ _id: 'transport-1', mode: 'Train', fromCityId: 'cairo', toCityId: 'dubai', amount: 18.5, currency: 'EGP', dayId: 'day-1' }],
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+    const transportCard = (await screen.findByRole('heading', { name: 'Intercity transport' })).parentElement?.parentElement;
+    fireEvent.click(within(transportCard!).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => expect(mocks.deleteTransportCost).toHaveBeenCalledWith('transport-1'));
+    expect(await screen.findByText('Transport cost removed.')).toBeInTheDocument();
   });
 
   it('searches stays for a selected city group and carries derived criteria to hotel details', async () => {

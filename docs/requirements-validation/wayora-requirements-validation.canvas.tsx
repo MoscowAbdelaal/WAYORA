@@ -929,7 +929,7 @@ const requirements = [
     "path": "frontend/src/features/itineraries/itinerary-editor-view.tsx",
     "status": "Implemented and verified",
     "test": "frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
-    "finding": "The owner-facing itinerary editor can edit existing transport mode, canonical from/to cities, day, amount and currency through the existing owner-authorized update endpoint. Frontend regression coverage verifies the submitted update and refreshed itinerary. Full frontend/backend tests, lint and builds passed."
+    "finding": "The owner-facing itinerary editor supports adding, editing and deleting intercity transport costs. Add validates/submits mode, canonical from/to cities, amount, currency and day; edit submits changed fields; delete requires confirmation. Backend owner-scoped CRUD validates references and preserves budget inclusion. New frontend regression tests cover add and confirmed removal; existing tests cover edit. Evidence: docs/testing/itn-16-transport-costs-audit.md; backend transport-cost suite 44/44, editor tests 25/25, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",
