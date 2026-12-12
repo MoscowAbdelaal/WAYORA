@@ -1301,9 +1301,10 @@ const requirements = [
     "req": "Flight bookings and hotel reservations shall follow the lifecycle Pending Payment -> Confirmed -> Completed, with Pending Payment -> Expired (hold timeout) and Confirmed -> Cancelled (user or provider cancellation) as the only other transitions.",
     "deps": "FLT-22, HTL-18, PAY-01",
     "complexity": "Medium",
-    "path": "backend/src/modules/hotel-bookings/hotel-reservation-completion.service.ts",
-    "test": "backend/src/modules/hotel-bookings/hotel-reservation-completion.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/hotel-bookings/hotel-reservation-lifecycle.ts; backend/src/modules/hotel-bookings/hotel-reservation-completion.service.ts; backend/src/modules/flight-bookings/flight-booking-completion.service.ts; backend/src/modules/flight-bookings/flight-seat-hold.service.ts; backend/src/modules/flight-bookings/flight-booking-cancellation.service.ts; backend/src/modules/payments/paid-booking-cancellation.service.ts",
+    "test": "backend/src/modules/hotel-bookings/hotel-reservation-lifecycle.spec.ts; backend/src/modules/hotel-bookings/hotel-reservation-hold.service.spec.ts; backend/src/modules/hotel-bookings/hotel-reservation-confirmation.service.spec.ts; backend/src/modules/hotel-bookings/hotel-reservation-completion.service.spec.ts; backend/src/modules/flight-bookings/flight-booking.service.spec.ts; backend/src/modules/flight-bookings/flight-booking-completion.service.spec.ts; backend/test/flight-cancellation.e2e-spec.ts; backend/test/payments.e2e-spec.ts; backend/test/cancellation-policy.e2e-spec.ts",
+    "status": "Partially implemented; hotel provider cancellation needs business rules",
+    "finding": "Both booking types enforce Pending Payment, Confirmed, Completed, Expired, and Cancelled transitions through conditional updates; hotel transitions also have an exhaustive transition table. Focused lifecycle, provider-cancellation, payment, and cancellation-policy suites passed (10 suites/105 tests). Full backend and frontend suites, lint, and builds pass on this source snapshot. The workbook also permits provider cancellation of confirmed hotel reservations, but no such operation exists and the required authority, refund policy, and notification behavior are unspecified. Flight provider cancellation expires unpaid bookings before their hold deadline so a cancelled flight cannot be paid; this trigger is not explicitly described in GEN-11. Details: docs/testing/gen-11-booking-lifecycle-audit.md."
   },
   {
     "sheet": "Mandatory",

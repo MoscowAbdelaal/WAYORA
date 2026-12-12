@@ -47,7 +47,7 @@ The stored status can lag behind time, so every operation uses the **effective**
 - Use `reserveSeats()` / `confirmHeldSeats()` as before. They now also reject flights whose departure time has been reached (`409 This flight is Departed and cannot be booked`), even if the stored status is still Scheduled.
 - **Payment that succeeds after departure:** `confirmHeldSeats()` rejects it, like a payment after expiry or cancellation, so route it to the refund workflow.
 - If you query flights directly, use `bookableFlightFilter(now)` (not a status-only condition).
-- **Not decided by FLT-30:** what happens to Confirmed bookings after departure (GEN-11 `Completed`) and to Pending Payment holds left on a departed flight (FLT-22 expiry). The departure job only changes the flight.
+- **Resolved by GEN-11:** confirmed bookings move to `Completed` only after the final flight segment has arrived. The flight-booking completion job evaluates each confirmed booking and performs a conditional status update. Pending Payment bookings remain governed by their hold deadline; provider cancellation is the separate case that closes an unpaid booking as `Expired` because its flight can no longer be paid for.
 
 ### FLT-17 (flight details) and other readers
 - Report `effectiveFlightStatus(flight, clock.now())`, never the stored value.
