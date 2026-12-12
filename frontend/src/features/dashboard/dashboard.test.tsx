@@ -32,6 +32,7 @@ vi.mock("../../lib/api/dashboard", async (original) => ({
   resolveReport: vi.fn(),
   moderateContent: vi.fn(),
   listFlightBookings: vi.fn(),
+  downloadFlightPassengersCsv: vi.fn(),
   listHotelReservations: vi.fn(),
   getAdminSelectionOptions: vi.fn(),
 }));
@@ -96,6 +97,7 @@ beforeEach(() => {
     airlines: [{ id: target, name: "Target Airline", code: "TA", status: "Active" }],
     hotels: [{ id: target, name: "Target Hotel", cityId: "cairo", cityName: "Cairo", countryCode: "EG", status: "Active" }],
   });
+  vi.mocked(api.downloadFlightPassengersCsv).mockResolvedValue(new Blob(["Booking reference\r\n"]));
   vi.mocked(api.resetAdminPassword).mockResolvedValue({ message: "Temporary password set. The account holder must change it after logging in." });
   vi.mocked(flightManagement.listMyFlights).mockResolvedValue({
     items: [{ id: target, flightNumber: "TA100", airlineId: owner, departureAirport: "CAI", arrivalAirport: "LHR", schedule: { departure: { utc: "2027-01-01T10:00:00.000Z", local: "2027-01-01T12:00+02:00", timeZone: "Africa/Cairo" }, arrival: { utc: "2027-01-01T14:00:00.000Z", local: "2027-01-01T14:00+00:00", timeZone: "Europe/London" }, durationMinutes: 240 }, status: "Scheduled", cancelledAt: null, cabins: [] }],
@@ -678,6 +680,7 @@ describe("Repaired dashboard filters and loading", () => {
         flightNumber: "OLD1",
         departureAirport: "CAI",
         arrivalAirport: "LHR",
+        departureLocalDate: "2030-12-05",
         status: "Scheduled",
       },
       cabins: [],
@@ -768,6 +771,7 @@ describe("Provider-scoped views", () => {
         flightNumber: "MS1",
         departureAirport: "CAI",
         arrivalAirport: "LHR",
+        departureLocalDate: "2030-12-05",
         status: "Scheduled",
       },
       cabins: [{ cabinId: owner, type: "Economy", seatsRemaining: 2 }],
@@ -810,6 +814,21 @@ describe("Provider-scoped views", () => {
       { page: 1, limit: 10, status: undefined },
       expect.any(AbortSignal),
     );
+    const originalCreate = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+    const originalRevoke = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:manifest") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("passengers-MS1-2030-12-05.csv");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Download passenger list (CSV)" }));
+    await waitFor(() => expect(api.downloadFlightPassengersCsv).toHaveBeenCalledWith(target));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    click.mockRestore();
+    if (originalCreate) Object.defineProperty(URL, "createObjectURL", originalCreate);
+    else Reflect.deleteProperty(URL, "createObjectURL");
+    if (originalRevoke) Object.defineProperty(URL, "revokeObjectURL", originalRevoke);
+    else Reflect.deleteProperty(URL, "revokeObjectURL");
     expect(api.listHotelReservations).not.toHaveBeenCalled();
     expect(api.listAccounts).not.toHaveBeenCalled();
   });

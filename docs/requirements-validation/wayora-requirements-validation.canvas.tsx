@@ -471,8 +471,10 @@ const requirements = [
     "req": "The system shall allow an airline moderator to view, per flight, its bookings (reference, passenger names, cabin, seats and status: Confirmed or Cancelled), see seats remaining per category, and view or export the passenger list as CSV.",
     "deps": "FLT-23",
     "complexity": "Low",
-    "path": "backend/src/modules/flights/flight-manifest.controller.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flight-manifest.controller.ts; backend/src/modules/flights/flight-manifest.service.ts; frontend/src/features/dashboard/provider-records.tsx; frontend/src/lib/api/dashboard.ts",
+    "test": "backend/test/flight-manifest.e2e-spec.ts; frontend/src/features/dashboard/dashboard.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Airline moderators can view an airline-scoped per-flight manifest with booking reference, passenger names, cabin, seats, status, and remaining seats per cabin. The backend protects both manifest and CSV endpoints by the persisted airline assignment, excludes private contact/payment data, and safely formats the UTF-8 CSV. The moderator UI already showed the manifest but lacked a CSV download action; it now downloads the existing protected endpoint and reports failures in the page. The focused backend manifest e2e suite passed (19 tests); the dashboard suite passed (56 tests); full frontend suite passed (81 files/537 tests), frontend lint passed, and the Webpack build passed. Full backend suites on the same source passed (116 unit suites/1,381 tests; 35 e2e suites/505 tests). Evidence: docs/testing/flt-29-airline-manifest-audit.md."
   },
   {
     "sheet": "Mandatory",

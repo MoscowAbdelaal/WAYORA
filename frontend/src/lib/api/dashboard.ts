@@ -120,6 +120,11 @@ export const listFlightBookings = (
     params,
     { signal, cache: "no-store" },
   );
+export const downloadFlightPassengersCsv = (id: string) =>
+  apiClient.getBlob(
+    `/flights/${requireResourceId(id)}/passengers/export`,
+    { headers: { Accept: "text/csv" } },
+  );
 export const listHotelReservations = (id: string, signal?: AbortSignal) =>
   apiClient.get<HotelReservations>(
     `/hotels/${requireResourceId(id)}/reservations`,
