@@ -16,12 +16,13 @@ import { PageHeader } from '../../components/layout/page-header';
 import { getReferenceCatalog } from '../../lib/api/reference-data';
 import { apiFieldErrors, type ApiFieldErrors } from '../../lib/api/field-errors';
 import { CityPicker, CountryMultiPicker, CurrencySelect } from '../../components/ui/reference-pickers';
-import { downloadItineraryPdf } from '../../lib/api/itineraries';
 import {
-  addActivity, addBudgetEntry, addItineraryDay, addTransportCost, deleteActivity, deleteBudgetEntry,
+  addActivity, addBudgetEntry, addItineraryBookingLink, addItineraryDay, addTransportCost, deleteActivity, deleteBudgetEntry,
   deleteItinerary, deleteItineraryDay, deleteTransportCost, getBudgetSummary, getConvertedBudget,
-  getItinerary, listActivityImages, removeActivityImage, reorderItineraryActivity, reorderItineraryDay,
+  downloadItineraryPdf, getItinerary, listActivityImages, listItineraryBookingLinks, removeActivityImage,
+  removeItineraryBookingLink, reorderItineraryActivity, reorderItineraryDay,
   updateActivity, updateBudgetEntry, updateItinerary, updateItineraryDay, updateTransportCost, uploadActivityImages,
+  type ItineraryBookingLink,
 } from '../../lib/api/itineraries';
 import type { ActivityInput } from '../../lib/api/itineraries';
 import type { ReferenceCatalog } from '../../types/reference-data';
@@ -31,6 +32,8 @@ import { ItineraryFlightSearchPanel } from './itinerary-flight-search-panel';
 import { getCityAttractionSuggestions } from './itinerary-attractions';
 import { ItineraryHotelSearchPanel } from './itinerary-hotel-search-panel';
 import { ItineraryCityGroups } from './itinerary-city-groups';
+import { listFlightBookings, type FlightBookingRecord } from '../../lib/api/flight-bookings';
+import { listHotelReservations, type HotelReservation } from '../../lib/api/hotel-reservations';
 
 const BUDGET_CATEGORIES = ['Food', 'Accommodation', 'In-city Transport', 'Activities'] as const;
 
@@ -61,6 +64,11 @@ export function ItineraryEditorView({ id }: { id: string }) {
   const [startDate, setStartDate] = useState('');
   const [countryCodes, setCountryCodes] = useState<string[]>([]);
   const [detailsErrors, setDetailsErrors] = useState<ApiFieldErrors>({});
+  const [bookingLinks, setBookingLinks] = useState<ItineraryBookingLink[]>([]);
+  const [flightBookings, setFlightBookings] = useState<FlightBookingRecord[]>([]);
+  const [hotelReservations, setHotelReservations] = useState<HotelReservation[]>([]);
+  const [bookingLinksError, setBookingLinksError] = useState('');
+  const [bookingOptionsLoading, setBookingOptionsLoading] = useState(true);
 
   const cityOptions = catalog?.cities ?? [];
   const reload = useCallback(async () => {
@@ -70,6 +78,8 @@ export function ItineraryEditorView({ id }: { id: string }) {
     setStartDate(dateOnly(latest.startDate));
     setCountryCodes(latest.countries.map((country) => country.code));
     try { setBudget(await getBudgetSummary(id)); } catch { setBudget(null); }
+    try { setBookingLinks((await listItineraryBookingLinks(id)).items); setBookingLinksError(''); }
+    catch (cause) { setBookingLinksError(readableError(cause, 'Booking links could not be refreshed.')); }
     setConverted(null);
     setConvertedError('');
   }, [id]);
@@ -86,6 +96,19 @@ export function ItineraryEditorView({ id }: { id: string }) {
       setCountryCodes(result.countries.map((country) => country.code));
       setCatalog(refs);
       try { const summary = await getBudgetSummary(id); if (active) setBudget(summary); } catch { if (active) setBudget(null); }
+      try {
+        const [links, flights, hotels] = await Promise.all([
+          listItineraryBookingLinks(id), listFlightBookings(), listHotelReservations(),
+        ]);
+        if (active) {
+          setBookingLinks(links.items);
+          setFlightBookings([...flights.upcoming, ...flights.past, ...flights.cancelled]);
+          setHotelReservations([...hotels.upcoming, ...hotels.past, ...hotels.cancelled]);
+          setBookingLinksError('');
+        }
+      } catch (cause) {
+        if (active) setBookingLinksError(readableError(cause, 'Your bookings could not be loaded. Try again.'));
+      } finally { if (active) setBookingOptionsLoading(false); }
     }).catch((cause) => { if (active) setError(readableError(cause, 'This itinerary is unavailable or could not be loaded.')); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id, retry]);
@@ -164,7 +187,7 @@ export function ItineraryEditorView({ id }: { id: string }) {
     {dirty && <p className="mb-4 text-sm font-medium text-amber-800 dark:text-amber-300">You have unsaved changes. Save before leaving this page.</p>}
     <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
       <section aria-label="Itinerary days" className="space-y-5">
-        {itinerary.days.map((day, index) => <DayCard key={day._id} itineraryId={id} day={day} index={index} dayCount={itinerary.days.length} catalog={catalog} saving={saving || dirty} onDirty={() => setDirty(true)} mutate={mutate} onError={setError} />)}
+        {itinerary.days.map((day, index) => <DayCard key={day._id} itineraryId={id} day={day} index={index} dayCount={itinerary.days.length} catalog={catalog} saving={saving || dirty} onDirty={() => setDirty(true)} mutate={mutate} onError={setError} bookingLinks={bookingLinks} flightBookings={flightBookings} hotelReservations={hotelReservations} bookingOptionsLoading={bookingOptionsLoading} bookingLinksError={bookingLinksError} onRetryBookingLinks={() => { setBookingOptionsLoading(true); setBookingLinksError(''); setRetry((value) => value + 1); }} />)}
         <AddDayForm catalog={catalog} disabled={saving || dirty || itinerary.days.length >= 60} onSubmit={(input, onFieldErrors) => mutate(() => addItineraryDay(id, input), 'Day added.', onFieldErrors)} />
       </section>
       <aside className="space-y-5">
@@ -207,11 +230,13 @@ function AddDayForm({ catalog, disabled, onSubmit }: { catalog?: ReferenceCatalo
   </form></Card>;
 }
 
-function DayCard({ itineraryId, day, index, dayCount, catalog, saving, onDirty, mutate, onError }: {
+function DayCard({ itineraryId, day, index, dayCount, catalog, saving, onDirty, mutate, onError, bookingLinks, flightBookings, hotelReservations, bookingOptionsLoading, bookingLinksError, onRetryBookingLinks }: {
   itineraryId: string; day: Itinerary['days'][number]; index: number; dayCount: number;
   catalog?: ReferenceCatalog; saving: boolean; onDirty: () => void;
   mutate: (action: () => Promise<unknown>, message: string, onFieldErrors?: (errors: ApiFieldErrors) => void) => Promise<boolean>;
   onError: (message: string) => void;
+  bookingLinks: ItineraryBookingLink[]; flightBookings: FlightBookingRecord[]; hotelReservations: HotelReservation[];
+  bookingOptionsLoading: boolean; bookingLinksError: string; onRetryBookingLinks: () => void;
 }) {
   const [cityId, setCityId] = useState(day.cityId); const [notes, setNotes] = useState(day.notes ?? '');
   const [editing, setEditing] = useState(false);
@@ -320,7 +345,62 @@ function DayCard({ itineraryId, day, index, dayCount, catalog, saving, onDirty, 
     ) : <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><span>{entry.category}: {entry.amount.toFixed(2)} {entry.currency}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={saving} aria-label={`Edit ${entry.category} budget item ${entryIndex + 1}`} onClick={() => { setEditBudgetId(entry._id); setEditBudgetCategory(entry.category as (typeof BUDGET_CATEGORIES)[number]); setEditBudgetAmount(String(entry.amount)); setEditBudgetCurrency(entry.currency); }}>Edit</Button><Button size="sm" variant="danger" disabled={saving} onClick={() => { if (window.confirm('Remove this budget item?')) void mutate(() => deleteBudgetEntry(entry._id), 'Budget item removed.'); }}>Remove</Button></div></div>}</li>)}</ul> : <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">No manual budget items.</p>}
       <form noValidate onSubmit={addNewBudget} className="mt-4 grid gap-3 sm:grid-cols-3"><Combobox id={`budget-category-${day._id}`} label="Category" value={budgetCategory} onChange={(value) => { setBudgetCategory(value as (typeof BUDGET_CATEGORIES)[number]); setAddBudgetErrors((current) => ({ ...current, category: '' })); }} options={BUDGET_CATEGORIES.map((category) => ({ value: category, label: category }))} searchPlaceholder="Search categories" error={addBudgetErrors.category} /><TextField id={`budget-amount-${day._id}`} label="Amount" type="number" min="0" step="0.01" value={budgetAmount} onChange={(event) => { setBudgetAmount(event.target.value); setAddBudgetErrors((current) => ({ ...current, amount: '' })); }} required error={addBudgetErrors.amount} />{catalog && <CurrencySelect id={`budget-currency-${day._id}`} label="Currency" catalog={catalog} value={budgetCurrency} onChange={(value) => { setBudgetCurrency(value); setAddBudgetErrors((current) => ({ ...current, currency: '' })); }} error={addBudgetErrors.currency} />}<div className="sm:col-span-3"><Button type="submit" isLoading={saving}>Add budget item</Button></div></form>
     </section>
+    <DayBookingLinks itineraryId={itineraryId} dayId={day._id} dayNumber={day.dayNumber} saving={saving} mutate={mutate} links={bookingLinks} flights={flightBookings} hotels={hotelReservations} loading={bookingOptionsLoading} loadError={bookingLinksError} onRetry={onRetryBookingLinks} />
   </Card>;
+}
+
+function DayBookingLinks({ itineraryId, dayId, dayNumber, saving, mutate, links, flights, hotels, loading, loadError, onRetry }: {
+  itineraryId: string; dayId: string; dayNumber: number; saving: boolean;
+  mutate: (action: () => Promise<unknown>, message: string) => Promise<boolean>;
+  links: ItineraryBookingLink[]; flights: FlightBookingRecord[]; hotels: HotelReservation[];
+  loading: boolean; loadError: string; onRetry: () => void;
+}) {
+  const [bookingType, setBookingType] = useState<'flight' | 'hotel'>('flight');
+  const [bookingId, setBookingId] = useState('');
+  const [localError, setLocalError] = useState('');
+  const eligibleFlights = flights.filter((booking) => booking.status === 'Confirmed' || booking.status === 'Completed');
+  const eligibleHotels = hotels.filter((booking) => booking.status === 'Confirmed' || booking.status === 'Completed');
+  const linkedKeys = new Set(links.map((link) => `${link.bookingType}:${link.bookingId}`));
+  const flightOptions = eligibleFlights.filter((booking) => !linkedKeys.has(`flight:${booking.id}`)).map((booking) => ({
+    value: booking.id,
+    label: `${booking.bookingReference} · ${booking.segments.map((segment) => `${segment.flight.flightNumber} ${segment.flight.departureAirport}–${segment.flight.arrivalAirport}`).join(' / ')}`,
+  }));
+  const hotelOptions = eligibleHotels.filter((booking) => !linkedKeys.has(`hotel:${booking.id}`)).map((booking) => ({
+    value: booking.id,
+    label: `${booking.bookingReference} · ${booking.hotelName || booking.city.name} · ${booking.checkIn}–${booking.checkOut}`,
+  }));
+  const options = bookingType === 'flight' ? flightOptions : hotelOptions;
+  const dayLinks = links.filter((link) => link.dayId === dayId);
+
+  function linkLabel(link: ItineraryBookingLink) {
+    if (link.bookingType === 'flight') {
+      const booking = flights.find((item) => item.id === link.bookingId);
+      return booking ? `${booking.bookingReference} · ${booking.segments.map((segment) => `${segment.flight.flightNumber} ${segment.flight.departureAirport}–${segment.flight.arrivalAirport}`).join(' / ')}` : 'Flight booking details unavailable';
+    }
+    const booking = hotels.find((item) => item.id === link.bookingId);
+    return booking ? `${booking.bookingReference} · ${booking.hotelName || booking.city.name} · ${booking.checkIn}–${booking.checkOut}` : 'Hotel booking details unavailable';
+  }
+
+  async function addLink() {
+    if (!bookingId) { setLocalError('Choose a confirmed booking to link.'); return; }
+    setLocalError('');
+    const saved = await mutate(() => addItineraryBookingLink(itineraryId, { dayId, bookingType, bookingId }), `Booking linked to Day ${dayNumber}.`);
+    if (saved) setBookingId('');
+  }
+
+  return <section className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700" aria-label={`Bookings for day ${dayNumber}`}>
+    <h3 className="font-semibold">Linked bookings</h3>
+    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">Link a confirmed or completed booking. Its full total is included in this day’s budget.</p>
+    {loadError ? <div className="mt-3"><FeedbackMessage tone="error" title="Bookings unavailable" action={<Button size="sm" variant="outline" onClick={onRetry}>Try again</Button>}>{loadError}</FeedbackMessage></div> : loading ? <div className="mt-3" role="status"><Spinner label="Loading your bookings…" /></div> : <>
+      {dayLinks.length ? <ul className="mt-3 space-y-2">{dayLinks.map((link) => <li key={link._id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-700"><span><strong>{link.bookingType === 'flight' ? 'Flight' : 'Hotel'}:</strong> {linkLabel(link)}</span><Button size="sm" variant="outline" disabled={saving} onClick={() => { setLocalError(''); void mutate(() => removeItineraryBookingLink(itineraryId, link._id), 'Booking unlinked.'); }}>Unlink</Button></li>)}</ul> : <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">No bookings linked to this day.</p>}
+      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(8rem,0.65fr)_minmax(0,1.35fr)_auto] sm:items-end">
+        <Combobox id={`booking-type-${dayId}`} label="Booking type" value={bookingType} onChange={(value) => { setBookingType(value as 'flight' | 'hotel'); setBookingId(''); setLocalError(''); }} options={[{ value: 'flight', label: 'Flight' }, { value: 'hotel', label: 'Hotel' }]} searchPlaceholder="Choose type" />
+        <Combobox id={`booking-choice-${dayId}`} label={bookingType === 'flight' ? 'Confirmed flight booking' : 'Confirmed hotel booking'} value={bookingId} onChange={(value) => { setBookingId(value); setLocalError(''); }} options={options} placeholder={options.length ? 'Choose a booking' : 'No eligible bookings available'} searchPlaceholder="Search bookings" disabled={saving || !options.length} error={localError} />
+        <Button type="button" disabled={saving || !bookingId} isLoading={saving} onClick={() => void addLink()}>Link booking</Button>
+      </div>
+      {!options.length && <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">Only bookings with Confirmed or Completed status can be linked. Each booking can be linked once in this itinerary.</p>}
+    </>}
+  </section>;
 }
 
 function ActivityImages({ activityId, activityName, disabled }: { activityId: string; activityName: string; disabled: boolean }) {

@@ -23,6 +23,11 @@ const mocks = vi.hoisted(() => ({
   addActivity: vi.fn(),
   searchItineraryHotels: vi.fn(),
   getReferenceCatalog: vi.fn(),
+  listFlightBookings: vi.fn(),
+  listHotelReservations: vi.fn(),
+  listItineraryBookingLinks: vi.fn(),
+  addItineraryBookingLink: vi.fn(),
+  removeItineraryBookingLink: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
@@ -30,6 +35,14 @@ vi.mock('./itinerary-access', () => ({ ItineraryAccess: ({ children }: { childre
 vi.mock('../../lib/api/reference-data', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/api/reference-data')>(),
   getReferenceCatalog: mocks.getReferenceCatalog,
+}));
+vi.mock('../../lib/api/flight-bookings', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../lib/api/flight-bookings')>(),
+  listFlightBookings: mocks.listFlightBookings,
+}));
+vi.mock('../../lib/api/hotel-reservations', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../lib/api/hotel-reservations')>(),
+  listHotelReservations: mocks.listHotelReservations,
 }));
 vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/api/itineraries')>(),
@@ -50,6 +63,9 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   addTransportCost: mocks.addTransportCost,
   deleteTransportCost: mocks.deleteTransportCost,
   searchItineraryHotels: mocks.searchItineraryHotels,
+  listItineraryBookingLinks: mocks.listItineraryBookingLinks,
+  addItineraryBookingLink: mocks.addItineraryBookingLink,
+  removeItineraryBookingLink: mocks.removeItineraryBookingLink,
 }));
 
 const budgetEntry = { _id: 'budget-1', category: 'Food', amount: 25, currency: 'EGP' };
@@ -91,6 +107,46 @@ describe('itinerary budget editing', () => {
     mocks.deleteBudgetEntry.mockResolvedValue({ deleted: true });
     mocks.addActivity.mockResolvedValue({ _id: 'activity-new', name: 'Visit the museum' });
     mocks.searchItineraryHotels.mockReset();
+    mocks.listFlightBookings.mockResolvedValue({ upcoming: [], past: [], cancelled: [] });
+    mocks.listHotelReservations.mockResolvedValue({ upcoming: [], past: [], cancelled: [] });
+    mocks.listItineraryBookingLinks.mockResolvedValue({ items: [] });
+    mocks.addItineraryBookingLink.mockResolvedValue({ _id: 'link-flight-1', dayId: 'day-1', bookingType: 'flight', bookingId: 'flight-1' });
+    mocks.removeItineraryBookingLink.mockResolvedValue({ deleted: true });
+  });
+
+  it('links an eligible owned flight booking to a day and refreshes the budget data', async () => {
+    mocks.listFlightBookings.mockResolvedValue({
+      upcoming: [{ id: 'flight-1', bookingReference: 'WAY-FLT-1', status: 'Confirmed', segments: [{ direction: 'outbound', flight: { id: 'f1', flightNumber: 'MS777', airline: { name: 'EgyptAir', code: 'MS' }, departureAirport: 'CAI', arrivalAirport: 'LHR', departureTime: '2026-12-20T08:00:00.000Z', arrivalTime: '2026-12-20T12:00:00.000Z' }, cabin: { id: 'c1', type: 'Economy' } }], tripType: 'one-way', passengers: [], totalAmount: { value: 500, currency: 'EGP' }, createdAt: '2026-12-01T00:00:00.000Z', holdExpiresAt: null }],
+      past: [], cancelled: [{ id: 'flight-2', bookingReference: 'WAY-FLT-2', status: 'Cancelled', segments: [], tripType: 'one-way', passengers: [], totalAmount: { value: 300, currency: 'EGP' }, createdAt: '2026-12-01T00:00:00.000Z', holdExpiresAt: null }],
+    });
+    mocks.listItineraryBookingLinks.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: [{ _id: 'link-flight-1', dayId: 'day-1', bookingType: 'flight', bookingId: 'flight-1' }] });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.focus(await screen.findByRole('combobox', { name: 'Confirmed flight booking' }));
+    fireEvent.click(await screen.findByRole('option', { name: /WAY-FLT-1 · MS777 CAI–LHR/ }));
+    expect(screen.queryByRole('option', { name: /WAY-FLT-2/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Link booking' }));
+
+    await waitFor(() => expect(mocks.addItineraryBookingLink).toHaveBeenCalledWith('trip-1', {
+      dayId: 'day-1', bookingType: 'flight', bookingId: 'flight-1',
+    }));
+    expect(mocks.getBudgetSummary).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(/WAY-FLT-1 · MS777 CAI–LHR/)).toBeInTheDocument();
+    expect(await screen.findByText('Booking linked to Day 1.')).toBeInTheDocument();
+  });
+
+  it('shows and unlinks an existing hotel booking without changing the booking itself', async () => {
+    mocks.listItineraryBookingLinks.mockResolvedValueOnce({ items: [{ _id: 'link-hotel-1', dayId: 'day-1', bookingType: 'hotel', bookingId: 'hotel-1' }] }).mockResolvedValue({ items: [] });
+    mocks.listHotelReservations.mockResolvedValue({ upcoming: [{ id: 'hotel-1', bookingReference: 'WAY-HTL-1', hotelId: 'hotel-id', hotelName: 'Nile View', city: { name: 'Cairo' }, country: { name: 'Egypt' }, status: 'Confirmed', checkIn: '2026-12-20', checkOut: '2026-12-22', nights: 2, rooms: [], totalAmount: { value: 800, currency: 'EGP' }, holdExpiresAt: '2026-12-19T00:00:00.000Z' }], past: [], cancelled: [] });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    expect(await screen.findByText(/WAY-HTL-1 · Nile View/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+
+    await waitFor(() => expect(mocks.removeItineraryBookingLink).toHaveBeenCalledWith('trip-1', 'link-hotel-1'));
+    expect(mocks.getBudgetSummary).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('No bookings linked to this day.')).toBeInTheDocument();
+    expect(await screen.findByText('Booking unlinked.')).toBeInTheDocument();
   });
 
   it('does not delete a day when the user cancels the confirmation', async () => {
