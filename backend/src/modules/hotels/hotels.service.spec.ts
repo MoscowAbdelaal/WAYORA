@@ -10,7 +10,7 @@ import { ProviderStatus } from '../../common/provider-status';
 import { City, CitySchema } from '../../common/reference/city.schema';
 import { Country, CountrySchema } from '../../common/reference/country.schema';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
-import { User, UserRole, UserSchema } from '../auth/schemas/user.schema';
+import { AccountStatus, User, UserRole, UserSchema } from '../auth/schemas/user.schema';
 import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
 import { MediaEntityType, UploadedMediaFile } from '../media/media.constants';
 import { MediaUploadService } from '../media/media-upload.service';
@@ -360,6 +360,25 @@ describe('HotelsService (HTL-01)', () => {
       expect(JSON.stringify(first)).not.toMatch(/userId|reservationId/);
       const second = await service.listReviews(created.id, { page: 2, limit: 2 });
       expect(second.items.map((item) => item.text)).toEqual(['Old']);
+    });
+
+    it('shows deactivated review authors as Deleted user without exposing author IDs', async () => {
+      const created = await service.create(admin, input(), [photo]);
+      const deactivated = await users.create({
+        name: 'Former traveler', email: 'former@example.com', passwordHash: 'hash',
+        role: UserRole.RegisteredUser, status: AccountStatus.Deactivated,
+        termsAndPrivacyConsent: true,
+      });
+      await reviews.create({
+        hotelId: created.id, userId: deactivated._id, reservationId: new Types.ObjectId(),
+        rating: 4, text: 'A retained review',
+      });
+
+      const result = await service.listReviews(created.id, { page: 1, limit: 10 });
+
+      expect(result.items).toMatchObject([{ authorName: 'Deleted user', text: 'A retained review' }]);
+      expect(JSON.stringify(result)).not.toMatch(/userId|reservationId|former traveler/i);
+      await expect(service.getDetails(created.id)).resolves.toMatchObject({ reviews: [{ authorName: 'Deleted user' }] });
     });
 
     it('returns an unrated empty page when a hotel has no reviews', async () => {

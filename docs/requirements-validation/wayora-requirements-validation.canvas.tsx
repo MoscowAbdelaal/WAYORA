@@ -135,9 +135,10 @@ const requirements = [
     "req": "The system shall allow a registered user to deactivate their own account after confirmation. Deactivation is blocked while the user has upcoming Confirmed bookings. A deactivated user cannot log in; their posts and public itineraries are hidden, and their comments and reviews are shown as \"Deleted user\".",
     "deps": "ACC-04, GEN-11",
     "complexity": "Medium",
-    "path": "backend/src/modules/users/account-deactivation.service.ts",
-    "test": "backend/src/modules/users/account-deactivation.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/users/account-deactivation.service.ts, backend/src/modules/blog/blog.service.ts, backend/src/modules/hotels/hotels.service.ts, backend/src/itineraries/itineraries.service.ts",
+    "test": "backend/src/modules/users/account-deactivation.service.spec.ts, backend/src/modules/blog/blog.service.spec.ts, backend/src/modules/hotels/hotels.service.spec.ts, backend/src/itineraries/public-itinerary-discovery.integration.spec.ts, frontend/src/app/account/page.test.tsx, frontend/src/features/blog/blog-post-detail-view.test.tsx, frontend/src/features/hotels/hotel-details-view.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "Confirmed user-driven deactivation and upcoming Confirmed booking block; successful deactivation revokes sessions and login is rejected. Public blog feeds/search/direct posts and public itinerary discovery exclude deactivated authors. Comments and hotel reviews remain visible with authorName 'Deleted user'; public review payloads omit reviewer and reservation IDs. Focused account/blog/hotel suites passed (backend 99 tests; frontend 19 tests); full frontend passed 81 files/535 tests, lint, and webpack build; backend passed 116 unit suites/1,375 tests, 35 e2e suites/502 tests, lint, and build. Evidence: docs/testing/acc-12-account-deactivation-audit.md."
   },
   {
     "sheet": "Mandatory",

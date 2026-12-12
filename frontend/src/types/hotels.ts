@@ -15,6 +15,7 @@ export interface HotelReviewReply {
 
 export interface HotelReview {
   id: string;
+  authorName?: string;
   rating: number;
   text: string;
   createdAt: string;

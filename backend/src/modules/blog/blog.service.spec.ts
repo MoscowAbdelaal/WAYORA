@@ -9,7 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Model, Types } from 'mongoose';
 import { AuthenticatedUser } from '../auth/auth-session.service';
-import { UserRole } from '../auth/schemas/user.schema';
+import { AccountStatus, UserRole } from '../auth/schemas/user.schema';
 import { AccessTokenGuard } from '../auth/access-token.guard';
 import { RoleGuard } from '../authorization/role.guard';
 import { REQUIRED_ROLES_METADATA } from '../authorization/roles.decorator';
@@ -67,6 +67,11 @@ describe('BlogService (BLG-01)', () => {
     comments.deleteOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
     likes = { updateOne: jest.fn(), deleteOne: jest.fn() };
     users = {
+      findOne: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+        }),
+      }),
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
@@ -231,6 +236,23 @@ describe('BlogService (BLG-01)', () => {
       limit: 20,
       totalPages: 0,
     });
+  });
+
+  it('excludes posts by deactivated authors from the public feed', async () => {
+    const deactivatedId = new Types.ObjectId();
+    users.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([{ _id: deactivatedId, status: AccountStatus.Deactivated }]) }),
+      }),
+    });
+    const exec = jest.fn().mockResolvedValue([]);
+    posts.find.mockReturnValue({ sort: jest.fn().mockReturnValue({ skip: jest.fn().mockReturnValue({ limit: jest.fn().mockReturnValue({ exec }) }) }) });
+    posts.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
+
+    await service.findPublished({ page: 1, limit: 10 });
+
+    expect(posts.find).toHaveBeenCalledWith(expect.objectContaining({ authorId: { $nin: [deactivatedId.toString()] } }));
+    expect(posts.countDocuments).toHaveBeenCalledWith(expect.objectContaining({ authorId: { $nin: [deactivatedId.toString()] } }));
   });
 
   it('searches published posts by keyword across title, tags, and author name and ranks by interaction score then recency (BLG-09)', async () => {
@@ -411,6 +433,14 @@ describe('BlogService (BLG-01)', () => {
     );
   });
 
+  it('hides a published post when its author is deactivated', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(storedPost({ _id: id, authorId: new Types.ObjectId().toString(), status: BlogPostStatus.Published })) });
+    users.findOne.mockReturnValue({ select: jest.fn().mockReturnValue({ lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ status: AccountStatus.Deactivated }) }) }) });
+
+    await expect(service.findPublishedById(id.toString())).rejects.toThrow(NotFoundException);
+  });
+
   it('creates a comment for a published post and increments its count', async () => {
     const id = new Types.ObjectId();
     posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ _id: id }) });
@@ -492,6 +522,22 @@ describe('BlogService (BLG-01)', () => {
     await expect(service.findComments(id.toString())).rejects.toThrow(NotFoundException);
   });
 
+  it('labels comments from deactivated authors as Deleted user', async () => {
+    const postId = new Types.ObjectId();
+    const authorId = new Types.ObjectId();
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ _id: postId }) });
+    comments.find.mockReturnValue({ sort: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([
+      { _id: new Types.ObjectId(), postId: postId.toString(), authorId: authorId.toString(), content: 'A comment', createdAt: new Date() },
+    ]) }) });
+    users.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([{ _id: authorId, name: 'Former member', status: AccountStatus.Deactivated }]) }),
+      }),
+    });
+
+    await expect(service.findComments(postId.toString())).resolves.toMatchObject([{ authorName: 'Deleted user', content: 'A comment' }]);
+  });
+
   it('edits an owned comment without altering creation order or commentCount', async () => {
     const commentId = new Types.ObjectId();
     const postId = new Types.ObjectId().toString();
@@ -522,6 +568,7 @@ describe('BlogService (BLG-01)', () => {
       id: commentId.toString(),
       postId,
       authorId: author.id,
+      authorName: 'Writer',
       content: 'Updated comment text',
       createdAt,
       updatedAt,
