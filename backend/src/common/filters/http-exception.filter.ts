@@ -78,12 +78,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(responseStatus).json({
       statusCode: responseStatus,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: sanitizedRequestPath(request.url),
       message,
       ...(errors ? { error: errors } : {}),
       ...(field ? { field } : {}),
     });
   }
+}
+
+function sanitizedRequestPath(requestUrl: string): string {
+  const parsed = new URL(requestUrl, 'http://wayora.invalid');
+  for (const key of parsed.searchParams.keys()) {
+    if (/(?:token|secret|password|credential|authorization|api[_-]?key|signature)/i.test(key)) {
+      parsed.searchParams.set(key, '[REDACTED]');
+    }
+  }
+  return `${parsed.pathname}${parsed.search}`;
 }
 
 function isMulterError(

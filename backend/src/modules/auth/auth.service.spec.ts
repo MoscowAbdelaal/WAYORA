@@ -8,6 +8,7 @@ import { Model } from 'mongoose';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { User, UserRole } from './schemas/user.schema';
+import { EmailDeliveryService } from '../notifications/email-delivery.service';
 
 describe('AuthService registration', () => {
   let service: AuthService;
@@ -63,6 +64,37 @@ describe('AuthService registration', () => {
       createdAt: new Date('2026-10-31T00:00:00.000Z'),
     });
     expect(JSON.stringify(result)).not.toContain('password');
+  });
+
+  it('builds the email verification link from the configured frontend origin', async () => {
+    const previousFrontendUrl = process.env.FRONTEND_URL;
+    process.env.FRONTEND_URL = 'https://wayora.example';
+    const emailDelivery = { sendEmailVerification: jest.fn().mockResolvedValue(true) };
+    const registeredUser = {
+      id: 'user-1',
+      name: 'Amina Hassan',
+      email: 'amina@example.com',
+      termsAndPrivacyConsent: true,
+      get: () => new Date('2026-10-31T00:00:00.000Z'),
+    };
+    users.create.mockResolvedValue(registeredUser);
+    const serviceWithEmail = new AuthService(
+      users as unknown as Model<User>,
+      undefined,
+      emailDelivery as unknown as EmailDeliveryService,
+    );
+
+    try {
+      await serviceWithEmail.register(validInput());
+      const verificationUrl = emailDelivery.sendEmailVerification.mock.calls[0][2] as string;
+      const parsedUrl = new URL(verificationUrl);
+      expect(parsedUrl.origin).toBe('https://wayora.example');
+      expect(parsedUrl.pathname).toBe('/verify-email');
+      expect(parsedUrl.searchParams.get('token')).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    } finally {
+      if (previousFrontendUrl === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = previousFrontendUrl;
+    }
   });
 
   it('rejects an email already present and does not insert an account', async () => {

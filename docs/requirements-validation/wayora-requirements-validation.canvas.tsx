@@ -1452,8 +1452,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/auth/auth.controller.ts",
     "test": "backend/src/modules/auth/auth.controller.spec.ts",
-    "status": "Gap",
-    "finding": "Registration emails point to /verify-email on the frontend, but develop has no such page. A backend verification endpoint and booking gate exist. External delivery was not tested."
+    "status": "Partially verified",
+    "finding": "Implemented on local develop: added the public /verify-email route, token-free success/error states, single-use API call, URL-token removal, and signed-in session refresh; redacted credential query values from shared error response paths. Registration builds its link from FRONTEND_URL and backend expiry/single-use enforcement already exists. Focused frontend tests passed (4 files/36 tests), full frontend passed (85 files/575 tests), frontend lint and Webpack build passed; backend focused unit tests passed (4 suites/25 tests), auth e2e passed (12 tests), full backend unit passed (118 suites/1,403 tests), and backend lint/build passed. Full backend e2e was interrupted and is not counted. Mailpit was unavailable, so actual email delivery/browser click and seeded booking-gate retest remain with the user. Evidence: docs/testing/acc-02-email-verification.md."
   },
   {
     "sheet": "Bonus",

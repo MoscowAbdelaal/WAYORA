@@ -14,6 +14,7 @@ import { UserRole } from '../src/modules/auth/schemas/user.schema';
 describe('Authentication endpoints (e2e)', () => {
   let app: INestApplication<App>;
   let sessions: Record<string, jest.Mock>;
+  let authService: { register: jest.Mock; verifyEmail: jest.Mock };
   const user = {
     id: 'user-1',
     name: 'Amina Hassan',
@@ -23,6 +24,10 @@ describe('Authentication endpoints (e2e)', () => {
   };
 
   beforeEach(async () => {
+    authService = {
+      register: jest.fn(),
+      verifyEmail: jest.fn().mockResolvedValue({ message: 'Email address verified successfully' }),
+    };
     sessions = {
       login: jest.fn().mockResolvedValue({
         user,
@@ -61,7 +66,7 @@ describe('Authentication endpoints (e2e)', () => {
     const moduleFixture = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
-        { provide: AuthService, useValue: { register: jest.fn() } },
+        { provide: AuthService, useValue: authService },
         { provide: AuthSessionService, useValue: sessions },
         {
           provide: AccessTokenGuard,
@@ -91,6 +96,28 @@ describe('Authentication endpoints (e2e)', () => {
       expect.objectContaining({ field: 'password' }),
     ]));
     expect(sessions.login).not.toHaveBeenCalled();
+  });
+
+  it('accepts a public verification link and forwards its token to the service', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/auth/verify-email')
+      .query({ token: 'single-use-verification-token' })
+      .expect(200);
+
+    expect(response.body).toEqual({ message: 'Email address verified successfully' });
+    expect(authService.verifyEmail).toHaveBeenCalledWith('single-use-verification-token');
+  });
+
+  it('returns a safe client error for an unusable verification link', async () => {
+    authService.verifyEmail.mockRejectedValueOnce(new BadRequestException('Invalid or expired verification link'));
+    const response = await request(app.getHttpServer())
+      .get('/api/auth/verify-email')
+      .query({ token: 'single-use-verification-token' })
+      .expect(400);
+
+    expect(response.body.message).toBe('Invalid or expired verification link');
+    expect(JSON.stringify(response.body)).not.toContain('single-use-verification-token');
+    expect(response.body.path).toBe('/api/auth/verify-email?token=%5BREDACTED%5D');
   });
 
   it('returns only the user profile and sets httpOnly access and refresh cookies', async () => {
