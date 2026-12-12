@@ -166,7 +166,7 @@ describe('PATCH /api/flight-bookings/:id/seat (e2e, FLT-28)', () => {
       const response = await select(own.id, { passengerId: passengerId(own, 1), seatId: '2C' }, user.cookie).expect(200);
 
       expect(response.body).toEqual({
-        bookingId: own.id, passengerId: passengerId(own, 1), flightId: target.id, cabinId: target.cabins[0]._id.toString(), seatId: '2C',
+        bookingId: own.id, direction: 'outbound', passengerId: passengerId(own, 1), flightId: target.id, cabinId: target.cabins[0]._id.toString(), seatId: '2C',
       });
       const stored = await assignments.find().lean();
       expect(stored).toEqual([expect.objectContaining({
@@ -175,6 +175,26 @@ describe('PATCH /api/flight-bookings/:id/seat (e2e, FLT-28)', () => {
       const seats = await seatMap(target.id);
       expect(seats['2C']).toBe(false);
       expect(seats['2B']).toBe(true);
+    });
+
+    it('lets a round-trip passenger select a different seat on each segment', async () => {
+      const user = login();
+      const outbound = await flight();
+      const inbound = await flight({ flightNumber: 'RETURN777', departureTime: new Date('2030-12-10T10:00:00.000Z'), arrivalTime: new Date('2030-12-10T15:00:00.000Z'), departureLocalDate: '2030-12-10' });
+      const own = await booking(outbound, user.id, { status: FlightBookingStatus.Confirmed });
+      await bookings.updateOne({ _id: own._id }, { $set: { tripType: 'round-trip', returnFlightId: inbound._id, returnCabinId: inbound.cabins[0]._id } });
+
+      const out = await select(own.id, { passengerId: passengerId(own), seatId: '1A', direction: 'outbound' }, user.cookie).expect(200);
+      const back = await select(own.id, { passengerId: passengerId(own), seatId: '2B', direction: 'return' }, user.cookie).expect(200);
+      await select(own.id, { passengerId: passengerId(own), seatId: '2C', direction: 'outbound' }, user.cookie).expect(200);
+
+      expect(out.body).toMatchObject({ direction: 'outbound', flightId: outbound.id, seatId: '1A' });
+      expect(back.body).toMatchObject({ direction: 'return', flightId: inbound.id, seatId: '2B' });
+      expect(await assignments.countDocuments({ bookingId: own._id, passengerId: own.passengers[0]._id })).toBe(2);
+      expect(await assignments.find({ bookingId: own._id, passengerId: own.passengers[0]._id }).sort({ flightId: 1 }).lean()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ flightId: outbound._id, seatId: '2C' }),
+        expect.objectContaining({ flightId: inbound._id, seatId: '2B' }),
+      ]));
     });
 
     it('allows Confirmed bookings, and seats with the same ID in different cabins', async () => {
@@ -225,6 +245,16 @@ describe('PATCH /api/flight-bookings/:id/seat (e2e, FLT-28)', () => {
 
       const fields = (response.body.error as { field: string }[]).map((entry) => entry.field).sort();
       expect(fields).toEqual(['extra', 'passengerId', 'seatId']);
+    });
+
+    it('rejects an unsupported segment direction and a return selection on a one-way booking', async () => {
+      const user = login();
+      const own = await booking(await flight(), user.id);
+
+      const invalid = await select(own.id, { passengerId: passengerId(own), seatId: '1A', direction: 'inbound' }, user.cookie).expect(400);
+      expect(invalid.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'direction' })]));
+      await select(own.id, { passengerId: passengerId(own), seatId: '1A', direction: 'return' }, user.cookie).expect(404);
+      expect(await assignments.countDocuments()).toBe(0);
     });
 
     // Economy has 12 seats (1A-2F), Business 4 (1A, 1C, 1D, 1F).

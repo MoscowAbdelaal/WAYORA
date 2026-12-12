@@ -1506,9 +1506,10 @@ const requirements = [
     "req": "The system shall allow seat selection.",
     "deps": "FLT-11",
     "complexity": "High",
-    "path": "backend/src/modules/flight-bookings/flight-booking-seats.controller.ts",
-    "status": "Gap",
-    "finding": "Seat selection API exists. No seat picker was found in the standard traveller booking screens."
+    "path": "frontend/src/features/bookings/flight-seat-selection.tsx",
+    "test": "frontend/src/features/bookings/flight-seat-selection.test.tsx, backend/test/flight-booking-seats.e2e-spec.ts, backend/src/modules/flight-bookings/flight-booking-read.service.spec.ts",
+    "status": "Implemented — GitHub verification pending",
+    "finding": "Added a seat map to eligible traveller booking details, per-passenger assignment, outbound and return leg selection, saved-seat display, availability refresh after conflicts, and backward-compatible direction support in the existing endpoint. Backend ownership and real-time availability remain authoritative; the legacy unique index is removed by a startup migration. Focused tests are authored but not run locally. Wait for all GitHub Actions checks before merging; owner manual verification remains pending in docs/testing/flt-28-seat-selection.md."
   },
   {
     "sheet": "Bonus",

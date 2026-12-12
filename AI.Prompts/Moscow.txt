@@ -1917,3 +1917,15 @@ Implement the missing frontend support for hotel moderators to reply to reviews 
 How the output was used:
 Added the moderator-only reply composer to hotel review cards, an API helper for the existing endpoint, immediate display of saved replies, duplicate-conflict refresh handling, focused tests, a manual UI test guide, and a validation-canvas status update. GitHub Actions and owner-run manual verification remain pending.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: FLT-28 — Traveller seat selection
+Prompt:
+Complete the traveller-facing FLT-28 seat-selection flow using the existing seat-map and booking-seat APIs. Add seat selection to booking details for each passenger and each outbound/return segment, display persisted assignments after reload, and keep ownership and seat availability checks authoritative in the backend. Extend the existing endpoint compatibly for return-leg selection, preserve the other segment's assignment when changing a seat, and handle the existing unique-index migration safely. Add focused frontend and backend tests plus a manual UI guide. Do not run local tests or builds; do not merge unless all required GitHub Actions checks pass.
+
+How the output was used:
+Added a booking-details seat picker and persisted seat display, segment-aware backend selection and reads, migration from the former per-passenger unique index, focused API/UI/E2E tests, and docs/testing/flt-28-seat-selection.md. Local tests/builds were not run. GitHub Actions must pass before merge, and owner manual testing remains pending.
+===============================================================

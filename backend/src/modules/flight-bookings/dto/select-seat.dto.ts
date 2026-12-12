@@ -1,6 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsMongoId, IsString, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsMongoId, IsOptional, IsString, Matches } from 'class-validator';
 import { SEAT_ID_PATTERN } from '../../flights/seat-layout';
+
+export enum FlightBookingSegmentDirection {
+  Outbound = 'outbound',
+  Return = 'return',
+}
 
 /** Body of PATCH /api/flight-bookings/:id/seat (FLT-28, optional). */
 export class SelectSeatDto {
@@ -10,6 +15,11 @@ export class SelectSeatDto {
   })
   @IsMongoId()
   passengerId!: string;
+
+  @ApiPropertyOptional({ enum: FlightBookingSegmentDirection, default: FlightBookingSegmentDirection.Outbound, description: 'Booking segment for this seat. Defaults to outbound for backward compatibility.' })
+  @IsOptional()
+  @IsEnum(FlightBookingSegmentDirection)
+  direction?: FlightBookingSegmentDirection;
 
   @ApiProperty({
     example: '12A',

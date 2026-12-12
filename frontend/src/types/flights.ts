@@ -41,6 +41,17 @@ export interface FlightCabin {
   maxBaggageWeightKg: number;
 }
 
+export interface FlightSeatMap {
+  flightId: string;
+  cabins: Array<{
+    cabinId: string;
+    type: CabinType;
+    seatLetters: string[];
+    rows: number;
+    seats: Array<{ seatId: string; row: number; letter: string; available: boolean }>;
+  }>;
+}
+
 export interface CancellationPolicy {
   airlineId: string;
   configured: boolean;

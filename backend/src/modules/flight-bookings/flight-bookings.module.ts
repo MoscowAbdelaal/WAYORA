@@ -22,6 +22,7 @@ import { FlightBookingCancellationService } from './flight-booking-cancellation.
 import { FlightSeatHoldService } from './flight-seat-hold.service';
 import { FlightBookingCompletionService } from './flight-booking-completion.service';
 import { FlightETicketService } from './flight-eticket.service';
+import { FlightSeatAssignmentIndexMigration } from './flight-seat-assignment-index-migration';
 import {
   FlightBooking,
   FlightBookingSchema,
@@ -57,6 +58,7 @@ export class FlightBookingsModule {
         FlightBookingAdminReadAdapter,
         FlightBookingSummaryService,
         FlightBookingSeatsService,
+        FlightSeatAssignmentIndexMigration,
         FlightSeatHoldService,
         FlightBookingCompletionService,
         FlightETicketService,

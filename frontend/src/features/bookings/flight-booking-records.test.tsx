@@ -15,6 +15,7 @@ vi.mock('../../lib/api/flight-bookings', () => ({
   quoteFlightCancellation: vi.fn(),
 }));
 vi.mock('../../lib/api/flights', () => ({
+  getFlightSeatMap: vi.fn().mockResolvedValue({ flightId: 'flight-1', cabins: [{ cabinId: 'cabin-1', type: 'Economy', seatLetters: ['A', 'B', 'C', 'D', 'E', 'F'], rows: 1, seats: [{ seatId: '1A', row: 1, letter: 'A', available: true }] }] }),
   listAirports: vi.fn().mockResolvedValue([
     { iata_code: 'CAI', time_zone: 'Africa/Cairo' },
     { iata_code: 'LHR', time_zone: 'Europe/London' },
