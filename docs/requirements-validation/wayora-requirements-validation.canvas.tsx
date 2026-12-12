@@ -247,9 +247,10 @@ const requirements = [
     "req": "The system shall allow an airline moderator to create a flight with flight number, departure and arrival airports, and departure and arrival date-times entered in each airport's local time and stored in UTC. It shall reject identical airports, an arrival not after departure (compared in UTC), a departure in the past, and a duplicate flight number for the same airline on the same departure date.",
     "deps": "FLT-01, FLT-02",
     "complexity": "Medium",
-    "path": "backend/src/modules/flights/flights.service.ts",
-    "test": "backend/src/modules/flights/flights.service.spec.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/flights/flights.controller.ts, backend/src/modules/flights/flights.service.ts, backend/src/modules/flights/airport-time.ts, backend/src/modules/flights/schemas/flight.schema.ts",
+    "test": "backend/src/modules/flights/flights.service.spec.ts, backend/src/modules/flights/flight-local-times.spec.ts, backend/test/flights.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Airline moderators create flights only for their persisted active airline assignment. Seeded airports' IANA zones convert local times to UTC; UTC chronology, future departure, distinct airports, and DST gaps/overlaps are enforced. Duplicate numbers are scoped to airline and departure-airport local date, with a unique index and conflict response. Focused verification passed: 30 unit and 30 e2e tests. Full backend lint/build, 116 unit suites/1,380 tests and 35 e2e suites/503 tests passed; frontend lint/build and 81 files/535 tests passed on this source. Evidence: docs/testing/flt-03-flight-creation-audit.md."
   },
   {
     "sheet": "Mandatory",
