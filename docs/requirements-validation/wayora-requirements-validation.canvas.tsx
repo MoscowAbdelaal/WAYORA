@@ -457,8 +457,10 @@ const requirements = [
     "req": "The system shall allow a registered user to cancel their own Confirmed flight booking any time before departure, after viewing the refund amount computed from the airline's tiers (FLT-09) and confirming. The booking becomes Cancelled, its seats return to inventory and a refund is created (PAY-03). Cancellation after departure is blocked.",
     "deps": "FLT-23, FLT-09, PAY-03",
     "complexity": "Medium",
-    "path": "backend/src/modules/flight-bookings/flight-booking-cancellation.service.ts",
-    "status": "Source evidence"
+    "path": "backend/src/modules/payments/paid-booking-cancellation.controller.ts; backend/src/modules/payments/paid-booking-cancellation.service.ts; backend/src/modules/flights/flight-cancellation-policy.service.ts; frontend/src/features/bookings/flight-booking-records.tsx",
+    "test": "backend/test/payments.e2e-spec.ts; backend/src/modules/airlines/cancellation-refund.spec.ts; frontend/src/features/bookings/flight-booking-records.test.tsx",
+    "status": "Implemented and verified",
+    "finding": "The authenticated cancellation quote and confirmation endpoints are restricted to the booking owner. Refund tiers come from the policy snapshot accepted with the successful payment, and departure-time evaluation blocks cancellation at or after departure. Cancellation transactionally marks the booking Cancelled, releases booked seats (both legs for a round trip), removes seat assignments, and requests a refund for positive amounts. Retry/concurrent cancellation returns the original result without duplicate refunds. E2E coverage verifies non-owner rejection, after-departure rejection, accepted-tier refund calculation, round-trip inventory release, and idempotent repeat cancellation. Backend full suites passed (116 unit suites/1,381 tests; 35 e2e suites/505 tests); frontend full suite passed (81 files/537 tests), lint passed, and production build passed with Webpack. Evidence: docs/testing/flt-26-flight-cancellation-audit.md."
   },
   {
     "sheet": "Mandatory",
