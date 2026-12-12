@@ -833,7 +833,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/itineraries/itineraries.service.ts",
     "test": "backend/src/itineraries/itineraries.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Adding/editing days validates canonical seeded city_id references; day numbers and UTC dates derive from array order and startDate; the 60-day limit is enforced in service, atomic update predicate, and schema. Evidence: docs/testing/itn-05-itinerary-days-audit.md; integration tests 12/12, itinerary HTTP E2E 54/54, lint and build pass."
   },
   {
     "sheet": "Mandatory",
