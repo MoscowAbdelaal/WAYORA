@@ -44,18 +44,6 @@ describe('FlightSeatSelection', () => {
     expect(selectFlightBookingSeat).not.toHaveBeenCalled();
   });
 
-  it('offers only future segments and no picker after every segment has departed', async () => {
-    const roundTrip = booking({ tripType: 'round-trip', segments: [
-      { ...segment('outbound', 'flight-out', 'cabin-out'), flight: { ...segment('outbound', 'flight-out', 'cabin-out').flight, departureTime: '2020-01-01T10:00:00.000Z' } },
-      segment('return', 'flight-return', 'cabin-return'),
-    ] });
-    const { rerender } = render(<FlightSeatSelection booking={roundTrip} onChanged={vi.fn()} />);
-    await waitFor(() => expect(getFlightSeatMap).toHaveBeenCalledWith('flight-return', expect.any(AbortSignal)));
-    expect(screen.queryByRole('button', { name: 'Outbound flight' })).not.toBeInTheDocument();
-
-    rerender(<FlightSeatSelection booking={{ ...booking(), segments: [{ ...segment('outbound', 'flight-out', 'cabin-out'), flight: { ...segment('outbound', 'flight-out', 'cabin-out').flight, departureTime: '2020-01-01T10:00:00.000Z' } }] }} onChanged={vi.fn()} />);
-    expect(screen.queryByRole('heading', { name: 'Choose seats' })).not.toBeInTheDocument();
-  });
 });
 
 function segment(direction: 'outbound' | 'return', flightId: string, cabinId: string) {

@@ -106,6 +106,7 @@ describe('flight booking list links', () => {
     }));
     render(<FlightBookingDetails id="booking-1" />);
     expect(await screen.findByText('Your seat hold has expired.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Choose seats' })).not.toBeInTheDocument();
     expect(screen.queryByText('Your room hold has expired.')).not.toBeInTheDocument();
   });
 
