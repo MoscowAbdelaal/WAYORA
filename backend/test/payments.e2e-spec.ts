@@ -1172,6 +1172,12 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       refund: { status: 'Pending' },
     });
     expect(repeated.body).toEqual(first.body);
+    expect(await database.collection('notifications').countDocuments({
+      userId: userId.toString(),
+      type: 'booking_cancellation',
+      bookingId: String(bookingId),
+      eventId: `user-cancellation:flight:${bookingId}:${first.body.cancelledAt}`,
+    })).toBe(1);
     expect(
       await database.collection('refunds').countDocuments({ bookingId }),
     ).toBe(1);
@@ -1311,6 +1317,12 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       refund: { amount: quote.body.refundAmount, status: 'Pending' },
     });
     expect(repeated.body).toEqual(first.body);
+    expect(await database.collection('notifications').countDocuments({
+      userId: userId.toString(),
+      type: 'booking_cancellation',
+      bookingId: String(stay.bookingId),
+      eventId: `user-cancellation:hotel:${stay.bookingId}:${first.body.cancelledAt}`,
+    })).toBe(1);
     expect(
       await database
         .collection('refunds')

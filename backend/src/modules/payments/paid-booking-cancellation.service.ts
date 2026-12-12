@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
   ServiceUnavailableException,
@@ -33,6 +34,8 @@ import { RefundBookingType, RefundReason } from './refund-status';
 import { refundMinorUnits, RefundService } from './refund.service';
 import { Payment, PaymentStatus } from './schemas/payment.schema';
 import { PolicyAcceptance } from './schemas/policy-acceptance.schema';
+import { NotificationCategory, NotificationType } from '../notifications/notification.constants';
+import { NotificationService } from '../notifications/notification.service';
 
 type OwnedBooking =
   | { type: PolicyBookingType.Flight; record: HydratedDocument<FlightBooking> }
@@ -43,6 +46,7 @@ type OwnedBooking =
 
 @Injectable()
 export class PaidBookingCancellationService {
+  private readonly logger = new Logger(PaidBookingCancellationService.name);
   constructor(
     private readonly currency: PlatformCurrencyService,
     private readonly refunds: RefundService,
@@ -66,6 +70,7 @@ export class PaidBookingCancellationService {
     @Optional()
     @InjectModel(PolicyAcceptance.name)
     private readonly acceptances?: Model<PolicyAcceptance>,
+    @Optional() private readonly notifications?: NotificationService,
   ) {}
 
   async quote(
@@ -83,10 +88,13 @@ export class PaidBookingCancellationService {
     id: string,
   ): Promise<BookingCancellationResultDto> {
     const session = await requireModel(this.payments).db.startSession();
+    let recipientId: string | undefined;
+    let result: BookingCancellationResultDto;
     try {
-      return await session.withTransaction(async () => {
+      result = await session.withTransaction(async () => {
         const booking = await this.findOwned(actor, type, id, session);
         const { record } = booking;
+        recipientId = String(record.userId);
         const refundType =
           type === PolicyBookingType.Flight
             ? RefundBookingType.Flight
@@ -152,6 +160,23 @@ export class PaidBookingCancellationService {
     } finally {
       await session.endSession();
     }
+    if (recipientId && this.notifications) {
+      const label = type === PolicyBookingType.Flight ? 'flight booking' : 'hotel reservation';
+      try {
+        await this.notifications.createNotificationOnce(recipientId, {
+          type: NotificationType.BookingCancellation,
+          category: NotificationCategory.Booking,
+          title: `${type === PolicyBookingType.Flight ? 'Flight booking' : 'Hotel reservation'} cancelled`,
+          message: `Your ${label} was cancelled in accordance with its accepted cancellation policy. Check the booking details for its refund status.`,
+          eventId: `user-cancellation:${type}:${result.bookingId}:${result.cancelledAt}`,
+          bookingId: result.bookingId,
+        });
+      } catch {
+        // Notification persistence must not make a completed cancellation look unsuccessful.
+        this.logger.error(`Cancellation notification could not be persisted for ${type} booking ${result.bookingId}`);
+      }
+    }
+    return result;
   }
 
   private async calculate(
