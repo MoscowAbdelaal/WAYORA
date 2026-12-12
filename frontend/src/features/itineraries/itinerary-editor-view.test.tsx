@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getBudgetSummary: vi.fn(),
   updateBudgetEntry: vi.fn(),
   updateTransportCost: vi.fn(),
+  searchItineraryHotels: vi.fn(),
   getReferenceCatalog: vi.fn(),
 }));
 
@@ -24,6 +25,7 @@ vi.mock('../../lib/api/itineraries', async (importOriginal) => ({
   getBudgetSummary: mocks.getBudgetSummary,
   updateBudgetEntry: mocks.updateBudgetEntry,
   updateTransportCost: mocks.updateTransportCost,
+  searchItineraryHotels: mocks.searchItineraryHotels,
 }));
 
 const budgetEntry = { _id: 'budget-1', category: 'Food', amount: 25, currency: 'EGP' };
@@ -36,6 +38,7 @@ const itinerary: Itinerary = {
     city: { city_id: 'cairo', name: 'Cairo', country_code: 'EG' }, activities: [], budgetEntries: [budgetEntry],
   }],
   transportCosts: [], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+  cityGroups: [{ cityId: 'cairo', city: { city_id: 'cairo', name: 'Cairo', country_code: 'EG' }, dayIds: ['day-1'], startDayNumber: 1, endDayNumber: 1, numberOfDays: 1, startDate: '2026-12-20', endDate: '2026-12-20' }],
 };
 
 describe('itinerary budget editing', () => {
@@ -49,6 +52,7 @@ describe('itinerary budget editing', () => {
       attractions: [],
     });
     mocks.updateBudgetEntry.mockResolvedValue({ ...budgetEntry, amount: 30 });
+    mocks.searchItineraryHotels.mockReset();
   });
 
   it('edits an existing day budget entry and refreshes the itinerary', async () => {
@@ -87,5 +91,60 @@ describe('itinerary budget editing', () => {
     }));
     expect(await screen.findByText('Transport cost updated.')).toBeInTheDocument();
     expect(mocks.getItinerary).toHaveBeenCalledTimes(2);
+  });
+
+  it('searches stays for a selected city group and carries derived criteria to hotel details', async () => {
+    mocks.searchItineraryHotels.mockResolvedValue({
+      items: [{ id: 'hotel-1', name: 'Cairo Inn', address: 'Cairo', city: { city_id: 'cairo', name: 'Cairo' }, country: { code: 'EG', name: 'Egypt' }, description: '', photos: [], starClassification: 4, amenities: [], availableRoomCount: 2 }],
+      total: 1, page: 1, limit: 10, totalPages: 1,
+      criteria: { city: { city_id: 'cairo', name: 'Cairo' }, checkIn: '2026-12-20', checkOut: '2026-12-21', guests: 2, rooms: 1 },
+      filters: { minPrice: null, maxPrice: null, minRating: null, sort: null, order: null },
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.change(await screen.findByLabelText('Guests'), { target: { value: '2' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Search available stays' }));
+
+    expect(await screen.findByRole('link', { name: 'View details for Cairo Inn' })).toHaveAttribute(
+      'href', '/hotels/hotel-1?cityId=cairo&checkIn=2026-12-20&checkOut=2026-12-21&guests=2&rooms=1',
+    );
+    expect(mocks.searchItineraryHotels).toHaveBeenCalledWith('trip-1', { groupStartDayId: 'day-1', guests: 2, rooms: 1 });
+  });
+
+  it('uses the selected city group first-day ID for hotel searches', async () => {
+    mocks.getItinerary.mockResolvedValue({
+      ...itinerary,
+      cityGroups: [
+        ...itinerary.cityGroups,
+        { cityId: 'luxor', city: { city_id: 'luxor', name: 'Luxor', country_code: 'EG' }, dayIds: ['day-2'], startDayNumber: 2, endDayNumber: 3, numberOfDays: 2, startDate: '2026-12-21', endDate: '2026-12-22' },
+      ],
+    });
+    mocks.searchItineraryHotels.mockResolvedValue({
+      items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+      criteria: { city: { city_id: 'luxor', name: 'Luxor' }, checkIn: '2026-12-21', checkOut: '2026-12-23', guests: 1, rooms: 1 },
+      filters: { minPrice: null, maxPrice: null, minRating: null, sort: null, order: null },
+    });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.focus(await screen.findByRole('combobox', { name: 'City group' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Luxor · Days 2–3/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search available stays' }));
+
+    await screen.findByRole('heading', { name: 'No available stays in this group' });
+    expect(mocks.searchItineraryHotels).toHaveBeenCalledWith('trip-1', { groupStartDayId: 'day-2', guests: 1, rooms: 1 });
+  });
+
+  it('shows hotel search failures and retries availability in place', async () => {
+    mocks.searchItineraryHotels.mockRejectedValueOnce({ statusCode: 503, message: 'Hotel availability is unavailable.' });
+    mocks.searchItineraryHotels.mockResolvedValueOnce({ items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+      criteria: { city: { city_id: 'cairo', name: 'Cairo' }, checkIn: '2026-12-20', checkOut: '2026-12-21', guests: 1, rooms: 1 },
+      filters: { minPrice: null, maxPrice: null, minRating: null, sort: null, order: null } });
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Search available stays' }));
+    expect(await screen.findByText('Hotel availability is unavailable.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No available stays in this group')).toBeInTheDocument();
+    expect(mocks.searchItineraryHotels).toHaveBeenCalledTimes(2);
   });
 });

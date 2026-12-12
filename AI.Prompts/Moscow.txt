@@ -1803,3 +1803,14 @@ Complete the administrator analytics dashboard using the existing booking analyt
 How the output was used:
 Added provider analytics to the administrator booking overview. The panel queries the existing guarded analytics endpoint and displays provider, booking type, count, and formatted net revenue; invalid date ranges receive inline feedback. Added API contract and dashboard tests and documented how administrators access the panel. After merging, frontend lint, 472 tests, and the Webpack production build passed.
 ===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-25 — Search hotels from an itinerary city group
+Prompt:
+Complete the missing traveler UI for searching hotels from an itinerary. In the itinerary editor, let the traveler choose a contiguous city group and enter guest and room counts. Use the existing itinerary hotel-search API so the backend derives check-in from the group's first day and check-out as the day after its last day, reusing HTL-11 availability rules. Show matching stays, a clear no-results state, and retryable errors; link each stay to its detail page with the derived dates and guest/room criteria. Do not duplicate availability logic or allow client-supplied date/location overrides. Add UI and API regression tests, update the requirements validation evidence, and run frontend lint, tests and build plus backend lint, tests and build.
+
+How the output was used:
+Added a city-group hotel search panel to the itinerary editor with guest/room controls, server-derived stay dates, result cards linking to hotel details, and empty/error/retry states. The frontend sends only the group’s first day ID, guest count and room count; the existing backend derives dates and reuses HTL-11. Added editor and API tests and updated the ITN-25 validation finding. On revalidation against the current local develop base, frontend lint, all 476 tests and the Webpack production build passed. The focused backend adapter/integration suites passed (41 tests); full backend lint/build and 1,371 unit plus 502 e2e tests had also passed against the unchanged backend source. Live Swagger scenarios remain pending manual execution.
+===============================================================
