@@ -12,7 +12,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { hashPassword } from './password-hasher';
-import { User } from './schemas/user.schema';
+import { User, UserRole } from './schemas/user.schema';
 import { AuthSession } from './schemas/auth-session.schema';
 import { EmailDeliveryService } from '../notifications/email-delivery.service';
 
@@ -47,6 +47,7 @@ export class AuthService {
         name: input.name.trim(),
         email,
         passwordHash,
+        role: UserRole.RegisteredUser,
         emailVerified: false,
         emailVerificationTokenHash: hashToken(verificationToken),
         emailVerificationExpiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),

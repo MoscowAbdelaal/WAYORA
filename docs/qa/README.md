@@ -161,7 +161,7 @@ Never run reset against the shared app DB, a teammate's DB, or production. If th
 
 The commands below are a quick reference for the step-by-step setup above. Start a local MongoDB instance or create a dedicated Atlas database named `wayora_seed` or `wayora_dev`; do not use shared or production data. Keep `backend/.env` untracked and private. The seed command never falls back to `MONGODB_URI`.
 
-**Shared password for the generated QA accounts:** `Wayora-Seed-Only-2026!`. This is a public, disposable local fixture password, not a production credential. Do not reuse it for personal or shared accounts. `admin@wayora.com` (or the locally configured `ADMIN_EMAIL`) is the separate initial setup account and uses the private `ADMIN_PASSWORD` value from the untracked local environment.
+**Shared password for the generated QA accounts:** `Wayora-Seed-Only-2026!`. This is a public, disposable local fixture password, not a production credential. Do not reuse it for personal or shared accounts. The separate initial setup administrator uses the private `ADMIN_EMAIL` and `ADMIN_PASSWORD` values from the untracked local environment; neither value is provided as a committed default.
 
 The seed guard refuses `NODE_ENV=production`, live Stripe secret or publishable keys, missing/ambiguous seed URIs, database names without `seed`, `dev`, `development`, or `test`, and a `SEED_DB_NAME` mismatch. Reset requires an additional explicit `--confirm` flag. Never run either seed command until you have verified the target yourself.
 

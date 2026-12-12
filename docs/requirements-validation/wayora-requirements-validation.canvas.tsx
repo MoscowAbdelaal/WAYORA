@@ -1279,7 +1279,8 @@ const requirements = [
     "complexity": "Low",
     "path": "backend/src/database/seeds/admin.seeder.ts",
     "test": "backend/src/database/seeds/admin.seeder.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Initial administrator creation is limited to the setup seed, which requires private ADMIN_EMAIL/ADMIN_PASSWORD configuration, hashes the password with salted scrypt, is idempotent, and refuses to take over an existing non-admin account. Public registration accepts no role and creates only RegisteredUser accounts. Committed .env.example contains blank admin credential fields so setup requires private local configuration; setup/QA docs explain this. Seed and registration tests cover password hashing, idempotence, missing credentials, and default registered-user role. Evidence: docs/testing/acc-18-admin-seed-audit.md."
   },
   {
     "sheet": "Mandatory",
