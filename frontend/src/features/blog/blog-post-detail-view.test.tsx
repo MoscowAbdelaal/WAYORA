@@ -95,6 +95,19 @@ describe('BlogPostDetailView (likes, comments, reporting, visibility)', () => {
     expect(screen.getByRole('button', { name: 'Like (3)' })).toBeInTheDocument();
   });
 
+  it('shows deactivated commenters as Deleted user without a dead profile link', async () => {
+    mockGetPublishedPost.mockResolvedValue({
+      ...sampleDetail,
+      comments: [{ ...sampleDetail.comments[0], authorName: 'Deleted user' }],
+    });
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    render(<BlogPostDetailView postId="post-1" />);
+
+    expect(await screen.findByText('Deleted user')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Deleted user' })).not.toBeInTheDocument();
+  });
+
   it.each(['Hotel Moderator', 'Airline Moderator', 'Administrator'])(
     'shows read-only comment messaging to a signed-in %s without a guest sign-in prompt',
     async (role) => {

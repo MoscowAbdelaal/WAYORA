@@ -14,6 +14,7 @@ import { ProviderStatus } from '../../common/provider-status';
 import type { AuthenticatedUser } from '../auth/auth-session.service';
 import { User } from '../auth/schemas/user.schema';
 import { ResourceAccessPolicy } from '../authorization/resource-access.policy';
+import { publicAuthorLabel } from '../users/deactivation-integration';
 import { MEDIA_ENTITY_LIMITS, MediaEntityType, UploadedMediaFile } from '../media/media.constants';
 import { MediaUploadService } from '../media/media-upload.service';
 import { CreateHotelDto } from './dto/create-hotel.dto';
@@ -110,10 +111,11 @@ export class HotelsService {
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit);
+    const authorNames = await this.publicReviewAuthorNames(items);
     return {
       averageRating: reviewCount === 0 ? null : hotel.averageRating ?? null,
       reviewCount,
-      items: items.map((review) => toPublicReview(review)),
+      items: items.map((review) => toPublicReview(review, authorNames.get(review.userId.toString()) ?? 'Deleted user')),
       total: reviewCount,
       page,
       limit,
@@ -334,11 +336,24 @@ export class HotelsService {
       .find(match)
       .sort({ createdAt: -1, _id: -1 })
       .limit(HOTEL_REVIEW_PREVIEW_LIMIT);
+    const authorNames = await this.publicReviewAuthorNames(items);
     return {
       averageRating: stats ? Math.round(stats.averageRating * 10) / 10 : null,
       reviewCount: stats?.reviewCount ?? 0,
-      reviews: items.map((review) => toPublicReview(review)),
+      reviews: items.map((review) => toPublicReview(review, authorNames.get(review.userId.toString()) ?? 'Deleted user')),
     };
+  }
+
+  private async publicReviewAuthorNames(items: HotelReviewDocument[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    if (!items.length || !this.users) return names;
+    const ids = [...new Set(items.map((review) => review.userId.toString()))];
+    const authors = await this.users.find({ _id: { $in: ids } }).select('_id name status').lean().exec();
+    for (const author of authors) {
+      const id = String(author._id);
+      names.set(id, publicAuthorLabel(author.name ?? '', author.status));
+    }
+    return names;
   }
 
   private async roomAvailabilityFor(
@@ -373,10 +388,11 @@ export class HotelsService {
   }
 }
 
-function toPublicReview(review: HotelReviewDocument): HotelReviewItemResponseDto {
+function toPublicReview(review: HotelReviewDocument, authorName: string): HotelReviewItemResponseDto {
   const reply = review.reply;
   return {
     id: review._id.toString(),
+    authorName,
     rating: review.rating,
     text: review.text ?? '',
     createdAt: (review.get('createdAt') as Date).toISOString(),

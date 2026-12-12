@@ -14,6 +14,12 @@ vi.mock('../reports/reportable-content-action', () => ({
 }));
 
 describe('HotelDetailsView reporting', () => {
+  it('shows public review author labels', () => {
+    render(<HotelDetailsView hotel={hotelDetailsFixture({ reviews: [{ id: 'review-2', authorName: 'Deleted user', rating: 5, text: 'Retained review', createdAt: '2026-11-02T10:00:00.000Z' }] })} />);
+
+    expect(screen.getByText('Deleted user')).toBeInTheDocument();
+  });
+
   it('offers a report action for each review using the review ID and hotel return route', () => {
     render(<HotelDetailsView hotel={hotelDetailsFixture()} />);
 

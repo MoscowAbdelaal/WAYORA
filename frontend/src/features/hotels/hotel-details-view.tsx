@@ -95,6 +95,9 @@ export function HotelDetailsView({
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {hotel.reviews.map((review) => (
               <li key={review.id} className="py-4">
+                {review.authorName && (
+                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{review.authorName}</p>
+                )}
                 <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{review.rating} out of 5</p>
                 <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{review.text}</p>
                 {review.reply?.text && (

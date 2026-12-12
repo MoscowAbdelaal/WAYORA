@@ -33,6 +33,7 @@ import { BlogCommentResponseDto } from './dto/blog-comment-response.dto';
 import { BlogLike } from './schemas/blog-like.schema';
 import { BlogPostLikeResponseDto } from './dto/blog-post-like-response.dto';
 import { AccountStatus, User } from '../auth/schemas/user.schema';
+import { publicAuthorLabel } from '../users/deactivation-integration';
 import {
   Itinerary,
   ItineraryDocument,
@@ -136,10 +137,12 @@ export class BlogService {
     const posts = this.requirePosts();
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const deactivatedAuthorIds = await this.findDeactivatedAuthorIds();
     const filter = {
       status: BlogPostStatus.Published,
       deletedAt: null,
       isHidden: { $ne: true },
+      ...(deactivatedAuthorIds.length ? { authorId: { $nin: deactivatedAuthorIds } } : {}),
       ...(query.tag
         ? { tags: new RegExp(`^${escapeRegExp(query.tag)}$`, 'i') }
         : {}),
@@ -189,6 +192,7 @@ export class BlogService {
     const keywordRegex = searchKeyword
       ? new RegExp(escapeRegExp(searchKeyword), 'i')
       : undefined;
+    const deactivatedAuthorIds = await this.findDeactivatedAuthorIds();
     const matchingAuthors = keywordRegex
       ? await this.findUsers({ name: keywordRegex })
       : [];
@@ -198,6 +202,7 @@ export class BlogService {
       status: BlogPostStatus.Published,
       deletedAt: null,
       isHidden: { $ne: true },
+      ...(deactivatedAuthorIds.length ? { authorId: { $nin: deactivatedAuthorIds } } : {}),
       ...(query.tag
         ? { tags: new RegExp(`^${escapeRegExp(query.tag)}$`, 'i') }
         : {}),
@@ -260,6 +265,9 @@ export class BlogService {
       })
       .exec();
     if (!post) throw new NotFoundException('Published post not found');
+    if (await this.isDeactivatedAuthor(post.authorId)) {
+      throw new NotFoundException('Published post not found');
+    }
     const [comments, attachedItinerary] = await Promise.all([
       this.loadComments(String(post._id)),
       post.itineraryId !== undefined && post.itineraryId !== null
@@ -312,7 +320,7 @@ export class BlogService {
       await comments.deleteOne({ _id: comment._id }).exec().catch(() => null);
       throw error;
     }
-    return this.toCommentResponse(comment);
+    return this.toCommentResponse(comment, author.name);
   }
 
   async findComments(postId: string): Promise<BlogCommentResponseDto[]> {
@@ -347,7 +355,7 @@ export class BlogService {
       )
       .exec();
     if (!comment) throw new NotFoundException('Comment not found');
-    return this.toCommentResponse(comment);
+    return this.toCommentResponse(comment, author.name);
   }
 
   async deleteComment(
@@ -399,7 +407,8 @@ export class BlogService {
       .find({ postId, isHidden: { $ne: true } })
       .sort({ createdAt: 1, _id: 1 })
       .exec();
-    return records.map((comment) => this.toCommentResponse(comment));
+    const authorNames = await this.resolveCommentAuthorNames(records);
+    return records.map((comment) => this.toCommentResponse(comment, authorNames.get(comment.authorId)));
   }
 
   private requireComments(): Model<BlogComment> {
@@ -410,15 +419,51 @@ export class BlogService {
 
   private toCommentResponse(
     comment: BlogCommentDocument,
+    authorName?: string,
   ): BlogCommentResponseDto {
     return {
       id: String(comment._id),
       postId: comment.postId,
       authorId: comment.authorId,
+      authorName: authorName ?? 'Deleted user',
       content: comment.content,
       createdAt: comment.createdAt as Date,
       ...(comment.updatedAt ? { updatedAt: comment.updatedAt as Date } : {}),
     };
+  }
+
+  private async findDeactivatedAuthorIds(): Promise<string[]> {
+    if (!this.users) return [];
+    const users = await this.findUsers({ status: AccountStatus.Deactivated }, '_id status');
+    return users
+      .filter((user) => user.status === AccountStatus.Deactivated)
+      .map((user) => String(user._id));
+  }
+
+  private async isDeactivatedAuthor(authorId: string): Promise<boolean> {
+    if (!this.users || !Types.ObjectId.isValid(authorId)) return false;
+    const user = await this.users
+      .findOne({ _id: new Types.ObjectId(authorId) })
+      .select('status')
+      .lean()
+      .exec() as { status?: AccountStatus } | null;
+    return user?.status === AccountStatus.Deactivated;
+  }
+
+  private async resolveCommentAuthorNames(comments: BlogCommentDocument[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    if (!this.users || comments.length === 0) return names;
+    const ids = [...new Set(comments.map((comment) => comment.authorId).filter(Types.ObjectId.isValid))]
+      .map((id) => new Types.ObjectId(id));
+    if (ids.length === 0) return names;
+    const users = await this.users
+      .find({ _id: { $in: ids } })
+      .select('_id name status')
+      .lean()
+      .exec() as Array<{ _id: Types.ObjectId; name: string; status?: AccountStatus }>;
+    for (const user of users) names.set(user._id.toString(), publicAuthorLabel(user.name, user.status));
+    for (const comment of comments) if (!names.has(comment.authorId)) names.set(comment.authorId, 'Deleted user');
+    return names;
   }
 
   async likePost(
@@ -1210,17 +1255,18 @@ export class BlogService {
 
   private async findUsers(
     filter: Record<string, unknown>,
-  ): Promise<Array<{ _id: Types.ObjectId | string; name: string }>> {
+    fields = '_id name',
+  ): Promise<Array<{ _id: Types.ObjectId | string; name: string; status?: AccountStatus }>> {
     if (!this.users) return [];
     const query = this.users.find(filter) as unknown as {
       select?: (fields: string) => unknown;
       lean?: () => unknown;
       exec?: () => Promise<
-        Array<{ _id: Types.ObjectId | string; name: string }>
+        Array<{ _id: Types.ObjectId | string; name: string; status?: AccountStatus }>
       >;
     };
     const selected =
-      typeof query?.select === 'function' ? query.select('_id name') : query;
+      typeof query?.select === 'function' ? query.select(fields) : query;
     const leaned =
       typeof (selected as { lean?: () => unknown })?.lean === 'function'
         ? (selected as { lean: () => unknown }).lean()
@@ -1232,7 +1278,7 @@ export class BlogService {
         (await (
           leaned as {
             exec: () => Promise<
-              Array<{ _id: Types.ObjectId | string; name: string }>
+              Array<{ _id: Types.ObjectId | string; name: string; status?: AccountStatus }>
             >;
           }
         ).exec()) ?? []
@@ -1240,7 +1286,7 @@ export class BlogService {
     }
     return (
       (await (leaned as Promise<
-        Array<{ _id: Types.ObjectId | string; name: string }>
+        Array<{ _id: Types.ObjectId | string; name: string; status?: AccountStatus }>
       >)) ?? []
     );
   }

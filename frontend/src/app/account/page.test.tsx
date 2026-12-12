@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AccountPage from './page';
 
 const mocks = vi.hoisted(() => ({
@@ -8,9 +8,10 @@ const mocks = vi.hoisted(() => ({
   deactivateAccount: vi.fn(),
   refresh: vi.fn(),
   logout: vi.fn(),
+  replace: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }) }));
 vi.mock('../../components/auth/auth-provider', () => ({ useAuth: () => ({ refresh: mocks.refresh, logout: mocks.logout }) }));
 vi.mock('../../lib/api/auth', () => ({
   deactivateAccount: mocks.deactivateAccount,
@@ -29,7 +30,18 @@ const originalProfile = {
 
 describe('Account profile editing (ACC-09)', () => {
   beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+  });
+
+  beforeEach(() => {
     vi.clearAllMocks();
+    mocks.logout.mockResolvedValue(undefined);
     mocks.getProfile.mockResolvedValue(originalProfile);
     mocks.updateProfile.mockResolvedValue({ ...originalProfile, name: 'Amina Mohamed', phoneNumber: '+201055512345', preferredCurrency: 'USD' });
   });
@@ -77,5 +89,30 @@ describe('Account profile editing (ACC-09)', () => {
 
     expect(await screen.findByText('Enter your name before saving.')).toBeInTheDocument();
     expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmation, deactivates, clears auth, and returns home', async () => {
+    mocks.deactivateAccount.mockResolvedValue({ message: 'Account deactivated.' });
+    render(<AccountPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Review deactivation' }));
+    expect(screen.getByRole('dialog', { name: 'Deactivate this account?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate account' }));
+
+    await waitFor(() => expect(mocks.deactivateAccount).toHaveBeenCalledOnce());
+    expect(mocks.logout).toHaveBeenCalledOnce();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/?notice=account-deactivated'));
+  });
+
+  it('keeps the user signed in and shows the backend conflict when upcoming bookings block deactivation', async () => {
+    mocks.deactivateAccount.mockRejectedValue({ statusCode: 409, message: 'Upcoming confirmed bookings prevent deactivation.' });
+    render(<AccountPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Review deactivation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate account' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Upcoming confirmed bookings prevent deactivation.');
+    expect(mocks.logout).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 });

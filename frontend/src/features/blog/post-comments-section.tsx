@@ -228,12 +228,18 @@ export function PostCommentsSection({
                 <Card className="space-y-3 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <div className="flex items-center gap-2">
-                      <Link
-                        href={`/authors/${encodeURIComponent(comment.authorId)}`}
-                        className="font-medium text-blue-700 hover:underline dark:text-blue-400"
-                      >
-                        {isOwner ? 'You' : 'Author profile'}
-                      </Link>
+                      {isOwner ? (
+                        <span className="font-medium">You</span>
+                      ) : comment.authorName === 'Deleted user' ? (
+                        <span className="font-medium">Deleted user</span>
+                      ) : (
+                        <Link
+                          href={`/authors/${encodeURIComponent(comment.authorId)}`}
+                          className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                        >
+                          {comment.authorName ?? 'Author profile'}
+                        </Link>
+                      )}
                       <span aria-hidden="true">•</span>
                       <time dateTime={comment.createdAt}>
                         {formatBlogDate(comment.createdAt)}
