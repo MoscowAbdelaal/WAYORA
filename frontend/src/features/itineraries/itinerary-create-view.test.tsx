@@ -43,6 +43,28 @@ describe('ItineraryCreateView', () => {
     expect(mocks.push).toHaveBeenCalledWith('/itineraries/trip-id');
   });
 
+  it('associates structured server errors with the invalid itinerary fields', async () => {
+    mocks.create.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [{ field: 'startDate', messages: ['Start date must be in the future.'] }],
+    });
+    render(<ItineraryCreateView />);
+    const country = await screen.findByLabelText('Add a country');
+    fireEvent.focus(country);
+    fireEvent.change(country, { target: { value: 'Egypt' } });
+    fireEvent.click(screen.getByRole('option', { name: /Egypt/ }));
+    fireEvent.change(screen.getByLabelText('Trip title'), { target: { value: 'Cairo weekend' } });
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-03-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create itinerary' }));
+
+    const date = screen.getByLabelText('Start date');
+    expect(await screen.findByText('Start date must be in the future.')).toBeInTheDocument();
+    expect(date).toHaveAttribute('aria-invalid', 'true');
+    expect(date).toHaveAttribute('aria-describedby', 'date-error');
+    expect(screen.queryByText('Validation failed')).not.toBeInTheDocument();
+  });
+
   it('redirects guests to login without sending private data to the URL', async () => {
     mocks.auth.mockReturnValue({ user: null, loading: false });
     render(<ItineraryCreateView />);

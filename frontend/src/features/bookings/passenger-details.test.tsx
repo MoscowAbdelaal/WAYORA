@@ -52,6 +52,29 @@ describe("PassengerDetails", () => {
     expect(screen.getByRole("heading", { name: "Passenger details" })).toBeInTheDocument();
   });
 
+  it("maps multiple structured server validation errors to their passenger fields", async () => {
+    vi.mocked(getFlightBookingSummary).mockRejectedValue({
+      statusCode: 400,
+      message: "Validation failed",
+      errors: [
+        { field: "passengers.0.firstName", messages: ["Enter a valid first name."] },
+        { field: "passengers.0.email", messages: ["Use a valid email address."] },
+      ],
+    });
+    render(<PassengerDetails selection={{ tripType: "one-way", flightId: "f1", cabinId: "c1", passengers: 1 }} />);
+    const passenger = screen.getByRole("group", { name: "Passenger 1" });
+    fireEvent.change(within(passenger).getByLabelText("First name"), { target: { value: "Sara" } });
+    fireEvent.change(within(passenger).getByLabelText("Last name"), { target: { value: "Ali" } });
+    fireEvent.change(within(passenger).getByLabelText("Email"), { target: { value: "sara@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
+
+    expect(await within(passenger).findByText("Enter a valid first name.")).toBeInTheDocument();
+    expect(within(passenger).getByText("Use a valid email address.")).toBeInTheDocument();
+    expect(within(passenger).getByLabelText("First name")).toHaveAttribute("aria-invalid", "true");
+    expect(within(passenger).getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByRole("alert", { name: "Validation failed" })).not.toBeInTheDocument();
+  });
+
   it("shows and clears the extra-bags error under its control", () => {
     render(<PassengerDetails selection={{ tripType: "one-way", flightId: "f1", cabinId: "c1", passengers: 1 }} />);
     const passenger = screen.getByRole("group", { name: "Passenger 1" });

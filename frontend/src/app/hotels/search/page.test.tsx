@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HotelSearchView } from '../../../features/hotels/hotel-search-view';
@@ -86,6 +86,15 @@ describe('Hotel search page', () => {
     expect(screen.getByRole('heading', { name: 'Search could not be completed' })).toBeInTheDocument();
     expect(screen.getByText('Hotel search is unavailable')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'No hotels match this stay' })).not.toBeInTheDocument();
+  });
+
+  it('associates destination validation with the city-or-country control group', async () => {
+    render(<HotelSearchView values={emptyHotelSearch()} errors={{ destination: 'Choose a city or country.' }} />);
+
+    await screen.findByRole('combobox', { name: 'Destination city' });
+    const destination = screen.getByRole('group', { name: 'Destination' });
+    expect(destination).toHaveAttribute('aria-describedby', 'hotel-destination-error');
+    expect(within(destination).getByRole('alert')).toHaveTextContent('Choose a city or country.');
   });
 
   it('selecting a city also selects its canonical country for hotel search', async () => {

@@ -10,6 +10,7 @@ import { NumberStepper } from "../../components/ui/number-stepper";
 import { TextField } from "../../components/ui/text-field";
 import { saveFlightBookingDraft } from "../../lib/booking-draft";
 import { getFlightBookingSummary } from "../../lib/api/bookings";
+import { apiFieldErrors } from "../../lib/api/field-errors";
 import type { ApiError } from "../../types/api";
 import type { FlightBookingDraftPassenger, FlightBookingTripType } from "../../types/booking-summary";
 
@@ -49,17 +50,17 @@ export function PassengerDetails({ selection }: { selection: Selection }) {
       router.push("/flight-bookings/summary");
     } catch (error) {
       const apiError = error as Partial<ApiError>;
-      const fieldMatch = /^passengers\.(\d+)\.extraBags$/.exec(apiError.field ?? "");
-      const passengerIndex = fieldMatch ? Number(fieldMatch[1]) : -1;
-      if (passengerIndex >= 0 && passengerIndex < travelers.length) {
-        const message = Array.isArray(apiError.message)
-          ? apiError.message.join(" ")
-          : apiError.message;
-        setErrors((current) => current.map((passengerErrors, index) =>
-          index === passengerIndex
-            ? { ...passengerErrors, extraBags: message || "Check the baggage limit for this flight." }
-            : passengerErrors,
-        ));
+      const matched = Object.entries(apiFieldErrors(error)).flatMap(([path, message]) => {
+        const fieldMatch = /^passengers\.(\d+)\.(firstName|lastName|email|extraBags)$/.exec(path);
+        if (!fieldMatch) return [];
+        const index = Number(fieldMatch[1]);
+        if (index < 0 || index >= travelers.length) return [];
+        return [{ index, field: fieldMatch[2] as keyof Traveler, message }];
+      });
+      if (matched.length) {
+        setErrors((current) => current.map((passengerErrors, index) => matched
+          .filter((item) => item.index === index)
+          .reduce((result, item) => ({ ...result, [item.field]: item.message }), passengerErrors)));
       } else {
         setFormError(Array.isArray(apiError.message)
           ? apiError.message.join(" ")

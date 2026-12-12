@@ -8,6 +8,7 @@ import { TextField } from '../../components/ui/text-field';
 import { Button } from '../../components/ui/button';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { register } from '../../lib/api/auth';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 import type { ApiError } from '../../types/api';
 
 type FieldErrors = { name?: string; email?: string; password?: string; confirm?: string; consent?: string; form?: string };
@@ -16,8 +17,9 @@ function registrationFailure(error: unknown, setFieldError: (field: string, mess
   const failure = error as Partial<ApiError>;
   if (failure.statusCode === 409) return 'An account with this email address already exists. Try signing in instead.';
   if (failure.statusCode === 503 || failure.statusCode === 0) return 'Registration is temporarily unavailable. Try again shortly.';
-  if (failure.statusCode === 400 && failure.errors?.length) {
-    failure.errors.forEach((item) => setFieldError(item.field, item.messages.join(' ')));
+  const fields = apiFieldErrors(error);
+  if (failure.statusCode === 400 && Object.keys(fields).length) {
+    Object.entries(fields).forEach(([field, message]) => setFieldError(field, message));
     return 'Review the fields marked below.';
   }
   return Array.isArray(failure.message) ? failure.message.join(' ') : failure.message || 'Your account could not be created.';
@@ -55,7 +57,7 @@ export default function RegisterPage() {
       router.replace('/login?notice=registered');
     } catch (error) {
       const formError = registrationFailure(error, (field, message) => {
-        const key = field === 'name' ? 'name' : field === 'email' ? 'email' : field === 'password' ? 'password' : undefined;
+        const key = field === 'name' ? 'name' : field === 'email' ? 'email' : field === 'password' ? 'password' : field === 'termsAndPrivacyConsent' ? 'consent' : undefined;
         if (key) setErrors((current) => ({ ...current, [key]: message }));
       });
       setErrors((current) => ({ ...current, form: formError }));

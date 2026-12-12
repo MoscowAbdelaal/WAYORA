@@ -135,6 +135,28 @@ describe("hotel reservation workflow", () => {
     expect(createHotelReservation).not.toHaveBeenCalled();
   });
 
+  it("returns reservation validation errors to the matching dates and child age controls", async () => {
+    vi.mocked(createHotelReservation).mockRejectedValueOnce({
+      statusCode: 400,
+      message: "Validation failed",
+      errors: [
+        { field: "checkIn", messages: ["Check-in date is no longer valid."] },
+        { field: "rooms.0.children.0", messages: ["Enter a valid age for this child."] },
+      ],
+    });
+    render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={stay} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select Room A" }));
+    chooseOption("Children in Room A", "1 child");
+    chooseOption("Child 1 age in Room A", "8 years old");
+    fireEvent.click(screen.getByRole("button", { name: "Review stay" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hold selected rooms" }));
+
+    expect(await screen.findByText("Check-in date is no longer valid.")).toBeInTheDocument();
+    expect(screen.getByText("Enter a valid age for this child.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Check-in date")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("combobox", { name: "Child 1 age in Room A" })).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("rejects reversed dates without checking availability", () => {
     render(<ReserveHotel hotelId={hotelId} hotelName="Nile View" initialDates={{ checkIn: stay.checkIn, checkOut: stay.checkIn }} />);
     fireEvent.click(screen.getByRole("button", { name: "Check availability" }));
@@ -230,6 +252,31 @@ describe("hotel reservation workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit review" }));
     expect(await screen.findByText("Your review has been submitted.")).toBeInTheDocument();
     expect(submitHotelReview).toHaveBeenCalledWith(id, { rating: 5 });
+  });
+
+  it("maps backend review validation errors to rating and review fields", async () => {
+    vi.mocked(getHotelReservation).mockResolvedValueOnce(record({ status: "Completed" }))
+      .mockResolvedValueOnce(record({ status: "Completed", reviewStatus: "eligible" }));
+    vi.mocked(submitHotelReview).mockRejectedValueOnce({
+      statusCode: 400,
+      message: "Validation failed",
+      errors: [
+        { field: "rating", messages: ["Choose a rating."] },
+        { field: "text", messages: ["Review text is too long."] },
+      ],
+    });
+    render(<HotelReservationDetails id={id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh status" }));
+    const rating = await screen.findByRole("combobox", { name: "Rating" });
+    fireEvent.focus(rating);
+    fireEvent.click(screen.getByRole("option", { name: "5 out of 5" }));
+    fireEvent.change(screen.getByLabelText("Review (optional)"), { target: { value: "A good stay." } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit review" }));
+
+    expect(await screen.findByText("Choose a rating.")).toBeInTheDocument();
+    expect(screen.getByText("Review text is too long.")).toBeInTheDocument();
+    expect(rating).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Review (optional)")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("lets the traveler edit their submitted rating and review", async () => {

@@ -22,6 +22,7 @@ import type { ApiError } from "../../types/api";
 import { actionLink, fieldStyle, HoldCountdown, ReservationAlert, ReservationPage, StaySummary, textLink, useHoldSeconds } from "./reservation-ui";
 import { TravelerAccess } from "./traveler-access";
 import { PaginationControls } from "../blog/pagination-controls";
+import { apiFieldErrors } from "../../lib/api/field-errors";
 
 const groups = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" } as const;
 const RESERVATIONS_PER_PAGE = 10;
@@ -296,6 +297,7 @@ function ReviewStay({ id, onReview }: { id: string; onReview: (review: HotelRevi
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [rating, setRating] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const locked = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -304,13 +306,12 @@ function ReviewStay({ id, onReview }: { id: string; onReview: (review: HotelRevi
     const data = new FormData(event.currentTarget);
     const rating = Number(data.get("rating"));
     const text = String(data.get("text") ?? "").trim();
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || text.length > 1000) {
-      setFailure("Choose a rating from 1 to 5 and keep your review within 1,000 characters.");
-      return;
-    }
+    const localErrors = { ...(!Number.isInteger(rating) || rating < 1 || rating > 5 ? { rating: "Choose a rating from 1 to 5." } : {}), ...(text.length > 1000 ? { text: "Keep your review within 1,000 characters." } : {}) };
+    if (Object.keys(localErrors).length) { setFieldErrors(localErrors); setFailure(""); return; }
     locked.current = true;
     setBusy(true);
     setFailure("");
+    setFieldErrors({});
     try {
       const review = await submitHotelReview(id, { rating, ...(text && { text }) });
       onReview(review);
@@ -322,7 +323,10 @@ function ReviewStay({ id, onReview }: { id: string; onReview: (review: HotelRevi
           return;
         }
       }
-      setFailure(reservationError(error, "We couldn’t submit your review. Try again."));
+      const fields = apiFieldErrors(error);
+      const reviewFields = Object.fromEntries(Object.entries(fields).filter(([field]) => field === "rating" || field === "text"));
+      if (Object.keys(reviewFields).length) setFieldErrors(reviewFields);
+      else setFailure(reservationError(error, "We couldn’t submit your review. Try again."));
     } finally {
       setBusy(false);
       locked.current = false;
@@ -332,10 +336,11 @@ function ReviewStay({ id, onReview }: { id: string; onReview: (review: HotelRevi
   return (
     <Card title="Review your stay">
       <form className="space-y-3" onSubmit={submit}>
-        <Combobox id={`review-rating-${id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={setRating} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} />
+        <Combobox id={`review-rating-${id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={(value) => { setRating(value); setFieldErrors((current) => ({ ...current, rating: "" })); }} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} error={fieldErrors.rating} />
         <label className="grid gap-1">Review (optional)
-          <textarea className={fieldStyle} name="text" maxLength={1000} rows={4} />
+          <textarea className={fieldStyle} name="text" maxLength={1000} rows={4} aria-invalid={fieldErrors.text ? true : undefined} aria-describedby={fieldErrors.text ? `review-text-error-${id}` : undefined} onChange={() => setFieldErrors((current) => ({ ...current, text: "" }))} />
         </label>
+        {fieldErrors.text && <p id={`review-text-error-${id}`} role="alert" className="text-sm text-danger">{fieldErrors.text}</p>}
         {failure && <ReservationAlert>{failure}</ReservationAlert>}
         <Button type="submit" isLoading={busy}>Submit review</Button>
       </form>
@@ -354,6 +359,7 @@ function ManageReview({ review, onUpdated, onDeleted }: {
   const [failure, setFailure] = useState("");
   const [rating, setRating] = useState(String(review.rating));
   const [text, setText] = useState(review.text);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const locked = useRef(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -361,19 +367,21 @@ function ManageReview({ review, onUpdated, onDeleted }: {
     if (locked.current) return;
     const value = Number(rating);
     const trimmed = text.trim();
-    if (!Number.isInteger(value) || value < 1 || value > 5 || trimmed.length > 1000) {
-      setFailure("Choose a rating from 1 to 5 and keep your review within 1,000 characters.");
-      return;
-    }
+    const localErrors = { ...(!Number.isInteger(value) || value < 1 || value > 5 ? { rating: "Choose a rating from 1 to 5." } : {}), ...(trimmed.length > 1000 ? { text: "Keep your review within 1,000 characters." } : {}) };
+    if (Object.keys(localErrors).length) { setFieldErrors(localErrors); setFailure(""); return; }
     locked.current = true;
     setBusy("save");
     setFailure("");
+    setFieldErrors({});
     try {
       const updated = await updateHotelReview(review.id, { rating: value, text: trimmed });
       onUpdated(updated);
       setEditing(false);
     } catch (error) {
-      setFailure(reservationError(error, "We couldn’t update your review. Try again."));
+      const fields = apiFieldErrors(error);
+      const reviewFields = Object.fromEntries(Object.entries(fields).filter(([field]) => field === "rating" || field === "text"));
+      if (Object.keys(reviewFields).length) setFieldErrors(reviewFields);
+      else setFailure(reservationError(error, "We couldn’t update your review. Try again."));
     } finally {
       setBusy(undefined);
       locked.current = false;
@@ -400,10 +408,11 @@ function ManageReview({ review, onUpdated, onDeleted }: {
     <Card title="Your review">
       {editing ? (
         <form className="space-y-3" onSubmit={save}>
-          <Combobox id={`edit-review-rating-${review.id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={setRating} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} />
+          <Combobox id={`edit-review-rating-${review.id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={(next) => { setRating(next); setFieldErrors((current) => ({ ...current, rating: "" })); }} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} error={fieldErrors.rating} />
           <label className="grid gap-1">Review (optional)
-            <textarea className={fieldStyle} value={text} onChange={(event) => setText(event.target.value)} maxLength={1000} rows={4} />
+            <textarea className={fieldStyle} value={text} onChange={(event) => { setText(event.target.value); setFieldErrors((current) => ({ ...current, text: "" })); }} maxLength={1000} rows={4} aria-invalid={fieldErrors.text ? true : undefined} aria-describedby={fieldErrors.text ? `edit-review-text-error-${review.id}` : undefined} />
           </label>
+          {fieldErrors.text && <p id={`edit-review-text-error-${review.id}`} role="alert" className="text-sm text-danger">{fieldErrors.text}</p>}
           {failure && <ReservationAlert>{failure}</ReservationAlert>}
           <div className="flex flex-wrap gap-3"><Button type="submit" isLoading={busy === "save"}>Save review</Button><Button type="button" variant="outline" onClick={() => { setRating(String(review.rating)); setText(review.text); setEditing(false); setFailure(""); }}>Cancel</Button></div>
         </form>

@@ -11,6 +11,7 @@ import { ReportableContentAction } from '../reports/reportable-content-action';
 export function HotelDetailsView({
   hotel,
   dateError,
+  dateFieldErrors,
   stayRooms,
   stayRoomError,
   searchHref,
@@ -18,6 +19,7 @@ export function HotelDetailsView({
 }: {
   hotel: HotelDetails;
   dateError?: string;
+  dateFieldErrors?: Record<string, string>;
   /** Set only after a dated availability request. Rooms outside that response are not shown as free. */
   stayRooms?: DatedStayRooms;
   stayRoomError?: string;
@@ -127,6 +129,7 @@ export function HotelDetailsView({
             name="checkIn"
             defaultValue={stayRooms?.checkIn ?? stay.checkIn ?? preserved?.checkIn ?? ''}
             required
+            error={dateFieldErrors?.checkIn}
           />
           <TextField
             id="hotel-check-out"
@@ -135,6 +138,7 @@ export function HotelDetailsView({
             name="checkOut"
             defaultValue={stayRooms?.checkOut ?? stay.checkOut ?? preserved?.checkOut ?? ''}
             required
+            error={dateFieldErrors?.checkOut}
           />
           <TextField id="hotel-guests" label="Guests" type="number" name="guests" min={1} defaultValue={preserved?.guests ?? ''} />
           <TextField id="hotel-rooms" label="Rooms" type="number" name="rooms" min={1} defaultValue={preserved?.rooms ?? ''} hint="Kept for the reservation step." />
@@ -145,7 +149,7 @@ export function HotelDetailsView({
             Show rooms
           </button>
         </form>
-        {dateError && (
+        {dateError && !Object.keys(dateFieldErrors ?? {}).length && (
           <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
             {dateError}
           </p>

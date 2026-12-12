@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { submitContentReport } from '../../lib/api/reports';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 import {
   extractApiErrorMessage,
   getApiErrorStatus,
@@ -39,6 +40,7 @@ export function ReportContentPanel({
     'idle' | 'submitted' | 'duplicate'
   >('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reasonError, setReasonError] = useState('');
 
   if (submittedState === 'submitted') {
     return (
@@ -82,6 +84,7 @@ export function ReportContentPanel({
 
     setIsSubmitting(true);
     setErrorMessage(null);
+    setReasonError('');
 
     try {
       await submitContentReport({
@@ -101,12 +104,9 @@ export function ReportContentPanel({
           'Please sign in with a registered user account to report content.',
         );
       } else {
-        setErrorMessage(
-          extractApiErrorMessage(
-            error,
-            'Could not submit report. Please try again.',
-          ),
-        );
+        const fieldError = apiFieldErrors(error).reason;
+        if (fieldError) setReasonError(fieldError);
+        else setErrorMessage(extractApiErrorMessage(error, 'Could not submit report. Please try again.'));
       }
     } finally {
       setIsSubmitting(false);
@@ -177,10 +177,13 @@ export function ReportContentPanel({
                   rows={3}
                   maxLength={MAX_REPORT_REASON_LENGTH}
                   value={customDetails}
-                  onChange={(e) => setCustomDetails(e.target.value)}
+                  onChange={(e) => { setCustomDetails(e.target.value); setReasonError(''); }}
+                  aria-invalid={reasonError ? true : undefined}
+                  aria-describedby={reasonError ? `report-reason-error-${contentType}-${contentId}` : undefined}
                   placeholder="Describe why this content violates community guidelines..."
                   className="rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
+                {reasonError && <p id={`report-reason-error-${contentType}-${contentId}`} role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">{reasonError}</p>}
               </div>
 
               {errorMessage && (

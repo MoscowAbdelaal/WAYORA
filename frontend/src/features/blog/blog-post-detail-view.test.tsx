@@ -155,6 +155,44 @@ describe('BlogPostDetailView (likes, comments, reporting, visibility)', () => {
     );
   });
 
+  it('associates backend report validation with the reason details field', async () => {
+    mockGetPublishedPost.mockResolvedValue(sampleDetail);
+    mockGetCurrentUser.mockResolvedValue({ id: 'user-2', role: 'Registered User' });
+    mockSubmitContentReport.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [{ field: 'reason', messages: ['Add more detail to this reason.'] }],
+    });
+
+    render(<BlogPostDetailView postId="post-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Report post' }));
+    const details = screen.getByLabelText(/Additional details/);
+    fireEvent.change(details, { target: { value: 'This post contains inaccurate information.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit report' }));
+
+    expect(await screen.findByText('Add more detail to this reason.')).toBeInTheDocument();
+    expect(details).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('associates backend comment validation with the comment field', async () => {
+    mockGetPublishedPost.mockResolvedValue(sampleDetail);
+    mockGetCurrentUser.mockResolvedValue({ id: 'user-2', role: 'Registered User' });
+    mockCreatePostComment.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [{ field: 'content', messages: ['Comment is too long.'] }],
+    });
+
+    render(<BlogPostDetailView postId="post-1" />);
+    const comment = await screen.findByLabelText('Add a comment');
+    fireEvent.change(comment, { target: { value: 'A useful travel tip.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+
+    expect(await screen.findByText('Comment is too long.')).toBeInTheDocument();
+    expect(comment).toHaveAttribute('aria-invalid', 'true');
+    expect(comment).toHaveAttribute('aria-describedby', 'new-comment-error');
+  });
+
   it('allows comment owner to edit and delete own comment with confirmation', async () => {
     mockGetPublishedPost.mockResolvedValue(sampleDetail);
     mockGetCurrentUser.mockResolvedValue({

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getManagedHotel, listManagedRooms, setHotelCancellationTiers } from '../../lib/api/hotel-management';
+import { getManagedHotel, listManagedRooms, setHotelCancellationTiers, setHotelTimes } from '../../lib/api/hotel-management';
 import { hotelDetailsFixture } from './hotel-details.fixture';
 import { HotelManager } from './hotel-manager';
 
@@ -57,6 +57,24 @@ describe('Hotel manager', () => {
 
     expect(await screen.findByText('Cancellation policy saved.')).toBeInTheDocument();
     expect(saveTiers).toHaveBeenCalledWith('assigned-hotel', [{ daysBeforeCheckIn: 7, refundPercentage: 50 }]);
+  });
+
+  it('associates backend check-in validation with the matching time field', async () => {
+    loadHotel.mockResolvedValue(hotelDetailsFixture());
+    loadRooms.mockResolvedValue([]);
+    vi.mocked(setHotelTimes).mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [{ field: 'checkInTime', messages: ['Use a valid local time.'] }],
+    });
+    render(<HotelManager hotelId="assigned-hotel" />);
+    const checkIn = await screen.findByLabelText('Check-in time');
+    fireEvent.change(checkIn, { target: { value: '15:00' } });
+    fireEvent.change(screen.getByLabelText('Check-out time'), { target: { value: '11:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save times' }));
+
+    expect(await screen.findByText('Use a valid local time.')).toBeInTheDocument();
+    expect(checkIn).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('rejects duplicate days-before-check-in thresholds before saving', async () => {

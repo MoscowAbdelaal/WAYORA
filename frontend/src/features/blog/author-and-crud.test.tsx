@@ -187,4 +187,25 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument();
   });
+
+  it('maps server post validation failures to the title and body fields', async () => {
+    mockCreateBlogPost.mockRejectedValueOnce({
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: [
+        { field: 'title', messages: ['Title is too long.'] },
+        { field: 'body', messages: ['Story body is too long.'] },
+      ],
+    });
+
+    render(<BlogPostForm mode="create" />);
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Test post' } });
+    fireEvent.change(screen.getByLabelText('Story body'), { target: { value: 'A travel story.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    expect(await screen.findByText('Title is too long.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Title')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Story body')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Validation failed')).not.toBeInTheDocument();
+  });
 });

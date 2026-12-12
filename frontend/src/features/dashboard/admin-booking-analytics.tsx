@@ -10,6 +10,7 @@ import { getAdminBookingAnalytics } from "../../lib/api/dashboard";
 import type { BookingAnalytics } from "../../types/dashboard";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { dashboardMessage } from "./access";
+import { apiFieldErrors } from "../../lib/api/field-errors";
 
 function defaultPeriod() {
   const today = new Date();
@@ -25,7 +26,7 @@ export function AdminBookingAnalytics() {
   const [data, setData] = useState<BookingAnalytics>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [periodError, setPeriodError] = useState("");
+  const [dateErrors, setDateErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,7 +35,12 @@ export function AdminBookingAnalytics() {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((failure: unknown) => {
-        if (!controller.signal.aborted) setError(dashboardMessage(failure));
+        if (!controller.signal.aborted) {
+          const fields = apiFieldErrors(failure);
+          const dateFields = Object.fromEntries(Object.entries(fields).filter(([field]) => field === "dateFrom" || field === "dateTo"));
+          setDateErrors(dateFields);
+          setError(Object.keys(dateFields).length ? "" : dashboardMessage(failure));
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -45,10 +51,10 @@ export function AdminBookingAnalytics() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dateFrom || !dateTo || dateFrom > dateTo) {
-      setPeriodError("Choose a valid date range with the start on or before the end.");
+      setDateErrors({ ...(!dateFrom ? { dateFrom: "Choose a start date." } : {}), ...(!dateTo ? { dateTo: "Choose an end date." } : dateFrom > dateTo ? { dateTo: "The end date must be on or after the start date." } : {}) });
       return;
     }
-    setPeriodError("");
+    setDateErrors({});
     setError("");
     const nextPeriod = { dateFrom, dateTo };
     if (nextPeriod.dateFrom !== period.dateFrom || nextPeriod.dateTo !== period.dateTo) {
@@ -60,11 +66,10 @@ export function AdminBookingAnalytics() {
   return (
     <Card title="Bookings and revenue by provider" subtitle="Net revenue is successful payments less completed refunds, in the platform currency. Dates use UTC and include both selected days.">
       <form onSubmit={submit} className="mb-6 grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" noValidate>
-        <TextField id="analytics-date-from" label="From date (UTC)" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} required />
-        <TextField id="analytics-date-to" label="To date (UTC)" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} required />
+        <TextField id="analytics-date-from" label="From date (UTC)" type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setDateErrors((current) => ({ ...current, dateFrom: "" })); }} required error={dateErrors.dateFrom} />
+        <TextField id="analytics-date-to" label="To date (UTC)" type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setDateErrors((current) => ({ ...current, dateTo: "" })); }} required error={dateErrors.dateTo} />
         <Button type="submit" disabled={loading}>Apply period</Button>
       </form>
-      {periodError && <p role="alert" className="mb-4 text-sm font-medium text-danger">{periodError}</p>}
       {error && <FeedbackMessage tone="error" title="Analytics unavailable">{error}</FeedbackMessage>}
       {loading && <Spinner label="Loading provider analytics…" />}
       {!loading && !error && data && (
