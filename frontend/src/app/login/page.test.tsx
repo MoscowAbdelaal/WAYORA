@@ -104,4 +104,15 @@ describe('LoginPage', () => {
     expect(await screen.findByText(/this account has been suspended/i)).toBeInTheDocument();
     expect(mocks.replace).not.toHaveBeenCalled();
   });
+
+  it('shows a lockout message when the backend rejects further login attempts', async () => {
+    mocks.login.mockRejectedValue({ statusCode: 429, message: 'Account is temporarily locked' });
+    render(<LoginPage />);
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'traveler@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText(/too many attempts/i)).toBeInTheDocument();
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
 });

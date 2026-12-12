@@ -53,7 +53,8 @@ const requirements = [
     "complexity": "Medium",
     "path": "backend/src/modules/auth/auth-session.service.ts",
     "test": "backend/src/modules/auth/auth-session.service.spec.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "The service atomically counts failed attempts, locks at five for 15 minutes, rejects during the lock, and resets failedLoginAttempts/lockUntil after a successful login. The UI displays a temporary lockout message for HTTP 429. Focused authentication tests passed 23/23, covering threshold, duration, lock denial, and reset; login page tests cover the lockout response. Full frontend lint, 79 files/520 tests and build passed; full backend gates passed on same develop source. Evidence is in docs/testing/acc-05-login-lockout-audit.md."
   },
   {
     "sheet": "Mandatory",
