@@ -900,7 +900,8 @@ const requirements = [
     "deps": "ITN-10, GEN-08",
     "complexity": "Medium",
     "path": "backend/src/itineraries/itinerary-activity-images.controller.ts",
-    "status": "Source evidence"
+    "status": "Implemented and verified",
+    "finding": "Activity image endpoints use the shared media service for owner-only upload/list/remove, JPG/PNG content validation, 5 MiB per image, five images per activity, persisted URLs, safe storage names, and cleanup/rollback. Added UI tests for attach and remove controls. Evidence: docs/testing/itn-12-activity-images-audit.md; backend media suite 26/26, editor UI 20/20, backend/frontend lint and builds pass."
   },
   {
     "sheet": "Mandatory",
