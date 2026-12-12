@@ -9,6 +9,7 @@ import {
   downloadFlightPassengersCsv,
   listFlightBookings,
   listHotelReservations,
+  cancelHotelReservationByProvider,
 } from "../../lib/api/dashboard";
 import { listMyFlights } from "../../lib/api/flight-management";
 import type { ManagedFlight } from "../../types/flights";
@@ -49,6 +50,9 @@ export function ProviderRecords({
   const [selectionError, setSelectionError] = useState("");
   const [flightsError, setFlightsError] = useState("");
   const [csvError, setCsvError] = useState("");
+  const [cancellingReservationId, setCancellingReservationId] = useState<string>();
+  const [cancellationError, setCancellationError] = useState("");
+  const [cancellationNotice, setCancellationNotice] = useState("");
   const [downloadingCsv, setDownloadingCsv] = useState(false);
   useEffect(() => {
     if (kind !== "airline") return;
@@ -77,6 +81,22 @@ export function ProviderRecords({
       setCsvError(dashboardMessage(failure));
     } finally {
       setDownloadingCsv(false);
+    }
+  }
+  async function cancelHotelReservation(reservation: HotelReservations["items"][number]) {
+    if (reservation.status !== "Confirmed" || cancellingReservationId) return;
+    if (!window.confirm(`Cancel reservation ${reservation.bookingReference}? The guest will receive a full refund.`)) return;
+    setCancellationError("");
+    setCancellationNotice("");
+    setCancellingReservationId(reservation.id);
+    try {
+      await cancelHotelReservationByProvider(reservation.id);
+      setCancellationNotice(`Reservation ${reservation.bookingReference} cancelled. A full refund has been requested for the guest.`);
+      setRevision((value) => value + 1);
+    } catch (failure) {
+      setCancellationError(dashboardMessage(failure));
+    } finally {
+      setCancellingReservationId(undefined);
     }
   }
   useEffect(() => {
@@ -275,13 +295,15 @@ export function ProviderRecords({
       )}
       {!busy && hotel && (
         <>
+          {cancellationNotice && <FeedbackMessage tone="success" title="Reservation cancelled">{cancellationNotice}</FeedbackMessage>}
+          {cancellationError && <FeedbackMessage tone="error" title="Cancellation failed">{cancellationError}</FeedbackMessage>}
           <h2 className="text-xl font-semibold">Assigned hotel reservations</h2>
           <p>
             {hotel.items.length} reservations returned; showing page {page} of {Math.max(1, Math.ceil(hotel.items.length / 10))}
           </p>
           {hotel.items.length ? (
             <Table
-              headers={["Reservation", "Guest", "Status", "Stay", "Rooms & guests"]}
+              headers={["Reservation", "Guest", "Status", "Stay", "Rooms & guests", "Actions"]}
             >
               {hotel.items.slice((page - 1) * 10, page * 10).map((reservation) => (
                 <tr key={reservation.id}>
@@ -303,6 +325,18 @@ export function ProviderRecords({
                         </li>
                       ))}
                     </ul>
+                  </Cell>
+                  <Cell>
+                    {reservation.status === "Confirmed" ? (
+                      <Button
+                        variant="danger"
+                        disabled={!!cancellingReservationId}
+                        isLoading={cancellingReservationId === reservation.id}
+                        onClick={() => void cancelHotelReservation(reservation)}
+                      >
+                        Cancel · full refund
+                      </Button>
+                    ) : <span className="text-sm text-muted">No action</span>}
                   </Cell>
                 </tr>
               ))}
@@ -328,8 +362,7 @@ export function ProviderRecords({
             </Link>
           )}
           <p className="text-sm text-zinc-500">
-            This is a read-only reservation list for your assigned hotel. Use
-            the traveler booking pages to make or pay for a reservation.
+            You can cancel confirmed reservations for your assigned hotel. Each cancellation requests a full guest refund.
           </p>
         </>
       )}

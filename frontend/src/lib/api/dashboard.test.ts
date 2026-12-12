@@ -119,6 +119,17 @@ describe("Dashboard API contracts", () => {
     expect(lastRequest().url.pathname).toBe(`/api/hotels/${id}/reservations`);
     expect(lastRequest().url.search).toBe("");
   });
+  it("posts provider hotel cancellation without client-supplied refund or identity data", async () => {
+    await dashboard.cancelHotelReservationByProvider(id);
+    expect(lastRequest().url.pathname).toBe(
+      `/api/hotel-bookings/${id}/provider-cancel`,
+    );
+    expect(lastRequest().options).toMatchObject({
+      method: "POST",
+      credentials: "include",
+    });
+    expect(lastRequest().options.body).toBeUndefined();
+  });
   it.each(["bad", "../admin", "a".repeat(25)])(
     "rejects malformed IDs before requesting the API (%s)",
     async (value) => {

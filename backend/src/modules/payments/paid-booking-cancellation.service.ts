@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -9,7 +10,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, HydratedDocument, Model, Types } from 'mongoose';
 import { PlatformCurrencyService } from '../../common/currency/platform-currency.service';
-import type { AccessActor } from '../authorization/resource-access.policy';
+import type { AccessActor, ProviderModeratorActor } from '../authorization/resource-access.policy';
 import {
   FlightBookingCloseReason,
   FlightBookingStatus,
@@ -19,9 +20,10 @@ import { FlightCancellationPolicyService } from '../flights/flight-cancellation-
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import { TripType } from '../flights/round-trip';
 import { FlightSeatAssignment } from '../flights/schemas/flight-seat-assignment.schema';
+import { UserRole } from '../auth/schemas/user.schema';
 import { assertHotelReservationTransition } from '../hotel-bookings/hotel-reservation-lifecycle';
 import { HotelReservationStatus } from '../hotel-bookings/hotel-reservation-status';
-import { HotelReservation } from '../hotel-bookings/schemas/hotel-reservation.schema';
+import { HotelReservation, HotelReservationCancellationInitiator } from '../hotel-bookings/schemas/hotel-reservation.schema';
 import { evaluateHotelCancellationRefund } from '../hotels/hotel-cancellation-refund';
 import { stayNights, utcCalendarDate } from '../hotels/hotel-stay-availability';
 import { HotelRoom } from '../hotels/schemas/hotel-room.schema';
@@ -90,6 +92,7 @@ export class PaidBookingCancellationService {
     const session = await requireModel(this.payments).db.startSession();
     let recipientId: string | undefined;
     let result: BookingCancellationResultDto;
+    let shouldNotify = true;
     try {
       result = await session.withTransaction(async () => {
         const booking = await this.findOwned(actor, type, id, session);
@@ -99,25 +102,32 @@ export class PaidBookingCancellationService {
           type === PolicyBookingType.Flight
             ? RefundBookingType.Flight
             : RefundBookingType.Hotel;
-        if (
-          record.status === 'Cancelled' &&
-          record.cancelledAt &&
-          record.userCancellationRefundPercentage != null
-        ) {
-          return {
-            ...refundQuote(
-              record.totalAmount,
-              record.userCancellationRefundPercentage,
-            ),
-            bookingId: String(record._id),
-            status: 'Cancelled',
-            cancelledAt: record.cancelledAt.toISOString(),
-            refund: await this.refunds.findForBooking(
-              record._id,
-              refundType,
-              session,
-            ),
-          };
+        if (record.status === 'Cancelled' && record.cancelledAt) {
+          if (
+            booking.type === PolicyBookingType.Hotel &&
+            booking.record.cancellationInitiator === HotelReservationCancellationInitiator.Provider
+          ) {
+            shouldNotify = false;
+            return {
+              ...refundQuote(booking.record.totalAmount, 100),
+              bookingId: String(record._id),
+              status: 'Cancelled',
+              cancelledAt: record.cancelledAt.toISOString(),
+              refund: await this.refunds.findForBooking(record._id, refundType, session),
+            };
+          }
+          const refundPercentage = booking.type === PolicyBookingType.Hotel
+            ? booking.record.cancellationRefundPercentage ?? booking.record.userCancellationRefundPercentage
+            : booking.record.userCancellationRefundPercentage;
+          if (refundPercentage != null) {
+            return {
+              ...refundQuote(record.totalAmount, refundPercentage),
+              bookingId: String(record._id),
+              status: 'Cancelled',
+              cancelledAt: record.cancelledAt.toISOString(),
+              refund: await this.refunds.findForBooking(record._id, refundType, session),
+            };
+          }
         }
 
         const now = new Date();
@@ -160,7 +170,7 @@ export class PaidBookingCancellationService {
     } finally {
       await session.endSession();
     }
-    if (recipientId && this.notifications) {
+    if (shouldNotify && recipientId && this.notifications) {
       const label = type === PolicyBookingType.Flight ? 'flight booking' : 'hotel reservation';
       try {
         await this.notifications.createNotificationOnce(recipientId, {
@@ -175,6 +185,163 @@ export class PaidBookingCancellationService {
         // Notification persistence must not make a completed cancellation look unsuccessful.
         this.logger.error(`Cancellation notification could not be persisted for ${type} booking ${result.bookingId}`);
       }
+    }
+    return result;
+  }
+
+  async cancelHotelByProvider(
+    actor: ProviderModeratorActor,
+    id: string,
+  ): Promise<BookingCancellationResultDto> {
+    if (actor.role !== UserRole.HotelModerator) {
+      throw new ForbiddenException('Hotel moderator access is required');
+    }
+    if (
+      !Types.ObjectId.isValid(id) ||
+      !Types.ObjectId.isValid(actor.assignedProviderId ?? '')
+    ) {
+      throw new NotFoundException('Reservation not found');
+    }
+    const hotelId = new Types.ObjectId(actor.assignedProviderId);
+    const session = await requireModel(this.payments).db.startSession();
+    let result: BookingCancellationResultDto;
+    let recipientId = '';
+    try {
+      result = await session.withTransaction(async () => {
+        const record = await requireModel(this.hotels)
+          .findOne({ _id: new Types.ObjectId(id), hotelId })
+          .session(session)
+          .exec();
+        if (!record) throw new NotFoundException('Reservation not found');
+
+        if (
+          record.status === HotelReservationStatus.Cancelled &&
+          record.cancelledAt &&
+          record.cancellationInitiator === HotelReservationCancellationInitiator.Provider
+        ) {
+          const refund = await this.refunds.findForBooking(
+            record._id,
+            RefundBookingType.Hotel,
+            session,
+          );
+          if (!refund) {
+            throw new ServiceUnavailableException('The reservation refund record is unavailable');
+          }
+          recipientId = String(record.userId);
+          return {
+            ...refundQuote(record.totalAmount, 100),
+            bookingId: String(record._id),
+            status: 'Cancelled',
+            cancelledAt: record.cancelledAt.toISOString(),
+            refund,
+          };
+        }
+        if (record.status !== HotelReservationStatus.Confirmed) {
+          throw new ConflictException('Only confirmed reservations can be cancelled by the hotel');
+        }
+        assertHotelReservationTransition(record.status, HotelReservationStatus.Cancelled);
+
+        const payment = await requireModel(this.payments)
+          .findOne({
+            bookingId: record._id,
+            bookingType: PolicyBookingType.Hotel,
+            userId: record.userId,
+            status: PaymentStatus.Succeeded,
+            amount: record.totalAmount.value,
+            currency: record.totalAmount.currency,
+            stripePaymentId: { $type: 'string' },
+          })
+          .session(session)
+          .select('_id currency')
+          .lean()
+          .exec();
+        if (!payment) {
+          throw new ConflictException('A matching verified payment is required to cancel this reservation');
+        }
+        await this.currency.assertConfigured(payment.currency);
+
+        const now = new Date();
+        const updated = await requireModel(this.hotels)
+          .updateOne(
+            {
+              _id: record._id,
+              hotelId,
+              status: HotelReservationStatus.Confirmed,
+            },
+            {
+              $set: {
+                status: HotelReservationStatus.Cancelled,
+                cancelledAt: now,
+                cancellationRefundPercentage: 100,
+                cancellationInitiator: HotelReservationCancellationInitiator.Provider,
+              },
+            },
+            { session },
+          )
+          .exec();
+        if (updated.modifiedCount !== 1) {
+          throw new ConflictException('The reservation status changed during cancellation');
+        }
+
+        const roomIds = record.rooms.map((room) => room.roomId);
+        const released = await requireModel(this.rooms)
+          .updateMany(
+            {
+              _id: { $in: roomIds },
+              hotelId,
+              heldStays: {
+                $elemMatch: { reservationId: record._id, holdExpiresAt: null },
+              },
+            },
+            { $pull: { heldStays: { reservationId: record._id } } },
+            { session },
+          )
+          .exec();
+        if (!roomIds.length || released.modifiedCount !== roomIds.length) {
+          throw new ConflictException('The booked room inventory has changed');
+        }
+
+        const refundQuoteResult = refundQuote(record.totalAmount, 100);
+        const saved = await this.refunds.requestRefund(
+          {
+            bookingId: record._id,
+            bookingType: RefundBookingType.Hotel,
+            userId: record.userId,
+            paidAmount: record.totalAmount,
+            percentage: 100,
+            reason: RefundReason.HotelCancelledByProvider,
+          },
+          session,
+        );
+        recipientId = String(record.userId);
+        return {
+          ...refundQuoteResult,
+          bookingId: String(record._id),
+          status: 'Cancelled',
+          cancelledAt: now.toISOString(),
+          refund: {
+            id: String(saved.refund._id),
+            amount: refundQuoteResult.refundAmount,
+            status: saved.refund.status,
+          },
+        };
+      });
+    } finally {
+      await session.endSession();
+    }
+    try {
+      await this.notifications?.createNotificationOnce(recipientId, {
+        type: NotificationType.BookingCancellation,
+        category: NotificationCategory.Booking,
+        title: 'Hotel reservation cancelled',
+        message: 'The hotel cancelled this reservation. A full refund has been requested; check the booking details for its status.',
+        eventId: `provider-cancellation:hotel:${result.bookingId}`,
+        bookingId: result.bookingId,
+      });
+    } catch {
+      this.logger.error(
+        `Provider cancellation notification could not be persisted for hotel reservation ${result.bookingId}`,
+      );
     }
     return result;
   }
@@ -342,7 +509,14 @@ export class PaidBookingCancellationService {
     const result = await requireModel(this.hotels)
       .updateOne(
         { _id: record._id, status: HotelReservationStatus.Confirmed },
-        { $set: { ...cancellation, status: HotelReservationStatus.Cancelled } },
+        {
+          $set: {
+            ...cancellation,
+            status: HotelReservationStatus.Cancelled,
+            cancellationRefundPercentage: percentage,
+            cancellationInitiator: HotelReservationCancellationInitiator.User,
+          },
+        },
         { session },
       )
       .exec();

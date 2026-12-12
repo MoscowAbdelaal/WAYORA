@@ -63,7 +63,7 @@ import {
 } from '../src/modules/notifications/schemas/notification.schema';
 import { BookingPoliciesController } from '../src/modules/payments/booking-policies.controller';
 import { BookingPolicyService } from '../src/modules/payments/booking-policy.service';
-import { PaidBookingCancellationController } from '../src/modules/payments/paid-booking-cancellation.controller';
+import { HotelProviderCancellationController, PaidBookingCancellationController } from '../src/modules/payments/paid-booking-cancellation.controller';
 import { PaidBookingCancellationService } from '../src/modules/payments/paid-booking-cancellation.service';
 import { PaymentBookingService } from '../src/modules/payments/payment-booking.service';
 import { PaymentService } from '../src/modules/payments/payment.service';
@@ -201,6 +201,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
   let payments: PaymentService;
   let refunds: RefundService;
   let refundWorker: RefundExecutionService;
+  let assignedHotelModeratorId = '';
 
   beforeAll(async () => {
     mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -233,6 +234,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         PaymentsController,
         RefundsController,
         PaidBookingCancellationController,
+        HotelProviderCancellationController,
         FlightBookingsController,
         HotelReservationController,
       ],
@@ -287,8 +289,15 @@ describe('Stripe test-mode payments (PAY-01)', () => {
           provide: AuthSessionService,
           useValue: {
             authenticateAccessToken(token: string) {
-              if (token !== 'owner' && token !== 'other')
+              if (token !== 'owner' && token !== 'other' && token !== 'hotel-moderator')
                 throw new UnauthorizedException();
+              if (token === 'hotel-moderator') {
+                return {
+                  id: String(otherId),
+                  role: UserRole.HotelModerator,
+                  assignedProviderId: assignedHotelModeratorId,
+                };
+              }
               return {
                 id: String(token === 'owner' ? userId : otherId),
                 role: UserRole.RegisteredUser,
@@ -342,6 +351,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
 
   const server = () => request(app.getHttpServer());
   const owner = 'access_token=owner';
+  const hotelModerator = 'access_token=hotel-moderator';
 
   async function heldBooking(
     type: 'hotel' | 'flight',
@@ -1365,6 +1375,83 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         .collection('refunds')
         .countDocuments({ bookingId: stay.bookingId }),
     ).toBe(1);
+  });
+
+  it('allows only the assigned hotel moderator to cancel a confirmed stay with one full refund and notification', async () => {
+    const pending = await heldHotelStay([]);
+    assignedHotelModeratorId = String(pending.hotelId);
+    await server()
+      .post(`/api/hotel-bookings/${pending.bookingId}/provider-cancel`)
+      .expect(401);
+    await server()
+      .post(`/api/hotel-bookings/${pending.bookingId}/provider-cancel`)
+      .set('Cookie', owner)
+      .expect(403);
+    assignedHotelModeratorId = new Types.ObjectId().toString();
+    await server()
+      .post(`/api/hotel-bookings/${pending.bookingId}/provider-cancel`)
+      .set('Cookie', hotelModerator)
+      .expect(404);
+    assignedHotelModeratorId = String(pending.hotelId);
+    await server()
+      .post(`/api/hotel-bookings/${pending.bookingId}/provider-cancel`)
+      .set('Cookie', hotelModerator)
+      .expect(409);
+
+    const stay = await heldHotelStay([
+      { daysBeforeCheckIn: 30, refundPercentage: 10 },
+    ]);
+    assignedHotelModeratorId = String(stay.hotelId);
+    await confirmHeldBooking('hotel', stay.bookingId);
+    const path = `/api/hotel-bookings/${stay.bookingId}/provider-cancel`;
+    const cancel = () => server().post(path).set('Cookie', hotelModerator).expect(200);
+    const [first, concurrent] = await Promise.all([cancel(), cancel()]);
+    expect(first.body).toMatchObject({
+      refundPercentage: 100,
+      refundAmount: { value: amount, currency: 'EGP' },
+      bookingId: String(stay.bookingId),
+      status: 'Cancelled',
+      refund: {
+        amount: { value: amount, currency: 'EGP' },
+        status: 'Pending',
+      },
+    });
+    expect(concurrent.body).toEqual(first.body);
+    await server()
+      .post(`/api/hotel-bookings/${stay.bookingId}/cancel`)
+      .set('Cookie', owner)
+      .expect(200);
+    expect(
+      await database.collection('refunds').findOne({ bookingId: stay.bookingId }),
+    ).toMatchObject({
+      reason: RefundReason.HotelCancelledByProvider,
+      percentage: 100,
+      amount: { value: amount, currency: 'EGP' },
+    });
+    expect(
+      await database.collection('refunds').countDocuments({ bookingId: stay.bookingId }),
+    ).toBe(1);
+    expect(
+      await database.collection('notifications').countDocuments({
+        userId: userId.toString(),
+        type: 'booking_cancellation',
+        bookingId: String(stay.bookingId),
+        eventId: `provider-cancellation:hotel:${stay.bookingId}`,
+      }),
+    ).toBe(1);
+    const firstRoom = await database.collection('hotel_rooms').findOne({ _id: stay.firstRoomId });
+    const secondRoom = await database.collection('hotel_rooms').findOne({ _id: stay.secondRoomId });
+    expect(firstRoom?.heldStays).toEqual([]);
+    expect(secondRoom?.heldStays).toEqual([
+      expect.objectContaining({ reservationId: stay.unrelatedStayId }),
+    ]);
+    expect(
+      await database.collection('hotel_reservations').findOne({ _id: stay.bookingId }),
+    ).toMatchObject({
+      status: 'Cancelled',
+      cancellationInitiator: 'provider',
+      cancellationRefundPercentage: 100,
+    });
   });
 
   it.each([0, 0.001])(

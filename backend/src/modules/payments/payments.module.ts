@@ -27,7 +27,7 @@ import { Hotel, HotelSchema } from '../hotels/schemas/hotel.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { BookingPoliciesController } from './booking-policies.controller';
 import { BookingPolicyService } from './booking-policy.service';
-import { PaidBookingCancellationController } from './paid-booking-cancellation.controller';
+import { HotelProviderCancellationController, PaidBookingCancellationController } from './paid-booking-cancellation.controller';
 import { PaidBookingCancellationService } from './paid-booking-cancellation.service';
 import { RefundService } from './refund.service';
 import { PaymentBookingService } from './payment-booking.service';
@@ -76,6 +76,7 @@ export class PaymentsModule {
       controllers: [
         BookingPoliciesController,
         PaidBookingCancellationController,
+        HotelProviderCancellationController,
         PaymentsController,
         RefundsController,
       ],

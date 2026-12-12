@@ -32,6 +32,7 @@ vi.mock("../../lib/api/dashboard", async (original) => ({
   createModerator: vi.fn(),
   resolveReport: vi.fn(),
   moderateContent: vi.fn(),
+  cancelHotelReservationByProvider: vi.fn(),
   listFlightBookings: vi.fn(),
   downloadFlightPassengersCsv: vi.fn(),
   listHotelReservations: vi.fn(),
@@ -61,6 +62,7 @@ function expectNoPrivilegedRequests() {
   for (const operation of [
     api.listAccounts, api.listAdminBookings, api.listReports, api.getReport, api.getAdminContent,
     api.listAuditLogs, api.listFlightBookings, api.listHotelReservations,
+    api.cancelHotelReservationByProvider,
     api.changeAccountStatus, api.changeProviderStatus, api.resetAdminPassword, api.createModerator,
     api.resolveReport, api.moderateContent,
   ]) expect(operation).not.toHaveBeenCalled();
@@ -98,6 +100,14 @@ beforeEach(() => {
     accounts: [{ id: target, name: "Traveler target", email: "traveler.target@example.com", role: "Registered User", status: "Active" }],
     airlines: [{ id: target, name: "Target Airline", code: "TA", status: "Active" }],
     hotels: [{ id: target, name: "Target Hotel", cityId: "cairo", cityName: "Cairo", countryCode: "EG", status: "Active" }],
+  });
+  vi.mocked(api.cancelHotelReservationByProvider).mockResolvedValue({
+    bookingId: target,
+    status: "Cancelled",
+    cancelledAt: "2026-12-12T12:00:00Z",
+    refundPercentage: 100,
+    refundAmount: { value: 12000, currency: "EGP" },
+    refund: { id: reportId, amount: { value: 12000, currency: "EGP" }, status: "Pending" },
   });
   vi.mocked(api.downloadFlightPassengersCsv).mockResolvedValue(new Blob(["Booking reference\r\n"]));
   vi.mocked(api.resetAdminPassword).mockResolvedValue({ message: "Temporary password set. The account holder must change it after logging in." });
@@ -888,5 +898,66 @@ describe("Provider-scoped views", () => {
     expect(
       screen.getByRole("link", { name: "View existing hotel details" }),
     ).toHaveAttribute("href", `/hotels/${target}`);
+  });
+  it("confirms provider cancellation, requests a full refund, and refreshes the reservation state", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Hotel Moderator",
+    });
+    const reservation = {
+      id: target,
+      bookingReference: "HOTEL-CANCEL-1",
+      guestName: "Traveler Moscow",
+      status: "Confirmed",
+      checkIn: "2030-12-01",
+      checkOut: "2030-12-03",
+      rooms: [],
+    };
+    vi.mocked(api.listHotelReservations)
+      .mockResolvedValueOnce({ items: [reservation] })
+      .mockResolvedValueOnce({ items: [{ ...reservation, status: "Cancelled" }] });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await open("hotel-reservations");
+    fill("Assigned hotel ID", target);
+    fireEvent.click(screen.getByRole("button", { name: "Load hotel reservations" }));
+    await screen.findByText("HOTEL-CANCEL-1");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel · full refund" }));
+    await screen.findByText(/A full refund has been requested for the guest/);
+    expect(confirm).toHaveBeenCalledWith(
+      "Cancel reservation HOTEL-CANCEL-1? The guest will receive a full refund.",
+    );
+    expect(api.cancelHotelReservationByProvider).toHaveBeenCalledWith(target);
+    await waitFor(() => expect(screen.getByText("Cancelled")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Cancel · full refund" })).not.toBeInTheDocument();
+    confirm.mockRestore();
+  });
+  it("keeps the confirmed reservation visible when the backend rejects cancellation", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Hotel Moderator",
+    });
+    vi.mocked(api.listHotelReservations).mockResolvedValue({ items: [{
+      id: target,
+      bookingReference: "HOTEL-CANCEL-2",
+      guestName: "Traveler Moscow",
+      status: "Confirmed",
+      checkIn: "2030-12-01",
+      checkOut: "2030-12-03",
+      rooms: [],
+    }] });
+    vi.mocked(api.cancelHotelReservationByProvider).mockRejectedValueOnce({
+      statusCode: 409,
+      message: "Only confirmed reservations can be cancelled by the hotel",
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await open("hotel-reservations");
+    fill("Assigned hotel ID", target);
+    fireEvent.click(screen.getByRole("button", { name: "Load hotel reservations" }));
+    await screen.findByText("HOTEL-CANCEL-2");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel · full refund" }));
+    expect(await screen.findByText("Only confirmed reservations can be cancelled by the hotel")).toBeInTheDocument();
+    expect(screen.getByText("Confirmed")).toBeInTheDocument();
+    expect(api.listHotelReservations).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
   });
 });

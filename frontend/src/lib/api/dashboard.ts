@@ -144,3 +144,16 @@ export const listHotelReservations = (id: string, signal?: AbortSignal) =>
     undefined,
     { signal, cache: "no-store" },
   );
+export const cancelHotelReservationByProvider = (id: string) =>
+  apiClient.post<{
+    bookingId: string;
+    status: "Cancelled";
+    cancelledAt: string;
+    refundPercentage: number;
+    refundAmount: { value: number; currency: string };
+    refund: {
+      id: string;
+      amount: { value: number; currency: string };
+      status: "Pending" | "Refunded" | "Failed";
+    };
+  }>(`/hotel-bookings/${requireResourceId(id)}/provider-cancel`);
