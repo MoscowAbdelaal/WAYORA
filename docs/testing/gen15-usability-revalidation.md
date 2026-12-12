@@ -14,11 +14,19 @@ interaction patterns. The current frontend also has shared form controls,
 responsive navigation, inline field feedback, loading states, and accessible
 search and booking flows.
 
-Automated frontend verification on local `develop` passed:
+Automated frontend verification on local `develop` was rerun on 2026-12-12:
 
-- `npm run lint`
-- `npm test`: 81 files, 538 tests
+- Focused regression checks: 8 files, 62 tests passed for navigation, shared
+  header behavior, flight/hotel detail recovery links, booking draft retention,
+  and the related search/summary pages.
+- `npm run lint` passed.
+- `npm test`: 83 files, 567 tests passed on the final full-suite run. The first
+  run had one intermittent dashboard test failure (`Reported test content`
+  option not found); that test passed in isolation and the complete rerun passed.
 - `npx next build --webpack`: production compilation and route generation passed
+  on this same source snapshot. The default Turbopack build is blocked in this
+  environment when its CSS worker tries to bind a port; this is recorded in the
+  ACC-19 build audit.
 
 The default `npm run build` (Turbopack) failed before compilation because its
 CSS worker could not bind a port (`Operation not permitted`). The same source

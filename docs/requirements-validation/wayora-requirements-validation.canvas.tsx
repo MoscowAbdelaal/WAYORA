@@ -1413,7 +1413,7 @@ const requirements = [
     "complexity": "Medium",
     "path": "docs/usability-review.md",
     "status": "Partially verified",
-    "finding": "Existing usability review documents earlier improvements to onboarding, flight recovery, shared controls, status labels, and workflow guidance. Current frontend lint and all 81 test files/538 tests passed; production build and route generation passed with `npx next build --webpack`. Default Turbopack build is blocked by its CSS worker port-binding restriction in this environment. Manual seeded-browser retests remain open for BUG-QA-013, BUG-QA-081, BUG-QA-084, and BUG-QA-085; no new code defect was confirmed. GEN-15 is not fully verified until those retests and a fresh primary-workflow review are completed. Evidence: docs/testing/gen15-usability-revalidation.md and docs/usability-review.md."
+    "finding": "Revalidated on 2026-12-12. Focused navigation/recovery/booking-flow checks passed (8 files/62 tests); frontend lint passed; the full frontend suite passed (83 files/567 tests). The first full run had an intermittent dashboard option test failure; isolated rerun and complete suite rerun passed. Production build and route generation passed with `next build --webpack`; default Turbopack is blocked when its CSS worker tries to bind a port in this environment. Manual seeded-browser retests remain open for BUG-QA-013, BUG-QA-081, BUG-QA-084, and BUG-QA-085; no new code defect was confirmed. GEN-15 remains partially verified pending those retests and a fresh primary-workflow review. Evidence: docs/testing/gen15-usability-revalidation.md and docs/usability-review.md."
   },
   {
     "sheet": "Mandatory",
