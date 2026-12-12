@@ -68,6 +68,13 @@ describe("Dashboard API contracts", () => {
       `/api/admin/providers/airline/${id}/reactivate`,
     );
   });
+  it("sends a temporary password only to the administrator reset endpoint", async () => {
+    await dashboard.resetAdminPassword(id, "TempPass2026");
+    expect(lastRequest().url.pathname).toBe(`/api/admin/users/${id}/reset-password`);
+    expect(lastRequest().options.method).toBe("POST");
+    expect(JSON.parse(lastRequest().options.body)).toEqual({ temporaryPassword: "TempPass2026" });
+    expect(lastRequest().options.credentials).toBe("include");
+  });
   it("uses the direct content moderation contracts without a delete body", async () => {
     await dashboard.moderateContent("review", id, "hide");
     expect(lastRequest().url.pathname).toBe(

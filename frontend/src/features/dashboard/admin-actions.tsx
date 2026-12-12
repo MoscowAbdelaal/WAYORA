@@ -6,6 +6,7 @@ import {
   changeAccountStatus,
   changeProviderStatus,
   createModerator,
+  resetAdminPassword,
   resolveReport,
   requireResourceId,
   getAdminSelectionOptions,
@@ -69,57 +70,86 @@ export function AdminActions({
   const hotelChoices = options?.hotels.map((item) => ({ value: item.id, label: item.name, description: [item.cityName, item.countryCode, item.status].filter(Boolean).join(" · ") })) ?? [];
   if (section === "accounts")
     return (
-      <ActionForm
-        session={session}
-        onDone={onDone}
-        title="Change account status"
-        description="Choose the account by name and email. Administrator accounts cannot be suspended. Account deletion is not supported by the admin API."
-        prepare={(values) => {
-          const id = requireResourceId(values.id);
-          const action =
-            values.action === "reactivate" ? "reactivate" : "suspend";
-          const account = options?.accounts.find((item) => item.id === id);
-          const expectedAction = account?.status === "Active"
-            ? "suspend"
-            : account?.status === "Suspended"
-              ? "reactivate"
-              : undefined;
-          if (!expectedAction || action !== expectedAction) {
-            throw {
-              statusCode: 409,
-              message: "This account is not in a state that supports that action. Refresh the account choices and try again.",
-            };
-          }
-          return {
-            description: `${action === "suspend" ? "Suspend" : "Reactivate"} account ${id}? Suspension revokes its sessions and blocks access. This does not change provider status.`,
-            run: async () => {
-              try {
-                const result = await changeAccountStatus(id, action);
-                await refreshOptions();
-                return `Account ${result.id}: ${result.status}.`;
-              } catch (failure) {
-                if ((failure as { statusCode?: number })?.statusCode === 409) {
+      <div className="space-y-5">
+        <ActionForm
+          session={session}
+          onDone={onDone}
+          title="Change account status"
+          description="Choose the account by name and email. Administrator accounts cannot be suspended. Account deletion is not supported by the admin API."
+          prepare={(values) => {
+            const id = requireResourceId(values.id);
+            const action =
+              values.action === "reactivate" ? "reactivate" : "suspend";
+            const account = options?.accounts.find((item) => item.id === id);
+            const expectedAction = account?.status === "Active"
+              ? "suspend"
+              : account?.status === "Suspended"
+                ? "reactivate"
+                : undefined;
+            if (!expectedAction || action !== expectedAction) {
+              throw {
+                statusCode: 409,
+                message: "This account is not in a state that supports that action. Refresh the account choices and try again.",
+              };
+            }
+            return {
+              description: `${action === "suspend" ? "Suspend" : "Reactivate"} account ${id}? Suspension revokes its sessions and blocks access. This does not change provider status.`,
+              run: async () => {
+                try {
+                  const result = await changeAccountStatus(id, action);
                   await refreshOptions();
-                  throw {
-                    statusCode: 409,
-                    message: "This account’s status changed before the action completed. The account choices were refreshed; select the available action and try again.",
-                  };
+                  return `Account ${result.id}: ${result.status}.`;
+                } catch (failure) {
+                  if ((failure as { statusCode?: number })?.statusCode === 409) {
+                    await refreshOptions();
+                    throw {
+                      statusCode: 409,
+                      message: "This account’s status changed before the action completed. The account choices were refreshed; select the available action and try again.",
+                    };
+                  }
+                  throw failure;
                 }
-                throw failure;
-              }
-            },
-          };
-        }}
-      >
-        <AdminChoicePicker id="account-target" label="Account" name="id" options={accountChoices} required loading={!options && !optionsError} loadError={optionsError} onRetry={() => { setOptionsError(""); void refreshOptions(); }} onSelect={setSelectedAccountId} placeholder="Choose an account" searchPlaceholder="Search by name or email" />
-        <Select
-          label="Account action"
-          name="action"
-          options={accountActions}
-          value={accountActions[0] ?? ""}
-        />
-        {selectedAccount?.status === "Deactivated" && <p className="text-sm text-zinc-600 dark:text-zinc-400">Deactivated accounts cannot be suspended or reactivated here.</p>}
-      </ActionForm>
+              },
+            };
+          }}
+        >
+          <AdminChoicePicker id="account-target" label="Account" name="id" options={accountChoices} required loading={!options && !optionsError} loadError={optionsError} onRetry={() => { setOptionsError(""); void refreshOptions(); }} onSelect={setSelectedAccountId} placeholder="Choose an account" searchPlaceholder="Search by name or email" />
+          <Select
+            label="Account action"
+            name="action"
+            options={accountActions}
+            value={accountActions[0] ?? ""}
+          />
+          {selectedAccount?.status === "Deactivated" && <p className="text-sm text-zinc-600 dark:text-zinc-400">Deactivated accounts cannot be suspended or reactivated here.</p>}
+        </ActionForm>
+        <ActionForm
+          session={session}
+          title="Set a temporary password"
+          description="Choose a registered user or moderator. They must replace this password after their next sign-in."
+          prepare={(values) => {
+            const id = requireResourceId(values.id);
+            const account = options?.accounts.find((item) => item.id === id);
+            if (!account) throw new Error("Choose an account to reset.");
+            const temporaryPassword = values.temporaryPassword;
+            if (temporaryPassword.length < 8 || !/[A-Za-z]/.test(temporaryPassword) || !/\d/.test(temporaryPassword)) {
+              throw {
+                message: "Use at least eight characters, including one letter and one number.",
+                error: [{ field: "temporaryPassword", messages: ["Use at least eight characters, including one letter and one number."] }],
+              };
+            }
+            return {
+              description: `Set a temporary password for ${account.name} (${account.email})? They must change it after signing in. The password is not shown here.`,
+              run: async () => {
+                const result = await resetAdminPassword(id, temporaryPassword);
+                return result.message;
+              },
+            };
+          }}
+        >
+          <AdminChoicePicker id="account-password-target" label="Account to reset" name="id" options={accountChoices} required loading={!options && !optionsError} loadError={optionsError} onRetry={() => { setOptionsError(""); void refreshOptions(); }} placeholder="Choose a user or moderator" searchPlaceholder="Search by name or email" />
+          <Field label="Temporary password" name="temporaryPassword" type="password" autoComplete="new-password" minLength={8} required hint="At least 8 characters, with a letter and a number." />
+        </ActionForm>
+      </div>
     );
   if (section === "providers")
     return (
