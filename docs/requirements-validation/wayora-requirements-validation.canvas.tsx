@@ -1320,8 +1320,8 @@ const requirements = [
     "deps": null,
     "complexity": "Medium",
     "path": "docs/testing/gen13-authorization-review.md",
-    "status": "Review needed",
-    "finding": "The repository documents backend enforcement and includes authorization tests. The universal statement across all rules and routes is broader than the checks run."
+    "status": "Implemented and verified",
+    "finding": "Current backend enforcement uses the global strict DTO ValidationPipe and shared safe validation/error format; protected routes use authenticated sessions, role guards and resource ownership/provider policies; business lifecycle checks are server-side; passwords use random-salt scrypt hashes in registration, password changes, admin resets and setup seeding. Focused tests passed (8 unit suites/63 tests; 4 e2e suites/22 tests), and full backend (lint/build, 116 suites/1,382 unit tests, 35 suites/505 e2e tests) and frontend gates (lint, 81 files/537 tests, production build) passed on this source. This validates the current code; future routes still require the same conventions and route-specific regression coverage. Evidence: docs/testing/gen13-authorization-review.md."
   },
   {
     "sheet": "Mandatory",

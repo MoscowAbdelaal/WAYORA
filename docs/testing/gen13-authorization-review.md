@@ -19,11 +19,11 @@ The review covered the backend modules named by GEN-13 and its dependencies: aut
 
 ## Regression evidence
 
-- Backend build: passed.
-- Backend lint: passed.
-- Full backend Jest suite on the synchronized `develop` baseline: 100 suites, 1,298 tests passed.
-- Focused authorization, lifecycle, cancellation, payment, and visibility suites were included in that run.
+- The global request pipeline in `backend/src/main.ts` enables transform, whitelist, rejection of unknown fields, and the shared field-error formatter. `HttpExceptionFilter` returns a generic unexpected-error response and does not expose stack traces to clients.
+- The shared password hasher uses a random 16-byte salt and scrypt; registration, account password changes, admin resets, and seed setup persist its encoded hash.
+- Focused verification on the current local `develop` source passed: 8 unit suites / 63 tests for validation, exception handling, authentication, roles, ownership policy, and admin seeding; 4 e2e suites / 22 tests for auth, authorization, password reset, and users.
+- Full backend verification on the same source passed: lint/build, 116 unit suites / 1,382 tests, and 35 e2e suites / 505 tests. Frontend verification passed: lint, 81 files / 537 tests, and production build.
 
 ## Remaining implementation boundaries
 
-No duplicate authorization implementation was added. The review found no untracked GEN-13 security gap requiring a new cross-module guard. Future module work must continue using the existing `@Authorize`/resource-policy, authenticated-session, validation, and transactional inventory conventions.
+No duplicate authorization implementation was added. The current backend review found no GEN-13 implementation gap requiring a new cross-module guard. The requirement is cross-cutting, so this evidence is a validation of the current source and its shared enforcement paths—not a formal proof about routes added later. Future module work must continue using the existing `@Authorize`/resource-policy, authenticated-session, validation, and transactional inventory conventions.
