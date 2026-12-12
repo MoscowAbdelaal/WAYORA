@@ -1439,7 +1439,7 @@ const requirements = [
     "complexity": "Medium",
     "path": "docs/architecture/gen-17-visual-style.md",
     "status": "Partially verified",
-    "finding": "Light/dark semantic palette tokens, shared typography, responsive shell, and reusable controls are defined and used across the frontend. Frontend lint and 81 test files/538 tests passed; Webpack production build generated all 27 static routes. Manual confirmation for administrator field alignment (BUG-QA-013) and a fresh visual review of all routes, roles, and viewports remain outstanding. Evidence: docs/architecture/gen-17-visual-style.md."
+    "finding": "Revalidated on 2026-12-12. Light/dark semantic palette tokens, shared typography, responsive shell, and reusable controls are defined and used across the frontend. Focused shared-layout/control checks passed (7 files/21 tests), frontend lint passed, the full frontend suite passed (83 files/567 tests), and the Webpack production build generated all 27 static routes. No specific code gap was found in source review. Manual confirmation for administrator field alignment (BUG-QA-013) and a fresh visual review of routes, roles, and viewports remain outstanding, so the requirement is partially verified. Evidence: docs/architecture/gen-17-visual-style.md."
   },
   {
     "sheet": "Bonus",

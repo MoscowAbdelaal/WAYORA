@@ -26,10 +26,12 @@ tables, and other shared visual elements throughout the application.
 
 ## Verification
 
-On local `develop`, frontend lint passed and all 81 test files (538 tests)
-passed. The production build compiled and generated all 27 static pages with
-`npx next build --webpack`. The default Turbopack builder cannot start its CSS
-worker in this environment because port binding is denied.
+Revalidated on 2026-12-12. Focused shared-layout and control regression tests
+passed: 7 files, 21 tests. Frontend lint passed. The full frontend suite on the
+same source snapshot passed: 83 files, 567 tests. The production build compiled
+and generated all 27 static pages with `next build --webpack`. The default
+Turbopack builder cannot start its CSS worker in this environment because port
+binding is denied.
 
 ## Remaining review
 
@@ -37,7 +39,8 @@ worker in this environment because port binding is denied.
 the shared control style, but manual confirmation is still pending. This audit
 did not visually compare every route, role, and viewport in a live browser.
 Automated compilation and shared-component tests do not prove consistent
-spacing or contrast on every integrated page.
+spacing or contrast on every integrated page. No specific code gap was found
+during this source review.
 
 ## Outcome
 
