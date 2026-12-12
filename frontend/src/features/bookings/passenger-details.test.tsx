@@ -24,9 +24,12 @@ describe("PassengerDetails", () => {
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Sara" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Ali" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sara@example.com" } });
-    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "1990-04-10" } });
+    fireEvent.change(screen.getByLabelText("Passport or ID number"), { target: { value: "A12345678" } });
+    fireEvent.change(screen.getByLabelText("Extra bags"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Extra bag 1 weight (kg)"), { target: { value: "12.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
-    await waitFor(() => expect(saveFlightBookingDraft).toHaveBeenCalledWith(expect.objectContaining({ tripType: "round-trip", flightId: "f1", returnFlightId: "f2", passengers: [{ firstName: "Sara", lastName: "Ali", email: "sara@example.com", extraBags: 1 }] })));
+    await waitFor(() => expect(saveFlightBookingDraft).toHaveBeenCalledWith(expect.objectContaining({ tripType: "round-trip", flightId: "f1", returnFlightId: "f2", passengers: [{ firstName: "Sara", lastName: "Ali", email: "sara@example.com", dateOfBirth: "1990-04-10", passportOrIdNumber: "A12345678", extraBags: 1, extraBagWeightsKg: [12.5] }] })));
     expect(getFlightBookingSummary).toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith("/flight-bookings/summary");
   });
@@ -42,11 +45,16 @@ describe("PassengerDetails", () => {
     fireEvent.change(within(passenger).getByLabelText("First name"), { target: { value: "Sara" } });
     fireEvent.change(within(passenger).getByLabelText("Last name"), { target: { value: "Ali" } });
     fireEvent.change(within(passenger).getByLabelText("Email"), { target: { value: "sara@example.com" } });
+    fireEvent.change(within(passenger).getByLabelText("Date of birth"), { target: { value: "1990-04-10" } });
+    fireEvent.change(within(passenger).getByLabelText("Passport or ID number"), { target: { value: "A12345678" } });
     fireEvent.change(within(passenger).getByRole("spinbutton"), { target: { value: "3" } });
+    fireEvent.change(within(passenger).getByLabelText("Extra bag 1 weight (kg)"), { target: { value: "10" } });
+    fireEvent.change(within(passenger).getByLabelText("Extra bag 2 weight (kg)"), { target: { value: "10" } });
+    fireEvent.change(within(passenger).getByLabelText("Extra bag 3 weight (kg)"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
 
     expect(await within(passenger).findByText("Must be between 0 and 2")).toBeInTheDocument();
-    expect(within(passenger).getByRole("spinbutton")).toHaveAttribute("aria-invalid", "true");
+    expect(within(passenger).getByLabelText("Extra bags")).toHaveAttribute("aria-invalid", "true");
     expect(push).not.toHaveBeenCalled();
     expect(saveFlightBookingDraft).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: "Passenger details" })).toBeInTheDocument();
@@ -66,6 +74,8 @@ describe("PassengerDetails", () => {
     fireEvent.change(within(passenger).getByLabelText("First name"), { target: { value: "Sara" } });
     fireEvent.change(within(passenger).getByLabelText("Last name"), { target: { value: "Ali" } });
     fireEvent.change(within(passenger).getByLabelText("Email"), { target: { value: "sara@example.com" } });
+    fireEvent.change(within(passenger).getByLabelText("Date of birth"), { target: { value: "1990-04-10" } });
+    fireEvent.change(within(passenger).getByLabelText("Passport or ID number"), { target: { value: "A12345678" } });
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
 
     expect(await within(passenger).findByText("Enter a valid first name.")).toBeInTheDocument();
@@ -81,6 +91,8 @@ describe("PassengerDetails", () => {
     fireEvent.change(within(passenger).getByLabelText("First name"), { target: { value: "Sara" } });
     fireEvent.change(within(passenger).getByLabelText("Last name"), { target: { value: "Ali" } });
     fireEvent.change(within(passenger).getByLabelText("Email"), { target: { value: "sara@example.com" } });
+    fireEvent.change(within(passenger).getByLabelText("Date of birth"), { target: { value: "1990-04-10" } });
+    fireEvent.change(within(passenger).getByLabelText("Passport or ID number"), { target: { value: "A12345678" } });
     const bags = within(passenger).getByRole("spinbutton");
     fireEvent.change(bags, { target: { value: "-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Review booking summary" }));
@@ -101,11 +113,13 @@ describe("PassengerDetails", () => {
     expect(within(firstPassenger).getByLabelText("First name")).toBeInTheDocument();
     expect(within(firstPassenger).getByLabelText("Last name")).toBeInTheDocument();
     expect(within(firstPassenger).getByLabelText("Email")).toHaveAttribute("type", "email");
+    expect(within(firstPassenger).getByLabelText("Date of birth")).toHaveAttribute("type", "date");
+    expect(within(firstPassenger).getByLabelText("Passport or ID number")).toBeInTheDocument();
     expect(within(secondPassenger).getByLabelText("First name")).toBeInTheDocument();
     expect(screen.getAllByRole("spinbutton")).toHaveLength(2);
 
     fireEvent.click(within(firstPassenger).getByRole("button", { name: "Increase extra bags" }));
-    expect(within(firstPassenger).getByRole("spinbutton")).toHaveValue(1);
-    expect(within(secondPassenger).getByRole("spinbutton")).toHaveValue(0);
+    expect(within(firstPassenger).getByLabelText("Extra bags")).toHaveValue(1);
+    expect(within(secondPassenger).getByLabelText("Extra bags")).toHaveValue(0);
   });
 });

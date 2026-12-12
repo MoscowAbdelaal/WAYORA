@@ -142,6 +142,7 @@ export class FlightBookingService {
         {
           cabinPrice: outboundCabin.price,
           cabinCurrency: outboundCabin.currency,
+          maxBaggageWeightKg: outboundCabin.maxBaggageWeightKg,
           baggagePolicy: outboundBaggage,
         },
         ...(inboundCabin
@@ -149,6 +150,7 @@ export class FlightBookingService {
               {
                 cabinPrice: inboundCabin.price,
                 cabinCurrency: inboundCabin.currency,
+                maxBaggageWeightKg: inboundCabin.maxBaggageWeightKg,
                 baggagePolicy: inboundBaggage,
               },
             ]

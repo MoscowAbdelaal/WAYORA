@@ -8,6 +8,7 @@ import type { CreateFlightBookingPassengerDto } from './dto/create-flight-bookin
 export interface BookingPriceSegment {
   cabinPrice: number;
   cabinCurrency: string;
+  maxBaggageWeightKg: number;
   baggagePolicy: ExtraBaggagePolicy | null | undefined;
 }
 
@@ -15,7 +16,10 @@ export interface PassengerBookingData {
   firstName: string;
   lastName: string;
   email: string;
+  dateOfBirth: string;
+  passportOrIdNumber: string;
   extraBags: number;
+  extraBagWeightsKg: number[];
 }
 
 export interface BookingPriceBreakdown {
@@ -32,7 +36,10 @@ export function normalizePassengers(
     firstName: passenger.firstName.trim(),
     lastName: passenger.lastName.trim(),
     email: passenger.email.trim().toLowerCase(),
+    dateOfBirth: passenger.dateOfBirth,
+    passportOrIdNumber: passenger.passportOrIdNumber?.trim() ?? '',
     extraBags: passenger.extraBags,
+    extraBagWeightsKg: passenger.extraBagWeightsKg ?? [],
   }));
 }
 
@@ -57,7 +64,7 @@ export function calculateBookingPrice(
   const baggageByPassenger = passengers.map((passenger, index) => {
     let price = 0;
     for (const segment of segments) {
-      validateExtraBags(passenger, segment.baggagePolicy, index);
+      validateExtraBags(passenger, segment.baggagePolicy, segment.maxBaggageWeightKg, index);
       price +=
         passenger.extraBags * (segment.baggagePolicy?.extraBagPrice ?? 0);
       if (!Number.isSafeInteger(price)) throw unsupportedMoney();
@@ -92,8 +99,29 @@ export function calculateBookingPrice(
 function validateExtraBags(
   passenger: PassengerBookingData,
   baggage: BookingPriceSegment['baggagePolicy'],
+  maxBaggageWeightKg: number,
   index: number,
 ): void {
+  if (passenger.extraBagWeightsKg.length !== passenger.extraBags) {
+    throw new BadRequestException({
+      message: `Provide a weight for each of the ${passenger.extraBags} extra bag(s)`,
+      field: `passengers.${index}.extraBagWeightsKg`,
+    });
+  }
+  const invalidWeightIndex = passenger.extraBagWeightsKg.findIndex((weight) => !Number.isFinite(weight) || weight <= 0);
+  if (invalidWeightIndex >= 0) {
+    throw new BadRequestException({
+      message: 'Each extra bag weight must be greater than 0 kg',
+      field: `passengers.${index}.extraBagWeightsKg.${invalidWeightIndex}`,
+    });
+  }
+  const overweightIndex = passenger.extraBagWeightsKg.findIndex((weight) => weight > maxBaggageWeightKg);
+  if (overweightIndex >= 0) {
+    throw new BadRequestException({
+      message: `Each extra bag must weigh no more than ${maxBaggageWeightKg} kg`,
+      field: `passengers.${index}.extraBagWeightsKg.${overweightIndex}`,
+    });
+  }
   if (passenger.extraBags > 0 && !baggage) {
     throw new BadRequestException({
       message: 'Extra baggage is not available for this cabin',

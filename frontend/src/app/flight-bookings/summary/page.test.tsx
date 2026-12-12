@@ -36,7 +36,10 @@ const draft: FlightBookingDraft = {
       firstName: "Sara",
       lastName: "Ali",
       email: "sara@example.com",
+      dateOfBirth: "1990-04-10",
+      passportOrIdNumber: "A12345678",
       extraBags: 0,
+      extraBagWeightsKg: [],
     },
   ],
 };

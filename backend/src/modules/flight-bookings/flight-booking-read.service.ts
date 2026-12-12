@@ -269,6 +269,7 @@ export class FlightBookingReadService {
           lastName: passenger.lastName,
           email: passenger.email,
           extraBags: passenger.extraBags,
+          extraBagWeightsKg: passenger.extraBagWeightsKg ?? [],
         })),
         totalAmount: booking.totalAmount,
         createdAt: booking.createdAt.toISOString(),
