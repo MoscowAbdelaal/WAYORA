@@ -475,6 +475,88 @@ describe('Hotel profile endpoints (e2e, HTL-01)', () => {
     });
   });
 
+  describe('room blocks and lifecycle (HTL-06)', () => {
+    let bookingReference = 23456;
+
+    async function addRoom(hotelId: string) {
+      return rooms.create({
+        hotelId: new Types.ObjectId(hotelId), name: '601', type: 'Double', beds: 1,
+        maxOccupancy: 2, pricePerNight: 10000, currency: 'EGP',
+        availabilityPeriods: [{ startDate: '2027-01-01', endDate: '2027-02-01' }], blockedPeriods: [],
+        status: ProviderStatus.Active,
+      });
+    }
+
+    async function addReservation(roomId: string, hotelId: string, status: HotelReservationStatus) {
+      const user = await users.create({
+        name: 'Room guest', email: `${new Types.ObjectId()}@example.com`, passwordHash: 'hash',
+        role: UserRole.RegisteredUser, termsAndPrivacyConsent: true,
+      });
+      const reservation = reviewReservation(
+        `HTL${bookingReference++}`, user.id, hotelId, status, '2027-01-10', '2027-01-12',
+      );
+      reservation.rooms[0].roomId = new Types.ObjectId(roomId);
+      return reservations.create(reservation);
+    }
+
+    it('validates and blocks date ranges, rejecting overlaps with Confirmed and active Pending Payment stays', async () => {
+      const hotel = await createHotel();
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+      const room = await addRoom(hotel.id);
+      const path = `/api/hotels/${hotel.id}/rooms/${room.id}/blocks`;
+
+      await request(app.getHttpServer()).post(path).send({ startDate: '2027-01-03', endDate: '2027-01-04' }).expect(401);
+      await request(app.getHttpServer())
+        .post(path).set('Cookie', await login(UserRole.RegisteredUser)).send({ startDate: '2027-01-03', endDate: '2027-01-04' }).expect(403);
+      await request(app.getHttpServer())
+        .post(path).set('Cookie', moderator).send({ startDate: '2027-02-30', endDate: '2027-03-01' }).expect(400);
+
+      const first = { startDate: '2027-01-03', endDate: '2027-01-04' };
+      await request(app.getHttpServer()).post(path).set('Cookie', moderator).send(first).expect(201);
+      await request(app.getHttpServer()).post(path).set('Cookie', moderator).send(first).expect(409);
+
+      for (const status of [HotelReservationStatus.Confirmed, HotelReservationStatus.PendingPayment]) {
+        await addReservation(room.id, hotel.id, status);
+        await request(app.getHttpServer())
+          .post(path).set('Cookie', moderator)
+          .send({ startDate: '2027-01-10', endDate: '2027-01-11' }).expect(409);
+      }
+      expect((await rooms.findById(room.id).lean())?.blockedPeriods).toEqual([first]);
+    });
+
+    it('deactivates only rooms without active stays and deletes only rooms with no reservation history', async () => {
+      const hotel = await createHotel();
+      const moderator = await login(UserRole.HotelModerator, hotel.id);
+      const activeRoom = await addRoom(hotel.id);
+      const deactivatePath = `/api/hotels/${hotel.id}/rooms/${activeRoom.id}/deactivate`;
+
+      await request(app.getHttpServer()).patch(deactivatePath).expect(401);
+      await request(app.getHttpServer())
+        .patch(deactivatePath).set('Cookie', await login(UserRole.Administrator)).expect(403);
+      await addReservation(activeRoom.id, hotel.id, HotelReservationStatus.Confirmed);
+      await request(app.getHttpServer()).patch(deactivatePath).set('Cookie', moderator).expect(409);
+      await reservations.deleteMany({ 'rooms.roomId': new Types.ObjectId(activeRoom.id) });
+
+      const deactivated = await request(app.getHttpServer()).patch(deactivatePath).set('Cookie', moderator).expect(200);
+      expect(deactivated.body.status).toBe(ProviderStatus.Deactivated);
+      expect((await rooms.findById(activeRoom.id).lean())?.status).toBe(ProviderStatus.Deactivated);
+      const search = await request(app.getHttpServer()).get('/api/hotels/search').query({
+        cityId: 'cairo', checkIn: '2027-01-10', checkOut: '2027-01-12', guests: 1,
+      }).expect(200);
+      expect(search.body.items.map((item: { id: string }) => item.id)).not.toContain(hotel.id);
+
+      const historicalRoom = await addRoom(hotel.id);
+      await addReservation(historicalRoom.id, hotel.id, HotelReservationStatus.Cancelled);
+      await request(app.getHttpServer())
+        .delete(`/api/hotels/${hotel.id}/rooms/${historicalRoom.id}`).set('Cookie', moderator).expect(409);
+
+      const unusedRoom = await addRoom(hotel.id);
+      await request(app.getHttpServer())
+        .delete(`/api/hotels/${hotel.id}/rooms/${unusedRoom.id}`).set('Cookie', moderator).expect(200);
+      expect(await rooms.exists({ _id: unusedRoom._id })).toBeNull();
+    });
+  });
+
   describe('room availability replacement (HTL-05)', () => {
     it('rejects removing availability that covers a confirmed stay and preserves the saved periods', async () => {
       const hotel = await createHotel();

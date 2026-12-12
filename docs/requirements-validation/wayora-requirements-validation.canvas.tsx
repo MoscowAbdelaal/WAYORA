@@ -556,8 +556,9 @@ const requirements = [
     "deps": "HTL-04, HTL-03",
     "complexity": "Medium",
     "path": "backend/src/modules/hotels/hotel-rooms.service.ts",
-    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts",
-    "status": "Source evidence"
+    "test": "backend/src/modules/hotels/hotel-rooms.service.spec.ts, backend/src/modules/hotel-bookings/hotel-reservation.service.spec.ts, backend/test/hotels.e2e-spec.ts",
+    "status": "Implemented and verified",
+    "finding": "Assigned hotel moderators can block date ranges, deactivate rooms without active reservations, and delete rooms only when no reservation history exists. Confirmed stays and unexpired Pending Payment holds prevent conflicting blocks and deactivation; deactivated rooms are excluded from search. HTTP E2E tests cover authorization, validation, conflicts, search exclusion and deletion history (43 hotel E2E tests passed); related unit suites passed (25 tests), backend lint and build passed. Evidence: docs/testing/htl-06-room-lifecycle-audit.md."
   },
   {
     "sheet": "Mandatory",
