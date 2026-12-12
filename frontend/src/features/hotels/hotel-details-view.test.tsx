@@ -5,6 +5,7 @@ import { HotelDetailsView } from './hotel-details-view';
 import { listHotelReviews } from '../../lib/api/hotels';
 
 vi.mock('../../lib/api/hotels', () => ({ listHotelReviews: vi.fn() }));
+vi.mock('../../components/auth/auth-provider', () => ({ useAuth: () => ({ user: null }) }));
 
 vi.mock('next/image', () => ({
   default: ({ alt, src }: { alt: string; src: string }) => <span role="img" aria-label={alt} data-src={src} />,

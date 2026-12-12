@@ -10,6 +10,7 @@ import { hotelReservationHref, type HotelSearchValues } from '../../lib/hotels/s
 import { describeCancellationTiers, formatRating, formatStayDate } from '../../lib/utils/hotel-format';
 import type { DatedStayRooms, HotelDetails } from '../../types/hotels';
 import { HotelReviewsSection } from './hotel-reviews-section';
+import { FavouriteToggle } from '../favourites/favourite-toggle';
 
 const ROOMS_PER_PAGE = 10;
 
@@ -52,6 +53,8 @@ export function HotelDetailsView({
         </p>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{hotel.address}</p>
       </header>
+
+      <FavouriteToggle type="hotel" itemId={hotel.id} itemName="this hotel" />
 
       <PhotoGallery photos={hotel.photos} name={hotel.name} />
 

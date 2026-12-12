@@ -1584,8 +1584,8 @@ const requirements = [
     "deps": "HTL-11, ITN-21",
     "complexity": "Low",
     "path": "backend/src/itineraries/favourites.controller.ts",
-    "status": "Gap",
-    "finding": "Saving and listing hotel and public itinerary favourites is exercised by backend E2E tests. No corresponding traveller controls or favourites list were found in the tracked frontend."
+    "status": "Implemented — user verification pending",
+    "finding": "Added registered-user save/remove controls to hotel and public itinerary details, a protected /favourites list with links/removal/empty/error states, and route/navigation policy. API, list, and route tests were authored but not run at the user's request. Manual UI checks are documented in docs/testing/bon-02-favourites-ui.md and will also appear in the consolidated UI guide."
   }
 ];
 const statuses = ["Gap", "Conditional", "Review needed", "Source evidence", "Implemented and verified"];

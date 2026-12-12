@@ -11,6 +11,8 @@ describe('central route access policy', () => {
   it.each([
     ['Registered User', '/flight-bookings', true],
     ['Registered User', '/flight-bookings/summary', true],
+    ['Registered User', '/favourites', true],
+    ['Administrator', '/favourites', false],
     ['Administrator', '/flight-bookings', false],
     ['Administrator', '/flight-bookings/summary', false],
     ['Airline Moderator', '/flight-bookings', false],
@@ -60,6 +62,7 @@ describe('central route access policy', () => {
   it('accepts only relative app routes for client login redirects', () => {
     expect(isSafeLoginNext('/account')).toBe(true);
     expect(isSafeLoginNext('/notifications')).toBe(true);
+    expect(isSafeLoginNext('/favourites')).toBe(true);
     expect(isSafeLoginNext('/flights/manage/f1')).toBe(true);
     expect(isSafeLoginNext('//attacker.example')).toBe(false);
     expect(isSafeLoginNext('/\\attacker.example')).toBe(false);
