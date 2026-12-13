@@ -2,6 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FlightBookingChange } from './flight-booking-change';
 import { changeFlightBooking } from '../../lib/api/flight-bookings';
+import { verifyFlightBookingChange } from '../../lib/api/flight-bookings';
 import { getFlightDetails, searchFlights } from '../../lib/api/flights';
 import type { FlightBookingRecord } from '../../lib/api/flight-bookings';
 
@@ -10,7 +11,8 @@ vi.mock('../../lib/api/flights', () => ({
   searchFlights: vi.fn(),
   isRoundTripResponse: (result: { tripType?: string }) => result.tripType === 'round-trip',
 }));
-vi.mock('../../lib/api/flight-bookings', () => ({ changeFlightBooking: vi.fn() }));
+vi.mock('../../lib/api/flight-bookings', () => ({ changeFlightBooking: vi.fn(), verifyFlightBookingChange: vi.fn() }));
+vi.mock('./stripe-card-payment', () => ({ StripeCardPayment: ({ clientSecret, onResult }: { clientSecret: string; onResult: (error?: string) => void }) => <div><span>Embedded card form</span><span data-testid="client-secret">{clientSecret}</span><button onClick={() => onResult()}>Mock secure payment</button></div> }));
 
 describe('FlightBookingChange', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -50,20 +52,22 @@ describe('FlightBookingChange', () => {
     expect(changeFlightBooking).toHaveBeenCalledWith('booking-1', 'new-return-flight', 'new-return-cabin', expect.any(String), 'return');
   });
 
-  it('redirects to hosted Stripe Checkout when the fare difference is due', async () => {
-    const assign = vi.fn();
-    const originalLocation = window.location;
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, assign } });
+  it('shows the embedded WAYORA card form when a fare difference is due and verifies it in place', async () => {
     vi.mocked(getFlightDetails).mockResolvedValue({ status: 'found', flight: { cabins: [{ cabinId: 'old-cabin', price: 10000 }] } as never });
     vi.mocked(searchFlights).mockResolvedValue({ items: [{ flightId: 'new-flight', flightNumber: 'WY202', airline: { name: 'WAYORA Air' }, departureAirport: 'CAI', arrivalAirport: 'LHR', departureTime: '2027-12-06T09:00:00Z', departureLocalTime: '2027-12-06T11:00', cabins: [{ cabinId: 'new-cabin', type: 'Economy', currency: 'EGP', price: 12000, availableSeats: 2 }] }], total: 1 } as never);
-    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-3', bookingId: 'booking-1', status: 'Pending Payment', amountDifference: 2000, currency: 'EGP', checkoutUrl: 'https://checkout.stripe.com/c/pay/session', clientSecret: null });
-    render(<FlightBookingChange booking={booking()} timeZones={{ CAI: 'Africa/Cairo' }} onChanged={vi.fn()} />);
+    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-3', bookingId: 'booking-1', status: 'Pending Payment', amountDifference: 2000, currency: 'EGP', checkoutUrl: null, clientSecret: 'pi_change_secret' });
+    vi.mocked(verifyFlightBookingChange).mockResolvedValue({ id: 'change-3', bookingId: 'booking-1', status: 'Applied', amountDifference: 2000, currency: 'EGP', checkoutUrl: null, clientSecret: null });
+    const onChanged = vi.fn();
+    render(<FlightBookingChange booking={booking()} timeZones={{ CAI: 'Africa/Cairo' }} onChanged={onChanged} />);
     fireEvent.click(screen.getByRole('button', { name: 'Find matching flights' }));
     fireEvent.click(await screen.findByRole('radio'));
     fireEvent.click(await screen.findByRole('button', { name: 'Request flight change' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/session'));
-    expect(screen.queryByText('Card details')).not.toBeInTheDocument();
-    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    expect(await screen.findByText('Embedded card form')).toBeInTheDocument();
+    expect(screen.getByTestId('client-secret')).toHaveTextContent('pi_change_secret');
+    fireEvent.click(screen.getByRole('button', { name: 'Mock secure payment' }));
+    await waitFor(() => expect(verifyFlightBookingChange).toHaveBeenCalledWith('booking-1', 'change-3'));
+    expect(await screen.findByRole('heading', { name: 'Flight changed' })).toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalledOnce();
   });
 });
 

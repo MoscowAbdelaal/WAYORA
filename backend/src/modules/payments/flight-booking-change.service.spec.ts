@@ -47,19 +47,19 @@ describe('FlightBookingChangeService (FLT-27)', () => {
       updateOne: updateBooking,
     };
     const inventory = { reserveSeats: jest.fn(), confirmHeldSeats: jest.fn(), releaseBookedSeats: jest.fn() };
-    const stripe = { client: { checkout: { sessions: { create: jest.fn(async () => ({ id: 'cs_change', url: 'https://checkout.stripe.com/c/pay/cs_change' })) } }, paymentIntents: { retrieve: jest.fn() } } };
+    const stripe = { client: { checkout: { sessions: { create: jest.fn(), retrieve: jest.fn(), expire: jest.fn() } }, paymentIntents: { create: jest.fn(async () => ({ id: 'pi_change', status: 'requires_payment_method', livemode: false, amount: 4000, currency: 'egp', client_secret: 'pi_change_secret', metadata: { wayora_change_id: String(ids.change) } })), retrieve: jest.fn() } } };
     const changeService = new FlightBookingChangeService(
       inventory as any,
       {} as any,
       { assertConfigured: jest.fn() } as any,
       stripe as any,
-      { get: () => 'http://localhost:3000' } as any,
       bookingsModel as any,
       { findById: (id: Types.ObjectId) => ({ lean: () => ({ exec: async () => flightsById.get(String(id)) }) }) } as any,
       changesModel as any,
     );
 
-    await changeService.request({ id: String(ids.user), role: UserRole.RegisteredUser } as any, String(ids.booking), String(ids.replacement), String(ids.replacementCabin), 'return-change', FlightBookingSegmentDirection.Return);
+    const pending = await changeService.request({ id: String(ids.user), role: UserRole.RegisteredUser } as any, String(ids.booking), String(ids.replacement), String(ids.replacementCabin), 'return-change', FlightBookingSegmentDirection.Return);
+    expect(pending).toMatchObject({ status: 'Pending Payment', checkoutUrl: null, clientSecret: 'pi_change_secret' });
     await changeService.handleIntent({ id: 'pi_change', status: 'succeeded', amount_received: 4000, currency: 'egp', metadata: { wayora_change_id: String(ids.change) } } as any, 'payment_intent.succeeded');
 
     expect(changesModel.create).toHaveBeenCalledWith(expect.objectContaining({ direction: FlightBookingSegmentDirection.Return, originalFlightId: ids.return, originalCabinId: ids.returnCabin }));

@@ -1187,7 +1187,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     expect(await database.collection('refunds').aggregate([{ $match: { bookingId } }, { $group: { _id: null, total: { $sum: '$amount.value' } } }]).toArray()).toMatchObject([{ total: amount }]);
   });
 
-  it('uses hosted Checkout for a higher flight-change fare and still allows cancellation after verification', async () => {
+  it('uses embedded Stripe payment for a higher flight-change fare and still allows cancellation after verification', async () => {
     const { bookingId, inventoryId } = await heldBooking('flight');
     const path = `/api/flight-bookings/${bookingId}`;
     const original = await database.collection('flights').findOne({ _id: inventoryId });
@@ -1208,15 +1208,12 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       .set('Idempotency-Key', 'pay-higher-fare')
       .send({ replacementFlightId: String(replacementFlightId), replacementCabinId: String(replacementCabinId) })
       .expect(200);
-    expect(pending.body).toMatchObject({ status: 'Pending Payment', amountDifference: 2_000, checkoutUrl: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) });
+    expect(pending.body).toMatchObject({ status: 'Pending Payment', amountDifference: 2_000, checkoutUrl: null, clientSecret: expect.stringContaining('_secret_fixture') });
     const changeId = pending.body.id as string;
     const changeRecord = await database.collection('flight_booking_changes').findOne({ _id: new Types.ObjectId(changeId) });
-    const checkout = checkoutSessions.get(changeRecord!.stripeCheckoutSessionId)!;
-    const paymentIntentId = checkout.payment_intent as string;
+    const paymentIntentId = changeRecord!.stripePaymentId as string;
     const paidIntent = { ...intents.get(paymentIntentId)!, status: 'succeeded', amount_received: 2_000 } as Stripe.PaymentIntent;
     intents.set(paymentIntentId, paidIntent);
-    checkout.status = 'complete';
-    checkout.payment_status = 'paid';
     await server().post(`${path}/change-flight/${changeId}/verify`).set('Cookie', owner).expect(200).expect(({ body }) => {
       expect(body).toMatchObject({ status: 'Applied', amountDifference: 2_000 });
     });

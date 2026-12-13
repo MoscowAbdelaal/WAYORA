@@ -2074,3 +2074,16 @@ Repair flight-change fare handling. For a lower replacement fare, persist and pr
 How the output was used:
 Added source-attributed refund allocation for flight fare adjustments and cancellations, hosted Stripe Checkout for fare increases, and an authenticated payment-verification endpoint used by the booking page after Checkout. Cancellation now validates the accumulated confirmed fare and remains independent of seat assignments. Added regression coverage for lower and higher fares, refund processing, Checkout verification, and cancellation after a replacement flight has a seat assignment; updated the airline-cancellation test fixtures for captured payment records. Backend lint/build passed; 1,410 unit tests and 522 end-to-end tests passed. Frontend lint passed, all 621 tests passed, and the Webpack production build passed. Default Turbopack build could not spawn its CSS worker in this environment; Webpack build verified compilation and TypeScript.
 ===============================================================
+
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Bug: Embedded payment for flight-change fare differences
+Prompt:
+Keep fare-difference payments for flight date changes inside WAYORA's existing Stripe-integrated checkout experience. Do not send travellers to Stripe-hosted Checkout. Reuse the embedded Stripe Elements card form, confirm the payment with the existing server-side verification flow, keep the booking unchanged until payment succeeds, and preserve cancellation and refund behavior. Add regression tests and update the API and manual QA documentation.
+
+How the output was used:
+Replaced hosted Checkout Sessions for new flight-change fare differences with Stripe PaymentIntents and embedded the shared WAYORA Stripe Elements card form in the flight-change UI. Payment verification remains server-side, required card authentication returns to the booking page and is verified there, and the replacement flight is applied only after success. Updated the e2e payment and cancellation coverage and the FLT-27 API/manual test docs. Backend lint/build passed; 1,410 unit and 522 e2e tests passed; frontend lint, all 621 tests, and the Webpack production build passed.
+===============================================================
