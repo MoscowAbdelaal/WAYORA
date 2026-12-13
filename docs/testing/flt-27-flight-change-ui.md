@@ -18,8 +18,8 @@
 
 1. Select a replacement with the same cabin fare. Confirm the UI reports no fare difference. Request the change and confirm the booking detail refreshes with the replacement flight.
 2. Select a lower-fare replacement. Confirm the refund amount is shown; request the change and confirm the booking updates and a refund status appears when the backend records it.
-3. Select a higher-fare replacement. Confirm the fare difference is shown and **Request flight change** opens Stripe-hosted Checkout. Complete using the project's Stripe test payment details. Confirm WAYORA verifies the Checkout result and updates the flight only after successful payment. A webhook or the booking page's verification request may confirm the payment.
-4. In Checkout, cancel or use a declined test payment. Confirm the original flight remains booked, no fare is charged, and the booking page reports that the change did not complete. Retry the same request only through the page's available retry action; do not create a second payment manually.
+3. Select a higher-fare replacement. Confirm the fare difference is shown and **Request flight change** displays secure Stripe card fields inside WAYORA. Complete using the project's Stripe test payment details. Confirm WAYORA verifies the PaymentIntent and updates the flight only after successful payment. A webhook or the in-page status check may confirm the payment.
+4. Use a declined test payment. Confirm the card error appears in WAYORA, the original flight remains booked, and the card form stays available for another attempt. If payment verification is delayed, use **Check payment status** before trying again to avoid a duplicate charge.
 5. For the lower-fare path, run or wait for the refund worker. Confirm the fare-adjustment refund is reconciled against the captured Stripe payment and reaches **Refunded**. For a prior positive fare adjustment, confirm any later cancellation refund is allocated across the captured change payment and original payment without exceeding either amount.
 
 ## Authorization and round-trip segment changes

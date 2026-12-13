@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  Elements,
-  PaymentElement,
-  useElements,
-  useStripe,
-} from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
@@ -19,19 +11,12 @@ import type {
   PaymentView,
   PaymentCheckout as CheckoutResponse,
 } from "../../lib/api/payments";
-import { env } from "../../lib/config/env";
-import { cardPaymentMessage, paymentActionMessage, refundStatusMessage } from "../../lib/payments/payment-messages";
+import { paymentActionMessage, refundStatusMessage } from "../../lib/payments/payment-messages";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { reservationPath } from "../../lib/utils/hotel-reservation";
 import type { PolicyBookingType } from "../../types/booking-policies";
 import { HoldCountdown, useHoldSeconds } from "../hotels/reservation-ui";
-
-let stripeClientPromise: ReturnType<typeof loadStripe> | null = null;
-function getStripeClient() {
-  if (!/^pk_test_[a-zA-Z0-9]+$/.test(env.stripePublishableKey)) return null;
-  stripeClientPromise ??= loadStripe(env.stripePublishableKey);
-  return stripeClientPromise;
-}
+import { StripeCardPayment } from "./stripe-card-payment";
 
 type Checkout = { payment: PaymentView; secret?: string; verifying?: boolean; timedOut?: boolean; cancelled?: boolean };
 const VERIFICATION_TIMEOUT = 30_000;
@@ -112,7 +97,6 @@ export function PaymentCheckout({
   const deadline = payment?.holdExpiresAt;
   const paymentId = payment?.id;
   const verifying = checkout?.verifying;
-  const stripeClient = checkout?.secret ? getStripeClient() : null;
   const hold = useHoldSeconds(deadline);
   const expired = hold === 0;
 
@@ -223,20 +207,17 @@ export function PaymentCheckout({
           {failure}
         </FeedbackMessage>
       )}
-      {checkout?.secret && stripeClient && deadline && !expired && (
-        <Elements
-          key={checkout.secret}
-          stripe={stripeClient}
-          options={{ clientSecret: checkout.secret, appearance: { theme: "stripe" } }}
-        >
-          <Card title="Secure card payment" subtitle="Card details are encrypted and processed by Stripe. WAYORA does not store your card number.">
-            <CardForm onResult={submitResult} deadline={deadline} />
-          </Card>
-        </Elements>
+      {checkout?.secret && deadline && !expired && (
+        <Card title="Secure card payment" subtitle="Card details are encrypted and processed by Stripe. WAYORA does not store your card number.">
+          <StripeCardPayment
+            clientSecret={checkout.secret}
+            returnUrl={typeof window === "undefined" ? "" : window.location.href}
+            onResult={submitResult}
+            deadline={deadline}
+            declineMessage="Your payment wasn't approved. Try another card while your booking hold is active."
+          />
+        </Card>
       )}
-      {checkout?.secret && !stripeClient && <FeedbackMessage tone="error" title="Secure card entry is unavailable">
-        We couldn&apos;t load the secure payment fields. Refresh this page and try again; your booking remains unconfirmed.
-      </FeedbackMessage>}
       {checkout?.cancelled && (
         <FeedbackMessage tone="info" title="Payment wasn’t completed">
           Your booking is still held while the countdown is active. You can retry the payment here.
@@ -305,51 +286,6 @@ export function PaymentCheckout({
         <p><Link href={`/flight-bookings/${encodeURIComponent(bookingId)}`} className="font-medium text-brand underline">View your flight booking</Link></p>
       )}
     </div>
-  );
-}
-function CardForm({ onResult, deadline }: { onResult: (error?: string, definitiveDecline?: boolean) => void; deadline: string }) {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [sending, setSending] = useState(false);
-  const [validation, setValidation] = useState("");
-  const sendingLock = useRef(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!stripe || !elements || sendingLock.current || Date.parse(deadline) <= Date.now()) return;
-    sendingLock.current = true;
-    setSending(true);
-    setValidation("");
-    try {
-      const result = await stripe.confirmPayment({
-        elements,
-        redirect: "if_required",
-        confirmParams: { return_url: window.location.href },
-      });
-      if (result.error?.type === "validation_error")
-        setValidation(cardPaymentMessage(result.error));
-      else if (result.error)
-        onResult(cardPaymentMessage(result.error), result.error.type === "card_error");
-      else if (result.paymentIntent?.status === "requires_payment_method")
-        onResult("Your payment wasn't approved. Try another card while your booking hold is active.", true);
-      else
-        onResult();
-    } catch {
-      onResult("We couldn’t confirm the payment response. Checking your booking status now; don’t submit another payment while we check.");
-    } finally {
-      sendingLock.current = false;
-      setSending(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="space-y-4">
-      <PaymentElement />
-      {validation && <FeedbackMessage tone="error" title="Check your card details">{validation}</FeedbackMessage>}
-      <Button type="submit" disabled={!stripe || !elements} isLoading={sending}>
-        Pay securely
-      </Button>
-    </form>
   );
 }
 

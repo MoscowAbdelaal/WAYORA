@@ -1,5 +1,4 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type Stripe from 'stripe';
@@ -24,7 +23,6 @@ export class FlightBookingChangeService {
     private readonly refunds: RefundService,
     private readonly currency: PlatformCurrencyService,
     private readonly stripe: StripeTestGateway,
-    private readonly config: ConfigService,
     @Optional() @InjectModel(FlightBooking.name) private readonly bookings?: Model<FlightBooking>,
     @Optional() @InjectModel(Flight.name) private readonly flights?: Model<Flight>,
     @Optional() @InjectModel(FlightBookingChange.name) private readonly changes?: Model<FlightBookingChange>,
@@ -119,7 +117,18 @@ export class FlightBookingChangeService {
     const changes = this.require(this.changes, 'Flight booking changes');
     const change = await changes.findOne({ _id: new Types.ObjectId(changeId), bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(actor.id) }).exec();
     if (!change) throw new NotFoundException('Flight change not found');
-    if (change.stripeCheckoutSessionId && change.status === FlightBookingChangeStatus.PendingPayment) {
+    let clientSecret: string | null = null;
+    if (change.stripePaymentId && change.status === FlightBookingChangeStatus.PendingPayment) {
+      let intent: Stripe.PaymentIntent;
+      try {
+        intent = await this.stripe.client.paymentIntents.retrieve(change.stripePaymentId);
+      } catch {
+        throw new ServiceUnavailableException('Stripe payment verification is temporarily unavailable');
+      }
+      if (intent.status === 'succeeded') await this.handleIntent(intent, 'payment_intent.succeeded');
+      else if (intent.status === 'canceled') await this.handleIntent(intent, 'payment_intent.canceled');
+      else if (this.canCollectPayment(intent.status)) clientSecret = intent.client_secret;
+    } else if (change.stripeCheckoutSessionId && change.status === FlightBookingChangeStatus.PendingPayment) {
       let session: Stripe.Checkout.Session;
       try {
         session = await this.stripe.client.checkout.sessions.retrieve(change.stripeCheckoutSessionId);
@@ -128,7 +137,7 @@ export class FlightBookingChangeService {
       }
       await this.handleCheckoutSession(session);
     }
-    return this.view(await changes.findById(change._id).orFail().exec());
+    return { ...this.view(await changes.findById(change._id).orFail().exec()), clientSecret };
   }
 
   private async apply(change: FlightBookingChangeDocument, refundDifference: boolean): Promise<void> {
@@ -168,59 +177,49 @@ export class FlightBookingChangeService {
   private async resume(change: FlightBookingChangeDocument) {
     if (change.status !== FlightBookingChangeStatus.PendingPayment || change.amountDifference <= 0) return this.view(change);
     try {
-      if (!change.stripeCheckoutSessionId) {
-        const checkout = await this.createCheckoutSession(change);
-        return { ...this.view(change), checkoutUrl: checkout.url };
+      if (change.stripeCheckoutSessionId && !change.stripePaymentId) {
+        const session = await this.stripe.client.checkout.sessions.retrieve(change.stripeCheckoutSessionId);
+        if (session.status === 'complete' || session.status === 'expired') {
+          await this.handleCheckoutSession(session);
+          const refreshed = await this.require(this.changes, 'Flight booking changes').findById(change._id).orFail().exec();
+          return this.view(refreshed);
+        }
+        await this.stripe.client.checkout.sessions.expire(change.stripeCheckoutSessionId);
+        await this.require(this.changes, 'Flight booking changes').updateOne(
+          { _id: change._id, status: FlightBookingChangeStatus.PendingPayment },
+          { $set: { status: FlightBookingChangeStatus.Cancelled } },
+        ).exec();
+        return this.view(await this.require(this.changes, 'Flight booking changes').findById(change._id).orFail().exec());
       }
-      const session = await this.stripe.client.checkout.sessions.retrieve(change.stripeCheckoutSessionId);
-      if (session.status === 'complete' || session.status === 'expired') await this.handleCheckoutSession(session);
-      const current = await this.require(this.changes, 'Flight booking changes').findById(change._id).orFail().exec();
-      return current.status === FlightBookingChangeStatus.PendingPayment && session.status === 'open'
-        ? { ...this.view(current), checkoutUrl: session.url }
-        : this.view(current);
+      const intent = change.stripePaymentId
+        ? await this.stripe.client.paymentIntents.retrieve(change.stripePaymentId)
+        : await this.stripe.client.paymentIntents.create({
+            amount: change.amountDifference,
+            currency: change.currency.toLowerCase(),
+            allowed_payment_method_types: ['card'],
+            metadata: { wayora_change_id: String(change._id) },
+          }, { idempotencyKey: `flight-change-payment:${change._id}` });
+      if (intent.livemode !== false || intent.amount !== change.amountDifference || intent.currency.toUpperCase() !== change.currency || intent.metadata?.wayora_change_id !== String(change._id)) {
+        throw new ServiceUnavailableException('Stripe payment could not be verified');
+      }
+      await this.require(this.changes, 'Flight booking changes').updateOne(
+        { _id: change._id, status: FlightBookingChangeStatus.PendingPayment, $or: [{ stripePaymentId: null }, { stripePaymentId: intent.id }] },
+        { $set: { stripePaymentId: intent.id } },
+      ).exec();
+      if (intent.status === 'succeeded') {
+        await this.handleIntent(intent, 'payment_intent.succeeded');
+        return this.view(await this.require(this.changes, 'Flight booking changes').findById(change._id).orFail().exec());
+      }
+      if (intent.status === 'canceled') {
+        await this.handleIntent(intent, 'payment_intent.canceled');
+        return this.view(await this.require(this.changes, 'Flight booking changes').findById(change._id).orFail().exec());
+      }
+      return { ...this.view(change), clientSecret: this.canCollectPayment(intent.status) ? intent.client_secret : null };
     } catch {
-      throw new ServiceUnavailableException('Stripe Checkout is temporarily unavailable');
+      throw new ServiceUnavailableException('Secure card payment is temporarily unavailable');
     }
   }
-
-  private async createCheckoutSession(change: FlightBookingChangeDocument): Promise<Stripe.Checkout.Session> {
-    const session = await this.stripe.client.checkout.sessions.create({
-      mode: 'payment',
-      line_items: [{
-        quantity: 1,
-        price_data: {
-          currency: change.currency.toLowerCase(),
-          unit_amount: change.amountDifference,
-          product_data: { name: 'WAYORA flight change fare difference' },
-        },
-      }],
-      success_url: this.changeReturnUrl(String(change.bookingId), String(change._id)),
-      cancel_url: this.changeCancelUrl(String(change.bookingId)),
-      metadata: { wayora_change_id: String(change._id) },
-      payment_intent_data: { metadata: { wayora_change_id: String(change._id) } },
-    }, { idempotencyKey: `flight-change:${change._id}` });
-    if (!session.url) throw new ServiceUnavailableException('Stripe Checkout is temporarily unavailable');
-    await this.require(this.changes, 'Flight booking changes').updateOne(
-      { _id: change._id, status: FlightBookingChangeStatus.PendingPayment },
-      { $set: { stripeCheckoutSessionId: session.id } },
-    ).exec();
-    return session;
-  }
-
-  private changeReturnUrl(bookingId: string, changeId: string): string {
-    const origin = this.config?.get<string>('frontendUrl') ?? 'http://localhost:3000';
-    const url = new URL(`/flight-bookings/${encodeURIComponent(bookingId)}`, origin);
-    url.searchParams.set('flightChange', changeId);
-    return url.toString();
-  }
-
-  private changeCancelUrl(bookingId: string): string {
-    const origin = this.config?.get<string>('frontendUrl') ?? 'http://localhost:3000';
-    const url = new URL(`/flight-bookings/${encodeURIComponent(bookingId)}`, origin);
-    url.searchParams.set('flightChange', 'cancelled');
-    return url.toString();
-  }
-
   private view(change: FlightBookingChangeDocument) { return { id: String(change._id), bookingId: String(change.bookingId), status: change.status, amountDifference: change.amountDifference, currency: change.currency, checkoutUrl: null as string | null, clientSecret: null }; }
+  private canCollectPayment(status: Stripe.PaymentIntent.Status) { return status === 'requires_payment_method' || status === 'requires_confirmation' || status === 'requires_action'; }
   private require<T>(value: T | undefined, name: string): T { if (!value) throw new ServiceUnavailableException(`${name} are unavailable because the database is not configured`); return value; }
 }
