@@ -27,7 +27,7 @@ import { Hotel, HotelSchema } from '../hotels/schemas/hotel.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { BookingPoliciesController } from './booking-policies.controller';
 import { BookingPolicyService } from './booking-policy.service';
-import { PaidBookingCancellationController } from './paid-booking-cancellation.controller';
+import { HotelProviderCancellationController, PaidBookingCancellationController } from './paid-booking-cancellation.controller';
 import { PaidBookingCancellationService } from './paid-booking-cancellation.service';
 import { RefundService } from './refund.service';
 import { PaymentBookingService } from './payment-booking.service';
@@ -43,6 +43,7 @@ import {
 import { Refund, RefundSchema } from './schemas/refund.schema';
 import { FlightBookingChange, FlightBookingChangeSchema } from './schemas/flight-booking-change.schema';
 import { FlightBookingChangeService } from './flight-booking-change.service';
+import { RefundIndexMigration } from './refund-index-migration';
 
 @Module({})
 export class PaymentsModule {
@@ -76,6 +77,7 @@ export class PaymentsModule {
       controllers: [
         BookingPoliciesController,
         PaidBookingCancellationController,
+        HotelProviderCancellationController,
         PaymentsController,
         RefundsController,
       ],
@@ -92,6 +94,7 @@ export class PaymentsModule {
         PaymentService,
         RefundExecutionService,
         FlightBookingChangeService,
+        RefundIndexMigration,
       ],
       exports: [RefundService, BookingPolicyService, FlightBookingChangeService],
     };

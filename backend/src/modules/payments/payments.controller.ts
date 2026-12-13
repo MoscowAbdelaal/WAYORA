@@ -55,7 +55,7 @@ export class PaymentsController {
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
     summary:
-      'Create or resume Stripe test checkout for an active hold (PAY-01)',
+      'Create or resume a PaymentIntent for embedded Wayora checkout (PAY-01)',
   })
   @ApiOkResponse({ type: PaymentCheckoutDto })
   @ApiBadRequestResponse({
@@ -80,7 +80,7 @@ export class PaymentsController {
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')
   @ApiOperation({
-    summary: 'Resume the same PaymentIntent while the hold is active (PAY-01)',
+    summary: 'Resume embedded payment while the hold is active (PAY-01)',
   })
   @ApiOkResponse({ type: PaymentCheckoutDto })
   @ApiUnauthorizedResponse()
@@ -106,6 +106,26 @@ export class PaymentsController {
     return this.payments.get(request.authUser, id);
   }
 
+  @Post(':id/verify')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Authorize(UserRole.RegisteredUser, UserRole.Administrator)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({
+    summary:
+      'Reconcile the owner’s pending payment with Stripe (PAY-01)',
+  })
+  @ApiOkResponse({ type: PaymentViewDto })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  @ApiNotFoundResponse()
+  @ApiServiceUnavailableResponse({
+    description: 'Stripe payment verification is temporarily unavailable.',
+  })
+  verify(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    return this.payments.verifyCheckout(request.authUser, id);
+  }
+
   @Post('webhook')
   @HttpCode(200)
   @ApiOperation({
@@ -128,6 +148,9 @@ export class PaymentsController {
       case 'payment_intent.payment_failed':
       case 'payment_intent.canceled':
         await this.payments.handleIntent(event.data.object, event.type);
+        break;
+      case 'checkout.session.completed':
+        await this.payments.handleCheckoutSession(event.data.object);
         break;
       case 'refund.created':
       case 'refund.updated':

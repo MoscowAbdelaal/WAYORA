@@ -43,12 +43,27 @@ describe("Dashboard API contracts", () => {
     expect(options.credentials).toBe("include");
     expect(options.cache).toBe("no-store");
   });
+  it("loads provider booking analytics for a selected date range", async () => {
+    await dashboard.getAdminBookingAnalytics({ dateFrom: "2026-11-01", dateTo: "2026-11-30" });
+    const { url, options } = lastRequest();
+    expect(url.pathname).toBe("/api/admin/bookings/analytics");
+    expect(url.searchParams.get("dateFrom")).toBe("2026-11-01");
+    expect(url.searchParams.get("dateTo")).toBe("2026-11-30");
+    expect(options).toMatchObject({ credentials: "include", cache: "no-store", method: "GET" });
+  });
   it("sends only the report action to the resolution endpoint", async () => {
     await dashboard.resolveReport(id, "hide");
     const { url, options } = lastRequest();
     expect(url.pathname).toBe(`/api/admin/reports/${id}`);
     expect(options.method).toBe("PATCH");
     expect(JSON.parse(options.body)).toEqual({ action: "hide" });
+  });
+  it("loads sanitized reported content through the admin-only content endpoint", async () => {
+    await dashboard.getAdminContent("post", id);
+    const { url, options } = lastRequest();
+    expect(url.pathname).toBe(`/api/admin/content/post/${id}`);
+    expect(options).toMatchObject({ method: "GET", credentials: "include", cache: "no-store" });
+    expect(() => dashboard.getAdminContent("flight", id)).toThrow(/Unsupported/);
   });
   it("keeps account and provider status endpoints distinct", async () => {
     await dashboard.changeAccountStatus(id, "suspend");
@@ -59,6 +74,13 @@ describe("Dashboard API contracts", () => {
     expect(lastRequest().url.pathname).toBe(
       `/api/admin/providers/airline/${id}/reactivate`,
     );
+  });
+  it("sends a temporary password only to the administrator reset endpoint", async () => {
+    await dashboard.resetAdminPassword(id, "TempPass2026");
+    expect(lastRequest().url.pathname).toBe(`/api/admin/users/${id}/reset-password`);
+    expect(lastRequest().options.method).toBe("POST");
+    expect(JSON.parse(lastRequest().options.body)).toEqual({ temporaryPassword: "TempPass2026" });
+    expect(lastRequest().options.credentials).toBe("include");
   });
   it("uses the direct content moderation contracts without a delete body", async () => {
     await dashboard.moderateContent("review", id, "hide");
@@ -96,6 +118,17 @@ describe("Dashboard API contracts", () => {
     await dashboard.listHotelReservations(id);
     expect(lastRequest().url.pathname).toBe(`/api/hotels/${id}/reservations`);
     expect(lastRequest().url.search).toBe("");
+  });
+  it("posts provider hotel cancellation without client-supplied refund or identity data", async () => {
+    await dashboard.cancelHotelReservationByProvider(id);
+    expect(lastRequest().url.pathname).toBe(
+      `/api/hotel-bookings/${id}/provider-cancel`,
+    );
+    expect(lastRequest().options).toMatchObject({
+      method: "POST",
+      credentials: "include",
+    });
+    expect(lastRequest().options.body).toBeUndefined();
   });
   it.each(["bad", "../admin", "a".repeat(25)])(
     "rejects malformed IDs before requesting the API (%s)",

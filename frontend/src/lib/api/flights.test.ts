@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flightDetailsFixture } from '../../features/flights/flight-details.fixture';
 import { apiClient } from './client';
-import { flightDetailsPath, getFlightDetails, isRoundTripResponse, listAirports, searchFlights } from './flights';
+import { flightDetailsPath, getFlightDetails, getFlightSeatMap, isRoundTripResponse, listAirports, searchFlights } from './flights';
 import { airportsFixture, oneWayResponseFixture, roundTripResponseFixture } from '../../features/flights/flight-search.fixture';
 
 vi.mock('./client', () => ({ apiClient: { get: vi.fn() } }));
@@ -35,6 +35,13 @@ describe('flight details API (FLT-17)', () => {
 
   it('builds the details page path for search result links', () => {
     expect(flightDetailsPath('6712f8a64ed426807929a789')).toBe('/flights/6712f8a64ed426807929a789');
+  });
+
+  it('loads current seat availability without caching', async () => {
+    const seatMap = { flightId: 'f1', cabins: [] };
+    get.mockResolvedValue(seatMap);
+    await expect(getFlightSeatMap('f/1')).resolves.toEqual(seatMap);
+    expect(get).toHaveBeenCalledWith('/flights/f%2F1/seats', undefined, { cache: 'no-store' });
   });
 });
 

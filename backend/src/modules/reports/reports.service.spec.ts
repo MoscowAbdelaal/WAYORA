@@ -71,6 +71,7 @@ describe('User Content Reporting (GEN-09)', () => {
         findOne: jest.fn().mockReturnValue(
           result({
             _id: new Types.ObjectId(validObjectId),
+            postId: validObjectId,
             isHidden: false,
           }),
         ),
@@ -148,6 +149,12 @@ describe('User Content Reporting (GEN-09)', () => {
       expect(report.contentId).toBe(validObjectId);
       expect(mockCommentModel.findOne).toHaveBeenCalledWith({
         _id: new Types.ObjectId(validObjectId),
+        isHidden: { $ne: true },
+      });
+      expect(mockPostModel.findOne).toHaveBeenCalledWith({
+        _id: new Types.ObjectId(validObjectId),
+        status: BlogPostStatus.Published,
+        deletedAt: null,
         isHidden: { $ne: true },
       });
     });
@@ -249,6 +256,17 @@ describe('User Content Reporting (GEN-09)', () => {
           reason: 'Hidden comment',
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('rejects reporting a comment when its parent post is no longer publicly visible', async () => {
+      mockPostModel.findOne.mockReturnValue(result(null));
+
+      await expect(service.createReport(reporterId, {
+        contentType: 'comment',
+        contentId: validObjectId,
+        reason: 'Offensive comment on unavailable post',
+      })).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockReportModel.create).not.toHaveBeenCalled();
     });
 
     it('rejects reporting if hotel review is hidden or does not exist', async () => {
@@ -556,6 +574,15 @@ describe('User Content Reporting (GEN-09)', () => {
       const service = new ReportsService(reports as any, undefined, undefined, undefined, undefined, moderation as any, undefined);
       await expect(service.resolveReport('admin-1', reportId.toString(), { action: 'hide' })).rejects.toBeInstanceOf(ConflictException);
       expect(moderation.hide).not.toHaveBeenCalled();
+    });
+
+    it('does not create a dismissal audit record when a concurrent resolution wins', async () => {
+      const { reports, audit, service } = fixture();
+      reports.findOneAndUpdate.mockReturnValue(result(null));
+
+      await expect(service.resolveReport('admin-1', reportId.toString(), { action: 'dismiss' }))
+        .rejects.toBeInstanceOf(ConflictException);
+      expect(audit.record).not.toHaveBeenCalled();
     });
 
     it('rejects an unsupported resolution action before changing the report', async () => {

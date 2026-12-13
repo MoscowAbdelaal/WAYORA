@@ -48,10 +48,17 @@ function hasRefinements(values: FlightSearchValues): boolean {
   return Boolean(values.cabinType || values.minPrice || values.maxPrice || values.sort);
 }
 
-function NoFlights({ values, description }: { values: FlightSearchValues; description: string }) {
+function NoFlights({ values, description, nearbyDates = [] }: { values: FlightSearchValues; description: string; nearbyDates?: string[] }) {
   return (
     <div className="space-y-3">
       <EmptyState title="No flights found" description={description} />
+      {nearbyDates.length > 0 && <section aria-label="Nearby dates with flights" className="text-center"><h3 className="font-semibold">Nearby dates with available flights</h3><ul className="mt-2 flex flex-wrap justify-center gap-2">{nearbyDates.map((date) => {
+        const departureDate = new Date(`${date}T12:00:00Z`);
+        const previousDate = new Date(`${values.departureDate}T12:00:00Z`);
+        const offset = Math.round((departureDate.getTime() - previousDate.getTime()) / 86_400_000);
+        const returnDate = values.tripType === 'round-trip' && values.returnDate ? new Date(`${values.returnDate}T12:00:00Z`) : undefined;
+        return <li key={date}><Link className="inline-flex min-h-11 items-center rounded-full border border-line px-4 font-medium text-brand underline-offset-4 hover:underline" href={flightSearchHref({ ...values, departureDate: date, returnDate: returnDate ? new Date(returnDate.getTime() + offset * 86_400_000).toISOString().slice(0, 10) : '' })}>{new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(departureDate)}</Link></li>;
+      })}</ul></section>}
       <p className="flex flex-wrap justify-center gap-4 text-sm">
         <a href="#flight-search" className="font-medium text-blue-700 underline dark:text-blue-300">Change your search</a>
         {hasRefinements(values) && (
@@ -73,12 +80,13 @@ function ResultsFreshness() {
   );
 }
 
-export function OneWayResults({ result, values, airports }: { result: OneWaySearchResponse; values: FlightSearchValues; airports: Map<string, Airport> }) {
+export function OneWayResults({ result, values, airports, nearbyDates }: { result: OneWaySearchResponse; values: FlightSearchValues; airports: Map<string, Airport>; nearbyDates?: string[] }) {
   const { criteria } = result;
   if (result.total === 0) {
     return (
       <NoFlights
         values={values}
+        nearbyDates={nearbyDates}
         description={`No scheduled flight from ${criteria.departureAirport} to ${criteria.arrivalAirport} on ${formatCalendarDate(criteria.departureDate)} has ${criteria.passengers} ${criteria.passengers === 1 ? 'seat' : 'seats'} available${hasRefinements(values) ? ' with these filters' : ''}.`}
       />
     );
@@ -132,17 +140,20 @@ export function RoundTripResults({
   values,
   airports,
   outbound,
+  nearbyDates,
 }: {
   result: RoundTripSearchResponse;
   values: FlightSearchValues;
   airports: Map<string, Airport>;
   outbound: OutboundChoice;
+  nearbyDates?: string[];
 }) {
   const { criteria } = result;
   if (result.outbound.total === 0 || result.return.total === 0) {
     return (
       <NoFlights
         values={values}
+        nearbyDates={nearbyDates}
         description={`No round trip ${criteria.departureAirport} ⇄ ${criteria.arrivalAirport} leaving ${formatCalendarDate(criteria.departureDate)} and returning ${formatCalendarDate(criteria.returnDate)} has a combinable outbound and return flight with ${criteria.passengers} ${criteria.passengers === 1 ? 'seat' : 'seats'}${hasRefinements(values) ? ' with these filters' : ''}.`}
       />
     );
@@ -197,6 +208,7 @@ export function RoundTripResults({
             ) : (
               <Link
                 href={flightSearchHref({ ...values, outboundFlightId: flight.flightId, outboundCabinId: cabin.cabinId })}
+                scroll={false}
                 className="inline-flex min-h-8 items-center rounded-lg border border-blue-600 px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:text-blue-300 dark:hover:bg-blue-950"
                 aria-label={`Choose outbound ${cabin.type} on ${flight.flightNumber}`}
               >

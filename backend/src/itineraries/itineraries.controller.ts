@@ -16,6 +16,7 @@ import {
   ApiCookieAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -23,6 +24,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../modules/auth/access-token.guard';
+import { UserRole } from '../modules/auth/schemas/user.schema';
 import { Authorize } from '../modules/authorization/authorize.decorator';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
@@ -121,10 +123,11 @@ export class ItinerariesController {
   }
 
   @Post()
-  @Authorize()
+  @Authorize(UserRole.RegisteredUser)
   @ApiOperation({ summary: 'Create an itinerary (ITN-01)' })
   @ApiCreatedResponse({ description: 'Itinerary created.' })
   @ApiBadRequestResponse({ description: 'The itinerary fields are invalid.' })
+  @ApiForbiddenResponse({ description: 'Only Registered Users can create itineraries.' })
   @ApiUnauthorizedResponse({
     description: 'Authentication is missing or invalid.',
   })

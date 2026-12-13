@@ -1,4 +1,4 @@
-import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { GUARDS_METADATA, HTTP_CODE_METADATA } from '@nestjs/common/constants';
 import { AccessTokenGuard } from '../auth/access-token.guard';
 import { UserRole } from '../auth/schemas/user.schema';
 import { RoleGuard } from '../authorization/role.guard';
@@ -20,6 +20,7 @@ describe('FlightBookingsController authorization (FLT-22)', () => {
   });
 
   it('requires an authenticated registered user for booking summary preview', () => {
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, FlightBookingsController.prototype.createSummary)).toBe(200);
     const guards = Reflect.getMetadata(
       GUARDS_METADATA,
       FlightBookingsController.prototype.createSummary,
@@ -53,6 +54,19 @@ describe('FlightBookingsController authorization (FLT-22)', () => {
     const roles = Reflect.getMetadata(
       REQUIRED_ROLES_METADATA,
       FlightBookingsController.prototype.readOne,
+    ) as UserRole[];
+    expect(guards).toEqual([AccessTokenGuard, RoleGuard]);
+    expect(roles).toEqual([UserRole.RegisteredUser, UserRole.Administrator]);
+  });
+
+  it('requires authentication and limits e-ticket downloads to users and administrators', () => {
+    const guards = Reflect.getMetadata(
+      GUARDS_METADATA,
+      FlightBookingsController.prototype.downloadETicket,
+    ) as Function[];
+    const roles = Reflect.getMetadata(
+      REQUIRED_ROLES_METADATA,
+      FlightBookingsController.prototype.downloadETicket,
     ) as UserRole[];
     expect(guards).toEqual([AccessTokenGuard, RoleGuard]);
     expect(roles).toEqual([UserRole.RegisteredUser, UserRole.Administrator]);

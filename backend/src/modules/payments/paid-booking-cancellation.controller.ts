@@ -127,3 +127,40 @@ export class PaidBookingCancellationController {
     );
   }
 }
+
+@ApiTags('Booking Cancellation')
+@ApiCookieAuth('accessCookie')
+@ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+@ApiForbiddenResponse({ description: 'Only hotel moderators may cancel reservations for their assigned hotel.' })
+@ApiNotFoundResponse({ description: 'Reservation does not exist or belongs to a different hotel.' })
+@ApiConflictResponse({ description: 'The reservation is not confirmed or has no matching verified payment.' })
+@ApiServiceUnavailableResponse({ description: 'Reservation, inventory, or refund data is unavailable.' })
+@Authorize(UserRole.HotelModerator)
+@Controller('hotel-bookings')
+export class HotelProviderCancellationController {
+  constructor(private readonly cancellations: PaidBookingCancellationService) {}
+
+  @Post(':id/provider-cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Cancel a confirmed reservation as its assigned hotel moderator (GEN-11, PAY-03)',
+    description:
+      'Cancels the whole confirmed reservation, releases all claimed rooms, and requests a 100% refund through shared refund processing. ' +
+      'The guest receives an in-app notification. Only the hotel moderator assigned to this reservation’s hotel may use this operation. ' +
+      'Repeating a successful request returns the original result and does not create another refund or notification.',
+  })
+  @ApiOkResponse({ type: BookingCancellationResultDto })
+  cancel(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+  ): Promise<BookingCancellationResultDto> {
+    return this.cancellations.cancelHotelByProvider(
+      {
+        id: request.authUser.id,
+        role: request.authUser.role,
+        assignedProviderId: request.authUser.assignedProviderId ?? undefined,
+      },
+      id,
+    );
+  }
+}

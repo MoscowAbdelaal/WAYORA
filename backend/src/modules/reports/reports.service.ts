@@ -183,9 +183,7 @@ export class ReportsService {
         ? ReportStatus.Hidden
         : ReportStatus.Deleted;
 
-    if (input.action === 'dismiss') {
-      await this.recordDismissalAudit(actorId, id);
-    } else {
+    if (input.action !== 'dismiss') {
       if (!this.moderation) {
         throw new ServiceUnavailableException('Content moderation is unavailable because the database is not configured');
       }
@@ -202,6 +200,7 @@ export class ReportsService {
       { returnDocument: 'after' },
     ).exec();
     if (!updated) throw new ConflictException('This report was resolved by another administrator');
+    if (input.action === 'dismiss') await this.recordDismissalAudit(actorId, id);
     return this.mapReport(updated);
   }
 
@@ -237,7 +236,19 @@ export class ReportsService {
           _id: objectId,
           isHidden: { $ne: true },
         }).exec();
-        if (!comment) {
+        if (!comment || !Types.ObjectId.isValid(comment.postId)) {
+          throw new NotFoundException('Blog comment not found or is not eligible for reporting');
+        }
+        if (!this.posts) {
+          throw new ServiceUnavailableException('Blog posts service is unavailable because the database is not configured');
+        }
+        const parentPost = await this.posts.findOne({
+          _id: new Types.ObjectId(comment.postId),
+          status: BlogPostStatus.Published,
+          deletedAt: null,
+          isHidden: { $ne: true },
+        }).exec();
+        if (!parentPost) {
           throw new NotFoundException('Blog comment not found or is not eligible for reporting');
         }
         break;

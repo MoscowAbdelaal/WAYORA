@@ -19,10 +19,12 @@ import { RefundBookingType, RefundReason, RefundStatus } from './refund-status';
 import { refundMinorUnits } from './refund.service';
 import { Payment, PaymentStatus } from './schemas/payment.schema';
 import { Refund, RefundDocument } from './schemas/refund.schema';
+import { FlightBookingChange, FlightBookingChangeStatus } from './schemas/flight-booking-change.schema';
 import { StripeTestGateway } from './stripe-test-gateway';
 
 const RETRYABLE = [RefundStatus.Pending, RefundStatus.Failed];
 const LEASE_MS = 5 * 60 * 1000;
+const SEEDED_PAYMENT_INTENT_PREFIX = 'pi_seed_';
 
 @Injectable()
 export class RefundExecutionService {
@@ -38,6 +40,8 @@ export class RefundExecutionService {
     @Optional()
     @InjectModel(Payment.name)
     private readonly payments?: Model<Payment>,
+    @Optional() @InjectModel(FlightBookingChange.name)
+    private readonly changes?: Model<FlightBookingChange>,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE, {
@@ -100,6 +104,20 @@ export class RefundExecutionService {
     try {
       await this.currency.assertConfigured(refund.amount.currency);
       const paymentId = await this.requireCapturedPayment(refund);
+      if (paymentId.startsWith(SEEDED_PAYMENT_INTENT_PREFIX)) {
+        // Older demo seeds may lack nextAttemptAt. Keep their illustrative refund state,
+        // but never send synthetic payment IDs to Stripe or retry them on every worker run.
+        await refunds.updateOne(
+          {
+            _id: refund._id,
+            attempts: refund.attempts,
+            nextAttemptAt: refund.nextAttemptAt,
+            status: { $in: RETRYABLE },
+          },
+          { $set: { nextAttemptAt: null } },
+        );
+        return;
+      }
       const stripe = this.stripe.client;
       const existing = refund.stripeRefundId
         ? await this.retrieve(refund.stripeRefundId)
@@ -118,8 +136,10 @@ export class RefundExecutionService {
           { idempotencyKey: refund.idempotencyKey },
         ));
       await this.record(refund, paymentId, result);
-    } catch {
-      this.logger.warn(`Stripe refund ${refund._id} could not be reconciled`);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Stripe refund ${refund._id} could not be reconciled: ${this.describeFailure(error)}`,
+      );
       const retryMs = Math.min(60, 2 ** Math.min(refund.attempts, 6)) * 60_000;
       await refunds.updateOne(
         {
@@ -141,6 +161,47 @@ export class RefundExecutionService {
     }
   }
 
+  private describeFailure(error: unknown): string {
+    if (!(error instanceof Error)) return 'Unknown error';
+    const cause = error.cause;
+    const source = cause instanceof Error ? cause : error;
+
+    const details = source as Error & {
+      type?: unknown;
+      code?: unknown;
+      statusCode?: unknown;
+      requestId?: unknown;
+    };
+    const safeLabel = (value: unknown): string | undefined =>
+      typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,80}$/.test(value)
+        ? value
+        : undefined;
+    const message = source.message
+      .replace(/\b(?:sk|rk|pk)_(?:test|live)_[a-zA-Z0-9]+\b/g, '[redacted]')
+      .replace(/\bwhsec_[a-zA-Z0-9]+\b/g, '[redacted]')
+      .replace(
+        /\b(password|secret|token|authorization)\s*[:=]\s*\S+/gi,
+        '$1=[redacted]',
+      )
+      .replace(/[\r\n\t]+/g, ' ')
+      .slice(0, 240);
+    const context = [
+      safeLabel(details.type) && `type=${safeLabel(details.type)}`,
+      safeLabel(details.code) && `code=${safeLabel(details.code)}`,
+      typeof details.statusCode === 'number' &&
+        Number.isInteger(details.statusCode) &&
+        `status=${details.statusCode}`,
+      safeLabel(details.requestId) &&
+        `requestId=${safeLabel(details.requestId)}`,
+    ].filter(Boolean);
+
+    return [
+      safeLabel(source.name) ?? 'Error',
+      ...context,
+      `message=${message || 'No error message'}`,
+    ].join(' ');
+  }
+
   private async findExisting(
     refund: RefundDocument,
     paymentId: string,
@@ -159,9 +220,10 @@ export class RefundExecutionService {
   private async retrieve(id: string): Promise<Stripe.Refund> {
     try {
       return await this.stripe.client.refunds.retrieve(id);
-    } catch {
+    } catch (error: unknown) {
       throw new ServiceUnavailableException(
         'Stripe refund status is temporarily unavailable',
+        { cause: error },
       );
     }
   }
@@ -169,6 +231,34 @@ export class RefundExecutionService {
   private async requireCapturedPayment(
     refund: RefundDocument,
   ): Promise<string> {
+    if (refund.sourcePaymentIntentId) {
+      if (!refund.sourceAmount || refundMinorUnits(refund.sourceAmount, refund.percentage) !== refund.amount.value) {
+        throw new ServiceUnavailableException('Captured Stripe payment is unavailable');
+      }
+      const payment = await this.payments?.findOne({
+        bookingId: refund.bookingId,
+        userId: refund.userId,
+        bookingType: refund.bookingType === RefundBookingType.Flight ? PolicyBookingType.Flight : PolicyBookingType.Hotel,
+        currency: refund.amount.currency,
+        status: { $in: [PaymentStatus.Succeeded, PaymentStatus.RefundRequired] },
+        stripePaymentId: refund.sourcePaymentIntentId,
+        amount: refund.sourceAmount,
+      }).select('_id').lean().exec();
+      if (payment) return refund.sourcePaymentIntentId;
+
+      if (refund.bookingType === RefundBookingType.Flight && this.changes) {
+        const paidChange = await this.changes.findOne({
+          bookingId: refund.bookingId,
+          userId: refund.userId,
+          status: FlightBookingChangeStatus.Applied,
+          stripePaymentId: refund.sourcePaymentIntentId,
+          amountDifference: refund.sourceAmount,
+          currency: refund.amount.currency,
+        }).select('_id').lean().exec();
+        if (paidChange) return refund.sourcePaymentIntentId;
+      }
+      throw new ServiceUnavailableException('Captured Stripe payment is unavailable');
+    }
     const payment = await this.payments
       ?.findOne({
         bookingId: refund.bookingId,
@@ -287,10 +377,10 @@ export class RefundExecutionService {
   ): Promise<void> {
     const message =
       status === RefundStatus.Refunded
-        ? 'Stripe completed your refund.'
+        ? 'Your refund was sent to your original payment method. Your bank may take additional time to post it.'
         : status === RefundStatus.Failed
-          ? 'Your refund could not be completed. Check the booking for its latest status.'
-          : 'Your refund was requested.';
+          ? 'We could not complete your refund. Please contact support and include your booking reference.'
+          : 'Your refund is being processed. We will update this booking when it has been sent.';
     await this.notifications.createNotificationOnce(String(refund.userId), {
       type: NotificationType.RefundUpdate,
       category: NotificationCategory.Refund,

@@ -1,9 +1,24 @@
+import type { FlightSearchResponse, TripType } from './flights';
+
 export type ItineraryVisibility = 'Private' | 'Public';
 
 export interface ItineraryCity {
   city_id: string;
   name: string;
   country_code: string;
+}
+
+export interface ItineraryFlightSearchResponse {
+  itineraryId: string;
+  destinationCity: ItineraryCity;
+  departureAirport: string;
+  tripType: TripType;
+  departureDate: string;
+  returnDate: string | null;
+  destinationAirports: string[];
+  status: 'searched' | 'unsupported-destination';
+  reason: 'no-airports-for-city' | 'no-distinct-destination-airport' | null;
+  results: Array<{ arrivalAirport: string; search: FlightSearchResponse }>;
 }
 
 export interface ItineraryCountry {
@@ -49,6 +64,20 @@ export interface ItineraryTransportCost {
   dayId: string;
 }
 
+export interface ItineraryCityGroup {
+  cityId: string;
+  city: ItineraryCity;
+  dayIds: string[];
+  startDayNumber: number;
+  endDayNumber: number;
+  numberOfDays: number;
+  startDate: string;
+  endDate: string;
+  budgetSubtotals?: ItineraryBudgetCurrencyTotals[];
+  budgetStatus?: 'complete' | 'incomplete';
+  unresolvedCosts?: Array<{ source: 'activity'; id: string; dayId: string; amount: string; reason: 'missing-currency' }>;
+}
+
 export interface Itinerary {
   _id: string;
   ownerId?: string;
@@ -61,6 +90,7 @@ export interface Itinerary {
   visibility: ItineraryVisibility;
   days: ItineraryDay[];
   transportCosts: ItineraryTransportCost[];
+  cityGroups: ItineraryCityGroup[];
   createdAt: string;
   updatedAt: string;
   author?: { _id: string; name: string };

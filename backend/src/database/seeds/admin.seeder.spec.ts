@@ -38,6 +38,9 @@ describe('initial admin seeder', () => {
 
   it('requires credentials from environment configuration', () => {
     expect(() => initialAdminConfigFromEnv({})).toThrow('ADMIN_EMAIL and ADMIN_PASSWORD');
+    expect(() => initialAdminConfigFromEnv({ ADMIN_EMAIL: '', ADMIN_PASSWORD: '' })).toThrow(
+      'ADMIN_EMAIL and ADMIN_PASSWORD',
+    );
     expect(initialAdminConfigFromEnv({ ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'AdminPass2026' })).toEqual({
       email: 'admin@example.com',
       password: 'AdminPass2026',

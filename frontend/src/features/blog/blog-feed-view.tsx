@@ -16,30 +16,49 @@ import { listPublishedPosts } from '../../lib/api/blog';
 import { extractApiErrorMessage } from '../../lib/utils/blog-format';
 import { BlogPostCard } from './blog-post-card';
 import { PaginationControls } from './pagination-controls';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 
 const PAGE_LIMIT = 10;
 
 export function BlogFeedView({
   initialSearch = '',
   initialTag = '',
+  initialPage = 1,
 }: {
   initialSearch?: string;
   initialTag?: string;
+  initialPage?: number;
 }) {
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [activeSearch, setActiveSearch] = useState(initialSearch.trim());
   const [tagInput, setTagInput] = useState(initialTag);
   const [activeTag, setActiveTag] = useState(initialTag.trim().toLowerCase());
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initialPage);
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isCurrentUserLoading, setIsCurrentUserLoading] = useState(true);
 
   const [reloadKey, setReloadKey] = useState(0);
+
+  function changePage(nextPage: number) {
+    const normalizedPage =
+      Number.isSafeInteger(nextPage) && nextPage > 0 ? nextPage : 1;
+    setPage(normalizedPage);
+    const url = new URL(window.location.href);
+    if (normalizedPage === 1) url.searchParams.delete('page');
+    else url.searchParams.set('page', String(normalizedPage));
+    window.history.replaceState(
+      null,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -58,12 +77,10 @@ export function BlogFeedView({
       })
       .catch((error) => {
         if (cancelled) return;
-        setErrorMessage(
-          extractApiErrorMessage(
-            error,
-            'Could not load travel blog posts. Please retry.',
-          ),
-        );
+        const fields = apiFieldErrors(error);
+        const searchFields = Object.fromEntries(Object.entries(fields).filter(([field]) => field === 'search' || field === 'tag'));
+        setFieldErrors(searchFields);
+        setErrorMessage(Object.keys(searchFields).length ? 'Review the highlighted search fields.' : extractApiErrorMessage(error, 'Could not load travel blog posts. Please retry.'));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -80,31 +97,36 @@ export function BlogFeedView({
   }
 
   useEffect(() => {
-    void getCurrentUser().then(setCurrentUser);
+    let cancelled = false;
+    void getCurrentUser()
+      .then((user) => {
+        if (!cancelled) setCurrentUser(user);
+      })
+      .finally(() => {
+        if (!cancelled) setIsCurrentUserLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function handleSearchSubmit(event: FormEvent) {
     event.preventDefault();
+    setFieldErrors({});
     const nextSearch = searchInput.trim();
     const nextTag = tagInput.trim().toLowerCase();
-    setPage(1);
+    changePage(1);
     setActiveSearch(nextSearch);
     setActiveTag(nextTag);
   }
 
   function handleClearFilters() {
+    setFieldErrors({});
     setSearchInput('');
     setTagInput('');
     setActiveSearch('');
     setActiveTag('');
-    setPage(1);
-  }
-
-  function handleTagSelect(tag: string) {
-    const normalized = tag.trim().toLowerCase();
-    setTagInput(normalized);
-    setActiveTag(normalized);
-    setPage(1);
+    changePage(1);
   }
 
   const isRegisteredUser =
@@ -118,27 +140,36 @@ export function BlogFeedView({
           title="Travel Blog & Community"
           description="Explore published travel stories, filter by destination tags, search ranked community guides, and discover public author profiles."
           actions={
-            <>
+            isCurrentUserLoading ? null : isRegisteredUser ? (
+              <>
+                <Link
+                  href="/blog/mine"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  My posts
+                </Link>
+                <Link
+                  href="/blog/new"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
+                >
+                  Write a post
+                </Link>
+              </>
+            ) : currentUser === null ? (
               <Link
-                href="/blog/mine"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-surface px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                My posts
-              </Link>
-              <Link
-                href="/blog/new"
+                href={`/login?next=${encodeURIComponent('/blog/new')}`}
                 className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
               >
-                Write a post
+                Sign in to write a post
               </Link>
-            </>
+            ) : null
           }
         />
 
         <Card className="mb-8">
           <form
             onSubmit={handleSearchSubmit}
-            className="grid gap-4 md:grid-cols-[1fr_220px_auto] md:items-end"
+            className="grid gap-4 md:grid-cols-2"
           >
             <TextField
               id="blog-search-input"
@@ -146,8 +177,9 @@ export function BlogFeedView({
               placeholder="Search by title, tag, or author name..."
               hint="Search results are ranked by interaction score (likes + comments)."
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => { setSearchInput(e.target.value); setFieldErrors((current) => ({ ...current, search: '' })); }}
               maxLength={100}
+              error={fieldErrors.search}
             />
             <TextField
               id="blog-tag-filter"
@@ -155,10 +187,11 @@ export function BlogFeedView({
               placeholder="e.g. cairo"
               hint="Exact tag match (case-insensitive)."
               value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
+              onChange={(e) => { setTagInput(e.target.value); setFieldErrors((current) => ({ ...current, tag: '' })); }}
               maxLength={30}
+              error={fieldErrors.tag}
             />
-            <div className="flex flex-wrap gap-2 md:pb-5">
+            <div className="flex flex-wrap justify-end gap-2 md:col-span-2">
               <Button type="submit" isLoading={isLoading}>
                 Apply
               </Button>
@@ -199,10 +232,18 @@ export function BlogFeedView({
           )}
         </Card>
 
-        {!isRegisteredUser && (
+        {!isCurrentUserLoading && currentUser === null && (
           <div className="mb-6">
             <FeedbackMessage tone="info" title="Browsing as a guest">
               You can read published posts, browse tags, and view public author profiles. Sign in with a registered user account to publish posts, like, comment, or report content.
+            </FeedbackMessage>
+          </div>
+        )}
+
+        {!isCurrentUserLoading && currentUser !== null && !isRegisteredUser && (
+          <div className="mb-6">
+            <FeedbackMessage tone="info" title="Browsing with read-only access">
+              You can read published posts, browse tags, and view public author profiles. Publishing, liking, commenting, and reporting are available to registered users.
             </FeedbackMessage>
           </div>
         )}
@@ -251,7 +292,6 @@ export function BlogFeedView({
                   key={post.id}
                   post={post}
                   showInteractionScore={Boolean(activeSearch)}
-                  onTagSelect={handleTagSelect}
                 />
               ))}
             </div>
@@ -261,7 +301,7 @@ export function BlogFeedView({
               totalPages={totalPages}
               total={total}
               itemLabel="posts"
-              onPageChange={setPage}
+              onPageChange={changePage}
               isLoading={isLoading}
             />
           </>

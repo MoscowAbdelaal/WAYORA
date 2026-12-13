@@ -39,7 +39,7 @@ import { MediaFilesInterceptor } from '../media/media-files.interceptor';
 import type { UploadedMediaFile } from '../media/media.constants';
 import { CreateHotelDto } from './dto/create-hotel.dto';
 import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto';
-import { HotelDetailsResponseDto } from './dto/hotel-details-response.dto';
+import { HotelDetailsResponseDto, HotelReviewItemResponseDto } from './dto/hotel-details-response.dto';
 import { HotelPublicReviewsResponseDto } from './dto/hotel-public-reviews-response.dto';
 import { ListHotelReviewsQueryDto } from './dto/list-hotel-reviews-query.dto';
 import { HotelResponseDto } from './dto/hotel-response.dto';
@@ -100,6 +100,19 @@ export class HotelsController {
     private readonly moderatorReservations: HotelModeratorReservationService,
   ) {}
 
+  @Get('reviews/mine/:reviewId')
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Read an owned hotel review, including a hidden review (GEN-10)' })
+  @ApiParam({ name: 'reviewId', description: 'The owned review ID.' })
+  @ApiOkResponse({ type: HotelReviewItemResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
+  @ApiForbiddenResponse({ description: 'Only registered users may read their reviews.' })
+  @ApiNotFoundResponse({ description: 'Review not found or not owned by the authenticated user.' })
+  findOwnedReview(@Param('reviewId') reviewId: string, @Req() request: AuthenticatedRequest) {
+    return this.hotels.findOwnedReview(reviewId, request.authUser);
+  }
+
   @Post()
   @Authorize(UserRole.Administrator)
   @UseInterceptors(new MediaFilesInterceptor())
@@ -144,8 +157,8 @@ export class HotelsController {
     summary: 'List reservations for the moderator’s assigned hotel (HTL-22)',
     description:
       'The hotel id must match the hotel stored on the authenticated moderator’s account. ' +
-      'The list reads the current reservation status and the guests assigned to each room. ' +
-      'It does not include the guest account. An empty hotel returns an empty items array.',
+      'The list reads the current reservation status and guest assignments for each room, and includes the booking account display name only. ' +
+      'It does not include the guest email or account id. An empty hotel returns an empty items array.',
   })
   @ApiParam({ name: 'id', description: "The moderator's assigned hotel ID." })
   @ApiOkResponse({ type: HotelModeratorReservationListDto })
@@ -323,6 +336,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may create rooms.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database or platform currency configuration/reference data is unavailable.' })
   @ApiOkResponse({ type: HotelRoomResponseDto })
   createRoom(
     @Param('id') id: string,
@@ -341,6 +355,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may list rooms.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The database or a stored room price uses a different currency from the platform.' })
   listRooms(@Param('id') id: string, @Req() request: AuthenticatedRequest): Promise<HotelRoomResponseDto[]> {
     return this.rooms.list(request.authUser, id);
   }
@@ -363,7 +378,7 @@ export class HotelsController {
   @ApiOkResponse({ type: AvailableHotelRoomsResponseDto, description: 'Qualifying rooms, or an empty rooms array.' })
   @ApiBadRequestResponse({ description: 'Invalid stay dates, or a room selection that is unavailable or cannot fit the guests.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
-  @ApiServiceUnavailableResponse({ description: 'The database or reference data is unavailable.' })
+  @ApiServiceUnavailableResponse({ description: 'The database, reference data, or a stored room price using another currency is unavailable.' })
   roomsForStay(
     @Param('id') id: string,
     @Query() query: AvailableHotelRoomsQueryDto,
@@ -383,6 +398,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may edit rooms.' })
   @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The platform currency is unavailable or the stored room price uses another currency.' })
   updateRoom(
     @Param('id') hotelId: string,
     @Param('roomId') roomId: string,
@@ -504,7 +520,7 @@ export class HotelsController {
   @ApiBody({ type: UpdateHotelRoomAvailabilityDto })
   @ApiOkResponse({ type: HotelRoomAvailabilityResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid or reversed availability period.' })
-  @ApiConflictResponse({ description: 'Submitted availability periods overlap.' })
+  @ApiConflictResponse({ description: 'Periods overlap each other or a room block, or availability would be removed from dates with a confirmed reservation.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may edit availability.' })
   @ApiNotFoundResponse({ description: 'Hotel or room not found.' })
@@ -520,7 +536,7 @@ export class HotelsController {
   @Get(':id/availability')
   @Authorize(UserRole.HotelModerator)
   @ApiCookieAuth('accessCookie')
-  @ApiOperation({ summary: 'Inspect room status for a date range (HTL-08)' })
+  @ApiOperation({ summary: 'Inspect room status for a date range (HTL-08)', description: 'Returns Available, Booked (with booking reference), or Blocked for every room. Active means Confirmed or Pending Payment with an unexpired hold.' })
   @ApiParam({ name: 'id', description: 'Hotel ID.' })
   @ApiQuery({ name: 'startDate', required: true, example: '2026-06-01', description: 'Inclusive range start.' })
   @ApiQuery({ name: 'endDate', required: true, example: '2026-06-05', description: 'Exclusive range end.' })
@@ -529,6 +545,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: 'Authentication is missing or invalid.' })
   @ApiForbiddenResponse({ description: 'Only the assigned hotel moderator may inspect room status.' })
   @ApiNotFoundResponse({ description: 'Hotel not found.' })
+  @ApiServiceUnavailableResponse({ description: 'The hotel reservation status integration is unavailable.' })
   getRoomStatus(
     @Param('id') hotelId: string,
     @Query() query: HotelRoomStatusQueryDto,

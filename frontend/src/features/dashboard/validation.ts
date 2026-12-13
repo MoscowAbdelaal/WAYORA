@@ -1,30 +1,9 @@
 export type FieldErrors = Record<string, string>;
+import { apiFieldErrors } from '../../lib/api/field-errors';
 
 /** Read only the backend's field/message allowlist, never arbitrary response values. */
 export function backendFieldErrors(error: unknown): FieldErrors {
-  if (!error || typeof error !== "object") return {};
-  const entries = (error as { error?: unknown }).error;
-  if (!Array.isArray(entries)) return {};
-  const fields: FieldErrors = {};
-  for (const entry of entries) {
-    if (
-      !entry ||
-      typeof entry !== "object" ||
-      typeof entry.field !== "string" ||
-      !Array.isArray(entry.messages)
-    )
-      continue;
-    const messages = entry.messages.filter(
-      (message: unknown): message is string => typeof message === "string",
-    );
-    if (messages.length)
-      Object.defineProperty(fields, entry.field, {
-        value: messages.join(" "),
-        enumerable: true,
-        configurable: true,
-      });
-  }
-  return fields;
+  return apiFieldErrors(error);
 }
 
 /** The backend contract defines inclusive instants, not an implicit calendar timezone. */

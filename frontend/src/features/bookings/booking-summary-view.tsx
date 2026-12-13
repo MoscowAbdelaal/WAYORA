@@ -2,7 +2,7 @@
 
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { formatMinorUnits } from "../../lib/utils/flight-format";
+import { formatAirportLocalTime, formatMinorUnits } from "../../lib/utils/flight-format";
 import type { FlightBookingSummary } from "../../types/booking-summary";
 
 interface BookingSummaryViewProps {
@@ -11,14 +11,17 @@ interface BookingSummaryViewProps {
   onReviewPolicies: () => void;
   creatingHold?: boolean;
   holdError?: string;
+  seatSelectionComplete?: boolean;
+  airportTimeZones?: Readonly<Record<string, string>>;
 }
-
 export function BookingSummaryView({
   summary,
   onBack,
   onReviewPolicies,
   creatingHold,
   holdError,
+  seatSelectionComplete = false,
+  airportTimeZones = {},
 }: BookingSummaryViewProps) {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
@@ -61,13 +64,13 @@ export function BookingSummaryView({
                 <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
                   Departure:{" "}
                   <time dateTime={segment.flight.departureTime}>
-                    {formatFlightTime(segment.flight.departureTime)}
+                    {formatAirportLocalTime(segment.flight.departureTime, segment.flight.departureAirport, airportTimeZones)}
                   </time>
                 </p>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
                   Arrival:{" "}
                   <time dateTime={segment.flight.arrivalTime}>
-                    {formatFlightTime(segment.flight.arrivalTime)}
+                    {formatAirportLocalTime(segment.flight.arrivalTime, segment.flight.arrivalAirport, airportTimeZones)}
                   </time>
                 </p>
               </div>
@@ -98,6 +101,7 @@ export function BookingSummaryView({
                       {passenger.firstName} {passenger.lastName}:{" "}
                       {passenger.bags}{" "}
                       {passenger.bags === 1 ? "extra bag" : "extra bags"}
+                      {(passenger.weightsKg?.length ?? 0) > 0 && ` · ${passenger.weightsKg!.map((weight) => `${weight} kg`).join(", ")}`}
                     </span>
                   </li>
                 ))}
@@ -136,6 +140,11 @@ export function BookingSummaryView({
                   {passenger.extraBags === 1 ? "extra bag" : "extra bags"}{" "}
                   selected per segment
                 </p>
+                {passenger.extraBagWeightsKg.length > 0 && (
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                    Bag weights: {passenger.extraBagWeightsKg.map((weight) => `${weight} kg`).join(", ")}
+                  </p>
+                )}
               </div>
               <p className="text-sm font-medium">
                 Baggage fees:{" "}
@@ -189,7 +198,7 @@ export function BookingSummaryView({
           onClick={onReviewPolicies}
           isLoading={creatingHold}
         >
-          Review provider policies
+          {seatSelectionComplete ? "Review provider policies" : "Continue to seat selection"}
         </Button>
       </div>
     </div>
@@ -212,15 +221,5 @@ function PriceRow({
       <dt>{label}</dt>
       <dd>{formatMinorUnits(amount.value, amount.currency)}</dd>
     </div>
-  );
-}
-
-function formatFlightTime(value: string): string {
-  return (
-    new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "UTC",
-    }).format(new Date(value)) + " UTC"
   );
 }

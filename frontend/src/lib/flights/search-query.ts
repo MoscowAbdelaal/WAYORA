@@ -55,6 +55,7 @@ const SORTS: FlightSortField[] = ['price', 'duration', 'departureTime'];
 const ORDERS: SortOrder[] = ['asc', 'desc'];
 const IATA = /^[A-Za-z]{3}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const MAX_SEARCH_DATE = '2027-12-31';
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function emptyFlightSearch(): FlightSearchValues {
@@ -88,10 +89,12 @@ export function validateFlightSearch(values: FlightSearchValues): Partial<Record
 
   if (!values.departureDate) errors.departureDate = 'Choose a departure date.';
   else if (!isCalendarDate(values.departureDate)) errors.departureDate = 'Enter the departure date as YYYY-MM-DD.';
+  else if (values.departureDate > MAX_SEARCH_DATE) errors.departureDate = 'Choose a date on or before 31 December 2027.';
 
   if (tripType === 'round-trip') {
     if (!values.returnDate) errors.returnDate = 'Choose a return date for a round trip.';
     else if (!isCalendarDate(values.returnDate)) errors.returnDate = 'Enter the return date as YYYY-MM-DD.';
+    else if (values.returnDate > MAX_SEARCH_DATE) errors.returnDate = 'Choose a date on or before 31 December 2027.';
     else if (!errors.departureDate && values.returnDate < values.departureDate) {
       errors.returnDate = 'The return date cannot be earlier than the departure date.';
     }
@@ -106,8 +109,8 @@ export function validateFlightSearch(values: FlightSearchValues): Partial<Record
   }
   const minPrice = values.minPrice ? wholeNumber(values.minPrice) : undefined;
   const maxPrice = values.maxPrice ? wholeNumber(values.maxPrice) : undefined;
-  if (minPrice === null) errors.minPrice = 'Minimum price must be a whole number of minor units (0 or more).';
-  if (maxPrice === null) errors.maxPrice = 'Maximum price must be a whole number of minor units (0 or more).';
+  if (minPrice === null) errors.minPrice = 'Minimum price must be a valid platform-currency amount of 0 or more.';
+  if (maxPrice === null) errors.maxPrice = 'Maximum price must be a valid platform-currency amount of 0 or more.';
   if (typeof minPrice === 'number' && typeof maxPrice === 'number' && minPrice > maxPrice) {
     errors.maxPrice = 'The maximum price must not be lower than the minimum price.';
   }

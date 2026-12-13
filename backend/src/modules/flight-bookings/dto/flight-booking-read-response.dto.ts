@@ -18,6 +18,12 @@ export class FlightBookingPassengerReadDto {
 
   @ApiProperty({ example: 1, minimum: 0 })
   extraBags!: number;
+
+  @ApiProperty({ type: [Number], example: [12.5], description: 'Extra bag weights in kg. Passport/ID numbers and date of birth are not included in booking reads.' })
+  extraBagWeightsKg!: number[];
+
+  @ApiPropertyOptional({ example: [{ direction: 'outbound', seatId: '12A' }], description: 'Selected seats, if any, for this passenger on each booking segment.' })
+  seats?: { direction: 'outbound' | 'return'; seatId: string }[];
 }
 
 export class FlightBookingReadAirlineDto {
@@ -91,6 +97,9 @@ export class FlightBookingReadResponseDto {
 
   @ApiProperty({ type: [FlightBookingPassengerReadDto] })
   passengers!: FlightBookingPassengerReadDto[];
+
+  @ApiProperty({ example: 2, description: 'Number of seats held or booked across each flight segment.' })
+  seats!: number;
 
   @ApiProperty({ example: { value: 50500, currency: 'EGP' } })
   totalAmount!: { value: number; currency: string };

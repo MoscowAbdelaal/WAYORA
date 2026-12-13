@@ -59,6 +59,7 @@ export function CreateFlightForm() {
   }, []);
 
   const zoneOf = (code: string) => airports?.find((airport) => airport.iata_code === code)?.time_zone;
+  const originCityId = airports?.find((airport) => airport.iata_code === form.departureAirport)?.city_id;
 
   function update(field: Field, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -101,7 +102,7 @@ export function CreateFlightForm() {
           <TextField id="new-flight-flightNumber" label="Flight number" value={form.flightNumber} onChange={(event) => update('flightNumber', event.target.value)} error={errors.flightNumber} hint="Your airline code followed by 1-4 digits, e.g. MS985." autoComplete="off" required />
           <div className="grid gap-4 md:grid-cols-2">
             <AirportPicker id="new-flight-departureAirport" name="departureAirport" label="Departure airport" airports={airports} value={form.departureAirport} onChange={(code) => update('departureAirport', code)} error={errors.departureAirport} />
-            <AirportPicker id="new-flight-arrivalAirport" name="arrivalAirport" label="Arrival airport" airports={airports} value={form.arrivalAirport} onChange={(code) => update('arrivalAirport', code)} error={errors.arrivalAirport} />
+            <AirportPicker id="new-flight-arrivalAirport" name="arrivalAirport" label="Arrival airport" airports={airports} value={form.arrivalAirport} onChange={(code) => update('arrivalAirport', code)} error={errors.arrivalAirport} excludeCityId={originCityId} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <TextField

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Container } from '../../../components/layout/container';
 import { PageHeader } from '../../../components/layout/page-header';
 import { EmptyState } from '../../../components/ui/empty-state';
-import { Spinner } from '../../../components/ui/spinner';
+import { Card } from '../../../components/ui/card';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { StatusBadge } from '../../../components/ui/status-badge';
 import { listMyFlights } from '../../../lib/api/flight-management';
 import { formatDuration, formatMinorUnits } from '../../../lib/utils/flight-format';
@@ -51,7 +52,7 @@ export function FlightList({ page }: { page: number }) {
           </>
         }
       />
-      {state.status === 'loading' && <div className="flex justify-center py-16"><Spinner size="lg" label="Loading your flights…" /></div>}
+      {state.status === 'loading' && <ul role="status" aria-label="Loading your flights" className="space-y-4">{[0, 1, 2].map((item) => <li key={item}><Card aria-hidden="true"><div className="flex flex-wrap justify-between gap-4"><Skeleton className="h-6 w-64" /><Skeleton className="h-6 w-24 rounded-full" /></div><div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((field) => <Skeleton key={field} className="h-12" />)}</div></Card></li>)}</ul>}
       {state.status === 'error' && <RequestFailure error={state.error} onRetry={retry} />}
       {state.status === 'ready' && state.data.total === 0 && (
         <div className="space-y-3">

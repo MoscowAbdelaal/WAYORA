@@ -23,6 +23,7 @@ describe('ItinerariesService (ITN-01)', () => {
     findById: jest.Mock;
     findByIdAndDelete: jest.Mock;
   };
+  let countries: { find: jest.Mock };
   let service: ItinerariesService;
 
   beforeEach(() => {
@@ -31,9 +32,15 @@ describe('ItinerariesService (ITN-01)', () => {
       findById: jest.fn(),
       findByIdAndDelete: jest.fn(),
     };
+    countries = {
+      find: jest.fn(() => ({
+        lean: () => ({ exec: jest.fn().mockResolvedValue([{ code: 'EG' }, { code: 'AE' }]) }),
+      })),
+    };
     service = new ItinerariesService(
       model as unknown as Model<ItineraryDocument>,
       new ResourceAccessPolicy(),
+      countries as never,
     );
   });
 
@@ -48,6 +55,15 @@ describe('ItinerariesService (ITN-01)', () => {
     });
   });
 
+  it('rejects country codes missing from the predefined country catalog on create', async () => {
+    countries.find.mockReturnValue({
+      lean: () => ({ exec: jest.fn().mockResolvedValue([]) }),
+    });
+
+    await expect(service.create(actor, createInput)).rejects.toBeInstanceOf(BadRequestException);
+    expect(model.create).not.toHaveBeenCalled();
+  });
+
   it('updates an itinerary belonging to the authenticated user', async () => {
     const itinerary = ownedItinerary(ownerId);
     itinerary.save = jest.fn().mockResolvedValue(itinerary);
@@ -59,6 +75,18 @@ describe('ItinerariesService (ITN-01)', () => {
     ).resolves.toBe(itinerary);
     expect(itinerary.title).toBe(input.title);
     expect(itinerary.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects country codes missing from the predefined country catalog on update', async () => {
+    countries.find.mockReturnValue({
+      lean: () => ({ exec: jest.fn().mockResolvedValue([]) }),
+    });
+    const itinerary = ownedItinerary(ownerId);
+    itinerary.save = jest.fn();
+    model.findById.mockReturnValue(query(itinerary));
+
+    await expect(service.update(itinerary._id.toString(), actor, { countries: ['ZZ'] })).rejects.toBeInstanceOf(BadRequestException);
+    expect(itinerary.save).not.toHaveBeenCalled();
   });
 
   it('rejects empty updates', async () => {

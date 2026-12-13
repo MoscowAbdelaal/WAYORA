@@ -1,6 +1,8 @@
+import type { Airport } from '../../types/flights';
+
 /**
- * Display formatting for flight details. These only format values the backend already computed (local times,
- * duration, prices, policy tiers); nothing is converted between time zones or recalculated here.
+ * Display formatting and currency-unit conversion for flight search and detail views. Time and duration values
+ * come from the backend; price input conversion keeps API minor units exact.
  */
 
 const LOCALE = 'en-GB';
@@ -34,9 +36,38 @@ export function formatDuration(minutes: number): string {
 
 /** Minor units -> localized amount, using the currency's own number of decimals (e.g. 45050 EGP -> EGP 450.50). */
 export function formatMinorUnits(amount: number, currency: string): string {
+  const decimals = currencyFractionDigits(currency);
   const formatter = new Intl.NumberFormat(LOCALE, { style: 'currency', currency });
-  const decimals = formatter.resolvedOptions().maximumFractionDigits ?? 2;
   return formatter.format(amount / 10 ** decimals);
+}
+
+/** Number of minor-unit digits defined for an ISO currency (EGP=2, JPY=0, KWD=3). */
+export function currencyFractionDigits(currency: string): number {
+  return new Intl.NumberFormat(LOCALE, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+}
+
+/** Major-unit input -> API minor units, without floating-point rounding. Returns null for invalid precision/range. */
+export function majorToMinorUnits(amount: string, currency: string): string | null {
+  const value = amount.trim();
+  if (!/^\d+(?:\.\d*)?$/.test(value)) return null;
+  const decimals = currencyFractionDigits(currency);
+  const [whole, fraction = ''] = value.split('.');
+  if (fraction.length > decimals) return null;
+  const scale = BigInt(10) ** BigInt(decimals);
+  const minor = BigInt(whole) * scale + BigInt((fraction.padEnd(decimals, '0') || '0'));
+  return minor <= BigInt(Number.MAX_SAFE_INTEGER) ? minor.toString() : null;
+}
+
+/** API minor units -> a compact, ungrouped major-unit value for a numeric input. */
+export function minorToMajorInput(amount: string, currency: string): string {
+  if (!/^\d+$/.test(amount)) return '';
+  const decimals = currencyFractionDigits(currency);
+  if (decimals === 0) return BigInt(amount).toString();
+  const scale = BigInt(10) ** BigInt(decimals);
+  const minor = BigInt(amount);
+  const whole = minor / scale;
+  const fraction = (minor % scale).toString().padStart(decimals, '0').replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole.toString();
 }
 
 /**
@@ -101,4 +132,36 @@ export function utcOffsetOf(localIso: string | null): string | null {
   if (localIso.endsWith('Z')) return '+00:00';
   const match = /([+-]\d{2}:\d{2})$/.exec(localIso);
   return match ? match[1] : null;
+}
+
+/** Format a UTC instant in the departure or arrival airport's configured IANA zone. */
+export function formatAirportLocalTime(
+  instant: string,
+  airportCode: string,
+  timeZones: Readonly<Record<string, string>>,
+): string {
+  const timeZone = timeZones[airportCode.toUpperCase()];
+  if (!timeZone || !Number.isFinite(Date.parse(instant))) {
+    return `Local time unavailable (${airportCode})`;
+  }
+  try {
+    const formatted = new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone,
+      timeZoneName: 'short',
+    }).format(new Date(instant));
+    return `${formatted} (${timeZone}) · ${airportCode} local time`;
+  } catch {
+    return `Local time unavailable (${airportCode})`;
+  }
+}
+export function airportTimeZoneMap(airports: readonly Airport[]): Record<string, string> {
+  return Object.fromEntries(
+    airports.map(({ iata_code, time_zone }) => [iata_code.toUpperCase(), time_zone]),
+  );
 }

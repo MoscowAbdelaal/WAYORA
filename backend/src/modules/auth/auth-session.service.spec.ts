@@ -204,7 +204,7 @@ describe('AuthSessionService', () => {
     expect(sessions.findOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ _id: firstPayload.sid, userId: accountId }),
       expect.objectContaining({ $set: expect.objectContaining({ refreshTokenHash: expect.any(String) }) }),
-      { new: true },
+      { returnDocument: 'after' },
     );
 
     sessions.findOneAndUpdate.mockResolvedValueOnce(null);
@@ -275,7 +275,7 @@ describe('AuthSessionService', () => {
         lastActivityAt: { $gt: expect.any(Date) },
       }),
       { $set: { lastActivityAt: expect.any(Date) } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     const idleCutoff = sessions.findOneAndUpdate.mock.calls[0][0].lastActivityAt.$gt as Date;
     expect(Date.now() - idleCutoff.getTime()).toBeGreaterThanOrEqual(30 * 60 * 1000);
@@ -294,7 +294,7 @@ describe('AuthSessionService', () => {
     expect(sessions.findOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ userId: accountId, revokedAt: null }),
       { $set: { lastActivityAt: expect.any(Date) } },
-      { new: true },
+      { returnDocument: 'after' },
     );
   });
 
@@ -321,14 +321,30 @@ describe('AuthSessionService', () => {
     );
   });
 
-  it('returns secure same-site httpOnly cookie options', () => {
-    expect(service.getCookieOptions(60)).toEqual({
-      httpOnly: true,
-      secure: false,
-      sameSite: 'strict',
-      path: '/api',
-      maxAge: 60_000,
-    });
+  it.each([
+    ['development', false],
+    ['production', true],
+  ] as const)('sets cookies for NODE_ENV=%s with Secure=%s', (environment, secure) => {
+    const original = process.env.NODE_ENV;
+    process.env.NODE_ENV = environment;
+    try {
+      expect(service.getCookieOptions(60)).toEqual({
+        httpOnly: true,
+        secure,
+        sameSite: 'strict',
+        path: '/api',
+        maxAge: 60_000,
+      });
+      expect(service.getClearCookieOptions()).toEqual({
+        httpOnly: true,
+        secure,
+        sameSite: 'strict',
+        path: '/api',
+      });
+    } finally {
+      if (original === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = original;
+    }
   });
 });
 

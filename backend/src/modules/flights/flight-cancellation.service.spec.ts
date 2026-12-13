@@ -27,6 +27,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { Notification, NotificationSchema } from '../notifications/schemas/notification.schema';
 import { RefundStatus } from '../payments/refund-status';
 import { RefundService } from '../payments/refund.service';
+import { Payment, PaymentSchema, PaymentStatus } from '../payments/schemas/payment.schema';
 import { Refund, RefundSchema } from '../payments/schemas/refund.schema';
 import { AirportReferenceService } from './airport-reference.service';
 import { CabinType } from './cabin-type';
@@ -52,6 +53,7 @@ describe('Flight cancellation (FLT-06)', () => {
   let bookings: Model<FlightBooking>;
   let seatAssignments: Model<FlightSeatAssignment>;
   let refunds: Model<Refund>;
+  let payments: Model<Payment>;
   let notificationModel: Model<Notification>;
   let flightsService: FlightsService;
   let airportService: AirportReferenceService;
@@ -71,6 +73,7 @@ describe('Flight cancellation (FLT-06)', () => {
     airlines = model<Airline>(Airline.name, AirlineSchema);
     bookings = model<FlightBooking>(FlightBooking.name, FlightBookingSchema);
     refunds = model<Refund>(Refund.name, RefundSchema);
+    payments = model<Payment>(Payment.name, PaymentSchema);
     notificationModel = model<Notification>(Notification.name, NotificationSchema);
     seatAssignments = model<FlightSeatAssignment>(FlightSeatAssignment.name, FlightSeatAssignmentSchema);
     const airports = model<Airport>(Airport.name, AirportSchema);
@@ -79,20 +82,20 @@ describe('Flight cancellation (FLT-06)', () => {
     const attractions = model<Attraction>(Attraction.name, AttractionSchema);
     await seedReferenceData({ airports, cities, countries, attractions }, await loadReferenceDatasets());
     // Collections must exist before they are written inside a transaction.
-    await Promise.all([flights, users, airlines, bookings, refunds, notificationModel, seatAssignments].map((entry) => entry.createCollection()));
+    await Promise.all([flights, users, airlines, bookings, refunds, payments, notificationModel, seatAssignments].map((entry) => entry.createCollection()));
     await Promise.all([flights.createIndexes(), refunds.createIndexes()]);
 
     airportService = new AirportReferenceService(airports, cities, countries);
     flightsService = new FlightsService(airportService, flights, users, airlines);
     notifications = new NotificationService(notificationModel);
     const currency = new PlatformCurrencyService({ get: () => 'EGP' } as unknown as ConfigService, countries);
-    refundService = new RefundService(currency, refunds);
+    refundService = new RefundService(currency, refunds, payments);
     inventory = new FlightInventoryService(flights);
     bookingHandler = new FlightBookingCancellationService(refundService, inventory, bookings);
   });
 
   beforeEach(async () => {
-    await Promise.all(([flights, users, airlines, bookings, refunds, notificationModel, seatAssignments] as Model<any>[]).map((entry) => entry.deleteMany({})));
+    await Promise.all(([flights, users, airlines, bookings, refunds, payments, notificationModel, seatAssignments] as Model<any>[]).map((entry) => entry.deleteMany({})));
     egyptAir = await airline('MS');
     moderator = await account(UserRole.AirlineModerator, egyptAir);
   });
@@ -134,9 +137,9 @@ describe('Flight cancellation (FLT-06)', () => {
   }
 
   async function booking(flightId: Types.ObjectId, status: FlightBookingStatus, overrides: Partial<FlightBooking> = {}) {
-    const created = await flights.findById(flightId);
-    return bookings.create({
-      userId: new Types.ObjectId(), flightId, cabinId: created!.cabins[0]._id, seats: 1, status,
+    const flightRecord = await flights.findById(flightId);
+    const created = await bookings.create({
+      userId: new Types.ObjectId(), flightId, cabinId: flightRecord!.cabins[0]._id, seats: 1, status,
       passengers: Array.from({ length: overrides.seats ?? 1 }, (_, index) => ({
         firstName: `Test${index + 1}`, lastName: 'Passenger', email: `passenger${index + 1}@example.com`, extraBags: 0,
       })),
@@ -144,6 +147,15 @@ describe('Flight cancellation (FLT-06)', () => {
       holdExpiresAt: status === FlightBookingStatus.PendingPayment ? new Date(Date.now() + 10 * 60_000) : null,
       ...overrides,
     });
+    if (status === FlightBookingStatus.Confirmed) {
+      await payments.create({
+        bookingType: 'flight', bookingId: created._id, userId: created.userId,
+        acceptanceId: new Types.ObjectId(), holdExpiresAt: new Date(Date.now() - 60_000),
+        stripePaymentId: `pi_test_${created.id}`, amount: created.totalAmount.value,
+        currency: created.totalAmount.currency, status: PaymentStatus.Succeeded,
+      });
+    }
+    return created;
   }
 
   /** A flight with Confirmed x2, Pending Payment x1, and one booking in each other state. */
@@ -190,7 +202,7 @@ describe('Flight cancellation (FLT-06)', () => {
     expect(storedRefunds).toEqual([
       expect.objectContaining({
         bookingId: confirmed[0]._id, bookingType: 'flight', amount: { value: 90100, currency: 'EGP' }, percentage: 100,
-        reason: 'flight_cancelled_by_airline', status: RefundStatus.Pending, idempotencyKey: `refund:flight:${confirmed[0]._id}`,
+        reason: 'flight_cancelled_by_airline', status: RefundStatus.Pending, idempotencyKey: expect.stringContaining(`refund:flight:${confirmed[0]._id}:flight-cancelled-by-airline`),
         stripeRefundId: null,
       }),
       expect.objectContaining({ bookingId: confirmed[1]._id, amount: { value: 45050, currency: 'EGP' }, percentage: 100 }),
@@ -301,10 +313,10 @@ describe('Flight cancellation (FLT-06)', () => {
     const { target, confirmed } = await populatedFlight();
     // Simulate a failure after the first refund request: the whole transaction must roll back.
     let calls = 0;
-    const spy = jest.spyOn(refundService, 'requestRefund').mockImplementation(async (...args) => {
+    const spy = jest.spyOn(refundService, 'requestBookingRefundAmount').mockImplementation(async (...args) => {
       calls += 1;
       if (calls === 2) throw new ServiceUnavailableException('PAY-03 unavailable');
-      return RefundService.prototype.requestRefund.apply(refundService, args);
+      return RefundService.prototype.requestBookingRefundAmount.apply(refundService, args);
     });
 
     await expect(service().cancel(moderator, target.id)).rejects.toBeInstanceOf(ServiceUnavailableException);

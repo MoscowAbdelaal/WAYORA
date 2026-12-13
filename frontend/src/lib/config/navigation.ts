@@ -16,6 +16,7 @@ export const primaryNavigation: NavigationItem[] = [
   { label: 'My itineraries', href: '/itineraries', description: 'Plan and manage your trips', roles: ['Registered User'] },
   { label: 'My flights', href: '/flight-bookings', description: 'View your flight bookings', roles: ['Registered User'] },
   { label: 'My stays', href: '/hotel-bookings', description: 'Manage your hotel stays', roles: ['Registered User'] },
+  { label: 'Favourites', href: '/favourites', description: 'View saved hotels and shared itineraries', roles: ['Registered User'] },
   { label: 'Manage flights', href: '/flights/manage', description: 'Manage airline flights', roles: ['Airline Moderator'] },
   { label: 'Manage hotel', href: '/hotels/manage', description: 'Manage your hotel listings', roles: ['Hotel Moderator'] },
   { label: 'Staff dashboard', href: '/dashboard', description: 'Open the staff dashboard', roles: ['Administrator', 'Airline Moderator', 'Hotel Moderator'] },

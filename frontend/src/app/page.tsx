@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Container } from '../components/layout/container';
 import { Button } from '../components/ui/button';
 import { HomeFeaturedItineraries } from '../features/itineraries/home-featured-itineraries';
+import { HomeRecommendations } from '../features/recommendations/home-recommendations';
 
 const starts = [
   { title: 'Find a flight', detail: 'Compare available routes, dates, and cabin options.', href: '/flights/search', mark: 'SEARCH' },
@@ -46,6 +47,10 @@ export default function Home() {
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="destination-heading" className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Destinations from shared trips.</h2><p className="mt-3 max-w-2xl text-muted">These public itineraries come from WAYORA’s live community feed. Availability and booking details are checked separately in search.</p></div><Link href="/itineraries/explore" className="group inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline">See all itineraries<ArrowIcon /></Link></div>
         <HomeFeaturedItineraries />
       </Container>
+    </section>
+
+    <section className="border-y border-line bg-surface py-14 sm:py-20" aria-label="Travel recommendations">
+      <Container><HomeRecommendations /></Container>
     </section>
 
     <section className="bg-brand py-14 text-white sm:py-20 dark:text-background" aria-labelledby="wayora-heading">

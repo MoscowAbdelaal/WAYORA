@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addCabins,
@@ -11,6 +11,8 @@ import {
 } from '../../../lib/api/flight-management';
 import { FlightEditor } from './flight-editor';
 import { managedFlightFixture } from './managed-flight.fixture';
+import { airportsFixture } from '../flight-search.fixture';
+import { listAirports } from '../../../lib/api/flights';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/flights/manage/f1' }));
 vi.mock('../../../lib/api/flight-management', () => ({
@@ -22,6 +24,7 @@ vi.mock('../../../lib/api/flight-management', () => ({
   clearCabinBaggageOverride: vi.fn(),
   cancelFlight: vi.fn(),
 }));
+vi.mock('../../../lib/api/flights', () => ({ listAirports: vi.fn() }));
 const load = vi.mocked(getMyFlight);
 
 async function open(flight = managedFlightFixture()) {
@@ -31,7 +34,17 @@ async function open(flight = managedFlightFixture()) {
 }
 
 describe('flight editor (FLT-04, FLT-05, FLT-08, FLT-30)', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listAirports).mockResolvedValue(airportsFixture);
+  });
+
+  it('keeps internal requirement identifiers out of rendered flight editor copy', async () => {
+    await open();
+    expect(screen.getByText('Extra baggage')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Add a cabin' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\b[A-Z]{2,5}-\d{2,3}\b/);
+  });
 
   it('shows a not-found state for another airline\'s or an unknown flight (404)', async () => {
     load.mockRejectedValue({ statusCode: 404, message: 'Flight not found' });
@@ -39,13 +52,27 @@ describe('flight editor (FLT-04, FLT-05, FLT-08, FLT-30)', () => {
     expect(await screen.findByRole('heading', { name: 'Flight not found' })).toBeInTheDocument();
   });
 
-  it('prefills local times, shows airports read-only and warns about passenger notifications before saving', async () => {
+  it('prefills local times, shows route selectors and warns about booking and passenger effects', async () => {
     await open();
     expect(screen.getByLabelText('Departure (local time at CAI)')).toHaveValue('2030-12-05T12:00');
     expect(screen.getByLabelText('Arrival (local time at LHR)')).toHaveValue('2030-12-05T15:00');
-    expect(screen.queryByRole('combobox', { name: /airport/i })).not.toBeInTheDocument();
-    expect(screen.getByText('Airports cannot be changed after a flight is created.')).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Departure airport' })).toHaveValue('Cairo (CAI)');
+    expect(screen.getByRole('combobox', { name: 'Arrival airport' })).toHaveValue('London (LHR)');
+    expect(screen.getByText(/Airports can be changed only before the first booking/)).toBeInTheDocument();
     expect(screen.getByText(/sends an in-app notification to every passenger with a Confirmed booking/)).toBeInTheDocument();
+  });
+
+  it('sends both local schedule values when a route airport changes', async () => {
+    vi.mocked(updateFlightSchedule).mockResolvedValue({ flight: {} as never, notifications: { sent: 0, failed: 0, skippedReason: 'Schedule unchanged' } });
+    await open();
+    const departurePicker = await screen.findByRole('combobox', { name: 'Departure airport' });
+    fireEvent.focus(departurePicker);
+    fireEvent.change(departurePicker, { target: { value: 'JFK' } });
+    fireEvent.click(await screen.findByRole('option', { name: /New York \(JFK\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+    await waitFor(() => expect(updateFlightSchedule).toHaveBeenCalledWith('f1', {
+      departureAirport: 'JFK', departureTime: '2030-12-05T12:00', arrivalTime: '2030-12-05T15:00',
+    }));
   });
 
   it('sends only the changed time and reports the notifications', async () => {
@@ -55,7 +82,7 @@ describe('flight editor (FLT-04, FLT-05, FLT-08, FLT-30)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
     expect(await screen.findByText('3 passengers were notified.')).toBeInTheDocument();
     expect(updateFlightSchedule).toHaveBeenCalledWith('f1', { arrivalTime: '2030-12-05T16:00' });
-    expect(load).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
   });
 
   it('shows the backend error on the time field', async () => {
@@ -100,7 +127,10 @@ describe('flight editor (FLT-04, FLT-05, FLT-08, FLT-30)', () => {
     await open();
     const form = screen.getByRole('form', { name: 'Add a cabin' });
     expect(within(form).queryByRole('option', { name: 'Economy' })).not.toBeInTheDocument();
-    fireEvent.change(within(form).getByLabelText('Category'), { target: { value: 'Business' } });
+    const category = within(form).getByRole('combobox', { name: 'Category' });
+    fireEvent.focus(category);
+    fireEvent.change(category, { target: { value: 'Business' } });
+    fireEvent.keyDown(category, { key: 'Enter' });
     fireEvent.change(within(form).getByLabelText('Seats'), { target: { value: '8' } });
     fireEvent.change(within(form).getByLabelText('Price per seat'), { target: { value: '120000' } });
     fireEvent.change(within(form).getByLabelText('Free bags'), { target: { value: '2' } });

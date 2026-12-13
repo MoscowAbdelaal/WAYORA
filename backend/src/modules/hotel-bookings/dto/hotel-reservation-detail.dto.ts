@@ -4,6 +4,7 @@ import { PaymentStatus } from '../../payments/schemas/payment.schema';
 import { HotelPoliciesResponseDto } from '../../hotels/dto/hotel-cancellation-policy.dto';
 import { HotelReservationStatus } from '../hotel-reservation-status';
 import { HotelReservationAmountDto, HotelReservationRoomResponseDto } from './hotel-reservation-response.dto';
+import { HotelReviewResponseDto } from './hotel-review.dto';
 
 class ReservationPaymentDto {
   @ApiProperty()
@@ -68,6 +69,9 @@ export class HotelReservationDetailDto {
 
   @ApiPropertyOptional({ enum: ['eligible', 'submitted'] })
   reviewStatus?: 'eligible' | 'submitted';
+
+  @ApiPropertyOptional({ type: HotelReviewResponseDto, description: 'The caller’s review for this completed reservation, included only in the owner’s detail response.' })
+  review?: HotelReviewResponseDto;
 
   @ApiProperty()
   createdAt!: string;

@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Spinner } from "../../components/ui/spinner";
+import { Combobox } from "../../components/ui/combobox";
 import {
   createHotelReservation, type HotelReservationRequest, type RoomGuests, type StayDates,
 } from "../../lib/api/hotel-reservations";
@@ -15,6 +16,7 @@ import { hotelReservationHref } from "../../lib/hotels/search-query";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { reservationError, reservationPath, utcToday, validateStayDates } from "../../lib/utils/hotel-reservation";
 import type { ApiError } from "../../types/api";
+import { apiFieldErrors } from "../../lib/api/field-errors";
 import type { DatedStayRooms, StayRoomOffer } from "../../types/hotels";
 import { fieldStyle, ReservationAlert, ReservationPage, StaySummary, textLink } from "./reservation-ui";
 import { TravelerAccess } from "./traveler-access";
@@ -61,6 +63,8 @@ function ReservationForm({
   const [assignments, setAssignments] = useState<Record<string, GuestsDraft>>({});
   const [review, setReview] = useState<ReviewedStay>();
   const [failure, setFailure] = useState("");
+  const [dateErrors, setDateErrors] = useState<Record<string, string>>({});
+  const [assignmentErrors, setAssignmentErrors] = useState<Record<string, Record<string, string>>>({});
   const [holding, setHolding] = useState(false);
   const lock = useRef(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -98,13 +102,23 @@ function ReservationForm({
     setStay(undefined);
     setAssignments({});
     setFailure("");
+    setDateErrors({});
   }
 
   function findRooms(event: FormEvent) {
     event.preventDefault();
     const error = validateStayDates(dates);
-    setFailure(error);
-    if (error) return;
+    if (error) {
+      const dateFields: Record<string, string> = !/^\d{4}-\d{2}-\d{2}$/.test(dates.checkIn) ? { checkIn: 'Enter a valid check-in date.' }
+        : dates.checkIn < utcToday() ? { checkIn: 'Check-in cannot be before today.' }
+          : !/^\d{4}-\d{2}-\d{2}$/.test(dates.checkOut) ? { checkOut: 'Enter a valid check-out date.' }
+            : { checkOut: 'Check-out must be after check-in.' };
+      setDateErrors(dateFields);
+      setFailure("");
+      return;
+    }
+    setDateErrors({});
+    setFailure("");
     setStay(undefined);
     setAssignments({});
     setLookup({ dates });
@@ -124,8 +138,8 @@ function ReservationForm({
       if (!draft) continue;
       const adults = draft.adults === "" ? NaN : Number(draft.adults);
       const children = draft.ages.map((age) => age === "" ? NaN : Number(age));
-      if (!Number.isInteger(adults) || adults < 1 || adults + children.length > room.maxOccupancy) {
-        setFailure(`Assign at least one adult and no more than ${room.maxOccupancy} guests to ${room.name}.`);
+      if (!Number.isInteger(adults) || adults < 0 || adults + children.length < 1 || adults + children.length > room.maxOccupancy) {
+        setFailure(`Assign at least one guest and no more than ${room.maxOccupancy} guests to ${room.name}.`);
         return;
       }
       if (children.some((age) => !Number.isInteger(age) || age < 0 || age > 17)) {
@@ -136,6 +150,10 @@ function ReservationForm({
     }
     if (!rooms.length) {
       setFailure("Select at least one room.");
+      return;
+    }
+    if (rooms.every((room) => room.adults === 0)) {
+      setFailure("Assign at least one adult to this reservation.");
       return;
     }
     setFailure("");
@@ -169,6 +187,19 @@ function ReservationForm({
       return;
     } catch (error) {
       const status = (error as Partial<ApiError>).statusCode;
+      const fields = apiFieldErrors(error);
+      const nextDateErrors = Object.fromEntries(Object.entries(fields).filter(([field]) => field === 'checkIn' || field === 'checkOut'));
+      const nextAssignmentErrors: Record<string, Record<string, string>> = {};
+      for (const [field, message] of Object.entries(fields)) {
+        const match = /^rooms\.(\d+)\.(roomId|adults|children(?:\.\d+)?)$/.exec(field);
+        if (!match) continue;
+        const roomId = attempt?.request.rooms[Number(match[1])]?.roomId;
+        if (!roomId) continue;
+        const assignmentField = match[2].startsWith('children.') ? match[2] : match[2];
+        nextAssignmentErrors[roomId] = { ...nextAssignmentErrors[roomId], [assignmentField]: message };
+      }
+      setDateErrors(nextDateErrors);
+      setAssignmentErrors(nextAssignmentErrors);
       if (status === 400 || status === 404 || status === 409) {
         saveAttempt(storageKey);
         setRecovery(undefined);
@@ -179,7 +210,7 @@ function ReservationForm({
           setAssignments({});
         }
       }
-      setFailure(reservationError(error, attempt
+      setFailure(Object.keys(nextDateErrors).length || Object.keys(nextAssignmentErrors).length ? '' : reservationError(error, attempt
         ? "We couldn’t check the result of your hold request. Retry the same request to recover it."
         : "We couldn’t start your hold request. Try again."));
       setHolding(false);
@@ -225,14 +256,16 @@ function ReservationForm({
         <>
           <Card title="Stay dates">
             <form noValidate onSubmit={findRooms} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <label className="grid gap-1">Check-in date
-                <input type="date" className={fieldStyle} required min={utcToday()} value={dates.checkIn}
+              <div className="grid gap-1"><label htmlFor="stay-check-in">Check-in date</label>
+                <input id="stay-check-in" type="date" className={fieldStyle} aria-invalid={dateErrors.checkIn ? true : undefined} aria-describedby={dateErrors.checkIn ? 'stay-check-in-error' : undefined} required min={utcToday()} value={dates.checkIn}
                   onChange={(event) => changeDates({ ...dates, checkIn: event.target.value })} />
-              </label>
-              <label className="grid gap-1">Check-out date
-                <input type="date" className={fieldStyle} required value={dates.checkOut}
+                {dateErrors.checkIn && <span id="stay-check-in-error" role="alert" className="text-sm text-danger">{dateErrors.checkIn}</span>}
+              </div>
+              <div className="grid gap-1"><label htmlFor="stay-check-out">Check-out date</label>
+                <input id="stay-check-out" type="date" className={fieldStyle} aria-invalid={dateErrors.checkOut ? true : undefined} aria-describedby={dateErrors.checkOut ? 'stay-check-out-error' : undefined} required value={dates.checkOut}
                   onChange={(event) => changeDates({ ...dates, checkOut: event.target.value })} />
-              </label>
+                {dateErrors.checkOut && <span id="stay-check-out-error" role="alert" className="text-sm text-danger">{dateErrors.checkOut}</span>}
+              </div>
               <Button type="submit" isLoading={!!lookup && !stay}>Check availability</Button>
             </form>
           </Card>
@@ -243,11 +276,12 @@ function ReservationForm({
           {stay && stay.rooms.length > 0 && (
             <form noValidate onSubmit={reviewStay} className="space-y-4">
               <h2 className="text-xl font-semibold">Choose rooms and assign guests</h2>
+              <p className="text-sm text-muted">Each room has its own guest limit. The reservation can include the combined capacity of your selected rooms, and must include at least one adult.</p>
               {(requestedGuests || requestedRooms) && (
                 <p>Your search included {[requestedGuests && `${requestedGuests} guests`, requestedRooms && `${requestedRooms} rooms`].filter(Boolean).join(" and ")}.</p>
               )}
               {stay.rooms.map((room) => (
-                <RoomFields key={room.id} room={room} guests={assignments[room.id]} onChange={(guests) => updateGuests(room.id, guests)} />
+                <RoomFields key={room.id} room={room} guests={assignments[room.id]} errors={assignmentErrors[room.id]} onChange={(guests) => { updateGuests(room.id, guests); setAssignmentErrors((current) => ({ ...current, [room.id]: {} })); }} />
               ))}
               <Button type="submit">Review stay</Button>
             </form>
@@ -258,12 +292,14 @@ function ReservationForm({
   );
 }
 
-function RoomFields({ room, guests, onChange }: {
+function RoomFields({ room, guests, errors = {}, onChange }: {
   room: StayRoomOffer;
   guests?: GuestsDraft;
+  errors?: Record<string, string>;
   onChange: (guests?: GuestsDraft) => void;
 }) {
-  const maxChildren = Math.max(0, room.maxOccupancy - (Number(guests?.adults) || 1));
+  const adults = Number(guests?.adults ?? 0);
+  const maxChildren = Math.max(0, room.maxOccupancy - adults);
   return (
     <Card>
       <fieldset className="space-y-3">
@@ -274,29 +310,29 @@ function RoomFields({ room, guests, onChange }: {
             onChange={(event) => onChange(event.target.checked ? { adults: "1", ages: [] } : undefined)} />
           Select {room.name}
         </label>
+        {errors.roomId && <p role="alert" className="text-sm text-danger">{errors.roomId}</p>}
         {guests && <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1">Adults in {room.name}
-              <input className={fieldStyle} type="number" min={1} max={room.maxOccupancy} required value={guests.adults}
-                onChange={(event) => onChange({ ...guests, adults: event.target.value })} />
-            </label>
-            <label className="grid gap-1">Children in {room.name}
-              <select className={fieldStyle} value={guests.ages.length} onChange={(event) => {
-                const count = Number(event.target.value);
-                onChange({ ...guests, ages: Array.from({ length: count }, (_, index) => guests.ages[index] ?? "") });
-              }}>
-                {Array.from({ length: Math.max(maxChildren, guests.ages.length) + 1 }, (_, count) =>
-                  <option key={count} value={count} disabled={count > maxChildren}>{count}</option>)}
-              </select>
-            </label>
+            <Combobox id={`adults-count-${room.id}`} label={`Adults in ${room.name}`} value={guests.adults} onChange={(value) => {
+              const nextAdults = Number(value);
+              onChange({ ...guests, adults: value, ages: guests.ages.slice(0, Math.max(0, room.maxOccupancy - nextAdults)) });
+            }} options={Array.from({ length: room.maxOccupancy + 1 }, (_, count) => ({
+              value: String(count), label: `${count} ${count === 1 ? "adult" : "adults"}`,
+            }))} clearable={false} error={errors.adults} />
+            <Combobox id={`children-count-${room.id}`} label={`Children in ${room.name}`} value={String(guests.ages.length)} onChange={(value) => {
+              const count = Number(value);
+              onChange({ ...guests, ages: Array.from({ length: count }, (_, index) => guests.ages[index] ?? "") });
+            }} options={Array.from({ length: maxChildren + 1 }, (_, count) => ({
+              value: String(count), label: `${count} ${count === 1 ? "child" : "children"}`,
+            }))} clearable={false} error={errors.children} />
           </div>
-          {guests.ages.length > 0 && <p>Enter each child’s age at check-in.</p>}
+          {guests.ages.length > 0 && <p className="text-sm text-muted">Choose each child’s age at check-in (0–17 years).</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             {guests.ages.map((age, index) => (
-              <label className="grid gap-1" key={index}>Child {index + 1} age in {room.name}
-                <input className={fieldStyle} type="number" min={0} max={17} required value={age}
-                  onChange={(event) => onChange({ ...guests, ages: guests.ages.map((value, i) => i === index ? event.target.value : value) })} />
-              </label>
+              <Combobox key={index} id={`child-${index + 1}-age-${room.id}`} label={`Child ${index + 1} age in ${room.name}`} value={age}
+                onChange={(value) => onChange({ ...guests, ages: guests.ages.map((current, i) => i === index ? value : current) })}
+                options={Array.from({ length: 18 }, (_, years) => ({ value: String(years), label: `${years} ${years === 1 ? "year" : "years"} old` }))}
+                placeholder="Select age" searchPlaceholder="Search ages" clearable={false} required error={errors[`children.${index}`]} />
             ))}
           </div>
         </>}

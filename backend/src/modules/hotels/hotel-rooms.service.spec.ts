@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import { ProviderStatus } from '../../common/provider-status';
@@ -28,7 +28,7 @@ describe('HotelRoomsService (HTL-03)', () => {
   let service: HotelRoomsService;
   let hotelId: Types.ObjectId;
   let moderator: AuthenticatedUser;
-  let reservationGuard: { withInventoryLock: jest.Mock; activeOverlapStatus: jest.Mock; hasActiveReservation: jest.Mock; hasReservationHistory: jest.Mock };
+  let reservationGuard: { withInventoryLock: jest.Mock; activeOverlapStatus: jest.Mock; hasConfirmedReservationOverlap: jest.Mock; hasActiveReservation: jest.Mock; hasReservationHistory: jest.Mock };
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
@@ -53,6 +53,7 @@ describe('HotelRoomsService (HTL-03)', () => {
     reservationGuard = {
       withInventoryLock: jest.fn(async (_roomId: string, operation: () => Promise<unknown>) => operation()),
       activeOverlapStatus: jest.fn().mockResolvedValue(undefined),
+      hasConfirmedReservationOverlap: jest.fn().mockResolvedValue(false),
       hasActiveReservation: jest.fn().mockResolvedValue(false),
       hasReservationHistory: jest.fn().mockResolvedValue(false),
     };
@@ -209,6 +210,14 @@ describe('HotelRoomsService (HTL-03)', () => {
     });
     await expect(service.addAvailability(moderator, otherHotel.id, room.id, { startDate: '2026-06-01', endDate: '2026-07-01' }))
       .rejects.toBeInstanceOf(ForbiddenException);
+    const otherModerator = await users.create({
+      name: 'Other Moderator', email: `${new Types.ObjectId()}@example.com`, passwordHash: 'test',
+      role: UserRole.HotelModerator, assignedProviderId: otherHotel._id, termsAndPrivacyConsent: true,
+    });
+    await expect(service.addAvailability(
+      { ...moderator, id: otherModerator.id }, otherHotel.id, room.id,
+      { startDate: '2026-06-01', endDate: '2026-07-01' },
+    )).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.availability(moderator, hotelId.toString(), new Types.ObjectId().toString()))
       .rejects.toBeInstanceOf(NotFoundException);
   });
@@ -220,6 +229,24 @@ describe('HotelRoomsService (HTL-03)', () => {
       id: room.id, hotelId: room.hotelId, beds: 3, maxOccupancy: 4, pricePerNight: 150000, currency: 'EGP',
     });
     await expect(service.update(moderator, hotelId.toString(), room.id, {})).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('repairs a legacy room currency on price edit and rejects mismatched room prices on reads', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await service.addAvailability(moderator, hotelId.toString(), room.id, {
+      startDate: '2026-06-01', endDate: '2026-07-01',
+    });
+    await rooms.updateOne({ _id: new Types.ObjectId(room.id) }, { $set: { currency: 'USD' } });
+
+    await expect(service.list(moderator, hotelId.toString())).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.roomsForStay(hotelId.toString(), '2026-06-10', '2026-06-12'))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.update(moderator, hotelId.toString(), room.id, { beds: 3 }))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect((await rooms.findById(room.id).lean())?.beds).toBe(2);
+
+    await expect(service.update(moderator, hotelId.toString(), room.id, { pricePerNight: 150000 }))
+      .resolves.toMatchObject({ pricePerNight: 150000, currency: 'EGP' });
   });
 
   it('replaces availability atomically and rejects overlapping submitted periods', async () => {
@@ -240,9 +267,31 @@ describe('HotelRoomsService (HTL-03)', () => {
     })).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('does not remove availability used by a confirmed reservation', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    const current = { startDate: '2027-01-01', endDate: '2027-01-30' };
+    await service.addAvailability(moderator, hotelId.toString(), room.id, current);
+    reservationGuard.hasConfirmedReservationOverlap.mockResolvedValue(true);
+
+    await expect(service.replaceAvailability(moderator, hotelId.toString(), room.id, {
+      periods: [{ startDate: '2027-01-01', endDate: '2027-01-10' }, { startDate: '2027-01-14', endDate: '2027-01-30' }],
+    })).rejects.toThrow('Availability cannot be removed for dates with a confirmed reservation');
+
+    expect(reservationGuard.withInventoryLock).toHaveBeenCalledWith(room.id, expect.any(Function));
+    expect(reservationGuard.hasConfirmedReservationOverlap).toHaveBeenCalledWith(room.id, '2027-01-10', '2027-01-14');
+    await expect(service.availability(moderator, hotelId.toString(), room.id)).resolves.toMatchObject({ periods: [current] });
+  });
+
   it('returns available and blocked status for the requested range', async () => {
     const available = await service.create(moderator, hotelId.toString(), input({ name: '301' }));
     const blocked = await service.create(moderator, hotelId.toString(), input({ name: '302' }));
+    service = new HotelRoomsService(
+      new ResourceAccessPolicy(),
+      { getCurrency: jest.fn(async () => 'EGP') } as unknown as PlatformCurrencyService,
+      rooms, hotels, users,
+      { reservationsForRange: jest.fn().mockResolvedValue([]) },
+      reservationGuard,
+    );
     const range: HotelRoomStatusQueryDto = { startDate: '2026-06-01', endDate: '2026-06-05' };
     await service.addAvailability(moderator, hotelId.toString(), available.id, range);
     await expect(service.status(moderator, hotelId.toString(), range)).resolves.toMatchObject({
@@ -277,5 +326,12 @@ describe('HotelRoomsService (HTL-03)', () => {
     );
     await expect(integrated.status(moderator, hotelId.toString(), { startDate: '2026-06-01', endDate: '2026-06-05' }))
       .resolves.toMatchObject({ rooms: [{ status: HotelRoomStatus.Booked, reservationReference: 'HTL-123' }] });
+  });
+
+  it('fails closed when the room status reservation adapter is missing', async () => {
+    const room = await service.create(moderator, hotelId.toString(), input());
+    await service.addAvailability(moderator, hotelId.toString(), room.id, { startDate: '2026-06-01', endDate: '2026-06-05' });
+    await expect(service.status(moderator, hotelId.toString(), { startDate: '2026-06-01', endDate: '2026-06-05' }))
+      .rejects.toMatchObject({ status: 503 });
   });
 });

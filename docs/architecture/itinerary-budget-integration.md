@@ -12,6 +12,8 @@ BudgetEntriesService manages entries embedded under Itinerary.days[].budgetEntri
 | DELETE /api/budgets/:id | 200, {deleted:true} |
 | GET /api/itineraries/:id/budget-summary | 200, current category/day/itinerary totals by source currency |
 
+The owner-facing `/itineraries/:id` editor supports adding, editing and removing manual day entries. Editing replaces category, amount and currency through the existing `PATCH /api/budgets/:id` endpoint; the editor reloads the itinerary and derived totals after a successful write. A failed or stale update keeps the editor values available for retry.
+
 Create requires category, amount and currency. Categories are exactly Food, Accommodation, In-city Transport and Activities. Amounts are finite non-negative JSON numbers with at most two decimal places and maximum 999999999.99, consistent with existing itinerary cost rules. Strings, booleans and null are rejected. Zero is valid. Persist original Decimal128 amounts and the selected currency code, normalized to trimmed uppercase and validated against seeded Countries.csv currency values. Currency selection is independent of day city and PAY-04 transaction currency.
 
 PATCH accepts a nonempty subset of the three fields, with the same validation. It cannot reassign a budget to another day or change ownership. Unknown fields are rejected. A selected day must belong to the specified owned itinerary. Legacy itineraries missing days behave as empty, not as a server error.

@@ -9,6 +9,10 @@ import { AuthSessionService } from '../src/modules/auth/auth-session.service';
 import { AccountDeactivationService } from '../src/modules/users/account-deactivation.service';
 import { UserProfileController } from '../src/modules/users/user-profile.controller';
 import { UserProfileService } from '../src/modules/users/user-profile.service';
+import { UserRole } from '../src/modules/auth/schemas/user.schema';
+import { RoleGuard } from '../src/modules/authorization/role.guard';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { REQUIRED_ROLES_METADATA } from '../src/modules/authorization/roles.decorator';
 
 describe('User profile endpoints (e2e)', () => {
   let app: INestApplication<App>;
@@ -33,7 +37,7 @@ describe('User profile endpoints (e2e)', () => {
       deactivate: jest.fn().mockResolvedValue({ message: 'Account deactivated successfully' }),
     };
     authSessions = {
-      authenticateAccessToken: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      authenticateAccessToken: jest.fn().mockResolvedValue({ id: 'user-1', role: UserRole.RegisteredUser }),
       getClearCookieOptions: jest.fn(() => ({
         httpOnly: true,
         secure: false,
@@ -56,6 +60,7 @@ describe('User profile endpoints (e2e)', () => {
             new AccessTokenGuard(authSessions, reflector),
           inject: [AuthSessionService, Reflector],
         },
+        RoleGuard,
       ],
     }).compile();
 
@@ -147,6 +152,20 @@ describe('User profile endpoints (e2e)', () => {
         expect.stringMatching(/^refresh_token=;/),
       ]),
     );
+  });
+
+  it('rejects non-registered roles before DTO validation or deactivation logic', async () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, UserProfileController.prototype.deactivateAccount))
+      .toEqual([AccessTokenGuard, RoleGuard]);
+    expect(Reflect.getMetadata(REQUIRED_ROLES_METADATA, UserProfileController.prototype.deactivateAccount))
+      .toEqual([UserRole.RegisteredUser]);
+    authSessions.authenticateAccessToken.mockImplementation(async () => ({ id: 'moderator-1', role: UserRole.HotelModerator }));
+    const response = await request(app.getHttpServer())
+      .delete('/api/users/me')
+      .set('Cookie', 'access_token=access.jwt.token')
+      .send({ confirmDeactivation: true });
+    expect(response.status).toBe(403);
+    expect(deactivation.deactivate).not.toHaveBeenCalled();
   });
 
   it('rejects a request that tries to choose another account to deactivate', async () => {

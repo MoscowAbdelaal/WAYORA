@@ -20,7 +20,7 @@ import { assertFlightAllows, bookableFlightFilter } from '../flights/flight-stat
 import { Flight } from '../flights/schemas/flight.schema';
 import { FlightSeatAssignment } from '../flights/schemas/flight-seat-assignment.schema';
 import { seatOrdinal } from '../flights/seat-layout';
-import { SelectSeatDto } from './dto/select-seat.dto';
+import { FlightBookingSegmentDirection, SelectSeatDto } from './dto/select-seat.dto';
 import { SelectedSeatResponseDto } from './dto/selected-seat-response.dto';
 import { FlightBookingStatus } from './flight-booking-status';
 import { FlightBooking } from './schemas/flight-booking.schema';
@@ -55,7 +55,7 @@ export class FlightBookingSeatsService {
     const now = this.clock.now();
 
     if (!Types.ObjectId.isValid(bookingId)) throw new NotFoundException('Booking not found');
-    const booking = await bookings.findById(bookingId).select('userId flightId cabinId passengers status holdExpiresAt');
+    const booking = await bookings.findById(bookingId).select('userId flightId cabinId returnFlightId returnCabinId passengers status holdExpiresAt');
     if (!booking) throw new NotFoundException('Booking not found');
     if (!booking.userId.equals(actor.id)) {
       throw new ForbiddenException('You can only select seats on your own bookings');
@@ -64,14 +64,19 @@ export class FlightBookingSeatsService {
     const passenger = booking.passengers.find((entry) => entry._id?.equals(input.passengerId));
     if (!passenger) throw fieldError(NotFoundException, 'passengerId', 'Passenger not found on this booking');
 
-    const flight = await flights.findById(booking.flightId).select('airlineId status departureTime cabins');
+    const direction = input.direction ?? FlightBookingSegmentDirection.Outbound;
+    const flightId = direction === FlightBookingSegmentDirection.Return ? booking.returnFlightId : booking.flightId;
+    const cabinId = direction === FlightBookingSegmentDirection.Return ? booking.returnCabinId : booking.cabinId;
+    if (!flightId || !cabinId) throw new NotFoundException('Booking segment not found');
+
+    const flight = await flights.findById(flightId).select('airlineId status departureTime cabins');
     if (!flight) throw new NotFoundException('Flight not found');
     assertFlightAllows(flight, 'select seats', now);
     const airline = await this.require(this.airlines).findById(flight.airlineId).select('status');
     if (!airline || airline.status !== ProviderStatus.Active) {
       throw new ConflictException('Seats cannot be selected on flights from inactive airlines');
     }
-    const cabin = flight.cabins.find((entry) => entry._id.equals(booking.cabinId));
+    const cabin = flight.cabins.find((entry) => entry._id.equals(cabinId));
     if (!cabin) throw new NotFoundException('Cabin not found');
     const ordinal = seatOrdinal(cabin.type, input.seatId);
     if (ordinal === null || ordinal >= cabin.totalSeats) {
@@ -80,6 +85,7 @@ export class FlightBookingSeatsService {
 
     const result: SelectedSeatResponseDto = {
       bookingId: booking._id.toString(),
+      direction,
       passengerId: passenger._id.toString(),
       flightId: flight._id.toString(),
       cabinId: cabin._id.toString(),
@@ -108,7 +114,7 @@ export class FlightBookingSeatsService {
           if (occupied) throw seatUnavailable(input.seatId);
           await assignments.deleteOne({ _id: occupant._id }, { session });
         }
-        await assignments.deleteOne({ bookingId: booking._id, passengerId: passenger._id }, { session });
+        await assignments.deleteOne({ bookingId: booking._id, passengerId: passenger._id, flightId: flight._id }, { session });
         await assignments.create([{ ...seatKey, bookingId: booking._id, passengerId: passenger._id, assignedAt: now }], { session });
       });
     } catch (error) {

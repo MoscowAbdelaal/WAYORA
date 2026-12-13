@@ -75,6 +75,18 @@ describe('ITN-21 public discovery, detail and independent cloning', () => {
     expect(detail.budget.byCurrency).toEqual(expect.arrayContaining([expect.objectContaining({ currency: 'EGP', total: '13.75' }), expect.objectContaining({ currency: 'EUR', total: '20.75' })]));
     expect(detail.ownerId).toBeUndefined(); expect(detail.author.email).toBeUndefined(); expect(detail.author.passwordHash).toBeUndefined();
   });
+  it('keeps a suspended user’s Public itinerary visible and available to clone', async () => {
+    const s = await source();
+    await users.updateOne({ _id: owner }, { $set: { status: AccountStatus.Suspended } });
+
+    const list = (await get('/itineraries/public/search').expect(200)).body;
+    expect(list.total).toBe(1);
+    expect((await get(`/itineraries/public/${s.id}`).expect(200)).body.author).toEqual({
+      _id: owner.toString(),
+      name: 'Original Author',
+    });
+    await clone(s.id).expect(201);
+  });
   it.each(['River', 'egypt', 'CAIRO'])('matches literal keyword %s in title or canonical reference display names', async (keyword) => {
     await source(); expect((await get('/itineraries/public/search').query({ keyword }).expect(200)).body.total).toBe(1);
   });
@@ -131,9 +143,15 @@ describe('ITN-21 public discovery, detail and independent cloning', () => {
     await get(`/itineraries/public/${s.id}`).expect(404); await clone(s.id).expect(404);
     await trips.deleteOne({ _id: s._id }); await get(`/itineraries/public/${s.id}`).expect(404); await clone(s.id).expect(404);
   });
-  it('immediately removes a newly private itinerary from search/view/clone', async () => {
-    const s = await source(); await get(`/itineraries/public/${s.id}`).expect(200);
-    await trips.updateOne({ _id: s._id }, { $set: { visibility: 'Private' } });
+  it('owner can publish and immediately make the itinerary private through the API', async () => {
+    const s = await source('Private');
+    const update = (visibility: 'Public' | 'Private') => request(app.getHttpServer()).patch(`/api/itineraries/${s.id}`)
+      .set('Cookie', 'access_token=owner').send({ visibility });
+    await get('/itineraries/public/search').expect(200).then((response) => expect(response.body.total).toBe(0));
+    await update('Public').expect(200);
+    expect((await get('/itineraries/public/search').expect(200)).body.total).toBe(1);
+    await get(`/itineraries/public/${s.id}`).expect(200);
+    await update('Private').expect(200);
     expect((await get('/itineraries/public/search').expect(200)).body.total).toBe(0);
     await get(`/itineraries/public/${s.id}`).expect(404); await clone(s.id).expect(404);
   });

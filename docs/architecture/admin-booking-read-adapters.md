@@ -1,10 +1,10 @@
 # ACC-17 booking read-adapter integration
 
-The `GET /api/admin/bookings` controller and pagination aggregator are in place. `develop` currently has no flight-booking or hotel-reservation modules, so no adapter is registered and requests return `503` rather than silently returning partial data. The endpoint does not define booking schemas or a status enum.
+`GET /api/admin/bookings` reads the existing flight-booking and hotel-reservation collections through source-owned, read-only adapters. `FlightBookingAdminReadAdapter` is provided by `FlightBookingsModule`; `HotelReservationAdminReadAdapter` is provided by `HotelsModule`. `AppModule` imports those modules into `AdminModule` and binds their exported adapters to the ACC-17 repository tokens. The endpoint does not define booking schemas or a status enum.
 
 ## Source-module contract
 
-Each source module should provide a class implementing `AdminBookingReadRepository`:
+Each source module provides a class implementing `AdminBookingReadRepository`:
 
 - `count(filters)` returns the number of source records matching the filters.
 - `list(filters, { skip, limit })` returns only the normalized read projection, sorted by `dates.startDate` descending and then `bookingReference` ascending.
@@ -28,7 +28,7 @@ The normalized record shape is:
 
 ## Register the adapters
 
-The source modules should export their adapters and be added as imports/providers to `AdminModule.forRoot()` in `AppModule`:
+The source modules export their adapters and are registered as imports/providers to `AdminModule.forRoot()` in `AppModule`:
 
 ```ts
 AdminModule.forRoot({

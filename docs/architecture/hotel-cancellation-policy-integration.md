@@ -8,6 +8,8 @@ Each tier is `{ daysBeforeCheckIn, refundPercentage }`. Thresholds are unique wh
 
 `GET /api/hotels/:id` still returns the tiers for the details page, sorted from the largest threshold to the smallest.
 
+The assigned hotel moderator can manage tiers from `/hotels/manage`. The editor adds and removes rows, validates duplicate thresholds before submission, and saves a full replacement through `PUT /api/hotels/:id/policies` with `{ tiers }`. Saving an empty list configures a 0% refund policy. The existing check-in and check-out times are preserved because they are omitted from this request.
+
 ## Assumptions
 
 - `daysRemaining` is supplied by the caller. The hotel record has no time zone, so this issue does not derive the day count from a cancellation instant.

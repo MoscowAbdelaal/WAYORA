@@ -53,3 +53,17 @@ Use npm instead of npm.cmd outside Windows. The tests are discovered by the exis
 All [Swagger scenarios](itn25-swagger.md) remain **PENDING**. Real login-cookie behavior and live inventory availability have not been manually verified by this task. Test actual identities using /api/auth/me before cross-owner checks. Hotel results are not a booking guarantee or a hold.
 
 API/reference/access contracts and selector behavior are documented in [integration guidance](../architecture/itinerary-hotel-search-integration.md). Changes remain unstaged, uncommitted and unpushed for manual acceptance. No PR or merge was created.
+
+## Revalidation against current develop (2026-12-12)
+
+The frontend implementation was cherry-picked onto a fresh requirement-focused branch based on current local `develop` and revalidated there:
+
+| Check | Result | Status |
+| --- | --- | --- |
+| Frontend lint | Passed | PASS |
+| Full frontend suite | 73 files, 476 tests passed | PASS |
+| Webpack production build | Completed | PASS |
+| Focused backend adapter and integration suites | 2 suites, 41 tests passed | PASS |
+| Backend lint/build and full unit/e2e suites | Passed against the same unchanged backend source: 1,371 unit and 502 e2e tests | PASS |
+
+Live Swagger acceptance remains pending. In particular, actual cookie behavior and live inventory availability have not been verified in a running app. The automation provides isolated database integration evidence; do not report those manual scenarios as completed.

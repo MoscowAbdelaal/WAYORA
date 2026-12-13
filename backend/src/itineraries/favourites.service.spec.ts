@@ -13,6 +13,7 @@ import {
 } from './schemas/favourite.schema';
 import { HotelSchema } from '../modules/hotels/schemas/hotel.schema';
 import { FavouritesService } from './favourites.service';
+import type { AuthenticatedUser } from '../modules/auth/auth-session.service';
 
 jest.setTimeout(120_000);
 
@@ -26,7 +27,13 @@ describe('FavouritesService (BON-02)', () => {
   let service: FavouritesService;
   const userId = new Types.ObjectId().toString();
   const otherUserId = new Types.ObjectId().toString();
-  const actor = { id: userId, role: UserRole.RegisteredUser } as const;
+  const actor = (id = userId, role = UserRole.RegisteredUser): AuthenticatedUser => ({
+    id,
+    name: 'Test User',
+    email: 'test@example.com',
+    role,
+    mustChangePassword: false,
+  });
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
@@ -36,8 +43,8 @@ describe('FavouritesService (BON-02)', () => {
     favourites = connection.model(
       Favourite.name,
       FavouriteSchema,
-    ) as Model<Favourite>;
-    hotels = connection.model(Hotel.name, HotelSchema) as Model<Hotel>;
+    ) as unknown as Model<Favourite>;
+    hotels = connection.model(Hotel.name, HotelSchema) as unknown as Model<Hotel>;
   });
 
   beforeEach(async () => {
@@ -87,15 +94,15 @@ describe('FavouritesService (BON-02)', () => {
   it('saves an existing active hotel idempotently and scopes it to the user', async () => {
     const hotelId = await createHotel();
     await expect(
-      service.saveHotel(actor, hotelId.toString()),
+      service.saveHotel(actor(), hotelId.toString()),
     ).resolves.toMatchObject({
       type: FavouriteType.Hotel,
       itemId: hotelId.toString(),
       item: { name: 'Nile View' },
     });
-    await service.saveHotel(actor, hotelId.toString());
+    await service.saveHotel(actor(), hotelId.toString());
     await service.saveHotel(
-      { id: otherUserId, role: UserRole.RegisteredUser } as typeof actor,
+      actor(otherUserId),
       hotelId.toString(),
     );
     expect(await favourites.countDocuments({ itemId: hotelId })).toBe(2);
@@ -106,18 +113,18 @@ describe('FavouritesService (BON-02)', () => {
 
   it('rejects missing and deactivated hotels', async () => {
     await expect(
-      service.saveHotel(actor, new Types.ObjectId().toString()),
+      service.saveHotel(actor(), new Types.ObjectId().toString()),
     ).rejects.toBeInstanceOf(NotFoundException);
     const hotelId = await createHotel(ProviderStatus.Deactivated);
     await expect(
-      service.saveHotel(actor, hotelId.toString()),
+      service.saveHotel(actor(), hotelId.toString()),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('saves only public itineraries through the shared public-detail visibility rules', async () => {
     const itineraryId = new Types.ObjectId().toString();
     await expect(
-      service.saveItinerary(actor, itineraryId),
+      service.saveItinerary(actor(), itineraryId),
     ).resolves.toMatchObject({
       type: FavouriteType.Itinerary,
       itemId: itineraryId,
@@ -127,7 +134,7 @@ describe('FavouritesService (BON-02)', () => {
       new NotFoundException('Itinerary not found'),
     );
     await expect(
-      service.saveItinerary(actor, new Types.ObjectId().toString()),
+      service.saveItinerary(actor(), new Types.ObjectId().toString()),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(itineraries.publicDetail).toHaveBeenCalledWith(itineraryId);
   });
@@ -135,12 +142,12 @@ describe('FavouritesService (BON-02)', () => {
   it('lists own saved entries and safely omits references that later become unavailable', async () => {
     const hotelId = await createHotel();
     const itineraryId = new Types.ObjectId();
-    await service.saveHotel(actor, hotelId.toString());
-    await service.saveItinerary(actor, itineraryId.toString());
+    await service.saveHotel(actor(), hotelId.toString());
+    await service.saveItinerary(actor(), itineraryId.toString());
     itineraries.publicDetail.mockRejectedValueOnce(
       new NotFoundException('Hidden itinerary'),
     );
-    const page = await service.list(actor);
+    const page = await service.list(actor());
     expect(page.items).toHaveLength(1);
     expect(page.items[0]).toMatchObject({
       type: FavouriteType.Hotel,
@@ -151,30 +158,24 @@ describe('FavouritesService (BON-02)', () => {
 
   it('removes only the caller’s relation and is safe to repeat', async () => {
     const hotelId = await createHotel();
-    await service.saveHotel(actor, hotelId.toString());
+    await service.saveHotel(actor(), hotelId.toString());
     await service.saveHotel(
-      { id: otherUserId, role: UserRole.RegisteredUser } as typeof actor,
+      actor(otherUserId),
       hotelId.toString(),
     );
     await expect(
-      service.remove(actor, 'hotel', hotelId.toString()),
+      service.remove(actor(), 'hotel', hotelId.toString()),
     ).resolves.toEqual({ removed: true });
-    await service.remove(actor, 'hotel', hotelId.toString());
+    await service.remove(actor(), 'hotel', hotelId.toString());
     expect(await favourites.countDocuments({ itemId: hotelId })).toBe(1);
   });
 
   it('rejects moderator and administrator access', async () => {
     await expect(
-      service.list({
-        id: userId,
-        role: UserRole.HotelModerator,
-      } as typeof actor),
+      service.list(actor(userId, UserRole.HotelModerator)),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
-      service.list({
-        id: userId,
-        role: UserRole.Administrator,
-      } as typeof actor),
+      service.list(actor(userId, UserRole.Administrator)),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

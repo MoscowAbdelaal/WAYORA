@@ -23,8 +23,6 @@
 # Explain how the output was actually used in the project.
 # ================================================
 
-================================================
-
 Date: 2026-10-16
 Student: Moscow
 Tool: Antigravity (Gemini 3.8 Flash)
@@ -1419,3 +1417,684 @@ Used to:
 - Identify account deactivation's missing booking-checker registration as a backend integration blocker.
 - Pass lint, typecheck, frontend tests, and the production build using Webpack; document that interactive visual and backend end-to-end verification still require a running app and API.
 ================================================
+
+Date: 2026-12-01
+Student: Moscow
+Tool: Codex
+Related Requirement: Seed Data and QA Evaluation
+Prompt:
+Create a safe, idempotent seed-data workflow for WAYORA and a comprehensive manual/API QA checklist. Inspect the actual NestJS schemas, enums, relationships, validation rules, frontend routes, and role guards before generating data. Seed fictional accounts for every real role, realistic records and edge cases supported by the current schemas, valid bookings/payments/reviews, and local-resolving media. Reuse the application's password hasher and Mongoose validation; preserve the existing initial-admin seeder. Require a clearly separate development/seed MongoDB URI, reject production and live Stripe keys, and require --confirm before reset. Add seed and verification commands, seed safety/idempotency tests, generated account/API/test-case/result/bug CSVs, and setup documentation. Do not invent unsupported coordinates or collections, do not contact Stripe, do not run against an unverified database, and do not commit secrets or agent/skill files. Record integration gaps and keep unexecuted API checks marked SKIPPED.
+
+How the output was used:
+Used to:
+- Add guarded seed, reset, and verify commands that target only a separately named development/seed database and preserve the existing initial-admin setup.
+- Create deterministic fictional users, providers, bookings, payment/policy/refund records, itineraries, blog activity, notifications, reports, and local placeholder media using current schemas and the real password hasher.
+- Add seed safety and in-memory idempotency/integrity tests plus generated route, API, account, and QA CSVs.
+- Document schema gaps, safe local setup, test commands, and unverified API coverage without running against a configured database.
+================================================
+
+================================================
+
+Date: 2026-12-02
+Student: Moscow
+Tool: Codex
+Related Requirement: Frontend recommendations and booking-style search UX
+Prompt:
+Implement data-backed travel recommendations and accessible searchable choice controls across WAYORA's existing frontend. First inspect the repository, current requirements, APIs, seed data, and every free-typed city, country, airport, provider, room type, cabin, currency, role, status, and resource-ID field. Use an isolated feature branch, preserve existing contracts, and add only minimal read-only backend endpoints where available data is insufficient.
+
+Build one keyboard-accessible combobox with filtering, clear, loading, empty and retry states, dependent city/country choices, a mobile-friendly panel, and variants for the existing canonical choices. Replace free-text reference IDs with readable selections while keeping backend validation authoritative. Improve the existing hotel and flight search flows using only real seed and API data; respect the 2027-12-31 data boundary, availability, role access, shareable URL state, and honest empty/error states. Add explainable, unit-tested recommendations using only public and the signed-in user's own data. Do not fabricate discounts, popularity, urgency, reviews, maps, or analytics. Keep the existing WAYORA visual system and avoid new dependencies.
+
+Add automated coverage for picker behavior, search boundaries, recommendations and authorization. Update the QA generator and CSV documentation with reproducible cases, preserving manual results and leaving new cases Not Run. Document added endpoints and known data gaps. Run frontend and backend lint, typecheck, build and tests, then report changes, limitations and manual verification steps. Never modify secrets or live databases, and do not stage skill or agent configuration.
+
+How the output was used:
+Used to inspect available APIs and seed data; add read-only reference and administrator selector endpoints; implement searchable choice controls for destinations, airports, providers, cabins, currencies, and related fields; add honest home recommendations and date-aware search handling; expand unit and service tests; and update API/QA documentation. Unsupported analytics and map recommendations were kept out because their source data is absent.
+================================================
+
+================================================
+
+Date: 2026-12-02
+Student: Moscow
+Tool: Codex
+Related Requirement: Recommendations and search UX loading feedback
+Prompt:
+Polish loading, error, and action feedback across the existing search and management flows. Replace generic search spinners and blocks with accessible skeletons shaped like the forms and result cards they stand in for. Keep skeleton dimensions stable, respect reduced motion, align primary actions consistently, show pending labels immediately, and give recoverable failures clear, user-friendly retry actions without clearing form input. Add reproducible QA cases and verify the frontend.
+
+How the output was used:
+Used to build content-shaped skeleton states for flight and hotel search, itineraries, dashboards, and flight/hotel management; align primary form actions; add pending search labels and retry controls for failed requests and reference data; and extend the QA generator with loading, retry, and layout checks.
+================================================
+
+================================================
+
+Date: 2026-12-02
+Student: Moscow
+Tool: Codex
+Related Requirement: Local backend payment-expiry and MongoDB transaction reliability
+Prompt:
+Diagnose the backend startup output from the repository and identify the causes of expired-payment Stripe warnings and booking-expiry transaction failures. Preserve transaction guarantees; do not disable transaction handling or modify environment secrets. Prevent expired payments without a Stripe intent from creating new intents, add a regression test, and document the required local MongoDB replica-set configuration. Also reproduce and fix the reported dashboard test failure by waiting for asynchronous report options before selecting one. Verify the focused backend e2e test, frontend suite, lint, and builds.
+
+How the output was used:
+Used to mark expired payments without a Stripe intent as cancelled without calling Stripe, add a payment e2e regression test, and document that local transactional booking flows require MongoDB replica-set mode. The database connection failure was traced to a stopped MongoDB process and resolved by starting the existing local database with replica-set mode. The dashboard test was stabilized by waiting for the report picker option; all 377 frontend tests and frontend lint passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-008 — Blog role-specific messaging
+Prompt:
+Fix blog messaging that incorrectly presents authenticated hotel and airline moderators as guests. Inspect the existing auth role model and blog UI before editing. Keep guest sign-in guidance for unauthenticated visitors, provide accurate read-only guidance to authenticated non-registered roles, and preserve registered-user-only comment/report permissions. Avoid backend, API, route, and unrelated UI changes. Add tests for guests, registered users, administrators, and both moderator roles. Run frontend lint, all tests, and the production build, then provide manual verification steps.
+
+How the output was used:
+Used to show separate guest and authenticated read-only messaging on the blog feed and post comment area, defer the feed message until session restoration completes, and add role coverage in the blog UI tests. Frontend lint, all 385 tests, and the production build passed with dependencies installed from the existing lockfile.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-009 — Blog role-appropriate navigation
+Prompt:
+Fix the blog feed actions that expose “My posts” and “Write a post” to roles forbidden from those routes. Inspect existing role rules and safe login-next handling first. Show authoring links only to registered users, provide guests a sign-in path only if the existing safe destination allowlist accepts it, and hide authoring actions from signed-in administrators and moderators. Do not broaden backend permissions or modify route behavior. Add role-based tests, update the QA record, and run frontend lint, the full test suite, and the production build. Give manual verification steps before committing.
+
+How the output was used:
+Used to gate “My posts” and “Write a post” behind the Registered User role, add a guest sign-in link that routes through the existing safe `next=/blog/new` allowlist, hide these actions from signed-in staff, and cover guest, staff, and registered-user cases in the blog feed tests. Frontend lint, all 385 tests, and the production build passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-010 — Forbidden-page divider alignment
+Prompt:
+Audit the shared dashed PageHeader divider across every page that uses it, including the centered /forbidden page. Keep one consistent short divider length independent of heading length, align it with each page's heading block, and center it on /forbidden. Preserve route and access behavior. Add focused tests for default and centered alignment, run frontend lint, all tests, and the production build, then provide every affected route for visual review before committing.
+
+How the output was used:
+Audited all PageHeader call sites. The divider remains a compact, consistent 6rem accent aligned with the title block by default; /forbidden opts into centered alignment. Added focused tests for both alignment modes and the forbidden page. Frontend lint and all 388 tests passed. The default Turbopack build was blocked by sandbox port-binding restrictions; the production build passed with Next.js Webpack mode. Manual visual review of affected routes is pending.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-011 — Login redirect
+Prompt:
+Fix the login fallback so successful authentication without a valid destination navigates to `/`. Preserve safe frontend `next` destinations, existing safe backend `returnTo` booking flows, and the forced password-change destination. Do not change the role-specific home used by the route-access boundary. Add tests for registered users, staff, unsafe `next`, safe booking `returnTo`, forced password change, and failed login. Update the QA record and run frontend lint, the full test suite, and the production build before manual verification.
+
+How the output was used:
+Changed the successful-login fallback to `/` and added a shared-session navigation signal so the route boundary does not override the login page's destination during authentication. The role-specific route-access fallback remains intact for direct authenticated visits to `/login` and forbidden-page navigation. Frontend lint, all 394 tests, the default production build, and Moscow's manual retest passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-012 — User-facing requirement identifiers
+Prompt:
+Audit user-facing frontend copy for internal requirement IDs, including codes similar to `FLT-09`. Remove IDs only from rendered labels/headings, preserve source traceability comments, and avoid behavior or route changes. Add regression tests that assert no requirement-code patterns appear in the affected rendered screens. Run frontend lint, all tests, and the production build, then provide manual verification steps before committing.
+
+How the output was used:
+Removed requirement IDs from four visible flight-moderator labels: cancellation policy, baggage default, baggage override, and add-cabin heading. Added page-level assertions against generic uppercase-code patterns. Frontend lint, all 395 tests, the standard production build, and Moscow's manual verification passed. Seeded scheduled flights already contain every cabin category, so the conditional add-cabin form is only visible on a new flight or one missing a category.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-013 — Form and filter field alignment
+Prompt:
+Review form and filter alignment across flight search/refinements, hotel search/availability, public itineraries, blog filters, and administrative/provider record filters. Standardize shared text, picker, and number controls so they fill and shrink within grid columns and use consistent control heights. Align actions on their own rows so hints and validation messages do not shift button placement; align the flight route-swap action with its airport fields. For flight refinements, use responsive columns that keep fields readable and group Apply/Clear controls in a clear footer. Preserve behavior, routes, and data handling. Add regression tests for shared control sizing and filter action placement. Run frontend lint, all tests, and a production build, then provide manual review steps before committing.
+
+How the output was used:
+Standardized shared field wrappers and fixed text, picker, and stepper controls to 44px, moved filter actions to predictable aligned rows, and aligned the flight swap button to the picker controls. Moscow's follow-up review found remaining misalignment in the flight refinement grid and its Clear filters action. Changed that grid to responsive 2/3/5-column breakpoints and grouped Apply/Clear with guidance in a footer. Added a regression test for the responsive layout and footer grouping. Moscow confirmed the updated alignment. Frontend lint, all 400 tests, and the Next.js Webpack production build passed.
+================================================
+
+Date: 2026-12-09
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-014 — Flight filter scroll position
+Prompt:
+Fix the flight-results refinement form so applying or clearing filters keeps the user at the current scroll position instead of jumping to the top. Inspect the existing Next.js navigation and preserve the URL query state, page reset behavior, and browser history. Add tests for both Apply and Clear navigation options. Do not change flight filtering logic or unrelated routes. Run frontend lint, all tests, and the production build, then provide manual verification steps before committing.
+
+How the output was used:
+Set Next.js router navigation to preserve scroll for both applying and clearing flight refinements, while retaining query-string state and push-based browser history. Added assertions for the scroll option in both flows. Frontend lint, all 400 tests, and the Webpack production build passed on the branch after BUG-QA-013 merged. Manual verification is pending.
+================================================
+
+Date: 2026-12-10
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-015 — Flight filter price units
+Prompt:
+Fix the flight-search minimum and maximum price filters so people enter ordinary major currency amounts (for example, 150 EGP means 150 EGP), while preserving the existing API contract in minor units. Read the platform currency from flight search responses, including empty results; display the currency in the filter labels and helper text; convert values exactly according to that currency's supported decimal precision at the frontend/API boundary; keep existing minor-unit URL filters readable as major amounts. Reject excess decimal precision with a field-level message. Remove native number-input spinner arrows from the shared passenger NumberStepper, leaving its explicit plus and minus controls. Do not alter flight price storage or backend filter semantics. Add frontend conversion and interaction tests, backend response tests for currency on empty one-way and round-trip results, update the API contract documentation, then run frontend/backend lint, all frontend/backend tests, and builds. Provide manual verification steps before committing.
+
+How the output was used:
+Updated flight search to return the configured currency even for empty results. The refinement fields now accept major-unit amounts, display the currency, retain existing minor-unit URL query values, and convert to minor units using the currency decimal precision before navigation. Removed native number-input spinner arrows from the shared passenger stepper, leaving only its custom plus and minus buttons. Added frontend conversion, filter, and stepper tests, backend response tests for empty one-way and round-trip results, and API contract documentation. Frontend lint passed, all 405 frontend tests passed, backend lint/build passed, all 1,353 backend tests passed, and the frontend Webpack production build passed. Manual verification is pending.
+================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-078 — Payment and refund guidance
+Prompt:
+Replace generic or provider-oriented payment failure copy across the application with clear, user-friendly guidance. Cover flight and hotel checkout, card errors, delayed or uncertain payment results, expired holds, cancellation/refund errors, booking payment/refund status, and in-app refund notifications. Explain the outcome and the safe next step, and do not expose provider internals. Prevent duplicate payment attempts while a result is uncertain. Add regression tests, run frontend and backend lint, all test suites, and production builds, then update the QA bug record.
+
+How the output was used:
+Added shared status-aware payment and refund messages, mapped common card outcomes to useful guidance, replaced technical payment/refund status labels in hotel booking details, and updated refund notification copy. Uncertain payment results now direct travelers to check the status before retrying. Added frontend unit tests and refund notification e2e assertions. Frontend lint passed, all 446 frontend tests passed, Webpack production build passed, backend lint/build passed, all 1,364 backend unit tests, 495 e2e tests, and 152 standalone Node tests passed. Manual review is pending.
+================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-079 — Seed refund reconciliation
+Prompt:
+Fix the refund worker warning caused by demo seed payment IDs such as `pi_seed_…` being sent to Stripe. Inspect the seed data and refund retry lifecycle. Preserve seeded payment/refund display states, prevent synthetic IDs from reaching Stripe, and ensure legacy seed records with missing retry timestamps do not retry or log the same error repeatedly. Add a regression test, update the QA bug record, then run frontend and backend lint, all unit/e2e/standalone tests, and production builds before committing and merging to develop.
+
+How the output was used:
+The refund worker now recognizes the `pi_seed_` identifier prefix, preserves the fixture refund state, and clears its retry timestamp without making Stripe calls. Added an e2e regression test using a due legacy seed refund without a retry timestamp. The payment e2e regression passed. Backend lint/build passed, all 1,364 backend unit tests passed on the full rerun, all 496 backend e2e tests passed, all 152 standalone Node tests passed, and all 446 frontend tests, lint, and Webpack production build passed. The first full unit run had a transient MongoMemoryServer startup timeout in the itinerary PDF integration suite; that spec passed on isolated retry and the complete unit rerun passed.
+================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-080 — Stripe-hosted checkout
+Prompt:
+Replace the new flight and hotel payment flow's embedded Stripe Elements form with Stripe-hosted Checkout so travelers can complete payment on Stripe and return to WAYORA. Keep amounts, currency, booking ownership, hold expiry, and policy acceptance authoritative on the backend. Persist and reuse Checkout Sessions safely, create a fresh session after an expired session while the booking hold is valid, preserve signed webhook confirmation and refund behavior, and keep already-issued PaymentIntent checkout attempts usable. Use only the configured frontend origin for success and cancellation URLs. On return, verify payment status through the backend; after cancellation, provide a clear action to resume checkout. Avoid loading Stripe.js for hosted sessions, document the flow, add frontend and backend regression tests, and run the full lint, test, and build checks.
+
+How the output was used:
+Implemented versioned, idempotent hosted Checkout Sessions with backend-generated return URLs and existing signed PaymentIntent webhook settlement. The frontend redirects to Stripe, verifies status after returning, and lets travelers resume after cancellation; the legacy Elements flow remains available for in-progress intents. Added hosted checkout UI and payment integration tests and updated the payment integration documentation. Backend lint/build passed; all 1,364 backend unit tests, 496 backend e2e tests, 449 frontend tests, frontend lint, and Webpack production build passed. The payment-specific e2e suite was rerun after final compatibility adjustments and passed (10 tests). Manual Stripe test-mode verification is pending.
+================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-081 — Inline passenger baggage validation
+Prompt:
+Fix the flight passenger-details flow so a cabin-specific extra-baggage limit error does not navigate the traveler to the Booking summary error screen. Validate the current draft through the existing server-priced booking-summary endpoint before navigation. Preserve the backend's passenger field path in the error response and display the exact user-readable message under the matching Extra bags control, keeping the user on Passenger details. Do not duplicate the baggage policy or weaken backend validation. Show a general accessible form error for unrelated preflight failures. Add frontend and backend regression tests, document the field-path behavior, and run the full lint, test, and build checks.
+
+How the output was used:
+Passenger details now preflights the draft with the authoritative backend summary endpoint before saving or navigating. The exception filter preserves a domain-validation field path, the API client retains it, and the matching Extra bags control displays the backend message inline. Other preflight failures remain on the passenger form with an accessible alert. Added frontend and backend regression tests and updated the API and backend-convention docs. Frontend lint and all 451 frontend tests passed; the Webpack production build passed. Backend lint/build passed, all 1,365 backend unit tests, 496 backend e2e tests, and 152 standalone Node tests passed. Manual verification is pending.
+================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-082 — Aborted request logging
+Prompt:
+Prevent normal client disconnects during request-body parsing from being reported as unhandled backend exceptions. Inspect the raw-body abort error shape and shared HTTP exception filter. When a request has been aborted or the response is already destroyed, do not emit an error log or attempt to write a response; preserve logging and safe error responses for genuine server failures. Add a regression test and run the full backend/frontend lint, unit, e2e, standalone, and production build checks before committing and merging to develop.
+
+How the output was used:
+Recognized raw-body `request.aborted` / `ECONNABORTED` errors and already-disconnected request/response streams in the global exception filter. The filter now returns without logging or writing to a closed connection. Added a filter regression test. Backend lint/build passed, all 1,366 backend unit tests, 496 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 451 frontend tests, and the Webpack production build passed. The first full frontend run had one transient dashboard combobox failure; its isolated test and the full rerun passed. Manual verification is pending.
+================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-083 — Hosted Checkout booking confirmation
+Prompt:
+Fix the hosted Stripe Checkout return flow so a successfully paid flight or hotel reservation is verified and confirmed instead of remaining pending until the payment page times out. Add signed handling for `checkout.session.completed`: require a paid, completed test-mode session linked to the stored WAYORA payment, retrieve its PaymentIntent, and reuse the existing metadata, amount, hold, refund, and inventory settlement checks. Keep PaymentIntent webhook handling for compatibility, preserve idempotency, and ignore unlinked sessions. Update Stripe CLI setup/API documentation, and add integration tests for both flights and hotel stays. Run the full backend/frontend lint, unit, e2e, standalone, and production build checks before committing and merging to develop.
+
+How the output was used:
+Added `checkout.session.completed` webhook handling that verifies the stored paid session, retrieves its PaymentIntent, and routes it through the existing settlement safeguards. Added e2e coverage for successful flight and hotel confirmation and ignored unlinked sessions. Updated webhook listener and API documentation. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 451 frontend tests, and the Webpack production build passed. Manual Stripe test-mode retest is pending.
+================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: BUG-QA-084 — Clickable stay result cards
+Prompt:
+Make every hotel search result card clickable, not just its hotel name. Clicking anywhere on the card should navigate to that hotel's details and preserve the current search criteria. Keep the card accessible by keyboard and expose a clear link name. Add a regression test proving the entire card is contained in the details link. Run the frontend tests, lint, and production build.
+
+How the output was used:
+Made every hotel search result card a single accessible link to the existing hotel details URL, preserving its search criteria. Updated the hotel search regression test to verify the card content is inside that link. Frontend lint, all 451 frontend tests, and the Webpack production build passed. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests also passed. Manual browser retest is pending.
+================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-16 / BUG-QA-085 — Stay guest and child-age selection
+Prompt:
+Improve the traveler stay-hold form so guest composition uses accessible, consistently styled dropdowns. Let travelers select adults per room only up to that room’s maxOccupancy, select children only up to the remaining room capacity, and select each child’s age from 0 through 17. Enforce at least one adult across the reservation and do not invent a reservation-wide guest cap; available room capacity determines the total. Add frontend regression tests and run the full backend/frontend verification suite.
+
+How the output was used:
+Updated the stay-hold form with accessible dropdowns for adults, child count, and each child’s age. Adult choices and child counts are capped by each selected room’s `maxOccupancy`; child ages are limited to 0–17. Enforced at least one adult per reservation while allowing children to be assigned to a separate room, consistent with HTL-16. Frontend lint, all 452 frontend tests, and the Webpack production build passed. Backend lint/build, all 1,366 backend unit tests, 497 backend e2e tests, and 152 standalone Node tests also passed. Manual browser retest is pending.
+================================================
+
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: PAY-01 / BUG-QA-086 — Hosted Checkout return reconciliation
+Prompt:
+Fix the case where Stripe-hosted Checkout succeeds but WAYORA remains in payment verification because the webhook is delayed or unavailable. Add an authenticated backend reconciliation endpoint that retrieves only the Checkout Session already linked to the owner’s payment, verifies its paid test-mode status and linked PaymentIntent, then reuses existing amount, hold, inventory, and refund settlement logic. Call it on the hosted Checkout return and when the traveler explicitly checks payment status. Keep the webhook path and idempotency intact. Add e2e coverage proving flight and hotel reservations confirm without webhook delivery and that another user cannot reconcile the payment. Update API/payment setup documentation and run all backend/frontend tests, lint, and builds.
+
+How the output was used:
+Added an authenticated payment verification endpoint that retrieves only the Checkout Session already stored for the payment, validates its paid test-mode state and linked PaymentIntent, and reuses existing settlement checks. The frontend calls it on Checkout return and from the explicit status-check action. E2e coverage confirms both flight and hotel reservations without webhook delivery and rejects another user. Backend lint/build, all 1,366 backend unit tests, 498 backend e2e tests, and 152 standalone Node tests passed. Frontend lint, all 452 frontend tests, and the Webpack production build passed. Manual Stripe test-mode retest is pending.
+================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-23 — Downloadable flight e-ticket
+Prompt:
+Complete the missing e-ticket part of FLT-23 through the existing flight booking journey. Add an owner/admin-authorized endpoint that generates a PDF from persisted booking details and canonical airport-local time zones, reject unpaid, expired, or cancelled bookings, and add a download action on eligible booking details. Document the contract and add backend authorization/PDF and frontend interaction tests. Preserve existing booking and payment behavior.
+
+How the output was used:
+Implemented an on-demand branded PDF e-ticket for Confirmed and Completed flight bookings. The generated image is a text-free page background, while the booking reference, amount/currency, airline and flight numbers, airports, local departure/arrival times, cabin, passengers and extra baggage are overlaid as selectable PDF text. Added an owner/admin guarded download endpoint and a visible action on eligible booking details. API and architecture docs were updated. Backend lint/build passed; all 1,367 backend unit tests (114 suites), 499 backend e2e tests (35 suites), and 152 standalone Node tests passed. Frontend lint and all 454 tests across 70 files passed, and the Webpack production build passed. In Safari, the confirmed booking page showed the new download action, but the currently running API process returned Cannot GET for the route because it predates this change; direct browser download should be retested after restarting the backend.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-23 — Edit and delete a hotel review
+Prompt:
+Complete the traveler-facing edit and delete flow for hotel reviews after a completed stay. Reuse the existing owner-authorized PATCH and DELETE review endpoints. Ensure the owner’s reservation detail supplies their review id and fields without exposing them to administrators or other users. Provide accessible edit controls, inline delete confirmation, clear errors, and a replacement-review path after deletion. Keep backend authorization and transactional hotel-rating recalculation authoritative. Add backend and frontend regression tests, document the response contract, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added the owner’s submitted review to their reservation detail response, including its id, rating, text and timestamps. Administrator detail responses do not include that payload. The reservation page now edits reviews through the existing API, confirms deletion inline, displays failures, and offers a new review form after deletion. Existing backend transactions continue to recalculate the hotel average and count. Added backend privacy assertions and frontend edit/delete/confirmation tests, updated API and architecture documentation, and marked HTL-23 implemented in the validation report. Frontend lint, all 458 tests across 70 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests, and 152 standalone Node tests passed. The first frontend full-suite run had one unrelated flaky dashboard picker test; the rerun passed all tests.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-10 — Hotel cancellation policy editor
+Prompt:
+Complete the missing hotel cancellation-tier editor in the assigned hotel moderator's management page. Reuse the existing hotel policies endpoint and backend authorization. Let the moderator add and remove tiers with a unique whole-number days-before-check-in threshold of at least 0 and a refund percentage from 0 to 100, including decimals. Explain that an empty tier list means 0% refund. Preserve hotel check-in/out times when saving tiers. Add frontend tests, document the editor, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added the cancellation-tier editor to `/hotels/manage` and wired it to the existing `PUT /api/hotels/:id/policies` endpoint. The UI validates non-negative whole-day thresholds, unique thresholds and 0–100 percentages; removing all tiers explicitly saves a 0% policy. The request omits check-in/out times so they remain unchanged. Added tests for successful tier saving and duplicate-threshold rejection, documented moderator workflow, and updated the HTL-10 validation row. Frontend lint, 456 tests across 70 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-14 — Edit itinerary day budget entries
+Prompt:
+Complete the missing edit action for existing manual itinerary day budget entries. Reuse the existing owner-authorized PATCH endpoint. Allow editing category, non-negative amount and selected currency; preserve the existing delete/add behavior and server-calculated totals. Show useful validation feedback, keep failed edits retryable, and refresh itinerary and totals after success. Add frontend regression coverage, document the workflow, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added an edit form to each existing day budget item with category, amount and currency controls. Saving uses the existing owner-authorized budget PATCH endpoint, then reloads the itinerary and source-currency totals; invalid or failed changes remain editable. Added a frontend regression test, documented the owner workflow, and marked ITN-14 implemented in the validation report. Frontend lint, all 459 tests across 71 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-16 — Edit itinerary transport cost entries
+Prompt:
+Complete the missing edit action for existing itinerary transport cost entries. Reuse the existing owner-authorized update endpoint. Allow editing transport mode, canonical from/to cities, itinerary day, non-negative amount and currency; preserve existing add/delete behavior and server-owned totals. Validate the form, show useful errors, keep failed edits retryable, and refresh the itinerary after success. Add frontend regression coverage, document the workflow, update the requirements validation report, and run all backend/frontend tests, lint, standalone Node tests and production builds.
+
+How the output was used:
+Added an inline edit form for existing itinerary transport costs, including mode, canonical cities, day, amount and currency. Saving uses the existing owner-authorized update endpoint and reloads the itinerary; client-side validation rejects missing fields and negative or non-numeric amounts. Added frontend regression coverage, documented the workflow, and marked ITN-16 implemented in the requirements validation report. Frontend lint, all 460 tests across 71 files, and the Webpack production build passed. Backend lint/build, all 1,367 unit tests, 499 e2e tests and 152 standalone Node tests passed.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: PAY-01 — Wayora-hosted checkout for flights and stays
+Prompt:
+Replace the Stripe-hosted redirect in flight and hotel payments with a Wayora checkout page using embedded Stripe Elements and PaymentIntents. Keep card data in Stripe's secure fields and never send it to the backend. Create or reuse a server-priced PaymentIntent for the active booking hold, verify success through the signed webhook and an authenticated backend status reconciliation, and show confirmation only after backend verification. Preserve retry, hold expiry, refund and booking-inventory behavior; safely support existing hosted sessions without redirecting new payments. Add frontend and backend regression tests, update the API and architecture docs and requirements validation, and run the full frontend/backend tests, lint and builds.
+
+How the output was used:
+Moved new flight and hotel payment attempts to server-priced PaymentIntents and embedded Stripe Elements on the Wayora checkout page. The browser now asks the backend to reconcile successful intents immediately, and the page shows booking confirmation and a details link only after backend verification. Existing hosted sessions are retained for compatibility and their PaymentIntent can be reused inside the Wayora page; expiry still cancels outstanding intents. Added shared flow coverage for hotel and flight, backend signed webhook/reconciliation and lifecycle coverage, and updated API/architecture documentation and the PAY-01 validation finding. A live Stripe test-mode round trip still requires the team's configured test keys and webhook listener.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: PAY-01 — PaymentIntent request rejected by Stripe
+Prompt:
+Fix the Wayora checkout startup failure reported as a StripeInvalidRequestError (HTTP 400) when creating a card payment. Inspect the Stripe request rather than exposing raw provider errors or secrets. Keep the existing card-only payment behavior, add a regression assertion for the accepted PaymentIntent parameters, and document any Stripe parameter constraints. Run backend and frontend tests, lint, and production builds.
+
+How the output was used:
+Removed the conflicting `automatic_payment_methods` setting while retaining the `allowed_payment_method_types: ['card']` allowlist used by the embedded card form. Stripe's current API documentation states these settings cannot be combined. The focused payment e2e suite passed (14 tests); full backend unit/e2e suites passed (1,367 and 501 tests), backend lint/build passed, frontend tests/lint passed (461 tests), and the Webpack production build passed. The sanitized backend warning identified the Stripe 400 without logging credentials or raw provider details.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-23 — Improve flight e-ticket scan and trip clarity
+Prompt:
+Improve the downloadable flight e-ticket so travelers can scan the booking reference and immediately identify whether the itinerary is one-way or round-trip. Keep the existing PDF endpoint, ownership rules, persisted booking data, and visual template. Add a standards-based barcode with readable reference text and clear directional trip indicators. Cover both trip types and barcode encoding in automated tests, update the relevant documentation and requirements-validation evidence, and run the backend/frontend verification suites.
+
+How the output was used:
+Added a Code 39 barcode encoding the booking reference and retained a human-readable reference beside it. The ticket now labels one-way and round-trip bookings and draws the corresponding direction arrows. Added PDF-content/vector assertions for both itinerary types and unit coverage for the barcode encoder, and updated API, architecture, and requirements-validation documentation.
+===============================================================
+
+Date: 2026-12-11
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-01 — Persistent in-app notification inbox
+Prompt:
+Complete the authenticated in-app notification experience using the existing notification endpoints. Show the newest-first notification list, unread count, and per-notification mark-as-read action for every authenticated role. Scope access to the current account, provide loading, empty, retryable error, and update feedback states, and expose a visible unread badge in the shared header. Add frontend API, UI, and route-access tests, document the route and API contract, update the requirements-validation evidence, and run the complete backend/frontend checks.
+
+How the output was used:
+Added `/notifications` with persisted list, unread count, read/unread state, individual mark-as-read actions, and loading/empty/error handling. The header now links authenticated users to the inbox and shows an unread badge. The route is protected for all authenticated roles; existing backend ownership checks remain authoritative. Added API and UI coverage and documented the route and endpoints.
+
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Issue: Account deactivation confirmation dialog positioning
+Prompt:
+Fix the account deactivation confirmation dialog appearing at the top-left of the window. Keep the shared dialog behavior, accessibility, and confirmation flow unchanged; explicitly center it in the viewport and constrain its size on short and narrow screens. Add a regression assertion for the positioning classes and run full frontend/backend lint, tests, and builds.
+
+How the output was used:
+Applied fixed viewport positioning with zero inset and automatic margins to the shared native confirmation dialog, with viewport-based maximum dimensions and scrolling for smaller windows. The existing modal flow and actions remain unchanged. Added a regression assertion. Frontend lint/build and 468 tests passed; backend lint/build, 1,371 unit tests, and 502 e2e tests passed.
+
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Issue: Administrator account suspension/reactivation conflicts
+Prompt:
+Fix the admin account suspension/reactivation flow that returns a generic 409 conflict. Inspect the account status API and admin form; keep backend invalid-transition protections authoritative. Make the UI show only the action valid for the selected account’s current status, refresh the choices after success or a status conflict, and display a clear recovery message. Add regression tests for suspended-account reactivation and stale-status refresh, then run full frontend/backend lint, tests, and builds.
+
+How the output was used:
+Updated the admin form to derive available actions from the selected account status, refresh status choices after successful changes and 409 conflicts, and explain how to recover from a concurrent status change. Preserved backend conflict checks. Added dashboard regression coverage for action selection and refreshed stale status. Frontend lint/build passed with 470 tests; backend lint/build passed with 1,371 unit and 502 e2e tests.
+
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: BON-01 — Administrator booking and revenue analytics
+Prompt:
+Complete the administrator analytics dashboard using the existing booking analytics endpoint. Restrict the panel to administrators, provide a selectable inclusive UTC date range, and show booking count and net revenue grouped by provider and booking type. Reuse the existing API calculations and shared UI components. Add frontend API and dashboard tests, document the dashboard location, update the requirements-validation evidence, and run frontend lint, tests, and production build.
+
+How the output was used:
+Added provider analytics to the administrator booking overview. The panel queries the existing guarded analytics endpoint and displays provider, booking type, count, and formatted net revenue; invalid date ranges receive inline feedback. Added API contract and dashboard tests and documented how administrators access the panel. After merging, frontend lint, 472 tests, and the Webpack production build passed.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-25 — Search hotels from an itinerary city group
+Prompt:
+Complete the missing traveler UI for searching hotels from an itinerary. In the itinerary editor, let the traveler choose a contiguous city group and enter guest and room counts. Use the existing itinerary hotel-search API so the backend derives check-in from the group's first day and check-out as the day after its last day, reusing HTL-11 availability rules. Show matching stays, a clear no-results state, and retryable errors; link each stay to its detail page with the derived dates and guest/room criteria. Do not duplicate availability logic or allow client-supplied date/location overrides. Add UI and API regression tests, update the requirements validation evidence, and run frontend lint, tests and build plus backend lint, tests and build.
+
+How the output was used:
+Added a city-group hotel search panel to the itinerary editor with guest/room controls, server-derived stay dates, result cards linking to hotel details, and empty/error/retry states. The frontend sends only the group’s first day ID, guest count and room count; the existing backend derives dates and reuses HTL-11. Added editor and API tests and updated the ITN-25 validation finding. On revalidation against the current local develop base, frontend lint, all 476 tests and the Webpack production build passed. The focused backend adapter/integration suites passed (41 tests); full backend lint/build and 1,371 unit plus 502 e2e tests had also passed against the unchanged backend source. Live Swagger scenarios remain pending manual execution.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-26 — Search flights from an itinerary
+Prompt:
+Complete the missing traveler UI for searching flights from an itinerary. In the itinerary editor, let the traveler choose a seeded origin airport, one-way or round-trip travel, passenger count and dates. Default outbound date to the itinerary start date and return date to the final itinerary day. Do not accept a destination from the browser: use the existing authenticated itinerary-flight-search endpoint so the backend maps the first day's canonical city to its airports and delegates to FLT-11/FLT-12. Display per-airport results, preserve the shared flight details flow, and support server pagination for outbound and return lists. Make unsupported destinations and search errors clear and retryable. Add frontend API/UI tests, update validation evidence, and run the full frontend and backend checks.
+
+How the output was used:
+Added the flight search panel to the itinerary editor with seeded origin selection, one-way/round-trip controls, itinerary-derived date defaults, passenger count, per-destination results, round-trip compatibility guidance and server pagination. The client sends no arrival airport; existing backend search maps the first itinerary day to canonical airport records and reuses the shared search service. Added UI and API tests and marked ITN-26 implemented in the validation report. On revalidation against current local develop, frontend lint and all 481 tests passed; the Webpack production build passed. The focused backend adapter/integration suites passed (61 tests); full backend lint/build and 1,371 unit plus 502 e2e tests also passed against the unchanged backend source. Manual Swagger scenarios remain pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-05 — Paginate every list longer than 10 rows
+Prompt:
+Revalidate GEN-05 against the current develop code. Identify user-facing lists longer than 10 rows that lack pagination, retain their established ordering and API contracts, and add 10-item pagination with regression coverage. Update the QA expectation, requirement evidence, and architecture documentation. Run frontend lint, all tests, and the production build.
+
+How the output was used:
+Added ten-item pagination to flight booking history, hotel reservation history, hotel-moderator reservation records, and the notification inbox. Updated QA-0106 and BUG-QA-068 to reflect the cross-cutting workbook requirement; documented the affected views and noted the pending manual seeded high-volume check. Focused suites passed (75 tests); full frontend lint passed, all 483 tests passed, and the Webpack production build passed. The validation tracker records the implementation, with manual QA still pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-09 — Report posts, comments, hotel reviews, and public itineraries
+Prompt:
+Revalidate GEN-09 against the current develop code. Keep the existing backend reporting API and duplicate prevention. Add the missing frontend report actions for hotel reviews and public itineraries, restrict submission UI to registered users, give guests a safe sign-in return path, and keep staff roles from seeing report controls. Add focused frontend coverage, update the QA cases and requirement evidence, and run frontend lint, tests, build, plus focused backend report tests.
+
+How the output was used:
+Added review reporting to hotel detail pages and itinerary reporting to public itinerary details using the shared report form and existing API. Added role-aware visibility, guest sign-in return links, integration coverage for target IDs, and wrapper tests for successful submissions and staff/guest behavior. Updated API documentation, the validation tracker, and manual cases QA-1434/QA-1435. Frontend lint passed, all 491 frontend tests passed, the Webpack production build passed, and the focused backend reports service/controller suite passed (32 tests). Manual browser cases remain pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ACC-02 — Email verification
+Prompt:
+Complete the registered-user email verification link flow using the existing backend endpoint and token lifecycle. Add a public `/verify-email` page for signed-in and signed-out users, handle missing, invalid/expired/used, successful, and temporary-failure states, refresh the current session after success, and remove the token from the visible URL without displaying it in page errors. Verify registration links use the configured frontend origin. Redact credential-like query values from shared API error paths. Add focused frontend/backend regression coverage and document manual Mailpit and booking-gate checks.
+
+How the output was used:
+Added the verification route and API helper, safe state/retry handling, URL token removal, authenticated session refresh, and no-referrer metadata. Added backend coverage for the configured frontend origin, public verification endpoint, and redacted token paths in error responses. Mailpit was unavailable; automated coverage was run before the user requested to take testing over. The full backend e2e suite was interrupted and is not counted as passed. User testing remains required for real email delivery, clicking the sent link, and the booking gate.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: ACC-07 — Email password reset
+Prompt:
+Complete the public password-recovery experience using the existing backend reset APIs. Add a forgot-password page with a generic account-enumeration-safe confirmation and a reset-password page that handles missing, invalid, expired, used, and temporarily unavailable links. Enforce password rules in the UI while preserving backend token expiry, single-use, invalidation, hashing, and session revocation. Remove reset tokens from the visible URL, never expose them in UI errors, clear signed-in client state after success, add focused frontend regression tests, and document detailed user-run UI test steps. Do not run tests or builds; testing is reserved for the project owner.
+
+How the output was used:
+Added public forgot/reset pages, API helpers, login recovery link, generic success and safe failure states, password confirmation, reset-token URL cleanup, post-reset session clearing, regression tests, and manual test instructions. Automated tests were authored but were not run, per the owner's testing handoff. User should execute docs/testing/acc-07-password-reset-ui.md and the consolidated manual UI guide.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: ACC-07 — CI follow-up
+Prompt:
+Fix the GitHub Actions failures found after the ACC-07 and BON-02 pull requests. Resolve ambiguous frontend test selectors and missing authentication context in tests that now render session-aware controls. Reduce backend Jest memory pressure in CI without changing application behavior. Do not merge until all required GitHub Actions checks pass; keep local and manual test execution with the project owner.
+
+How the output was used:
+Updated the forgot-password and hotel-route test fixtures, made the favourites list test assert both distinct destination links, and configured the backend unit job to run serially with a 4 GB Node heap. GitHub CI passed all frontend lint, tests, and build checks plus backend lint, build, standalone test, and unit tests. PR #316 merged into develop.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: BON-02 — Save hotels and itineraries to favourites
+Prompt:
+Complete the traveller favourites interface using the existing owner-scoped favourites APIs. Add save/remove controls to active hotel and public itinerary details, a protected list page for saved items, and registered-user-only navigation. Preserve backend authorization and visibility rules, use safe sign-in return paths for guests, and provide loading, empty, error, and retry states. Add API, UI, and route-authorization tests and document manual UI verification. Do not run tests or builds; testing is reserved for the project owner.
+
+How the output was used:
+Added save/remove controls, persisted saved-state restoration, `/favourites` listing/removal with details links, registered-user navigation and route guards, focused regression tests, and manual testing steps. Test suites and build were not run per the owner's testing handoff. User should execute docs/testing/bon-02-favourites-ui.md and the consolidated manual UI guide.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: FLT-27 — Flight booking changes
+Prompt:
+Add the missing traveller UI for the existing confirmed flight-change API. On confirmed one-way booking details, let the owner search future flights on the same route and cabin, show current available choices and fare differences, submit with an idempotency key, use Stripe PaymentElement for a fare increase, and refresh after backend confirmation. Preserve the backend's ownership, availability, and lifecycle checks. Do not claim round-trip support because the current backend rejects round-trip changes; make the limitation clear and record it as pending backend work. Add focused regression tests and detailed manual UI steps. Do not run local tests/builds; wait for GitHub Actions checks before merging and leave manual testing to the project owner.
+
+How the output was used:
+Added the traveller flight-change panel, API helper, same-route/cabin search, fare-difference display, Stripe payment confirmation, refresh guidance, focused tests, and manual scenarios. The backend limitation for round-trip bookings is documented. Tests have not been run locally. GitHub CI must pass before merge and owner manual verification remains pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: FLT-27 — Round-trip flight changes
+Prompt:
+Extend the existing confirmed flight-change flow to support round-trip bookings by changing one selected segment at a time. Keep the existing request backward compatible by defaulting an omitted segment direction to outbound. For a return change, enforce same route, cabin category and currency against the return segment; recalculate and adjust only that segment's inventory and booking fields, preserving the other segment. Keep owner authorization, confirmed-state checks, idempotency, current availability, refund processing and verified Stripe webhook handling. Expose an accessible outbound/return choice in the traveller UI and search options for only that segment. Update API documentation and manual testing instructions, and add focused backend and frontend regression tests. Do not run local tests or builds; do not merge unless every required GitHub Actions check passes on the exact current PR head. Leave browser verification to the project owner.
+
+How the output was used:
+Added direction-aware return-segment change requests, persistence and transactional booking updates while retaining outbound as the API default. Updated the booking details panel, API contract, regression tests, and manual test guide. GitHub Actions must pass before merging, and the owner still needs to run the documented UI checks.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: HTL-26 — Hotel moderator review replies
+Prompt:
+Implement the missing frontend support for hotel moderators to reply to reviews using the existing backend endpoint. Show the reply composer only when the authenticated Hotel Moderator's assigned provider matches the displayed hotel, and hide it for other roles, other hotels, and reviews that already have replies. Trim and limit the reply to the backend's 1,000-character contract, show a pending state, display the saved public reply immediately, and provide clear recovery for backend failures and duplicate-reply conflicts. Keep authorization and single-reply enforcement on the backend. Add focused API and component tests and manual UI steps. Do not run local tests or builds; wait for all required GitHub Actions checks to pass before merging and leave manual verification to the project owner.
+
+How the output was used:
+Added the moderator-only reply composer to hotel review cards, an API helper for the existing endpoint, immediate display of saved replies, duplicate-conflict refresh handling, focused tests, a manual UI test guide, and a validation-canvas status update. GitHub Actions and owner-run manual verification remain pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+
+Related Requirement: FLT-28 — Traveller seat selection
+Prompt:
+Complete the traveller-facing FLT-28 seat-selection flow using the existing seat-map and booking-seat APIs. Add seat selection to booking details for each passenger and each outbound/return segment, display persisted assignments after reload, and keep ownership and seat availability checks authoritative in the backend. Extend the existing endpoint compatibly for return-leg selection, preserve the other segment's assignment when changing a seat, and handle the existing unique-index migration safely. Add focused frontend and backend tests plus a manual UI guide. Do not run local tests or builds; do not merge unless all required GitHub Actions checks pass.
+
+How the output was used:
+Added a booking-details seat picker and persisted seat display, segment-aware backend selection and reads, migration from the former per-passenger unique index, focused API/UI/E2E tests, and docs/testing/flt-28-seat-selection.md. Local tests/builds were not run. GitHub Actions run 48975135681 passed frontend lint, all 601 frontend tests and production build, plus backend lint/build/standalone tests and all 1,405 backend unit tests. Owner manual testing remains pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-27 — Link flight and hotel bookings to itinerary days
+Prompt:
+Complete the missing itinerary-editor controls for ITN-27 using the existing owner-scoped booking-link endpoints and budget integration. Let a registered itinerary owner link their Confirmed or Completed flight bookings and hotel reservations to a selected day, show existing links, and unlink an association without changing the source booking. Hide ineligible and already-linked bookings, refresh links and budget after changes, preserve backend ownership and eligibility enforcement, add focused frontend regression tests, update the requirement evidence, and write manual UI test steps. Do not run local tests or builds; do not merge until every required GitHub Actions check passes on the final PR commit.
+
+How the output was used:
+Added per-day flight and hotel booking selectors, existing-link display and unlink controls, status filtering, budget refresh, focused editor tests, requirement evidence, and docs/testing/itn-27-booking-links-ui.md. GitHub Actions verification is pending; do not merge while any required check is failing or incomplete.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-28 — Export or print itinerary as PDF
+Prompt:
+Revalidate the existing ITN-28 PDF export on develop. Confirm that the itinerary editor's download action uses the authenticated API client and saved itinerary data, add focused UI regression coverage for the download handoff, and add direct owner-facing browser steps alongside the existing Swagger acceptance cases. Preserve backend authorization and PDF behavior. Do not run local tests or builds; wait for all required GitHub Actions checks before merging, and keep manual browser testing pending for the project owner.
+
+How the output was used:
+Added a frontend editor regression test for the PDF download action, expanded docs/testing/itn28-swagger.md with UI click-through steps, and updated the requirement evidence. GitHub Actions run 48978812598 passed frontend lint, all 604 frontend tests, frontend production build, backend lint/build/standalone tests, and all 1,405 backend unit tests. Manual browser verification remains pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: BLG-13 — Attach an itinerary to a blog post
+Prompt:
+Revalidate BLG-13 against the current develop implementation. Verify that registered authors can select only their own itineraries while creating or editing a post, that backend ownership and identifier validation remain authoritative, and that published post details expose an attached itinerary summary only when it is Public. Add focused frontend regression coverage for create, edit/Attach now, and Public summary display. Correct stale itinerary architecture notes, update requirement evidence, and document manual UI verification. Do not run local tests or builds; wait for all required GitHub Actions checks to pass before merging.
+
+How the output was used:
+Added frontend tests for create-time itinerary selection, edit-time Attach now, and published Public itinerary display; updated the architecture note and validation tracker; and added docs/testing/blg13-itinerary-attachment-ui.md. GitHub Actions run 48980127397 passed frontend lint, all 607 frontend tests, frontend production build, backend lint/build/standalone tests, and all 1,405 backend unit tests. Owner browser verification remains pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: GEN-11 — Booking and reservation lifecycle
+Prompt:
+Complete the confirmed hotel reservation provider-cancellation lifecycle using the official workbook and PAY-03 refund rules. Restrict cancellation to the Hotel Moderator assigned to the reservation's hotel. Cancel only confirmed reservations, release claimed rooms transactionally, request a full refund through shared refund processing, notify the guest in-app, and make retries idempotent. Add the action to the existing hotel reservations dashboard with an explicit confirmation. Add focused backend and frontend regression tests, update the lifecycle evidence, and provide Swagger and UI verification steps. Do not merge until every required GitHub Actions check passes on the final PR commit.
+
+How the output was used:
+Added the assigned-hotel moderator cancellation endpoint, full-refund reason and persistence, atomic room release, guest notification, retry-safe responses, dashboard action, focused tests, and GEN-11 documentation. GitHub Actions verification and owner manual checks are pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-05 — Flight editing
+Prompt:
+Complete FLT-05 by allowing an airline moderator to change a Scheduled flight's departure or arrival airport only before any booking exists. Check all booking states and both round-trip segments. Require both airport-local schedule times when changing a route, preserve seeded-airport and timezone validation, and enforce the booking-history check transactionally with the route update. Keep existing cabin price/seat-count, ownership, schedule, and confirmed-booking notification behavior intact. Add focused backend and frontend regression tests, update API and architecture documentation, and write manual UI steps for the project owner. Do not perform browser verification. Do not merge until every required GitHub Actions check passes on the exact final PR head.
+
+How the output was used:
+Added a transaction-aware booking-history guard and pre-booking airport edit support to the backend and airline moderator UI, with focused tests and updated API, architecture, audit, and owner test instructions. Local automated checks passed; GitHub Actions run 48989010874 passed all required jobs, and PR #325 merged to develop as c155efa. Owner UI verification remains pending.
+===============================================================
+
+Date: 2026-12-12
+Student: Moscow
+Tool: Codex
+Related Requirement: Full workbook revalidation — 104 mandatory and 11 bonus requirements
+Prompt:
+Revalidate every requirement in the official WAYORA requirements workbook against the current develop branch. Preserve one clear outcome, implementation/test references, evidence, and any blocker or verification limit for each ID. Implement feasible, confirmed gaps in small requirement-focused branches, add focused tests, and run the applicable full automated checks before merging. Do not invent behavior where the workbook is ambiguous. Do not perform manual browser/UI verification; provide the project owner with step-by-step UI checks for any remaining owner verification.
+
+How the output was used:
+Compared all 115 workbook IDs with the traceability canvas, verified every referenced source, test, and evidence path exists, and categorized special follow-up statuses instead of counting them as unfinished features. Revalidated the current develop build with frontend 91 files/611 tests, backend 119 unit suites/1,407 tests and 35 e2e suites/519 tests, plus frontend/backend lint and production builds. Updated HTL-26 automated evidence after focused frontend 6/6 and backend 5/5 tests passed; owner UI verification remains pending. No confirmed unimplemented code gap was found in this pass. Current develop GitHub Actions checks passed. Manual UI and external-service checks remain for the project owner.
+===============================================================
+
+===============================================================
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Issue: BUG-QA-087 — Itinerary layout and themed confirmations
+Prompt:
+Tighten the public itinerary view so its read-only notice is compact, itinerary content follows it immediately, and report/save actions sit below the Shared budget. Replace browser-native destructive-action confirmation prompts throughout the frontend with the shared WAYORA-themed accessible dialog. Add focused regression coverage and update the QA bug and test records. Run frontend lint, tests, and production build. Do not perform manual browser verification; provide owner UI steps.
+
+How the output was used:
+Reduced the public notice spacing and moved report/save actions into the Shared budget sidebar. Added a shared confirmation action using the WAYORA ConfirmDialog and replaced native confirmations in itinerary editing, hotel room management, blog image removal, and provider reservation cancellation. Updated confirmation-dialog title IDs to remain unique. All 614 frontend tests and frontend lint passed. The Webpack production build passed after the default Turbopack build was blocked by sandbox process/port binding. PR #328 merged to develop after both frontend and backend GitHub Actions jobs passed. Manual owner UI retest remains pending (QA-1439).
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Issue: Dark-mode surface consistency and footer branding
+Prompt:
+Review the WAYORA frontend for conspicuous green panels in dark mode, especially while editing a cloned itinerary. Replace large dark emerald backgrounds with the existing neutral surface tokens while keeping success states understandable. Also simplify the footer to show WAYORA with a short tagline instead of the university and course text, and align the flight search form with shared theme tokens. Add focused regression tests and QA records, then run frontend lint, tests, and production build. Do not perform manual browser verification; provide owner UI steps.
+
+How the output was used:
+Updated shared success feedback and status badges, itinerary callouts, and the flight payment handoff panel to use neutral dark surfaces with restrained success accents. Standardized the flight search panel on semantic surface, border, radius, and shadow tokens. Replaced the footer's institutional/course line with “WAYORA · A good trip starts before takeoff.” Added focused tests, recorded the owner-reported QA-1439 pass, and added QA-1440 for manual review of dark-mode surfaces and footer copy. Automated verification and PR checks are pending.
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-28 — Export or print itinerary as PDF
+Prompt:
+Create a distinctive, neat WAYORA-themed design for downloaded itinerary PDFs using ImageGen, like the branded flight ticket. Preserve the existing itinerary export and make sure itinerary details remain readable.
+
+How the output was used:
+Generated a text-free field-atlas/boarding-pass-inspired A4 page background using the built-in image generation tool. Converted it to a compact JPEG and layered it behind each itinerary PDF page while retaining selectable itinerary text, page numbers, pagination, authorization, and export limits. Added build asset copying, focused per-page artwork tests, and updated ITN-28 design documentation and manual QA. The focused 27-test PDF suites, all 1,407 backend tests, backend lint and build passed locally. Owner visual review is tracked as QA-1441; GitHub Actions run on the PR.
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-28 — Flight seat selection
+Prompt:
+Move flight seat selection into the traveller booking flow after passenger details and before provider policy acceptance and payment. Require a seat for each adult or child on every trip segment, exempt infants under 2 according to the outbound airport-local departure date, and use the existing server seat map and atomic seat assignment endpoints. Present the map in a centered, accessible WAYORA dialog with an aircraft-style layout, cabin-specific seat shapes and 3+3 or 2+2 rows, current availability counts, visible disabled unavailable seats, and separate outbound/return choices. Prevent continuation until the required seats are assigned, preserve choices when returning to the summary, add focused frontend regression tests, update FLT-28 architecture/manual QA documentation, and record a manual UI case. Do not change backend code or payment behavior.
+
+How the output was used:
+Added the pre-payment seat-selection dialog to the flight booking summary flow using the existing temporary Pending Payment hold, seat map, and seat assignment APIs. The dialog requires seats for adults/children on each segment, skips infants, distinguishes cabin layouts, shows live available counts, and disables unavailable seats. Added route/component tests and documented QA-1446. Frontend lint, TypeScript, all 619 tests, and a Webpack production build passed. The default Turbopack build was blocked locally by an OS worker-process permission error; GitHub Actions verification is pending. Owner browser verification remains pending.
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Bug: Cancellation quote after paid flight change
+Prompt:
+Fix the paid flight-change cancellation flow so a traveller can still review and cancel a confirmed booking after changing its flight date. Preserve the cancellation policy snapshot accepted for the original booking, evaluate its refund tiers against the currently booked outbound flight's departure date, and allow a replacement flight from another airline without using that airline's unaccepted policy. Add regression coverage for the changed-flight policy lookup and the cancellation/refund path, update API and manual test documentation, and run backend lint, tests, and build.
+
+How the output was used:
+Updated cancellation to find the accepted outbound policy snapshot independently of the current flight ID, then evaluate its tiers against the replacement flight's departure date. The existing same-airline validation remains strict for unchanged bookings; only a flight ID different from the accepted receipt can reuse its paid terms after FLT-27. Added an end-to-end test that changes the booked flight and airline, verifies the refund quote, cancels the booking, and confirms one pending refund is recorded. Updated the API contract and FLT-27 manual test steps. Backend lint/build passed, all 1,408 backend unit tests and 520 backend e2e tests passed, and frontend lint plus all 619 frontend tests passed. The default Turbopack build hit a worker port permission error; the Webpack production build passed.
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Bug: Fare adjustments and cancellation after flight changes
+Prompt:
+Repair flight-change fare handling. For a lower replacement fare, persist and process a refund against the captured Stripe payment that funded the booking. For a higher fare, send the traveller to Stripe-hosted Checkout, verify the result using the existing webhook and an authenticated return endpoint, and update the flight only after successful payment. Keep cancellation available after fare changes and seat selection, and allocate cancellation refunds across the original payment and captured fare-change payments without exceeding their balances. Preserve idempotency, support multiple refund operations for a booking, migrate the obsolete one-refund-per-booking index, and add backend/frontend regression tests. Update the API contract and FLT-27 UI test steps. Run backend lint, unit/e2e tests and build, plus frontend lint, tests and production build.
+
+How the output was used:
+Added source-attributed refund allocation for flight fare adjustments and cancellations, hosted Stripe Checkout for fare increases, and an authenticated payment-verification endpoint used by the booking page after Checkout. Cancellation now validates the accumulated confirmed fare and remains independent of seat assignments. Added regression coverage for lower and higher fares, refund processing, Checkout verification, and cancellation after a replacement flight has a seat assignment; updated the airline-cancellation test fixtures for captured payment records. Backend lint/build passed; 1,410 unit tests and 522 end-to-end tests passed. Frontend lint passed, all 621 tests passed, and the Webpack production build passed. Default Turbopack build could not spawn its CSS worker in this environment; Webpack build verified compilation and TypeScript.
+===============================================================
+
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Bug: Embedded payment for flight-change fare differences
+Prompt:
+Keep fare-difference payments for flight date changes inside WAYORA's existing Stripe-integrated checkout experience. Do not send travellers to Stripe-hosted Checkout. Reuse the embedded Stripe Elements card form, confirm the payment with the existing server-side verification flow, keep the booking unchanged until payment succeeds, and preserve cancellation and refund behavior. Add regression tests and update the API and manual QA documentation.
+
+How the output was used:
+Replaced hosted Checkout Sessions for new flight-change fare differences with Stripe PaymentIntents and embedded the shared WAYORA Stripe Elements card form in the flight-change UI. Payment verification remains server-side, required card authentication returns to the booking page and is verified there, and the replacement flight is applied only after success. Updated the e2e payment and cancellation coverage and the FLT-27 API/manual test docs. Backend lint/build passed; 1,410 unit and 522 e2e tests passed; frontend lint, all 621 tests, and the Webpack production build passed.
+===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Feature: Evaluation dataset and hotel photo coverage
+Prompt:
+Prepare WAYORA's evaluation data and local testing guidance from the supplied evaluation workbook. Ensure seeded stays have locally served destination-appropriate photos, reusing saved evaluation galleries where appropriate and generating only missing city imagery. Keep evaluation data isolated from production, document safe local startup and seeding, and provide role-based manual scenarios for guests, travellers, hotel moderators, airline moderators, and administrators. Verify affected seeding behavior, lint, and builds; document deployment prerequisites and any authentication or environment blockers.
+
+How the output was used:
+Added seven compressed city hotel images and connected them to the 250-stay demo seed, reusing Cairo evaluation images. Existing local demo hotel records now refresh their photo and media-asset URLs when the seeder reruns; the official evaluation hotel albums remain unchanged. Added a role-by-role manual evaluation plan and documented the production cookie-domain constraint. The focused demo seeder test passed (3 tests), related hotel/recommendation frontend tests passed (10 tests), backend and frontend lint passed, backend build passed, and the frontend Webpack production build passed.
+===============================================================

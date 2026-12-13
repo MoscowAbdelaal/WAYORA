@@ -13,6 +13,7 @@ export interface PaymentView {
 }
 
 export interface PaymentCheckout extends PaymentView {
+  checkoutUrl: string | null;
   clientSecret: string | null;
 }
 
@@ -39,6 +40,14 @@ export function retryPayment(id: string) {
 export function getPayment(id: string, signal?: AbortSignal) {
   return apiClient.get<PaymentView>(
     `/payments/${encodeURIComponent(id)}`,
+    undefined,
+    { signal, cache: "no-store" },
+  );
+}
+
+export function verifyCheckout(id: string, signal?: AbortSignal) {
+  return apiClient.post<PaymentView>(
+    `/payments/${encodeURIComponent(id)}/verify`,
     undefined,
     { signal, cache: "no-store" },
   );

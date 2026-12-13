@@ -4,12 +4,19 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import {
+  FLIGHT_BOOKING_READ_REPOSITORY,
+  HOTEL_RESERVATION_READ_REPOSITORY,
+} from '../src/modules/admin/booking-read-repository';
+import { FlightBookingAdminReadAdapter } from '../src/modules/flight-bookings/flight-booking-admin-read.adapter';
+import { HotelReservationAdminReadAdapter } from '../src/modules/hotel-bookings/hotel-reservation-admin-read.adapter';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
+  let moduleFixture: TestingModule;
 
   beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+    moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
@@ -33,6 +40,13 @@ describe('AppController (e2e)', () => {
     expect(response.body).toHaveProperty('status', 'ok');
     expect(response.body).toHaveProperty('service', 'wayora-backend');
     expect(response.body).toHaveProperty('database');
+  });
+
+  it('registers both production ACC-17 booking read adapters', () => {
+    expect(moduleFixture.get(FLIGHT_BOOKING_READ_REPOSITORY, { strict: false }))
+      .toBeInstanceOf(FlightBookingAdminReadAdapter);
+    expect(moduleFixture.get(HOTEL_RESERVATION_READ_REPOSITORY, { strict: false }))
+      .toBeInstanceOf(HotelReservationAdminReadAdapter);
   });
 
   it('mounts the authenticated booking-policy routes', () => {

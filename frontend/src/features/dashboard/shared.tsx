@@ -14,66 +14,63 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui/button";
 import { TextField } from "../../components/ui/text-field";
+import { Combobox } from "../../components/ui/combobox";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { dashboardMessage } from "./access";
 import { backendFieldErrors, type FieldErrors } from "./validation";
 
 export const ValidationContext = createContext<FieldErrors>({});
-
-export const inputStyle =
-  "min-h-10 w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950";
 export function Select({
   label,
   name,
   options,
   defaultValue = "",
+  value,
+  onChange,
+  labelClassName,
 }: {
   label: string;
   name: string;
   options: readonly string[];
   defaultValue?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  labelClassName?: string;
 }) {
   const id = useId();
   const errors = useContext(ValidationContext);
   const error = errors[name];
+  const [internalValue, setInternalValue] = useState(defaultValue);
+  const selectedValue = value ?? internalValue;
   return (
-    <div className="flex flex-col gap-1 text-sm font-medium">
-      <label htmlFor={id}>{label}</label>
-      <select
+    <Combobox
         id={id}
         name={name}
-        defaultValue={defaultValue}
-        className={inputStyle}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option || "All"}
-          </option>
-        ))}
-      </select>
-      {error && (
-        <span
-          id={`${id}-error`}
-          role="alert"
-          className="text-xs text-red-700 dark:text-red-300"
-        >
-          {error}
-        </span>
-      )}
-    </div>
+        label={label}
+        labelClassName={labelClassName}
+        value={selectedValue}
+        onChange={(nextValue) => {
+          if (value === undefined) setInternalValue(nextValue);
+          onChange?.(nextValue);
+        }}
+        options={options.map((option) => ({ value: option, label: option || "All" }))}
+        error={error}
+        placeholder="Choose an option"
+        searchPlaceholder={`Search ${label.toLowerCase()}`}
+      />
   );
 }
 export function Field({
   label,
   name,
   hint,
+  labelClassName,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   name: string;
   hint?: string;
+  labelClassName?: string;
 }) {
   const id = useId();
   const errors = useContext(ValidationContext);
@@ -82,6 +79,7 @@ export function Field({
       {...props}
       id={props.id ?? id}
       label={label}
+      labelClassName={labelClassName}
       name={name}
       hint={hint}
       error={errors[name]}

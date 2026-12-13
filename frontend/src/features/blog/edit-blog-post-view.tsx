@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/button';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { Spinner } from '../../components/ui/spinner';
 import { getCurrentUser } from '../../lib/api/auth';
-import { getPublishedPost, listMyPosts } from '../../lib/api/blog';
+import { getMyPostForEdit } from '../../lib/api/blog';
 import {
   extractApiErrorMessage,
   getApiErrorStatus,
@@ -36,46 +36,16 @@ export function EditBlogPostView({ postId }: { postId: string }) {
           return;
         }
 
-        try {
-          const published = await getPublishedPost(postId);
-          if (cancelled) return;
-          if (published.authorId !== user.id) {
-            setAuthState('forbidden');
-            return;
-          }
-          setPost(published);
-          return;
-        } catch (err) {
-          const status = getApiErrorStatus(err);
-          if (status !== 404) {
-            throw err;
-          }
-        }
-
-        const mine = await listMyPosts({ page: 1, limit: 100 });
+        const editablePost = await getMyPostForEdit(postId);
         if (cancelled) return;
-        const summary = (mine.items ?? []).find((item) => item.id === postId);
-        if (!summary) {
-          setNotFound(true);
-          return;
-        }
-        setPost({
-          id: summary.id,
-          title: summary.title,
-          body: '',
-          tags: [],
-          status: summary.status,
-          authorId: user.id,
-          images: [],
-          createdAt: summary.createdAt,
-          likeCount: summary.likeCount,
-          commentCount: summary.commentCount,
-        });
+        setPost(editablePost);
       } catch (error) {
         if (cancelled) return;
         const status = getApiErrorStatus(error);
         if (status === 401 || status === 403) {
           setAuthState('unauthenticated');
+        } else if (status === 404) {
+          setNotFound(true);
         } else {
           setErrorMessage(
             extractApiErrorMessage(

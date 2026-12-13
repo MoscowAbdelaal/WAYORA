@@ -184,3 +184,27 @@ describe("Modal containment and confirmed writes", () => {
     added.remove();
   });
 });
+
+describe("Dashboard form control alignment", () => {
+  it("uses the same sizing, surface, border, and focus treatment for text and select controls", () => {
+    render(
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Account email" name="email" type="email" />
+        <Select label="Account status" name="status" options={["", "Active", "Suspended"]} />
+      </div>,
+    );
+
+    const controls = [screen.getByLabelText("Account email"), screen.getByLabelText("Account status")];
+    for (const control of controls) {
+      expect(control).toHaveClass(
+        "h-11",
+        "w-full",
+        "rounded-control",
+        "border-line",
+        "bg-surface",
+        "focus:ring-2",
+        "focus:ring-brand/25",
+      );
+    }
+  });
+});

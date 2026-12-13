@@ -157,6 +157,7 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       limit: 10,
       totalPages: 1,
       criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 },
+      currency: 'EGP',
       filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
     });
   });
@@ -180,6 +181,7 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
     expect(response.body).toEqual({
       items: [], total: 0, page: 1, limit: 10, totalPages: 0,
       criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 9 },
+      currency: 'EGP',
       filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
     });
   });
@@ -252,14 +254,17 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       expect(response.body).toEqual({
         tripType: 'round-trip',
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-10', passengers: 2 },
+        currency: 'EGP',
         filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
         compatibility: { rule: 'return-departs-after-outbound-arrives', description: expect.any(String) },
         outbound: {
           items: [expect.objectContaining({ flightId: outbound.id, cabins: [expect.objectContaining({ cabinId: outbound.cabins[0]._id.toString() })] })],
+          currency: 'EGP',
           total: 1, page: 1, limit: 10, totalPages: 1,
         },
         return: {
           items: [expect.objectContaining({ flightId: inbound.id, cabins: [expect.objectContaining({ cabinId: inbound.cabins[0]._id.toString(), type: 'Business' })] })],
+          currency: 'EGP',
           total: 1, page: 1, limit: 10, totalPages: 1,
         },
       });
@@ -279,7 +284,7 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       await scheduledFlight();
       await returnFlight();
       const response = await search({ ...criteria, tripType: 'one-way' }).expect(200);
-      expect(Object.keys(response.body).sort()).toEqual(['criteria', 'filters', 'items', 'limit', 'page', 'total', 'totalPages']);
+      expect(Object.keys(response.body).sort()).toEqual(['criteria', 'currency', 'filters', 'items', 'limit', 'page', 'total', 'totalPages']);
       expect(response.body).toEqual((await search(criteria).expect(200)).body);
     });
 
@@ -330,6 +335,7 @@ describe('GET /api/flights/search (e2e, FLT-11)', () => {
       expect(outside.body).toEqual({
         items: [], total: 0, page: 1, limit: 10, totalPages: 0,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2 },
+        currency: 'EGP',
         filters: { minPrice: 45051, maxPrice: null, sort: null, order: null, cabinType: null },
       });
     });

@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -26,7 +26,7 @@ import { AirportReferenceService } from '../src/modules/flights/airport-referenc
 import { FlightBookingStatus } from '../src/modules/flight-bookings/flight-booking-status';
 import { FlightBooking, FlightBookingSchema } from '../src/modules/flight-bookings/schemas/flight-booking.schema';
 import { CabinType } from '../src/modules/flights/cabin-type';
-import { FLIGHT_BOOKING_NOTIFICATION_SOURCE } from '../src/modules/flights/flight-booking-integration';
+import { FLIGHT_BOOKING_EDIT_GUARD, FLIGHT_BOOKING_NOTIFICATION_SOURCE } from '../src/modules/flights/flight-booking-integration';
 import { FlightCabinsController } from '../src/modules/flights/flight-cabins.controller';
 import { FlightCabinsService } from '../src/modules/flights/flight-cabins.service';
 import { FlightCancellationService } from '../src/modules/flights/flight-cancellation.service';
@@ -39,7 +39,7 @@ import { Flight, FlightSchema } from '../src/modules/flights/schemas/flight.sche
 jest.setTimeout(120_000);
 
 describe('Flight editing endpoints (e2e, FLT-05)', () => {
-  let mongo: MongoMemoryServer;
+  let mongo: MongoMemoryReplSet;
   let connection: Connection;
   // Mixed model types; each use site casts to its concrete Model<T>.
   let models: Record<string, any>;
@@ -48,11 +48,12 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
   let app: INestApplication<App>;
   let sessions: Map<string, AuthenticatedUser>;
   let confirmed: { bookingId: string; userId: string }[];
+  let hasBooking = false;
   let ms: Types.ObjectId;
   let msModerator: string;
 
   beforeAll(async () => {
-    mongo = await MongoMemoryServer.create();
+    mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-flight-editing-e2e' }).asPromise();
     models = {
       [Airport.name]: connection.model(Airport.name, AirportSchema),
@@ -78,6 +79,7 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
     await flights.createIndexes();
     sessions = new Map();
     confirmed = [];
+    hasBooking = false;
     const fixture = await Test.createTestingModule({
       controllers: [FlightsController, FlightCabinsController],
       providers: [
@@ -95,6 +97,7 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
         // PAY-04 (60de14c) made FlightCabinsService depend on the platform currency.
         { provide: PlatformCurrencyService, useFactory: () => new PlatformCurrencyService({ get: () => 'EGP' } as unknown as ConfigService, models[Country.name]) },
         { provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE, useValue: { listConfirmedBookings: async () => confirmed } },
+        { provide: FLIGHT_BOOKING_EDIT_GUARD, useValue: { hasAnyBooking: async () => hasBooking } },
         {
           provide: AuthSessionService,
           useValue: {
@@ -199,13 +202,41 @@ describe('Flight editing endpoints (e2e, FLT-05)', () => {
       ['flightNumber', { flightNumber: 'MS986' }],
       ['airlineId', { airlineId: new Types.ObjectId().toString() }],
       ['status', { status: 'Cancelled' }],
-      ['departureAirport', { departureAirport: 'DXB' }],
-      ['arrivalAirport', { arrivalAirport: 'DXB' }],
     ])('rejects the non-editable field %s with a field-level 400 and keeps the flight unchanged', async (field, body) => {
       const created = await flight();
       const response = await patchFlight(created.id, { ...body, departureTime: '2030-12-01T15:00' }, msModerator).expect(400);
       expect(response.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field })]));
       expect(await flights.findById(created.id).lean()).toMatchObject({ departureAirport: 'CAI', arrivalAirport: 'LHR', flightNumber: 'MS985', departureTime: new Date('2030-12-01T12:30:00Z') });
+    });
+
+    it('allows an airline moderator to change airports before the first booking, with both new local times', async () => {
+      const created = await flight();
+      const response = await patchFlight(created.id, {
+        departureAirport: 'JFK', departureTime: '2030-12-01T10:00', arrivalTime: '2030-12-01T19:15',
+      }, msModerator).expect(200);
+      expect(response.body.flight).toMatchObject({
+        departureAirport: 'JFK', arrivalAirport: 'LHR', departureTime: '2030-12-01T15:00:00.000Z',
+        arrivalTime: '2030-12-01T19:15:00.000Z',
+      });
+    });
+
+    it('rejects an airport change once any booking exists and leaves the route unchanged', async () => {
+      const created = await flight();
+      hasBooking = true;
+      await patchFlight(created.id, {
+        departureAirport: 'JFK', departureTime: '2030-12-01T10:00', arrivalTime: '2030-12-01T19:15',
+      }, msModerator).expect(409);
+      expect(await flights.findById(created.id).lean()).toMatchObject({ departureAirport: 'CAI', arrivalAirport: 'LHR' });
+    });
+
+    it('requires both local times and rejects identical airports for route changes', async () => {
+      const created = await flight();
+      const missingTimes = await patchFlight(created.id, { departureAirport: 'JFK' }, msModerator).expect(400);
+      expect(missingTimes.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'body' })]));
+      const sameAirport = await patchFlight(created.id, {
+        departureAirport: 'LHR', arrivalAirport: 'LHR', departureTime: '2030-12-01T15:00', arrivalTime: '2030-12-01T19:15',
+      }, msModerator).expect(400);
+      expect(sameAirport.body.error).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'arrivalAirport' })]));
     });
 
     it.each([

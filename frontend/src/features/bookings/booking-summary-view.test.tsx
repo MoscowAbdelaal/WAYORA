@@ -10,6 +10,7 @@ const summary: FlightBookingSummary = {
       firstName: "Sara",
       lastName: "Ali",
       email: "sara@example.com",
+      extraBagWeightsKg: [12.5],
       extraBags: 1,
       baggageFee: { value: 1_000, currency: "EGP" },
     },
@@ -34,8 +35,9 @@ const summary: FlightBookingSummary = {
     extraBaggage: {
       value: 500,
       currency: "EGP",
+      maxWeightPerBagKg: 23,
       passengers: [
-        { passengerIndex: 0, firstName: "Sara", lastName: "Ali", bags: 1 },
+        { passengerIndex: 0, firstName: "Sara", lastName: "Ali", bags: 1, weightsKg: [12.5] },
       ],
     },
   })),
@@ -53,6 +55,7 @@ describe("BookingSummaryView (FLT-21)", () => {
     render(
       <BookingSummaryView
         summary={summary}
+        airportTimeZones={{ CAI: "Africa/Cairo", LHR: "Europe/London" }}
         onBack={onBack}
         onReviewPolicies={onProceed}
       />,
@@ -65,13 +68,19 @@ describe("BookingSummaryView (FLT-21)", () => {
     expect(screen.getByText("MS778", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Sara Ali")).toBeInTheDocument();
     expect(screen.getAllByText(/1 extra bag/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/12.5 kg/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Price breakdown" })).toBeInTheDocument();
     expect(screen.getByText(/EGP\s*510\.00/)).toBeInTheDocument();
+    expect(screen.getAllByText(/CAI local time/)).toHaveLength(2);
+    expect(screen.getAllByText(/LHR local time/)).toHaveLength(2);
+    expect(screen.getAllByText(/Africa\/Cairo/)).toHaveLength(2);
+    expect(screen.getAllByText(/12:00 EET/)).toHaveLength(2);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Back to passenger details" }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Review provider policies" }),
+      screen.getByRole("button", { name: "Continue to seat selection" }),
     );
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onProceed).toHaveBeenCalledTimes(1);

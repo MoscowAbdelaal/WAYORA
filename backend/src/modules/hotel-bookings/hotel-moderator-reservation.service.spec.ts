@@ -39,8 +39,9 @@ describe('HotelModeratorReservationService (HTL-22)', () => {
     const hotel = await hotels.create(hotelRecord('Nile View'));
     const other = await hotels.create(hotelRecord('Other View'));
     const moderator = await users.create(account(hotel._id));
+    const guest = await users.create({ ...account(null), name: 'Traveler Moscow' });
     await reservations.create([
-      stored(hotel._id, 'WXYZ2345', HotelReservationStatus.Confirmed, '2026-12-04', '2026-12-06', 2, [5]),
+      stored(hotel._id, 'WXYZ2345', HotelReservationStatus.Confirmed, '2026-12-04', '2026-12-06', 2, [5], guest._id),
       stored(hotel._id, 'ABCD2345', HotelReservationStatus.Expired, '2026-12-01', '2026-12-03', 1, []),
       stored(other._id, 'EFGH2345', HotelReservationStatus.Confirmed, '2026-12-01', '2026-12-03', 1, []),
     ]);
@@ -55,8 +56,8 @@ describe('HotelModeratorReservationService (HTL-22)', () => {
     expect(result.items[1].rooms).toEqual([
       expect.objectContaining({ name: '201', adults: 2, children: [5] }),
     ]);
-    expect(result.items[1]).toMatchObject({ checkIn: '2026-12-04', checkOut: '2026-12-06' });
-    expect(JSON.stringify(result)).not.toMatch(/userId|email|paymentId/);
+    expect(result.items[1]).toMatchObject({ guestName: 'Traveler Moscow', checkIn: '2026-12-04', checkOut: '2026-12-06' });
+    expect(JSON.stringify(result)).not.toMatch(/userId|email|paymentId|traveler@example.com/);
     expect(JSON.stringify(result)).not.toContain('EFGH2345');
   });
 
@@ -110,10 +111,11 @@ function stored(
   checkOut: string,
   adults: number,
   children: number[],
+  userId = new Types.ObjectId(),
 ) {
   return {
     bookingReference,
-    userId: new Types.ObjectId(),
+    userId,
     hotelId,
     cityId: 'cairo',
     cityName: 'Cairo',

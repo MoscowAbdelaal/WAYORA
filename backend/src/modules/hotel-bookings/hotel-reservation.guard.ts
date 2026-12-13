@@ -9,13 +9,14 @@ import {
 } from '../hotels/hotel-room-reservation-guard';
 import { HotelReservationStatus } from './hotel-reservation-status';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
+import type { HotelRoomStatusReservation, HotelRoomStatusReservations } from '../hotels/hotel-room-status';
 
 /**
  * Reservation authority used by room management and hotel search.
  * Confirmed stays and Pending Payment holds whose deadline is still ahead claim the room.
  */
 @Injectable()
-export class HotelReservationGuard implements HotelRoomReservationGuard {
+export class HotelReservationGuard implements HotelRoomReservationGuard, HotelRoomStatusReservations {
   private readonly tails = new Map<string, Promise<void>>();
 
   constructor(
@@ -53,6 +54,17 @@ export class HotelReservationGuard implements HotelRoomReservationGuard {
     return reservation ? claimStatus(reservation.status) : undefined;
   }
 
+  async hasConfirmedReservationOverlap(roomId: string, startDate: string, endDate: string): Promise<boolean> {
+    if (!Types.ObjectId.isValid(roomId)) return false;
+    const found = await this.requireReservations().exists({
+      'rooms.roomId': new Types.ObjectId(roomId),
+      status: HotelReservationStatus.Confirmed,
+      checkIn: { $lt: endDate },
+      checkOut: { $gt: startDate },
+    }).exec();
+    return found !== null;
+  }
+
   async hasActiveReservation(roomId: string): Promise<boolean> {
     return (await this.findClaim(roomId)) !== null;
   }
@@ -61,6 +73,24 @@ export class HotelReservationGuard implements HotelRoomReservationGuard {
     if (!Types.ObjectId.isValid(roomId)) return false;
     const found = await this.requireReservations().exists({ 'rooms.roomId': new Types.ObjectId(roomId) }).exec();
     return found !== null;
+  }
+
+  async reservationsForRange(hotelId: string, startDate: string, endDate: string): Promise<HotelRoomStatusReservation[]> {
+    if (!Types.ObjectId.isValid(hotelId)) return [];
+    const now = (this.clock ?? (() => new Date()))();
+    const records = await this.requireReservations().find({
+      hotelId: new Types.ObjectId(hotelId),
+      checkIn: { $lt: endDate },
+      checkOut: { $gt: startDate },
+      $or: [
+        { status: HotelReservationStatus.Confirmed },
+        { status: HotelReservationStatus.PendingPayment, holdExpiresAt: { $gt: now } },
+      ],
+    }).select('rooms.roomId bookingReference').lean().exec();
+    return records.flatMap((record) => record.rooms.map((room): HotelRoomStatusReservation => ({
+      roomId: room.roomId.toString(),
+      reservationReference: record.bookingReference,
+    })));
   }
 
   private async findClaim(roomId: string, startDate?: string, endDate?: string): Promise<{ status: HotelReservationStatus } | null> {

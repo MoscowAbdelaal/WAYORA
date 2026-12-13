@@ -29,6 +29,9 @@ export class HotelReviewItemResponseDto {
   @ApiProperty()
   id!: string;
 
+  @ApiProperty({ example: 'Deleted user', description: 'The author name, or Deleted user when the account has been deactivated.' })
+  authorName!: string;
+
   @ApiProperty({ example: 4, minimum: 1, maximum: 5 })
   rating!: number;
 

@@ -5,7 +5,7 @@ export interface HotelRoomStatusReservation {
   reservationReference: string;
 }
 
-/** Optional booking integration used to overlay confirmed reservations on room status. */
+/** Booking integration used to overlay active reservations on room status. */
 export interface HotelRoomStatusReservations {
   reservationsForRange(hotelId: string, startDate: string, endDate: string): Promise<HotelRoomStatusReservation[]>;
 }

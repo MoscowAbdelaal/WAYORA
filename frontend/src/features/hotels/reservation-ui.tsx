@@ -72,12 +72,12 @@ export function useHoldSeconds(deadline?: string) {
   return deadline ? seconds : undefined;
 }
 
-export function HoldCountdown({ seconds }: { seconds: number | undefined }) {
+export function HoldCountdown({ seconds, itemLabel = "room" }: { seconds: number | undefined; itemLabel?: "room" | "seat" }) {
   if (seconds === undefined) return null;
-  if (seconds === 0) return <p role="status">Your room hold has expired.</p>;
+  if (seconds === 0) return <p role="status">Your {itemLabel} hold has expired.</p>;
   return (
     <p className="font-medium" role="timer" aria-live="off">
-      Rooms held for {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+      {itemLabel === "room" ? "Rooms" : "Seats"} held for {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
     </p>
   );
 }

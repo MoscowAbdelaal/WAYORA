@@ -15,6 +15,11 @@ export class HotelReservationAmount {
   currency!: string;
 }
 
+export enum HotelReservationCancellationInitiator {
+  User = 'user',
+  Provider = 'provider',
+}
+
 @Schema({ _id: false, versionKey: false })
 export class HotelReservationRoom {
   @Prop({ type: Types.ObjectId, required: true })
@@ -117,6 +122,13 @@ export class HotelReservation {
   @Prop({ type: Number, min: 0, max: 100, default: null })
   userCancellationRefundPercentage!: number | null;
 
+  @Prop({ type: Number, min: 0, max: 100, default: null })
+  cancellationRefundPercentage!: number | null;
+
+  /** Actor category for replaying the correct cancellation workflow. Legacy records may be null. */
+  @Prop({ type: String, enum: Object.values(HotelReservationCancellationInitiator), default: null })
+  cancellationInitiator!: HotelReservationCancellationInitiator | null;
+
   /** Set when a verified payment confirms the reservation. */
   @Prop({ type: Date, default: null })
   confirmedAt!: Date | null;
@@ -143,6 +155,7 @@ HotelReservationSchema.index(
 HotelReservationSchema.index({ paymentId: 1 }, { unique: true, partialFilterExpression: { paymentId: { $type: 'string' } } });
 HotelReservationSchema.index({ status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ status: 1, checkOut: 1 });
+HotelReservationSchema.index({ checkIn: -1, bookingReference: 1 });
 HotelReservationSchema.index({ 'rooms.roomId': 1, status: 1, holdExpiresAt: 1 });
 HotelReservationSchema.index({ userId: 1, createdAt: -1 });
 HotelReservationSchema.index({ createdAt: 1 });

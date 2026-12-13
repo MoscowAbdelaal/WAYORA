@@ -2,6 +2,8 @@
 
 Date: 2026-11-20. Branch: `feature/ITN-28-itinerary-pdf-export`.
 
+Design enhancement update: 2026-12-13. A generated, text-free WAYORA field-atlas page illustration is now repeated behind the selectable PDF content. It adds the warm-paper/plum route identity without changing itinerary retrieval, export access rules, or the API response contract. Verification for this update: 27/27 focused itinerary-PDF tests passed, all 1,407 backend tests across 119 suites passed, and backend lint/build passed. Owner visual/browser review remains in QA-1441.
+
 ## Scope and isolation
 
 The new endpoint uses real existing itinerary retrieval, owner/Public access rules, canonical reference resolution, exact budget arithmetic and the new PDF renderer. HTTP tests use a fresh MongoMemoryServer database with synthetic users/countries/cities/itineraries. Its teardown removes only that temporary test database. No development database, .env configuration, existing booking or user record is used or changed.
@@ -25,6 +27,7 @@ Paths below are under `backend/src/itineraries/`. All listed cases are automated
 ## Additional rendering and contract checks
 
 - The binary response and optional disposition are checked in generated OpenAPI.
+- The generated field-atlas JPEG is rendered as a background on every page. PDF.js confirms each page contains a JPEG paint operation while itinerary text remains extractable from the PDF text layer.
 - Attachment and inline responses preserve the same PDF media type. Manual browser Print remains pending.
 - Long notes and an unbroken 400-character word wrap and paginate without losing the final marker. Headers/footers number every parsed page.
 - Supported Arabic text retains the original phrase; whole-run shaping corrects PDFKit's per-word RTL layout behavior. Unsupported symbols are explicitly represented as `[U+CODEPOINT]`.

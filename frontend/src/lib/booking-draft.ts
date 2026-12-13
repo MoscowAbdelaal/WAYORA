@@ -64,7 +64,14 @@ export function isFlightBookingDraft(
       passenger.lastName.trim().length > 0 &&
       typeof passenger.email === "string" &&
       passenger.email.trim().length > 0 &&
+      typeof passenger.dateOfBirth === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(passenger.dateOfBirth) &&
+      typeof passenger.passportOrIdNumber === "string" &&
+      passenger.passportOrIdNumber.trim().length > 0 &&
       Number.isInteger(passenger.extraBags) &&
-      passenger.extraBags >= 0,
+      passenger.extraBags >= 0 &&
+      Array.isArray(passenger.extraBagWeightsKg) &&
+      passenger.extraBagWeightsKg.length === passenger.extraBags &&
+      passenger.extraBagWeightsKg.every((weight) => Number.isFinite(weight) && weight > 0),
   );
 }

@@ -14,14 +14,20 @@ import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { useAuth } from '../../components/auth/auth-provider';
 import { deactivateAccount, getProfile, messageFor, updateProfile } from '../../lib/api/auth';
 import type { Profile } from '../../lib/api/auth';
+import { getReferenceCatalog } from '../../lib/api/reference-data';
+import { apiFieldErrors } from '../../lib/api/field-errors';
+import { CurrencySelect } from '../../components/ui/reference-pickers';
+import type { ReferenceCatalog } from '../../types/reference-data';
 
 export default function AccountPage() {
   const router = useRouter();
   const { logout, refresh } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [referenceCatalog, setReferenceCatalog] = useState<ReferenceCatalog>();
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
+  const [profileFieldErrors, setProfileFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -32,6 +38,7 @@ export default function AccountPage() {
   const [deactivateSaving, setDeactivateSaving] = useState(false);
 
   const [loadAttempt, setLoadAttempt] = useState(0);
+  useEffect(() => { let active = true; getReferenceCatalog().then((value) => { if (active) setReferenceCatalog(value); }).catch(() => undefined); return () => { active = false; }; }, []);
   useEffect(() => {
     let active = true;
     getProfile().then((result) => {
@@ -48,13 +55,13 @@ export default function AccountPage() {
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setNotice('');
+    event.preventDefault(); setError(''); setNotice(''); setProfileFieldErrors({});
     if (!name.trim()) { setError('Enter your name before saving.'); return; }
     setProfileSaving(true);
     try {
       const result = await updateProfile({ name: name.trim(), phoneNumber: phone.trim() || undefined, preferredCurrency: currency.trim().toUpperCase() || undefined });
       setProfile(result); setName(result.name); setPhone(result.phoneNumber ?? ''); setCurrency(result.preferredCurrency ?? ''); setEditing(false); setNotice('Your profile has been updated.'); await refresh();
-    } catch (cause) { setError(messageFor(cause, 'Your profile was not saved. Review the fields and try again.')); }
+    } catch (cause) { setProfileFieldErrors(apiFieldErrors(cause)); setError(messageFor(cause, 'Your profile was not saved. Review the fields and try again.')); }
     finally { setProfileSaving(false); }
   }
 
@@ -69,7 +76,7 @@ export default function AccountPage() {
 
   function cancelEdit() {
     if (!profile) return;
-    setName(profile.name); setPhone(profile.phoneNumber ?? ''); setCurrency(profile.preferredCurrency ?? ''); setEditing(false); setError('');
+    setName(profile.name); setPhone(profile.phoneNumber ?? ''); setCurrency(profile.preferredCurrency ?? ''); setEditing(false); setError(''); setProfileFieldErrors({});
   }
 
   if (loading) return <Container className="grid min-h-[60vh] place-items-center py-12"><Spinner label="Loading your account…" /></Container>;
@@ -80,7 +87,7 @@ export default function AccountPage() {
     <div className="mx-auto grid max-w-4xl gap-5">
       {(error || notice) && <FeedbackMessage tone={error ? 'error' : 'success'} title={error ? 'Profile update failed' : 'Saved'}>{error || notice}</FeedbackMessage>}
       <Card title="Profile" subtitle="Keep the details used across your travel plans up to date." className="p-5 sm:p-7">
-        {!editing ? <><dl className="grid gap-5 sm:grid-cols-2"><div><dt className="text-sm font-semibold text-muted">Name</dt><dd className="mt-1 break-words text-foreground">{profile.name}</dd></div><div><dt className="text-sm font-semibold text-muted">Email address</dt><dd className="mt-1 break-all text-foreground">{profile.email}</dd></div><div><dt className="text-sm font-semibold text-muted">Phone number</dt><dd className="mt-1 text-foreground">{profile.phoneNumber || 'Not added'}</dd></div><div><dt className="text-sm font-semibold text-muted">Preferred currency</dt><dd className="mt-1 text-foreground">{profile.preferredCurrency || 'Not set'}</dd></div></dl><Button className="mt-6" variant="outline" onClick={() => setEditing(true)}>Edit profile</Button></> : <form onSubmit={saveProfile} noValidate className="grid gap-5 sm:grid-cols-2"><TextField id="account-name" label="Name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required /><TextField id="account-email" label="Email address" type="email" value={profile.email} readOnly hint="Email is managed by sign-in and cannot be changed here." /><TextField id="account-phone" label="Phone number" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /><TextField id="account-currency" label="Preferred currency" value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} maxLength={3} hint="Use a three-letter currency code." /><div className="flex flex-wrap gap-3 sm:col-span-2"><Button type="submit" isLoading={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</Button><Button variant="outline" onClick={cancelEdit} disabled={profileSaving}>Cancel</Button></div></form>}
+        {!editing ? <><dl className="grid gap-5 sm:grid-cols-2"><div><dt className="text-sm font-semibold text-muted">Name</dt><dd className="mt-1 break-words text-foreground">{profile.name}</dd></div><div><dt className="text-sm font-semibold text-muted">Email address</dt><dd className="mt-1 break-all text-foreground">{profile.email}</dd></div><div><dt className="text-sm font-semibold text-muted">Phone number</dt><dd className="mt-1 text-foreground">{profile.phoneNumber || 'Not added'}</dd></div><div><dt className="text-sm font-semibold text-muted">Preferred currency</dt><dd className="mt-1 text-foreground">{profile.preferredCurrency || 'Not set'}</dd></div></dl><Button className="mt-6" variant="outline" onClick={() => setEditing(true)}>Edit profile</Button></> : <form onSubmit={saveProfile} noValidate className="grid gap-5 sm:grid-cols-2"><TextField id="account-name" label="Name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required error={profileFieldErrors.name} /><TextField id="account-email" label="Email address" type="email" value={profile.email} readOnly hint="Email is managed by sign-in and cannot be changed here." /><TextField id="account-phone" label="Phone number" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} error={profileFieldErrors.phoneNumber} />{referenceCatalog ? <CurrencySelect id="account-currency" label="Preferred currency" catalog={referenceCatalog} value={currency} onChange={setCurrency} error={profileFieldErrors.preferredCurrency} /> : <p role="status" className="text-sm text-muted">Loading supported currencies…</p>}<div className="flex flex-wrap gap-3 sm:col-span-2"><Button type="submit" isLoading={profileSaving} disabled={!referenceCatalog}>{profileSaving ? 'Saving…' : 'Save changes'}</Button><Button type="button" variant="outline" onClick={cancelEdit} disabled={profileSaving}>Cancel</Button></div></form>}
       </Card>
 
       <Card title="Security" subtitle="Use a unique password and update it whenever you need to.">

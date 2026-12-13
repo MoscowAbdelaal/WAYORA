@@ -7,6 +7,7 @@ import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { NotificationModule } from '../notifications/notification.module';
 import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
+import { FlightBookingsModule } from '../flight-bookings/flight-bookings.module';
 import { AirlineFlightsController } from './airline-flights.controller';
 import { AirlineFlightsService } from './airline-flights.service';
 import { AirportReferenceService } from './airport-reference.service';
@@ -38,8 +39,9 @@ import { FlightSeatAssignment, FlightSeatAssignmentSchema } from './schemas/flig
 @Module({})
 export class FlightsModule {
   /**
-   * The booking module registers its integrations here: FLIGHT_SEAT_HOLD_RELEASER and
-   * FLIGHT_BOOKING_NOTIFICATION_SOURCE (FLT-05), FLIGHT_CANCELLATION_HANDLER (FLT-06).
+   * The booking module registers its integrations here: FLIGHT_SEAT_HOLD_RELEASER,
+   * FLIGHT_BOOKING_NOTIFICATION_SOURCE and FLIGHT_BOOKING_EDIT_GUARD (FLT-05),
+   * FLIGHT_CANCELLATION_HANDLER (FLT-06).
    * See docs/architecture/flight-editing-integration.md and flight-cancellation-integration.md.
    */
   static forRoot(options: FlightsModuleOptions = {}): DynamicModule {
@@ -95,6 +97,10 @@ export class FlightsModule {
         FlightDetailsService,
         FlightSeatsService,
         FLIGHT_CLOCK,
+        ...(options.imports?.some((moduleRef) =>
+          typeof moduleRef === 'object' && moduleRef !== null &&
+          'module' in moduleRef && moduleRef.module === FlightBookingsModule,
+        ) ? [FlightBookingsModule] : []),
       ],
     };
   }

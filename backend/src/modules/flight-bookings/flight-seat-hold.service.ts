@@ -13,6 +13,7 @@ import type { FlightClock } from '../flights/flight-clock';
 import { FlightInventoryService } from '../flights/flight-inventory.service';
 import type {
   FlightBookingNotificationSource,
+  FlightBookingEditGuard,
   FlightSeatHoldReleaser,
 } from '../flights/flight-booking-integration';
 import { FlightBookingStatus } from './flight-booking-status';
@@ -20,7 +21,7 @@ import { FlightBooking } from './schemas/flight-booking.schema';
 
 @Injectable()
 export class FlightSeatHoldService
-  implements FlightSeatHoldReleaser, FlightBookingNotificationSource
+  implements FlightSeatHoldReleaser, FlightBookingNotificationSource, FlightBookingEditGuard
 {
   private readonly logger = new Logger(FlightSeatHoldService.name);
 
@@ -93,6 +94,14 @@ export class FlightSeatHoldService
       bookingId: booking._id.toString(),
       userId: booking.userId.toString(),
     }));
+  }
+
+  async hasAnyBooking(flightId: string, session?: ClientSession): Promise<boolean> {
+    if (!Types.ObjectId.isValid(flightId)) return false;
+    const id = new Types.ObjectId(flightId);
+    return this.requireBookings().exists({
+      $or: [{ flightId: id }, { returnFlightId: id }],
+    }).session(session ?? null).exec().then(Boolean);
   }
 
   async expireBooking(bookingId: Types.ObjectId): Promise<boolean> {

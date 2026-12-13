@@ -18,6 +18,10 @@ import {
   MAX_COMMENT_LENGTH,
 } from '../../lib/utils/blog-format';
 import { ReportContentPanel } from './report-content-panel';
+import { apiFieldErrors } from '../../lib/api/field-errors';
+import { PaginationControls } from './pagination-controls';
+
+const COMMENTS_PER_PAGE = 10;
 
 export interface PostCommentsSectionProps {
   postId: string;
@@ -33,15 +37,18 @@ export function PostCommentsSection({
   onCommentCountChange,
 }: PostCommentsSectionProps) {
   const [comments, setComments] = useState<BlogComment[]>(initialComments);
+  const [page, setPage] = useState(1);
   const [newContent, setNewContent] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [createFieldError, setCreateFieldError] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [editFieldError, setEditFieldError] = useState('');
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -49,6 +56,9 @@ export function PostCommentsSection({
 
   const isRegisteredUser =
     currentUser !== null && currentUser.role === 'Registered User';
+  const totalPages = Math.max(1, Math.ceil(comments.length / COMMENTS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleComments = comments.slice((currentPage - 1) * COMMENTS_PER_PAGE, currentPage * COMMENTS_PER_PAGE);
 
   async function handleCreateComment(event: FormEvent) {
     event.preventDefault();
@@ -68,18 +78,20 @@ export function PostCommentsSection({
 
     setIsCreating(true);
     setCreateError(null);
+    setCreateFieldError('');
     setStatusMessage(null);
 
     try {
       const created = await createPostComment(postId, trimmed);
       setComments((prev) => [...prev, created]);
+      setPage(Math.ceil((comments.length + 1) / COMMENTS_PER_PAGE));
       setNewContent('');
       setStatusMessage('Comment posted.');
       onCommentCountChange?.(1);
     } catch (error) {
-      setCreateError(
-        extractApiErrorMessage(error, 'Could not post comment. Please retry.'),
-      );
+      const fieldError = apiFieldErrors(error).content;
+      if (fieldError) setCreateFieldError(fieldError);
+      else setCreateError(extractApiErrorMessage(error, 'Could not post comment. Please retry.'));
     } finally {
       setIsCreating(false);
     }
@@ -99,6 +111,7 @@ export function PostCommentsSection({
 
     setIsUpdating(true);
     setEditError(null);
+    setEditFieldError('');
     setStatusMessage(null);
 
     try {
@@ -110,9 +123,9 @@ export function PostCommentsSection({
       setEditContent('');
       setStatusMessage('Comment updated.');
     } catch (error) {
-      setEditError(
-        extractApiErrorMessage(error, 'Could not update comment.'),
-      );
+      const fieldError = apiFieldErrors(error).content;
+      if (fieldError) setEditFieldError(fieldError);
+      else setEditError(extractApiErrorMessage(error, 'Could not update comment.'));
     } finally {
       setIsUpdating(false);
     }
@@ -173,10 +186,13 @@ export function PostCommentsSection({
               rows={3}
               maxLength={MAX_COMMENT_LENGTH}
               value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
+              onChange={(e) => { setNewContent(e.target.value); setCreateFieldError(''); }}
+              aria-invalid={createFieldError ? true : undefined}
+              aria-describedby={createFieldError ? 'new-comment-error' : undefined}
               placeholder="Share your thoughts or travel tips..."
               className="w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
+            {createFieldError && <p id="new-comment-error" role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">{createFieldError}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-zinc-500">
                 {newContent.trim().length}/{MAX_COMMENT_LENGTH} characters
@@ -191,9 +207,13 @@ export function PostCommentsSection({
               </p>
             )}
           </form>
-        ) : (
-          <FeedbackMessage tone="info" title="Sign in to join the conversation" action={currentUser ? undefined : <Link href={`/login?next=${encodeURIComponent(`/blog/${postId}#comments-heading`)}`} className="font-semibold underline underline-offset-4">Sign in and return to this post</Link>}>
+        ) : currentUser === null ? (
+          <FeedbackMessage tone="info" title="Sign in to join the conversation" action={<Link href={`/login?next=${encodeURIComponent(`/blog/${postId}#comments-heading`)}`} className="font-semibold underline underline-offset-4">Sign in and return to this post</Link>}>
             Registered users can comment on published posts and report inappropriate content.
+          </FeedbackMessage>
+        ) : (
+          <FeedbackMessage tone="info" title="Comments are for registered users">
+            You can read this conversation. Commenting and reporting are available to registered users.
           </FeedbackMessage>
         )}
       </Card>
@@ -205,7 +225,7 @@ export function PostCommentsSection({
         />
       ) : (
         <ul className="space-y-4">
-          {comments.map((comment) => {
+          {visibleComments.map((comment) => {
             const isOwner =
               isRegisteredUser && currentUser?.id === comment.authorId;
             const isEditing = editingId === comment.id;
@@ -216,12 +236,18 @@ export function PostCommentsSection({
                 <Card className="space-y-3 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <div className="flex items-center gap-2">
-                      <Link
-                        href={`/authors/${encodeURIComponent(comment.authorId)}`}
-                        className="font-medium text-blue-700 hover:underline dark:text-blue-400"
-                      >
-                        {isOwner ? 'You' : 'Author profile'}
-                      </Link>
+                      {isOwner ? (
+                        <span className="font-medium">You</span>
+                      ) : comment.authorName === 'Deleted user' ? (
+                        <span className="font-medium">Deleted user</span>
+                      ) : (
+                        <Link
+                          href={`/authors/${encodeURIComponent(comment.authorId)}`}
+                          className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                        >
+                          {comment.authorName ?? 'Author profile'}
+                        </Link>
+                      )}
                       <span aria-hidden="true">•</span>
                       <time dateTime={comment.createdAt}>
                         {formatBlogDate(comment.createdAt)}
@@ -270,9 +296,12 @@ export function PostCommentsSection({
                         rows={3}
                         maxLength={MAX_COMMENT_LENGTH}
                         value={editContent}
-                        onChange={(e) => setEditContent(e.target.value)}
+                        onChange={(e) => { setEditContent(e.target.value); setEditFieldError(''); }}
+                        aria-invalid={editFieldError ? true : undefined}
+                        aria-describedby={editFieldError ? `edit-comment-error-${comment.id}` : undefined}
                         className="w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                       />
+                      {editFieldError && <p id={`edit-comment-error-${comment.id}`} role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">{editFieldError}</p>}
                       {editError && (
                         <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
                           {editError}
@@ -352,6 +381,7 @@ export function PostCommentsSection({
           })}
         </ul>
       )}
+      {comments.length > 0 && <PaginationControls page={currentPage} totalPages={totalPages} total={comments.length} itemLabel="comments" onPageChange={setPage} />}
     </section>
   );
 }

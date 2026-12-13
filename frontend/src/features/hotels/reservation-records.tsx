@@ -7,19 +7,25 @@ import { Card } from "../../components/ui/card";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Spinner } from "../../components/ui/spinner";
 import { StatusBadge } from "../../components/ui/status-badge";
+import { Combobox } from "../../components/ui/combobox";
 import {
-  cancelHotelReservation, getHotelReservation, listHotelReservations, quoteHotelCancellation, submitHotelReview,
+  cancelHotelReservation, deleteHotelReview, getHotelReservation, listHotelReservations, quoteHotelCancellation, submitHotelReview, updateHotelReview,
   type CancellationQuote, type HotelReservation, type ReservationGroups,
 } from "../../lib/api/hotel-reservations";
+import type { HotelReview } from "../../types/hotels";
 import { formatMinorUnits } from "../../lib/utils/flight-format";
 import { describeCancellationTiers, formatStayDate } from "../../lib/utils/hotel-format";
 import { hotelReservationHref } from "../../lib/hotels/search-query";
+import { paymentActionMessage, paymentStatusLabel, refundStatusLabel, refundStatusMessage } from "../../lib/payments/payment-messages";
 import { reservationError, reservationPath, utcToday } from "../../lib/utils/hotel-reservation";
 import type { ApiError } from "../../types/api";
 import { actionLink, fieldStyle, HoldCountdown, ReservationAlert, ReservationPage, StaySummary, textLink, useHoldSeconds } from "./reservation-ui";
 import { TravelerAccess } from "./traveler-access";
+import { PaginationControls } from "../blog/pagination-controls";
+import { apiFieldErrors } from "../../lib/api/field-errors";
 
 const groups = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" } as const;
+const RESERVATIONS_PER_PAGE = 10;
 
 export function MyHotelReservations() {
   return <TravelerAccess><ReservationList /></TravelerAccess>;
@@ -29,6 +35,7 @@ function ReservationList() {
   const [records, setRecords] = useState<ReservationGroups>();
   const [failure, setFailure] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +46,24 @@ function ReservationList() {
     return () => controller.abort();
   }, [attempt]);
 
+  const allReservations = records
+    ? (Object.keys(groups) as Array<keyof ReservationGroups>).flatMap((group) =>
+      records[group].map((reservation) => ({ group, reservation })),
+    )
+    : [];
+  const totalPages = Math.max(1, Math.ceil(allReservations.length / RESERVATIONS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleReservations = allReservations.slice(
+    (currentPage - 1) * RESERVATIONS_PER_PAGE,
+    currentPage * RESERVATIONS_PER_PAGE,
+  );
+  const visibleByGroup = Object.fromEntries(
+    (Object.keys(groups) as Array<keyof ReservationGroups>).map((group) => [
+      group,
+      visibleReservations.filter((item) => item.group === group).map((item) => item.reservation),
+    ]),
+  ) as ReservationGroups;
+
   return (
     <ReservationPage title="My hotel reservations">
       {!records && !failure && <Spinner label="Loading reservations…" />}
@@ -46,14 +71,15 @@ function ReservationList() {
         <ReservationAlert>{failure}</ReservationAlert>
         <Button onClick={() => { setFailure(""); setAttempt((value) => value + 1); }}>Try again</Button>
       </>}
-      {records && (Object.values(records).every((items) => items.length === 0)
+      {records && (allReservations.length === 0
         ? <EmptyState title="No hotel reservations yet" description="Your room holds and booked stays will appear here." />
-        : (Object.keys(groups) as Array<keyof ReservationGroups>).map((group) => (
-          <section className="space-y-3" key={group} aria-labelledby={`stays-${group}`}>
+        : <>
+          {(Object.keys(groups) as Array<keyof ReservationGroups>).map((group) => (
+          records[group].length > 0 && visibleByGroup[group].length === 0 ? null : <section className="space-y-3" key={group} aria-labelledby={`stays-${group}`}>
             <h2 className="text-xl font-semibold" id={`stays-${group}`}>{groups[group]}</h2>
-            {records[group].length === 0 ? <p>No {groups[group].toLowerCase()} reservations.</p> : (
+            {visibleByGroup[group].length === 0 ? <p>No {groups[group].toLowerCase()} reservations.</p> : (
               <ul className="space-y-3">
-                {records[group].map((reservation) => (
+                {visibleByGroup[group].map((reservation) => (
                   <li key={reservation.id}>
                     <Card className="flex flex-wrap items-start justify-between gap-4">
                       <div className="space-y-1">
@@ -61,7 +87,9 @@ function ReservationList() {
                           {reservation.hotelName ?? "Hotel reservation"} · {reservation.bookingReference}
                         </Link>
                         <p>{formatStayDate(reservation.checkIn)} to {formatStayDate(reservation.checkOut)}</p>
-                        <p>{reservation.rooms.length} {reservation.rooms.length === 1 ? "room" : "rooms"} · {formatMinorUnits(reservation.totalAmount.value, reservation.totalAmount.currency)}</p>
+                        <p>Rooms: {reservation.rooms.map((room) => room.name).join(", ")}</p>
+                        <p>Guests: {guestSummary(reservation.rooms)}</p>
+                        <p>Total: {formatMinorUnits(reservation.totalAmount.value, reservation.totalAmount.currency)}</p>
                       </div>
                       <StatusBadge status={reservation.status} />
                     </Card>
@@ -70,9 +98,26 @@ function ReservationList() {
               </ul>
             )}
           </section>
-        )))}
+          ))}
+          <PaginationControls
+            page={currentPage}
+            totalPages={totalPages}
+            total={allReservations.length}
+            itemLabel="hotel reservations"
+            onPageChange={setPage}
+          />
+        </>
+      )}
     </ReservationPage>
   );
+}
+
+function guestSummary(rooms: HotelReservation["rooms"]): string {
+  const adults = rooms.reduce((total, room) => total + room.adults, 0);
+  const children = rooms.reduce((total, room) => total + room.children.length, 0);
+  const parts = [`${adults} ${adults === 1 ? "adult" : "adults"}`];
+  if (children > 0) parts.push(`${children} ${children === 1 ? "child" : "children"}`);
+  return parts.join(", ");
 }
 
 export function HotelReservationDetails({ id }: { id: string }) {
@@ -84,6 +129,7 @@ function ReservationDetails({ id }: { id: string }) {
   const [failure, setFailure] = useState<{ message: string; status?: number }>();
   const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState("");
   const hold = useHoldSeconds(record?.status === "Pending Payment" ? record.holdExpiresAt : undefined);
 
   useEffect(() => {
@@ -138,14 +184,13 @@ function ReservationDetails({ id }: { id: string }) {
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div><dt>Reference</dt><dd className="font-semibold">{record.bookingReference}</dd></div>
           <div><dt>Reservation status</dt><dd><StatusBadge status={record.status} /></dd></div>
-          {payment && <div><dt>Payment status</dt><dd><StatusBadge status={payment.status} /></dd></div>}
-          {record.refund && <div><dt>Refund status</dt><dd><StatusBadge status={record.refund.status} /></dd></div>}
+          {payment && <div><dt>Payment</dt><dd><StatusBadge status={paymentStatusLabel(payment.status)} /></dd></div>}
+          {record.refund && <div><dt>Refund</dt><dd><StatusBadge status={refundStatusLabel(record.refund.status)} /></dd></div>}
         </dl>
-        {record.refund && <p role="status">
-          {record.refund.status === "Pending" && `Refund of ${formatMinorUnits(record.refund.amount.value, record.refund.amount.currency)} is pending.`}
-          {record.refund.status === "Refunded" && `Refunded ${formatMinorUnits(record.refund.amount.value, record.refund.amount.currency)}.`}
-          {record.refund.status === "Failed" && `Refund of ${formatMinorUnits(record.refund.amount.value, record.refund.amount.currency)} failed.`}
-        </p>}
+        {record.refund && <p role="status">{refundStatusMessage(
+          record.refund.status,
+          formatMinorUnits(record.refund.amount.value, record.refund.amount.currency),
+        )}</p>}
         {cancelled && !record.refund && payment?.status === "Succeeded" && <p role="status">No refund was issued for this cancellation.</p>}
         <HoldCountdown seconds={hold} />
         <div className="flex flex-wrap items-center gap-4">
@@ -179,8 +224,14 @@ function ReservationDetails({ id }: { id: string }) {
         setRecord({ ...record, status: "Cancelled", refund: refund ?? undefined });
         refresh();
       }} />}
-      {record.reviewStatus === "eligible" && <ReviewStay id={id} onReview={() => setRecord({ ...record, reviewStatus: "submitted" })} />}
-      {record.reviewStatus === "submitted" && <p role="status">Your review has been submitted.</p>}
+      {reviewNotice && <p role="status">{reviewNotice}</p>}
+      {record.reviewStatus === "eligible" && <ReviewStay id={id} onReview={(review) => { setRecord({ ...record, reviewStatus: "submitted", review }); setReviewNotice("Your review has been submitted."); }} />}
+      {record.reviewStatus === "submitted" && record.review && <ManageReview
+        review={record.review}
+        onUpdated={(review) => { setRecord({ ...record, review }); setReviewNotice("Your review has been updated."); }}
+        onDeleted={() => { setRecord({ ...record, reviewStatus: "eligible", review: undefined }); setReviewNotice("Your review has been deleted."); }}
+      />}
+      {record.reviewStatus === "submitted" && !record.review && <p role="status">Your review has been submitted.</p>}
     </ReservationPage>
   );
 }
@@ -206,7 +257,7 @@ function Cancellation({ id, onCancelled }: {
     try {
       setQuote(await quoteHotelCancellation(id));
     } catch (error) {
-      setFailure(reservationError(error, "We couldn’t load a cancellation quote. Try again."));
+      setFailure(paymentActionMessage(error, "quote"));
     } finally {
       setBusy(undefined);
       locked.current = false;
@@ -226,7 +277,7 @@ function Cancellation({ id, onCancelled }: {
       const unknown = !status || status >= 500;
       setUncertain(unknown);
       if (!unknown) setQuote(undefined);
-      setFailure(reservationError(error, "We couldn’t check your cancellation result. Retry to recover it."));
+      setFailure(paymentActionMessage(error, "cancel"));
     } finally {
       setBusy(undefined);
       locked.current = false;
@@ -252,9 +303,11 @@ function Cancellation({ id, onCancelled }: {
   );
 }
 
-function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
+function ReviewStay({ id, onReview }: { id: string; onReview: (review: HotelReview) => void }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const [rating, setRating] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const locked = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -263,25 +316,27 @@ function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
     const data = new FormData(event.currentTarget);
     const rating = Number(data.get("rating"));
     const text = String(data.get("text") ?? "").trim();
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || text.length > 1000) {
-      setFailure("Choose a rating from 1 to 5 and keep your review within 1,000 characters.");
-      return;
-    }
+    const localErrors = { ...(!Number.isInteger(rating) || rating < 1 || rating > 5 ? { rating: "Choose a rating from 1 to 5." } : {}), ...(text.length > 1000 ? { text: "Keep your review within 1,000 characters." } : {}) };
+    if (Object.keys(localErrors).length) { setFieldErrors(localErrors); setFailure(""); return; }
     locked.current = true;
     setBusy(true);
     setFailure("");
+    setFieldErrors({});
     try {
-      await submitHotelReview(id, { rating, ...(text && { text }) });
-      onReview();
+      const review = await submitHotelReview(id, { rating, ...(text && { text }) });
+      onReview(review);
     } catch (error) {
       if ((error as ApiError).statusCode === 409) {
         const current = await getHotelReservation(id).catch(() => undefined);
-        if (current?.reviewStatus === "submitted") {
-          onReview();
+        if (current?.reviewStatus === "submitted" && current.review) {
+          onReview(current.review);
           return;
         }
       }
-      setFailure(reservationError(error, "We couldn’t submit your review. Try again."));
+      const fields = apiFieldErrors(error);
+      const reviewFields = Object.fromEntries(Object.entries(fields).filter(([field]) => field === "rating" || field === "text"));
+      if (Object.keys(reviewFields).length) setFieldErrors(reviewFields);
+      else setFailure(reservationError(error, "We couldn’t submit your review. Try again."));
     } finally {
       setBusy(false);
       locked.current = false;
@@ -291,18 +346,101 @@ function ReviewStay({ id, onReview }: { id: string; onReview: () => void }) {
   return (
     <Card title="Review your stay">
       <form className="space-y-3" onSubmit={submit}>
-        <label className="grid max-w-xs gap-1">Rating
-          <select className={fieldStyle} name="rating" defaultValue="" required>
-            <option value="" disabled>Choose a rating</option>
-            {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}
-          </select>
-        </label>
+        <Combobox id={`review-rating-${id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={(value) => { setRating(value); setFieldErrors((current) => ({ ...current, rating: "" })); }} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} error={fieldErrors.rating} />
         <label className="grid gap-1">Review (optional)
-          <textarea className={fieldStyle} name="text" maxLength={1000} rows={4} />
+          <textarea className={fieldStyle} name="text" maxLength={1000} rows={4} aria-invalid={fieldErrors.text ? true : undefined} aria-describedby={fieldErrors.text ? `review-text-error-${id}` : undefined} onChange={() => setFieldErrors((current) => ({ ...current, text: "" }))} />
         </label>
+        {fieldErrors.text && <p id={`review-text-error-${id}`} role="alert" className="text-sm text-danger">{fieldErrors.text}</p>}
         {failure && <ReservationAlert>{failure}</ReservationAlert>}
         <Button type="submit" isLoading={busy}>Submit review</Button>
       </form>
+    </Card>
+  );
+}
+
+function ManageReview({ review, onUpdated, onDeleted }: {
+  review: HotelReview;
+  onUpdated: (review: HotelReview) => void;
+  onDeleted: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [busy, setBusy] = useState<"save" | "delete">();
+  const [failure, setFailure] = useState("");
+  const [rating, setRating] = useState(String(review.rating));
+  const [text, setText] = useState(review.text);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const locked = useRef(false);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current) return;
+    const value = Number(rating);
+    const trimmed = text.trim();
+    const localErrors = { ...(!Number.isInteger(value) || value < 1 || value > 5 ? { rating: "Choose a rating from 1 to 5." } : {}), ...(trimmed.length > 1000 ? { text: "Keep your review within 1,000 characters." } : {}) };
+    if (Object.keys(localErrors).length) { setFieldErrors(localErrors); setFailure(""); return; }
+    locked.current = true;
+    setBusy("save");
+    setFailure("");
+    setFieldErrors({});
+    try {
+      const updated = await updateHotelReview(review.id, { rating: value, text: trimmed });
+      onUpdated(updated);
+      setEditing(false);
+    } catch (error) {
+      const fields = apiFieldErrors(error);
+      const reviewFields = Object.fromEntries(Object.entries(fields).filter(([field]) => field === "rating" || field === "text"));
+      if (Object.keys(reviewFields).length) setFieldErrors(reviewFields);
+      else setFailure(reservationError(error, "We couldn’t update your review. Try again."));
+    } finally {
+      setBusy(undefined);
+      locked.current = false;
+    }
+  }
+
+  async function remove() {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy("delete");
+    setFailure("");
+    try {
+      await deleteHotelReview(review.id);
+      onDeleted();
+    } catch (error) {
+      setFailure(reservationError(error, "We couldn’t delete your review. Try again."));
+    } finally {
+      setBusy(undefined);
+      locked.current = false;
+    }
+  }
+
+  return (
+    <Card title="Your review">
+      {editing ? (
+        <form className="space-y-3" onSubmit={save}>
+          <Combobox id={`edit-review-rating-${review.id}`} className="max-w-xs" label="Rating" name="rating" value={rating} onChange={(next) => { setRating(next); setFieldErrors((current) => ({ ...current, rating: "" })); }} required placeholder="Choose a rating" searchPlaceholder="Choose a rating" options={[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} out of 5` }))} error={fieldErrors.rating} />
+          <label className="grid gap-1">Review (optional)
+            <textarea className={fieldStyle} value={text} onChange={(event) => { setText(event.target.value); setFieldErrors((current) => ({ ...current, text: "" })); }} maxLength={1000} rows={4} aria-invalid={fieldErrors.text ? true : undefined} aria-describedby={fieldErrors.text ? `edit-review-text-error-${review.id}` : undefined} />
+          </label>
+          {fieldErrors.text && <p id={`edit-review-text-error-${review.id}`} role="alert" className="text-sm text-danger">{fieldErrors.text}</p>}
+          {failure && <ReservationAlert>{failure}</ReservationAlert>}
+          <div className="flex flex-wrap gap-3"><Button type="submit" isLoading={busy === "save"}>Save review</Button><Button type="button" variant="outline" onClick={() => { setRating(String(review.rating)); setText(review.text); setEditing(false); setFailure(""); }}>Cancel</Button></div>
+        </form>
+      ) : (
+        <div className="space-y-3">
+          <p className="font-medium">{review.rating} out of 5</p>
+          <p className="whitespace-pre-wrap">{review.text || "No written comment."}</p>
+          {failure && <ReservationAlert>{failure}</ReservationAlert>}
+          {confirmingDelete ? (
+            <div className="space-y-2" role="group" aria-label="Confirm review deletion">
+              <p>Delete your rating and review? This updates the hotel’s average rating.</p>
+              <div className="flex flex-wrap gap-3"><Button type="button" variant="danger" isLoading={busy === "delete"} onClick={() => void remove()}>Confirm delete</Button><Button type="button" variant="outline" onClick={() => { setConfirmingDelete(false); setFailure(""); }}>Keep review</Button></div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit review</Button><Button type="button" variant="danger" onClick={() => setConfirmingDelete(true)}>Delete review</Button></div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

@@ -1,8 +1,10 @@
 import { apiClient } from "./client";
 import type {
   AccountRow,
+  AdminSelectionOptions,
   AuditRow,
   BookingRow,
+  BookingAnalytics,
   DashboardUser,
   FlightManifest,
   HotelReservations,
@@ -30,6 +32,8 @@ export const listAccounts = (params: DashboardFilters, signal?: AbortSignal) =>
     params,
     { signal, cache: "no-store" },
   );
+export const getAdminSelectionOptions = (signal?: AbortSignal) =>
+  apiClient.get<AdminSelectionOptions>("/admin/selection-options", undefined, { signal, cache: "no-store" });
 export const listAdminBookings = (
   params: DashboardFilters,
   signal?: AbortSignal,
@@ -39,6 +43,14 @@ export const listAdminBookings = (
     params,
     { signal, cache: "no-store" },
   );
+export const getAdminBookingAnalytics = (
+  params: { dateFrom: string; dateTo: string },
+  signal?: AbortSignal,
+) =>
+  apiClient.get<BookingAnalytics>("/admin/bookings/analytics", params, {
+    signal,
+    cache: "no-store",
+  });
 export const listReports = (params: DashboardFilters, signal?: AbortSignal) =>
   apiClient.get<{ reports: ReportRow[]; pagination: PageInfo }>(
     "/admin/reports",
@@ -51,6 +63,19 @@ export const getReport = (id: string, signal?: AbortSignal) =>
     undefined,
     { signal, cache: "no-store" },
   );
+export const getAdminContent = (
+  type: string,
+  id: string,
+  signal?: AbortSignal,
+) => {
+  if (!["post", "comment", "review", "itinerary"].includes(type))
+    throw new Error("Unsupported reported content type.");
+  return apiClient.get<{ id: string; type: string; content: Record<string, unknown> }>(
+    `/admin/content/${type}/${requireResourceId(id)}`,
+    undefined,
+    { signal, cache: "no-store" },
+  );
+};
 export const listAuditLogs = (params: DashboardFilters, signal?: AbortSignal) =>
   apiClient.get<{ auditLogs: AuditRow[]; pagination: PageInfo }>(
     "/admin/audit-logs",
@@ -63,6 +88,11 @@ export const changeAccountStatus = (
 ) =>
   apiClient.patch<{ id: string; status: string }>(
     `/admin/accounts/${requireResourceId(id)}/${action}`,
+  );
+export const resetAdminPassword = (id: string, temporaryPassword: string) =>
+  apiClient.post<{ message: string }>(
+    `/admin/users/${requireResourceId(id)}/reset-password`,
+    { temporaryPassword },
   );
 export const changeProviderStatus = (
   type: "airline" | "hotel",
@@ -103,9 +133,27 @@ export const listFlightBookings = (
     params,
     { signal, cache: "no-store" },
   );
+export const downloadFlightPassengersCsv = (id: string) =>
+  apiClient.getBlob(
+    `/flights/${requireResourceId(id)}/passengers/export`,
+    { headers: { Accept: "text/csv" } },
+  );
 export const listHotelReservations = (id: string, signal?: AbortSignal) =>
   apiClient.get<HotelReservations>(
     `/hotels/${requireResourceId(id)}/reservations`,
     undefined,
     { signal, cache: "no-store" },
   );
+export const cancelHotelReservationByProvider = (id: string) =>
+  apiClient.post<{
+    bookingId: string;
+    status: "Cancelled";
+    cancelledAt: string;
+    refundPercentage: number;
+    refundAmount: { value: number; currency: string };
+    refund: {
+      id: string;
+      amount: { value: number; currency: string };
+      status: "Pending" | "Refunded" | "Failed";
+    };
+  }>(`/hotel-bookings/${requireResourceId(id)}/provider-cancel`);

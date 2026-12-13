@@ -14,6 +14,7 @@ import { Hotel, HotelPhoto } from './schemas/hotel.schema';
 interface QualifyingHotel {
   id: string;
   nightlyPrice: number;
+  currency: string | null;
   availableRoomCount: number;
 }
 
@@ -81,7 +82,7 @@ export class HotelSearchService {
       if (nightlyPrice === null) return [];
       if (query.minPrice !== undefined && nightlyPrice < query.minPrice) return [];
       if (query.maxPrice !== undefined && nightlyPrice > query.maxPrice) return [];
-      return [{ id, nightlyPrice, availableRoomCount: available.length }];
+      return [{ id, nightlyPrice, currency: available.find((room) => room.price === nightlyPrice)?.currency ?? null, availableRoomCount: available.length }];
     });
 
     const pageItems = await this.orderedPage(fitting, query.sort, query.order ?? HotelSearchOrder.Asc, page, limit);
@@ -90,7 +91,7 @@ export class HotelSearchService {
       : await hotels.find({ _id: { $in: pageItems.map((item) => new Types.ObjectId(item.id)) } }).lean().exec();
     const byId = new Map(docs.map((hotel) => [hotel._id.toString(), hotel]));
     return {
-      items: await Promise.all(pageItems.map((item) => this.toResult(byId.get(item.id)!, item.availableRoomCount))),
+      items: await Promise.all(pageItems.map((item) => this.toResult(byId.get(item.id)!, item))),
       total: fitting.length,
       page,
       limit,
@@ -119,7 +120,15 @@ export class HotelSearchService {
     limit: number,
   ): Promise<QualifyingHotel[]> {
     if (fitting.length === 0) return [];
-    const prices = Object.fromEntries(fitting.map((item) => [item.id, item.nightlyPrice]));
+    // Use $switch instead of $getField with a computed key: computed $getField.field
+    // expressions are only supported by MongoDB 7.2+, while this query must also
+    // work against older supported MongoDB deployments.
+    const priceBranches = fitting.map((item) => ({
+      case: { $eq: ['$_id', new Types.ObjectId(item.id)] },
+      // MongoDB requires this key in each $switch branch; it is not a Promise method.
+      // oxlint-disable-next-line no-thenable
+      then: item.nightlyPrice,
+    }));
     const direction = order === HotelSearchOrder.Desc ? -1 : 1;
     const sortSpec: Record<string, 1 | -1> = sort === HotelSearchSort.Price
       ? { nightlyPrice: direction, name: 1, _id: 1 }
@@ -130,7 +139,7 @@ export class HotelSearchService {
       { $match: { _id: { $in: fitting.map((item) => new Types.ObjectId(item.id)) } } },
       {
         $addFields: {
-          nightlyPrice: { $getField: { field: { $toString: '$_id' }, input: prices } },
+          nightlyPrice: { $switch: { branches: priceBranches, default: null } },
         },
       },
       { $project: { _id: 1, nightlyPrice: 1, name: 1, averageRating: 1 } },
@@ -169,7 +178,7 @@ export class HotelSearchService {
     };
   }
 
-  private async toResult(hotel: Hotel & { _id: { toString(): string } }, availableRoomCount: number): Promise<HotelSearchResultDto> {
+  private async toResult(hotel: Hotel & { _id: { toString(): string } }, availability: QualifyingHotel): Promise<HotelSearchResultDto> {
     const { cities, countries } = this.requireReferenceData();
     const [city, country] = await Promise.all([
       cities.findOne({ city_id: hotel.cityId }).lean(),
@@ -188,7 +197,11 @@ export class HotelSearchService {
       photos: (hotel.photos ?? []).map((photo: HotelPhoto) => ({ assetId: photo.assetId, url: photo.url })),
       starClassification: hotel.starClassification,
       amenities: [...(hotel.amenities ?? [])],
-      availableRoomCount,
+      availableRoomCount: availability.availableRoomCount,
+      nightlyPrice: availability.nightlyPrice,
+      currency: availability.currency,
+      averageRating: hotel.averageRating ?? null,
+      reviewCount: hotel.reviewCount ?? 0,
     };
   }
 

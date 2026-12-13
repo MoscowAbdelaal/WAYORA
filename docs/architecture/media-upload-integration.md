@@ -15,7 +15,7 @@ The maximum size is 5 MiB per file. The upload controller accepts at most five f
 
 ## HTTP API
 
-`POST /api/media/:entityType/:entityId` accepts multipart form data with one or more files under the `files` field. Authentication is required. The service stores generated filenames and records `entityType`, `entityId`, authenticated `ownerId`, MIME type, size, slot, and usable URL in `media_assets`.
+`POST /api/media/:entityType/:entityId` accepts multipart form data with one or more files under the `files` field. Authentication and authorization for the target entity are required. Administrators or the assigned provider moderator may upload hotel or airline media; a registered user may upload to their own existing blog post; and an itinerary owner may upload to an activity in their itinerary. The ownership check runs before any media slot is reserved or bytes are stored. Feature services that call `MediaUploadService.upload()` directly must first complete their own entity authorization. The service records `entityType`, `entityId`, authenticated `ownerId`, MIME type, size, slot, and usable URL in `media_assets`.
 
 Example response:
 

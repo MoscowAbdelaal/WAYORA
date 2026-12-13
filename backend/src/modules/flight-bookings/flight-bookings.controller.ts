@@ -4,11 +4,15 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Patch,
   Param,
   Post,
   Req,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -23,6 +27,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiProduces,
 } from '@nestjs/swagger';
 import { Authorize } from '../authorization/authorize.decorator';
 import type { AuthenticatedRequest } from '../auth/access-token.guard';
@@ -39,6 +44,7 @@ import {
 import { FlightBookingReadService } from './flight-booking-read.service';
 import { FlightBookingChangeService } from '../payments/flight-booking-change.service';
 import { ChangeFlightBookingDto } from './dto/change-flight-booking.dto';
+import { FlightETicketService } from './flight-eticket.service';
 
 @ApiTags('Flight Bookings')
 @Controller('flight-bookings')
@@ -48,12 +54,13 @@ export class FlightBookingsController {
     private readonly summaries: FlightBookingSummaryService,
     private readonly bookingReads: FlightBookingReadService,
     private readonly changes: FlightBookingChangeService,
+    private readonly eTickets: FlightETicketService,
   ) {}
 
   @Patch(':id/change-flight')
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')
-  @ApiOperation({ summary: 'Change a Confirmed flight booking with fare adjustment (FLT-27)' })
+  @ApiOperation({ summary: 'Change one segment of a Confirmed flight booking with fare adjustment (FLT-27)' })
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Printable retry key for the change request.' })
   @ApiOkResponse({ description: 'Change accepted, applied, or awaiting Stripe fare-difference payment.' })
   @ApiUnauthorizedResponse()
@@ -67,7 +74,25 @@ export class FlightBookingsController {
     @Body() input: ChangeFlightBookingDto,
   ) {
     assertEmailVerified(request.authUser);
-    return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '');
+    return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '', input.direction);
+  }
+
+  @Post(':id/change-flight/:changeId/verify')
+  @HttpCode(HttpStatus.OK)
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Verify a hosted Stripe Checkout result for a flight change (FLT-27)' })
+  @ApiOkResponse({ description: 'Returns the current verified flight-change status.' })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  verifyFlightChange(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') bookingId: string,
+    @Param('changeId') changeId: string,
+  ) {
+    return this.changes.verify(request.authUser, bookingId, changeId);
   }
 
   @Get()
@@ -128,7 +153,33 @@ export class FlightBookingsController {
     return this.bookingReads.getBooking(request.authUser, bookingId);
   }
 
+  @Get(':id/e-ticket')
+  @Authorize(UserRole.RegisteredUser, UserRole.Administrator)
+  @ApiCookieAuth('accessCookie')
+  @ApiProduces('application/pdf')
+  @ApiOperation({
+    summary: 'Download a paid flight booking e-ticket (FLT-23)',
+    description: 'Only the booking owner or an administrator may download an e-ticket. Pending, expired, or cancelled bookings do not have a valid ticket.',
+  })
+  @ApiOkResponse({ description: 'PDF e-ticket for the confirmed or completed booking.' })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'The booking has not been paid, or it is no longer valid for travel.' })
+  async downloadETicket(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') bookingId: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const pdf = await this.eTickets.createTicket(request.authUser, bookingId);
+    response.setHeader('Content-Type', 'application/pdf');
+    response.setHeader('Content-Disposition', `attachment; filename="wayora-${bookingId}-e-ticket.pdf"`);
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.send(pdf);
+  }
+
   @Post('summary')
+  @HttpCode(HttpStatus.OK)
   @Authorize(UserRole.RegisteredUser)
   @ApiOperation({
     summary: 'Preview a flight booking before payment (FLT-21)',

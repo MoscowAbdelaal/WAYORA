@@ -9,7 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Model, Types } from 'mongoose';
 import { AuthenticatedUser } from '../auth/auth-session.service';
-import { UserRole } from '../auth/schemas/user.schema';
+import { AccountStatus, UserRole } from '../auth/schemas/user.schema';
 import { AccessTokenGuard } from '../auth/access-token.guard';
 import { RoleGuard } from '../authorization/role.guard';
 import { REQUIRED_ROLES_METADATA } from '../authorization/roles.decorator';
@@ -19,6 +19,8 @@ import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { ListPublishedPostsQueryDto } from './dto/list-published-posts-query.dto';
 import { BlogCommentsController, BlogController } from './blog.controller';
 import { BlogPost, BlogPostStatus } from './schemas/blog-post.schema';
+import { BlogComment } from './schemas/blog-comment.schema';
+import { User } from '../auth/schemas/user.schema';
 import { BlogService } from './blog.service';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { CreateBlogCommentDto } from './dto/create-blog-comment.dto';
@@ -55,6 +57,7 @@ describe('BlogService (BLG-01)', () => {
     comments = {
       create: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
       deleteOne: jest.fn(),
       findOneAndUpdate: jest.fn(),
       findOneAndDelete: jest.fn(),
@@ -65,6 +68,11 @@ describe('BlogService (BLG-01)', () => {
     comments.deleteOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
     likes = { updateOne: jest.fn(), deleteOne: jest.fn() };
     users = {
+      findOne: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+        }),
+      }),
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
@@ -85,9 +93,9 @@ describe('BlogService (BLG-01)', () => {
     service = new BlogService(
       media as unknown as MediaUploadService,
       posts as unknown as Model<BlogPost>,
-      comments as unknown as Model,
+      comments as unknown as Model<BlogComment>,
       likes as unknown as Model<BlogLike>,
-      users as unknown as Model,
+      users as unknown as Model<User>,
       itineraries as unknown as Model<ItineraryDocument>,
     );
   });
@@ -206,6 +214,7 @@ describe('BlogService (BLG-01)', () => {
       isHidden: { $ne: true },
       tags: /^Cairo$/i,
     });
+    expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
     expect(skip).toHaveBeenCalledWith(10);
   });
 
@@ -228,6 +237,64 @@ describe('BlogService (BLG-01)', () => {
       limit: 20,
       totalPages: 0,
     });
+  });
+
+  it('excludes posts by deactivated authors from the public feed', async () => {
+    const deactivatedId = new Types.ObjectId();
+    users.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([{ _id: deactivatedId, status: AccountStatus.Deactivated }]) }),
+      }),
+    });
+    const exec = jest.fn().mockResolvedValue([]);
+    posts.find.mockReturnValue({ sort: jest.fn().mockReturnValue({ skip: jest.fn().mockReturnValue({ limit: jest.fn().mockReturnValue({ exec }) }) }) });
+    posts.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
+
+    await service.findPublished({ page: 1, limit: 10 });
+
+    expect(posts.find).toHaveBeenCalledWith(expect.objectContaining({ authorId: { $nin: [deactivatedId.toString()] } }));
+    expect(posts.countDocuments).toHaveBeenCalledWith(expect.objectContaining({ authorId: { $nin: [deactivatedId.toString()] } }));
+  });
+
+  it('keeps published posts from suspended authors visible', async () => {
+    const authorId = new Types.ObjectId();
+    const post = storedPost({
+      authorId: authorId.toString(),
+      title: 'Still public after suspension',
+      body: 'Suspension does not hide existing content.',
+      status: BlogPostStatus.Published,
+    });
+    posts.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue({
+        skip: jest.fn().mockReturnValue({
+          limit: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([post]) }),
+        }),
+      }),
+    });
+    posts.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
+    users.find.mockImplementation((filter: Record<string, unknown>) => ({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(
+            'status' in filter
+              ? []
+              : [{ _id: authorId, name: 'Suspended author', status: AccountStatus.Suspended }],
+          ),
+        }),
+      }),
+    }));
+
+    const result = await service.findPublished({ page: 1, limit: 10 });
+
+    expect(users.find).toHaveBeenCalledWith({ status: AccountStatus.Deactivated });
+    expect(posts.find).toHaveBeenCalledWith(expect.objectContaining({
+      status: BlogPostStatus.Published,
+      isHidden: { $ne: true },
+    }));
+    expect(result.items).toEqual([expect.objectContaining({
+      title: 'Still public after suspension',
+      authorName: 'Suspended author',
+    })]);
   });
 
   it('searches published posts by keyword across title, tags, and author name and ranks by interaction score then recency (BLG-09)', async () => {
@@ -408,6 +475,14 @@ describe('BlogService (BLG-01)', () => {
     );
   });
 
+  it('hides a published post when its author is deactivated', async () => {
+    const id = new Types.ObjectId();
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(storedPost({ _id: id, authorId: new Types.ObjectId().toString(), status: BlogPostStatus.Published })) });
+    users.findOne.mockReturnValue({ select: jest.fn().mockReturnValue({ lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ status: AccountStatus.Deactivated }) }) }) });
+
+    await expect(service.findPublishedById(id.toString())).rejects.toThrow(NotFoundException);
+  });
+
   it('creates a comment for a published post and increments its count', async () => {
     const id = new Types.ObjectId();
     posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ _id: id }) });
@@ -489,6 +564,22 @@ describe('BlogService (BLG-01)', () => {
     await expect(service.findComments(id.toString())).rejects.toThrow(NotFoundException);
   });
 
+  it('labels comments from deactivated authors as Deleted user', async () => {
+    const postId = new Types.ObjectId();
+    const authorId = new Types.ObjectId();
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ _id: postId }) });
+    comments.find.mockReturnValue({ sort: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([
+      { _id: new Types.ObjectId(), postId: postId.toString(), authorId: authorId.toString(), content: 'A comment', createdAt: new Date() },
+    ]) }) });
+    users.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([{ _id: authorId, name: 'Former member', status: AccountStatus.Deactivated }]) }),
+      }),
+    });
+
+    await expect(service.findComments(postId.toString())).resolves.toMatchObject([{ authorName: 'Deleted user', content: 'A comment' }]);
+  });
+
   it('edits an owned comment without altering creation order or commentCount', async () => {
     const commentId = new Types.ObjectId();
     const postId = new Types.ObjectId().toString();
@@ -519,10 +610,28 @@ describe('BlogService (BLG-01)', () => {
       id: commentId.toString(),
       postId,
       authorId: author.id,
+      authorName: 'Writer',
       content: 'Updated comment text',
       createdAt,
       updatedAt,
     });
+  });
+
+  it('lets a comment author read their hidden comment while denying other owners', async () => {
+    const commentId = new Types.ObjectId();
+    const postId = new Types.ObjectId().toString();
+    comments.findOne.mockImplementation(({ authorId }: { authorId: string }) => ({
+      exec: jest.fn().mockResolvedValue(authorId === author.id ? {
+        _id: commentId, postId, authorId: author.id, content: 'Hidden by moderation', isHidden: true,
+        createdAt: new Date('2026-11-13T10:00:00Z'),
+      } : null),
+    }));
+
+    await expect(service.findOwnedComment(commentId.toString(), author)).resolves.toMatchObject({
+      id: commentId.toString(), postId, authorId: author.id, content: 'Hidden by moderation',
+    });
+    expect(comments.findOne).toHaveBeenCalledWith({ _id: commentId, authorId: author.id });
+    await expect(service.findOwnedComment(commentId.toString(), { ...author, id: 'someone-else' })).rejects.toThrow(NotFoundException);
   });
 
   it('rejects comment edits for invalid IDs, missing comments, or another user comment', async () => {
@@ -777,6 +886,67 @@ describe('BlogService (BLG-01)', () => {
     });
   });
 
+  it('loads the full content of an owned draft for editing', async () => {
+    const id = new Types.ObjectId();
+    const draft = storedPost({
+      _id: id,
+      title: 'My saved draft',
+      body: 'Full draft body that must not be lost.',
+      tags: ['cairo', 'food'],
+      status: BlogPostStatus.Draft,
+      authorId: author.id,
+      images: [{ assetId: 'image-1', url: '/media/image-1.webp' }],
+    });
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(draft) });
+
+    await expect(service.findMineForEdit(id.toString(), author)).resolves.toMatchObject({
+      id: id.toString(),
+      title: 'My saved draft',
+      body: 'Full draft body that must not be lost.',
+      tags: ['cairo', 'food'],
+      status: BlogPostStatus.Draft,
+      images: [{ assetId: 'image-1', url: '/media/image-1.webp' }],
+    });
+    expect(posts.findOne).toHaveBeenCalledWith({
+      _id: id,
+      authorId: author.id,
+      deletedAt: null,
+    });
+  });
+
+  it('does not disclose a missing, invalid, deleted, or another author post for editing', async () => {
+    await expect(service.findMineForEdit('invalid-id', author)).rejects.toThrow(NotFoundException);
+    expect(posts.findOne).not.toHaveBeenCalled();
+
+    posts.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    await expect(service.findMineForEdit(new Types.ObjectId().toString(), author)).rejects.toThrow(NotFoundException);
+    expect(posts.findOne).toHaveBeenCalledWith(expect.objectContaining({ authorId: author.id, deletedAt: null }));
+  });
+
+  it('returns a public author profile with only published posts and public itineraries', async () => {
+    const authorId = new Types.ObjectId();
+    const post = storedPost({ _id: new Types.ObjectId(), authorId: authorId.toString(), status: BlogPostStatus.Published, title: 'Public story' });
+    const itinerary = { _id: new Types.ObjectId(), title: 'Public Cairo trip', countries: ['EG'], startDate: new Date('2026-12-01'), days: [{ cityId: 'cairo' }] };
+    const pageQuery = <T,>(items: T[]) => ({
+      sort: jest.fn().mockReturnValue({ skip: jest.fn().mockReturnValue({ limit: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(items) }) }) }),
+    });
+    users.findOne.mockReturnValue({ select: jest.fn().mockReturnValue({ lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({
+      _id: authorId, name: 'Public author', createdAt: new Date('2025-01-01'), status: AccountStatus.Active,
+    }) }) }) });
+    posts.find.mockReturnValue(pageQuery([post]));
+    posts.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
+    itineraries.find = jest.fn().mockReturnValue(pageQuery([itinerary]));
+    itineraries.countDocuments = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
+
+    const result = await service.getAuthorProfile(authorId.toString(), { postsPage: 1, postsLimit: 10, itinerariesPage: 1, itinerariesLimit: 10 });
+
+    expect(result.author).toMatchObject({ id: authorId.toString(), name: 'Public author', joinedAt: new Date('2025-01-01') });
+    expect(result.posts.items[0]).toMatchObject({ title: 'Public story', status: BlogPostStatus.Published });
+    expect(result.itineraries.items[0]).toMatchObject({ title: 'Public Cairo trip', visibility: 'Public', numberOfDays: 1 });
+    expect(posts.find).toHaveBeenCalledWith({ authorId: authorId.toString(), status: BlogPostStatus.Published, deletedAt: null, isHidden: { $ne: true } });
+    expect(itineraries.find).toHaveBeenCalledWith({ ownerId: authorId, visibility: 'Public', isHidden: { $ne: true } });
+  });
+
   it('returns an empty first page when the author has no posts', async () => {
     const exec = jest.fn().mockResolvedValue([]);
     const lean = jest.fn().mockReturnValue({ exec });
@@ -1028,6 +1198,7 @@ describe('BlogService (BLG-01)', () => {
   it('protects listing, editing, deletion, and comment creation with registered-user authentication', () => {
     for (const handler of [
       'listMine',
+      'findMineForEdit',
       'update',
       'delete',
       'attachImages',
@@ -1050,7 +1221,7 @@ describe('BlogService (BLG-01)', () => {
       );
       expect(roles).toEqual([UserRole.RegisteredUser]);
     }
-    for (const handler of ['updateComment', 'deleteComment'] as const) {
+    for (const handler of ['findOwnedComment', 'updateComment', 'deleteComment'] as const) {
       const guards = Reflect.getMetadata(
         GUARDS_METADATA,
         BlogCommentsController.prototype[handler],

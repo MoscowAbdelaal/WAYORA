@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
 import { Spinner } from "../../components/ui/spinner";
 import {
+  getAdminContent,
   getReport,
   listAccounts,
   listAdminBookings,
@@ -92,15 +93,15 @@ function Filters({ section }: { section: RecordsSection }) {
           name="bookingType"
           options={["", "flight", "hotel"]}
         />
-        <Field label="Booking status (exact source value)" name="status" />
+        <Field label="Booking status" name="status" hint="Use the exact status value from the source record." />
         <Field
-          label="Service start bound (ISO8601 instant)"
+          label="Start date and time"
           name="dateFrom"
           placeholder="2026-12-01T00:00:00Z"
           hint="Include Z or an explicit timezone offset. No calendar timezone is inferred."
         />
         <Field
-          label="Service end bound (inclusive instant)"
+          label="End date and time"
           name="dateTo"
           placeholder="2026-12-01T23:59:59.999Z"
           hint="Inclusive exact instant, for example the final day's end in your chosen offset. Date-only conversion is not assumed."
@@ -171,6 +172,8 @@ export function AdminRecords({
   });
   const busy = completed !== requestKey;
   const [report, setReport] = useState<ReportRow>();
+  const [reportedContent, setReportedContent] = useState<Record<string, unknown>>();
+  const [contentError, setContentError] = useState("");
   const [resolutionNotice, setResolutionNotice] = useState("");
   const [filterErrors, setFilterErrors] = useState<FieldErrors>({});
   const [filterError, setFilterError] = useState("");
@@ -183,11 +186,19 @@ export function AdminRecords({
     const controller = new AbortController();
     detailRequest.current = controller;
     setReport(undefined);
+    setReportedContent(undefined);
+    setContentError("");
     setDetailError("");
     setDetailBusy(true);
     try {
       const result = await getReport(id, controller.signal);
       if (!controller.signal.aborted) setReport(result);
+      try {
+        const target = await getAdminContent(result.contentType, result.contentId, controller.signal);
+        if (!controller.signal.aborted) setReportedContent(target.content);
+      } catch (failure) {
+        if (!controller.signal.aborted) setContentError(dashboardMessage(failure));
+      }
     } catch (failure) {
       if (!controller.signal.aborted) {
         setDetailError(dashboardMessage(failure));
@@ -342,7 +353,7 @@ export function AdminRecords({
     <section className="space-y-5" aria-label={`${section} records`}>
       <ValidationContext.Provider value={filterErrors}>
         <form
-          className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
           onSubmit={(event) => {
             event.preventDefault();
             const values = formValues(event.currentTarget);
@@ -365,7 +376,7 @@ export function AdminRecords({
           }}
         >
           <Filters section={section} />
-          <Button type="submit">Apply filters</Button>
+          <div className="flex justify-end sm:col-span-2 xl:col-span-4"><Button type="submit">Apply filters</Button></div>
         </form>
       </ValidationContext.Provider>
       {filterError && (
@@ -448,6 +459,23 @@ export function AdminRecords({
               </>
             )}
           </dl>
+          <section aria-label="Reported content" className="space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+            <h3 className="font-semibold">Reported content</h3>
+            {reportedContent ? (
+              <dl className="grid gap-2 break-words text-sm sm:grid-cols-2">
+                {Object.entries(reportedContent).map(([key, value]) => (
+                  <Fragment key={key}>
+                    <dt className="font-medium">{key.replace(/([A-Z])/g, " $1")}</dt>
+                    <dd className="whitespace-pre-wrap">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            ) : contentError ? (
+              <p role="status">Reported content is unavailable: {contentError}</p>
+            ) : (
+              <p role="status">Loading reported content…</p>
+            )}
+          </section>
           {report.status === "Open" && (
             <ActionForm
               key={report.id}

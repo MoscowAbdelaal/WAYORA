@@ -26,16 +26,22 @@ describe('HotelReservationReadService (HTL-20)', () => {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-hotel-reads' }).asPromise();
-    hotels = connection.model(Hotel.name, HotelSchema) as Model<Hotel>;
-    reservations = connection.model(HotelReservation.name, HotelReservationSchema) as Model<HotelReservation>;
-    payments = connection.model(Payment.name, PaymentSchema);
-    acceptances = connection.model(PolicyAcceptance.name, PolicyAcceptanceSchema);
-    reviews = connection.model(HotelReview.name, HotelReviewSchema);
+    hotels = connection.model<Hotel>(Hotel.name, HotelSchema) as unknown as Model<Hotel>;
+    reservations = connection.model<HotelReservation>(HotelReservation.name, HotelReservationSchema) as unknown as Model<HotelReservation>;
+    payments = connection.model<Payment>(Payment.name, PaymentSchema) as unknown as Model<Payment>;
+    acceptances = connection.model<PolicyAcceptance>(PolicyAcceptance.name, PolicyAcceptanceSchema) as unknown as Model<PolicyAcceptance>;
+    reviews = connection.model<HotelReview>(HotelReview.name, HotelReviewSchema) as unknown as Model<HotelReview>;
     service = new HotelReservationReadService(reservations, hotels, clock, undefined, payments, acceptances, reviews);
   });
 
   beforeEach(async () => {
-    await Promise.all([hotels, reservations, payments, acceptances, reviews].map((model) => model.deleteMany({})));
+    await Promise.all([
+      hotels.deleteMany({}),
+      reservations.deleteMany({}),
+      payments.deleteMany({}),
+      acceptances.deleteMany({}),
+      reviews.deleteMany({}),
+    ]);
   });
 
   afterAll(async () => {
@@ -77,6 +83,20 @@ describe('HotelReservationReadService (HTL-20)', () => {
     });
     expect(groups.upcoming[1]).not.toHaveProperty('userId');
     expect(JSON.stringify(groups)).not.toContain('OTHR2345');
+  });
+
+  it('detects only the caller’s confirmed stays that have not checked out', async () => {
+    await reservations.create([
+      stored(owner, new Types.ObjectId(), 'UPCA2345', HotelReservationStatus.Confirmed, '2026-12-01', '2026-12-04'),
+      stored(owner, new Types.ObjectId(), 'PAST3456', HotelReservationStatus.Confirmed, '2026-11-18', '2026-11-20'),
+      stored(owner, new Types.ObjectId(), 'PEND2345', HotelReservationStatus.PendingPayment, '2026-12-01', '2026-12-04'),
+      stored(new Types.ObjectId(), new Types.ObjectId(), 'XTHR2345', HotelReservationStatus.Confirmed, '2026-12-01', '2026-12-04'),
+    ]);
+
+    await expect(service.hasUpcomingConfirmedBooking(owner.toString(), clock())).resolves.toBe(true);
+    await reservations.deleteMany({ userId: owner });
+    await reservations.create(stored(owner, new Types.ObjectId(), 'PAST5678', HotelReservationStatus.Confirmed, '2026-11-18', '2026-11-20'));
+    await expect(service.hasUpcomingConfirmedBooking(owner.toString(), clock())).resolves.toBe(false);
   });
 
   it('returns empty groups and keeps a stored total after the room price changes', async () => {
@@ -123,9 +143,14 @@ describe('HotelReservationReadService (HTL-20)', () => {
       acceptedPolicies: policies,
       reviewStatus: 'eligible',
     });
-    await reviews.create({ hotelId: hotel._id, userId: owner, reservationId: saved._id, rating: 5 });
-    expect(await service.getOne(actor, saved.id)).toMatchObject({ reviewStatus: 'submitted' });
-    expect(await service.getOne(user(new Types.ObjectId(), UserRole.Administrator), saved.id)).not.toHaveProperty('reviewStatus');
+    const review = await reviews.create({ hotelId: hotel._id, userId: owner, reservationId: saved._id, rating: 5, text: 'A lovely stay' });
+    expect(await service.getOne(actor, saved.id)).toMatchObject({
+      reviewStatus: 'submitted',
+      review: { id: review.id, reservationId: saved.id, hotelId: hotel.id, rating: 5, text: 'A lovely stay' },
+    });
+    const adminDetail = await service.getOne(user(new Types.ObjectId(), UserRole.Administrator), saved.id);
+    expect(adminDetail).not.toHaveProperty('reviewStatus');
+    expect(adminDetail).not.toHaveProperty('review');
   });
 });
 

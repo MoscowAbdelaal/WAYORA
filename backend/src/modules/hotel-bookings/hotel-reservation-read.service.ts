@@ -51,6 +51,16 @@ export class HotelReservationReadService {
     @Optional() @InjectModel(HotelReview.name) private readonly reviews?: Model<HotelReview>,
   ) {}
 
+  async hasUpcomingConfirmedBooking(userId: string, asOf: Date): Promise<boolean> {
+    return Boolean(await this.requireReservations()
+      .exists({
+        userId: ownerId(userId),
+        status: HotelReservationStatus.Confirmed,
+        checkOut: { $gt: utcCalendarDate(asOf) },
+      })
+      .exec());
+  }
+
   async listOwn(actor: AuthenticatedUser): Promise<HotelReservationGroupsDto> {
     const records = await this.requireReservations()
       .find({ userId: ownerId(actor.id) })
@@ -76,12 +86,12 @@ export class HotelReservationReadService {
       ...(ownedByCaller ? { userId: ownerId(actor.id) } : {}),
     }).lean<StoredReservation>().exec();
     if (!record) throw new NotFoundException('Reservation not found');
-    const [[detail], refund, payment, reviewStatus] = await Promise.all([
+    const [[detail], refund, payment, reviewState] = await Promise.all([
       this.toDetails([record]),
       this.refunds?.findForBooking(record._id, RefundBookingType.Hotel),
       this.payments?.findOne({ bookingId: record._id, bookingType: PolicyBookingType.Hotel, userId: record.userId })
         .select('status acceptanceId').lean().exec(),
-      ownedByCaller ? this.reviewStatus(record) : undefined,
+      ownedByCaller ? this.reviewState(record) : undefined,
     ]);
     const receipt = payment && await this.acceptances?.findOne({
       _id: payment.acceptanceId, bookingId: record._id, bookingType: PolicyBookingType.Hotel, userId: record.userId,
@@ -91,15 +101,37 @@ export class HotelReservationReadService {
       ...(refund ? { refund } : {}),
       ...(payment ? { payment: { id: String(payment._id), status: payment.status } } : {}),
       ...(receipt?.snapshot.bookingType === PolicyBookingType.Hotel ? { acceptedPolicies: receipt.snapshot.policies } : {}),
-      ...(reviewStatus ? { reviewStatus } : {}),
+      ...reviewState,
     };
   }
 
-  private async reviewStatus(record: StoredReservation): Promise<HotelReservationDetailDto['reviewStatus']> {
-    if (!this.reviews) return;
+  private async reviewState(record: StoredReservation): Promise<Pick<HotelReservationDetailDto, 'reviewStatus' | 'review'>> {
+    if (!this.reviews) return {};
     if (record.status !== HotelReservationStatus.Completed &&
-      !(record.status === HotelReservationStatus.Confirmed && record.checkOut <= utcCalendarDate(this.now()))) return;
-    return await this.reviews.exists({ reservationId: record._id }) ? 'submitted' : 'eligible';
+      !(record.status === HotelReservationStatus.Confirmed && record.checkOut <= utcCalendarDate(this.now()))) return {};
+    const review = await this.reviews.findOne({ reservationId: record._id, userId: record.userId })
+      .select('_id reservationId hotelId rating text createdAt updatedAt').lean<{
+        _id: Types.ObjectId;
+        reservationId: Types.ObjectId;
+        hotelId: Types.ObjectId;
+        rating: number;
+        text?: string;
+        createdAt: Date;
+        updatedAt: Date;
+      }>().exec();
+    if (!review) return { reviewStatus: 'eligible' };
+    return {
+      reviewStatus: 'submitted',
+      review: {
+        id: review._id.toString(),
+        reservationId: review.reservationId.toString(),
+        hotelId: review.hotelId.toString(),
+        rating: review.rating,
+        text: review.text ?? '',
+        createdAt: review.createdAt.toISOString(),
+        updatedAt: review.updatedAt.toISOString(),
+      },
+    };
   }
 
   private async toDetails(records: StoredReservation[]): Promise<HotelReservationDetailDto[]> {

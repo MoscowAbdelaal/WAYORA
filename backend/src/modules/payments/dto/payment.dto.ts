@@ -46,8 +46,15 @@ export class PaymentCheckoutDto extends PaymentViewDto {
   @ApiProperty({
     type: String,
     nullable: true,
+    description: 'Always null for embedded Wayora checkout; retained for older hosted sessions.',
+  })
+  checkoutUrl!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
     description:
-      'Pass directly to Stripe Elements. Null when the intent is awaiting Stripe verification.',
+      'Client secret for Stripe Elements embedded in the Wayora checkout page.',
   })
   clientSecret!: string | null;
 }

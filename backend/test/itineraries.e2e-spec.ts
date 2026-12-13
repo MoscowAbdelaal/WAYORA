@@ -71,8 +71,8 @@ describe('Itinerary authorization (HTTP)', () => {
 
   afterEach(async () => app.close());
 
-  it.each(Object.values(UserRole))('%s can create, edit and delete their own itinerary', async (role) => {
-    const cookie = `access_token=${Object.values(UserRole).indexOf(role)}:owner`;
+  it('Registered Users can create, edit and delete their own itinerary', async () => {
+    const cookie = `access_token=${Object.values(UserRole).indexOf(UserRole.RegisteredUser)}:owner`;
     const created = await request(app.getHttpServer()).post('/api/itineraries')
       .set('Cookie', cookie).send(input).expect(201);
     expect(created.body.ownerId).toBe(ownerId.toString());
@@ -84,6 +84,16 @@ describe('Itinerary authorization (HTTP)', () => {
       .set('Cookie', cookie).expect(200, { deleted: true });
     expect(model.findByIdAndDelete).toHaveBeenCalledWith(itineraryId);
   });
+
+  it.each([UserRole.Administrator, UserRole.HotelModerator, UserRole.AirlineModerator])(
+    '%s cannot create an itinerary',
+    async (role) => {
+      const cookie = `access_token=${Object.values(UserRole).indexOf(role)}:owner`;
+      await request(app.getHttpServer()).post('/api/itineraries')
+        .set('Cookie', cookie).send(input).expect(403);
+      expect(model.create).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(Object.values(UserRole))('%s cannot edit or delete another owner\'s itinerary', async (role) => {
     const cookie = `access_token=${Object.values(UserRole).indexOf(role)}:other`;
@@ -107,7 +117,7 @@ describe('Itinerary authorization (HTTP)', () => {
 
   it('rejects client-supplied ownership on creation and update', async () => {
     await request(app.getHttpServer()).post('/api/itineraries')
-      .set('Cookie', 'access_token=1:owner').send({ ...input, ownerId: otherId.toString() }).expect(400);
+      .set('Cookie', 'access_token=0:owner').send({ ...input, ownerId: otherId.toString() }).expect(400);
     await request(app.getHttpServer()).patch(`/api/itineraries/${itineraryId}`)
       .set('Cookie', 'access_token=1:owner').send({ ownerId: otherId.toString() }).expect(400);
     expect(model.create).not.toHaveBeenCalled();
@@ -116,7 +126,7 @@ describe('Itinerary authorization (HTTP)', () => {
 
   it('keeps forced-password-change restrictions', async () => {
     await request(app.getHttpServer()).post('/api/itineraries')
-      .set('Cookie', 'access_token=1:forced').send(input).expect(403);
+      .set('Cookie', 'access_token=0:forced').send(input).expect(403);
     expect(model.create).not.toHaveBeenCalled();
   });
 
@@ -219,8 +229,16 @@ describe('Itinerary authorization (HTTP)', () => {
     model.findOne.mockImplementation((filter: { ownerId: Types.ObjectId }) => ({ lean: () => ({ exec: async () => filter.ownerId.equals(ownerId) ? row : null }) }));
     const result = await request(app.getHttpServer()).get('/api/itineraries').set('Cookie', cookie).expect(200);
     expect(result.body).toMatchObject({ total: 1, page: 1, limit: 10, totalPages: 1 });
-    expect(result.body.items[0]).toMatchObject({ countries: [{ code: 'EG', name: 'Seeded Egypt' }], numberOfDays: 0, visibility: 'Private' });
+    expect(result.body.items[0]).toMatchObject({
+      title: input.title,
+      countries: [{ code: 'EG', name: 'Seeded Egypt' }],
+      startDate: input.startDate,
+      days: [],
+      numberOfDays: 0,
+      visibility: 'Private',
+    });
     expect(model.find).toHaveBeenCalledWith({ ownerId });
+    expect(chain.sort).toHaveBeenCalledWith({ updatedAt: -1, _id: -1 });
     await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`).set('Cookie', cookie).expect(200);
     await request(app.getHttpServer()).get(`/api/itineraries/${itineraryId}`)
       .set('Cookie', `access_token=${Object.values(UserRole).indexOf(role)}:other`).expect(404);

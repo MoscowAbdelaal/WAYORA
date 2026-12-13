@@ -10,13 +10,11 @@ import { formatBlogDate } from '../../lib/utils/blog-format';
 export interface BlogPostCardProps {
   post: BlogPost;
   showInteractionScore?: boolean;
-  onTagSelect?: (tag: string) => void;
 }
 
 export function BlogPostCard({
   post,
   showInteractionScore = false,
-  onTagSelect,
 }: BlogPostCardProps) {
   const excerpt =
     post.excerpt && post.excerpt.trim().length > 0
@@ -86,7 +84,7 @@ export function BlogPostCard({
         )}
 
         {post.itinerary && post.itinerary.visibility === 'Public' && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 dark:border-line dark:bg-surface-muted/70 dark:text-success">
             <span className="font-semibold">Attached itinerary:</span>{' '}
             {post.itinerary.title} ({post.itinerary.numberOfDays}{' '}
             {post.itinerary.numberOfDays === 1 ? 'day' : 'days'})
@@ -96,26 +94,15 @@ export function BlogPostCard({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
         <div className="flex flex-wrap gap-1.5">
-          {(post.tags ?? []).map((tag) =>
-            onTagSelect ? (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => onTagSelect(tag)}
-                className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-blue-100 hover:text-blue-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-blue-950 dark:hover:text-blue-300"
-              >
-                #{tag}
-              </button>
-            ) : (
-              <Link
-                key={tag}
-                href={`/blog/tags/${encodeURIComponent(tag)}`}
-                className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-blue-100 hover:text-blue-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-blue-950 dark:hover:text-blue-300"
-              >
-                #{tag}
-              </Link>
-            ),
-          )}
+          {(post.tags ?? []).map((tag) => (
+            <Link
+              key={tag}
+              href={`/blog/tags/${encodeURIComponent(tag)}`}
+              className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-blue-100 hover:text-blue-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-blue-950 dark:hover:text-blue-300"
+            >
+              #{tag}
+            </Link>
+          ))}
         </div>
 
         <div className="flex items-center gap-4 text-xs font-medium text-zinc-600 dark:text-zinc-400">

@@ -1,15 +1,25 @@
+'use client';
+
 import Link from 'next/link';
+import { formatMinorUnits } from '../../lib/utils/flight-format';
 import Image from 'next/image';
+import { useState } from 'react';
 import { Card } from '../../components/ui/card';
 import { TextField } from '../../components/ui/text-field';
+import { PaginationControls } from '../blog/pagination-controls';
 import { hotelReservationHref, type HotelSearchValues } from '../../lib/hotels/search-query';
 import { describeCancellationTiers, formatRating, formatStayDate } from '../../lib/utils/hotel-format';
 import type { DatedStayRooms, HotelDetails } from '../../types/hotels';
+import { HotelReviewsSection } from './hotel-reviews-section';
+import { FavouriteToggle } from '../favourites/favourite-toggle';
+
+const ROOMS_PER_PAGE = 10;
 
 /** Presentational hotel details. Room prices for a stay come from the dated availability response. */
 export function HotelDetailsView({
   hotel,
   dateError,
+  dateFieldErrors,
   stayRooms,
   stayRoomError,
   searchHref,
@@ -17,6 +27,7 @@ export function HotelDetailsView({
 }: {
   hotel: HotelDetails;
   dateError?: string;
+  dateFieldErrors?: Record<string, string>;
   /** Set only after a dated availability request. Rooms outside that response are not shown as free. */
   stayRooms?: DatedStayRooms;
   stayRoomError?: string;
@@ -25,6 +36,12 @@ export function HotelDetailsView({
 }) {
   const stay = hotel.roomAvailability;
   const preserved = criteria ?? null;
+  const pricedRooms = stayRooms
+    ? stayRooms.rooms.map((room) => ({ amount: room.pricePerNight, currency: room.currency }))
+    : (stay.rooms ?? []).flatMap((room) => room.price != null && room.currency ? [{ amount: room.price, currency: room.currency }] : []);
+  const startingPrice = stayRoomError ? undefined : pricedRooms.reduce<(typeof pricedRooms)[number] | undefined>(
+    (lowest, room) => !lowest || room.amount < lowest.amount ? room : lowest, undefined,
+  );
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
       <nav aria-label="Breadcrumb">
@@ -42,7 +59,14 @@ export function HotelDetailsView({
           {hotel.starClassification}-star hotel
         </p>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{hotel.address}</p>
+        {startingPrice && (
+          <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            From {formatMinorUnits(startingPrice.amount, startingPrice.currency)} per night for these dates
+          </p>
+        )}
       </header>
+
+      <FavouriteToggle type="hotel" itemId={hotel.id} itemName="this hotel" />
 
       <PhotoGallery photos={hotel.photos} name={hotel.name} />
 
@@ -87,31 +111,10 @@ export function HotelDetailsView({
         )}
       </Card>
 
-      <Card title="Reviews" subtitle={formatRating(hotel)}>
-        {hotel.reviews.length > 0 ? (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {hotel.reviews.map((review) => (
-              <li key={review.id} className="py-4">
-                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{review.rating} out of 5</p>
-                <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{review.text}</p>
-                {review.reply?.text && (
-                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">Hotel reply: {review.reply.text}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">No reviews have been written yet.</p>
-        )}
-        {hotel.reviewCount > hotel.reviews.length && (
-          <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
-            Showing the latest {hotel.reviews.length} of {hotel.reviewCount} reviews.
-          </p>
-        )}
-      </Card>
+      <HotelReviewsSection key={hotel.id} hotelId={hotel.id} ratingSummary={formatRating(hotel)} reviewCount={hotel.reviewCount} initialReviews={hotel.reviews} />
 
       <Card title="Available rooms" subtitle="Rooms are listed only when they are free for every night of the stay.">
-        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {preserved &&
             (Object.keys(preserved) as Array<keyof HotelSearchValues>)
               .filter((key) => key !== 'checkIn' && key !== 'checkOut' && key !== 'guests' && key !== 'rooms' && preserved[key])
@@ -123,6 +126,7 @@ export function HotelDetailsView({
             name="checkIn"
             defaultValue={stayRooms?.checkIn ?? stay.checkIn ?? preserved?.checkIn ?? ''}
             required
+            error={dateFieldErrors?.checkIn}
           />
           <TextField
             id="hotel-check-out"
@@ -131,17 +135,18 @@ export function HotelDetailsView({
             name="checkOut"
             defaultValue={stayRooms?.checkOut ?? stay.checkOut ?? preserved?.checkOut ?? ''}
             required
+            error={dateFieldErrors?.checkOut}
           />
           <TextField id="hotel-guests" label="Guests" type="number" name="guests" min={1} defaultValue={preserved?.guests ?? ''} />
           <TextField id="hotel-rooms" label="Rooms" type="number" name="rooms" min={1} defaultValue={preserved?.rooms ?? ''} hint="Kept for the reservation step." />
           <button
             type="submit"
-            className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="inline-flex min-h-11 items-center justify-center justify-self-end rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 sm:col-span-2 lg:col-span-4"
           >
             Show rooms
           </button>
         </form>
-        {dateError && (
+        {dateError && !Object.keys(dateFieldErrors ?? {}).length && (
           <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
             {dateError}
           </p>
@@ -198,6 +203,7 @@ function RoomResults({
   guests?: string;
   roomsRequested?: string;
 }) {
+  const [page, setPage] = useState(1);
   if (stayRooms) {
     return <DatedRooms stay={stayRooms} hotelId={hotelId} guests={guests} roomsRequested={roomsRequested} />;
   }
@@ -226,9 +232,13 @@ function RoomResults({
       </p>
     );
   }
+  const totalPages = Math.max(1, Math.ceil(rooms.length / ROOMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRooms = rooms.slice((currentPage - 1) * ROOMS_PER_PAGE, currentPage * ROOMS_PER_PAGE);
   return (
+    <>
     <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-      {rooms.map((room) => (
+      {visibleRooms.map((room) => (
         <li key={room.id} className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-medium text-zinc-900 dark:text-zinc-100">{room.name}</p>
@@ -236,12 +246,14 @@ function RoomResults({
           </div>
           {room.price !== undefined && room.currency && (
             <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-              {room.price} {room.currency} per night
+              {formatMinorUnits(room.price, room.currency)} per night
             </p>
           )}
         </li>
       ))}
     </ul>
+    <PaginationControls page={currentPage} totalPages={totalPages} total={rooms.length} itemLabel="available rooms" onPageChange={setPage} />
+    </>
   );
 }
 
@@ -256,6 +268,7 @@ function DatedRooms({
   guests?: string;
   roomsRequested?: string;
 }) {
+  const [page, setPage] = useState(1);
   if (stay.rooms.length === 0) {
     return (
       <p className="text-sm text-zinc-700 dark:text-zinc-300">
@@ -263,13 +276,16 @@ function DatedRooms({
       </p>
     );
   }
+  const totalPages = Math.max(1, Math.ceil(stay.rooms.length / ROOMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRooms = stay.rooms.slice((currentPage - 1) * ROOMS_PER_PAGE, currentPage * ROOMS_PER_PAGE);
   return (
     <div className="space-y-4">
       <p className="text-sm text-zinc-600 dark:text-zinc-300">
         {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}. Prices are the nightly amounts returned for this stay. This page does not hold a room.
       </p>
       <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-        {stay.rooms.map((room) => (
+        {visibleRooms.map((room) => (
           <li key={room.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-medium text-zinc-900 dark:text-zinc-100">{room.name}</p>
@@ -278,8 +294,8 @@ function DatedRooms({
               </p>
             </div>
             <div className="text-sm">
-              <p className="font-medium text-zinc-900 dark:text-zinc-100">{room.pricePerNight} {room.currency} per night</p>
-              <p className="text-zinc-500 dark:text-zinc-400">{room.totalStayPrice} {room.currency} for the stay</p>
+              <p className="font-medium text-zinc-900 dark:text-zinc-100">{formatMinorUnits(room.pricePerNight, room.currency)} per night</p>
+              <p className="text-zinc-500 dark:text-zinc-400">{formatMinorUnits(room.totalStayPrice, room.currency)} for the stay</p>
               <Link
                 href={hotelReservationHref({ hotelId, roomId: room.id, checkIn: stay.checkIn, checkOut: stay.checkOut, guests, rooms: roomsRequested })}
                 className="mt-1 inline-flex font-medium text-blue-600 underline dark:text-blue-400"
@@ -290,6 +306,7 @@ function DatedRooms({
           </li>
         ))}
       </ul>
+      <PaginationControls page={currentPage} totalPages={totalPages} total={stay.rooms.length} itemLabel="available rooms" onPageChange={setPage} />
     </div>
   );
 }

@@ -64,6 +64,8 @@ ValidationPipe failures use the shared field-level contract through `validationE
 ```
 The `error` array is reserved for field records; unexpected exceptions return a generic message and never include stack traces.
 
+Business-rule validation exceptions may also include a top-level `field` path when a domain check identifies a specific submitted field. For example, a flight baggage limit response can identify `passengers.0.extraBags`; the exception filter preserves this path so clients can place the message beside the relevant input.
+
 ## 5. Security & Authorization
 - **Authentication**: JWT tokens issued as `httpOnly`, `Secure`, `SameSite=Strict` cookies. Never return tokens in response bodies.
 - **Roles**: Supported roles are `Guest`, `Registered User`, `Airline Moderator`, `Hotel Moderator`, `Administrator`.

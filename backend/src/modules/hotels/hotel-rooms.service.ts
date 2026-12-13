@@ -74,7 +74,10 @@ export class HotelRoomsService implements HotelRoomAvailability {
       hotelId,
     );
     await this.requireHotel(hotelId);
-    return (await rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).exec()).map(toResponse);
+    const currency = await this.currency.getCurrency();
+    const records = await rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).exec();
+    records.forEach((room) => assertRoomCurrency(room.currency, currency));
+    return records.map(toResponse);
   }
 
   async update(actor: AuthenticatedUser, hotelId: string, roomId: string, input: UpdateHotelRoomDto): Promise<HotelRoomResponseDto> {
@@ -85,14 +88,25 @@ export class HotelRoomsService implements HotelRoomAvailability {
       hotelId,
     );
     await this.requireHotel(hotelId);
+    const currency = await this.currency.getCurrency();
     const updates = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
     if (Object.keys(updates).length === 0) throw new BadRequestException('At least one room field is required');
+    const roomFilter = { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) };
+    if (input.pricePerNight !== undefined) {
+      // A moderator explicitly supplying a replacement price supplies it in the current platform currency.
+      updates.currency = currency;
+    } else {
+      const existing = await rooms.findOne(roomFilter).select('currency').exec();
+      if (!existing) throw new NotFoundException('Room not found');
+      assertRoomCurrency(existing.currency, currency);
+    }
     const room = await rooms.findOneAndUpdate(
-      { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) },
+      { ...roomFilter, ...(input.pricePerNight === undefined ? { currency } : {}) },
       { $set: updates },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).exec();
     if (!room) throw new NotFoundException('Room not found');
+    assertRoomCurrency(room.currency, currency);
     return toResponse(room);
   }
 
@@ -128,6 +142,7 @@ export class HotelRoomsService implements HotelRoomAvailability {
     if (result.matchedCount === 0) {
       const room = await rooms.findById(roomId).select('_id hotelId availabilityPeriods').lean().exec();
       if (!room) throw new NotFoundException('Room not found');
+      if (room.hotelId.toString() !== hotelId) throw new NotFoundException('Room not found');
       throw new ConflictException('Availability period overlaps an existing period or room block');
     }
     return this.availability(actor, hotelId, roomId);
@@ -188,7 +203,7 @@ export class HotelRoomsService implements HotelRoomAvailability {
       const updated = await this.requireRooms().findOneAndUpdate(
         { _id: room._id, hotelId: new Types.ObjectId(hotelId), status: ProviderStatus.Active },
         { $set: { status: ProviderStatus.Deactivated } },
-        { new: true },
+        { returnDocument: 'after' },
       ).exec();
       if (!updated) throw new ConflictException('The room changed while it was being deactivated');
       return toResponse(updated);
@@ -222,12 +237,14 @@ export class HotelRoomsService implements HotelRoomAvailability {
     const ids = hotelIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
     const grouped = new Map<string, AvailableHotelRoom[]>();
     if (ids.length === 0) return grouped;
+    const currency = await this.currency.getCurrency();
     const candidates = await this.requireRooms().find({
       hotelId: { $in: ids },
       status: { $ne: ProviderStatus.Deactivated },
       availabilityPeriods: { $elemMatch: { startDate: { $lt: endDate }, endDate: { $gt: startDate } } },
       $nor: [{ blockedPeriods: { $elemMatch: { startDate: { $lt: endDate }, endDate: { $gt: startDate } } } }],
     }).sort({ name: 1, _id: 1 }).lean().exec();
+    candidates.forEach((room) => assertRoomCurrency(room.currency, currency));
     const covered = candidates.filter((room) => stayCoveredByPeriods(room.availabilityPeriods ?? [], startDate, endDate));
     const guard = this.reservationGuard;
     const free = guard
@@ -273,13 +290,8 @@ export class HotelRoomsService implements HotelRoomAvailability {
     roomId: string,
     input: UpdateHotelRoomAvailabilityDto,
   ): Promise<HotelRoomAvailabilityResponseDto> {
-    const rooms = this.requireRooms();
+    this.requireRooms();
     if (!Types.ObjectId.isValid(hotelId) || !Types.ObjectId.isValid(roomId)) throw new NotFoundException('Room not found');
-    this.resourceAccess.assertHotelModeratorProfileAccess(
-      { id: actor.id, role: actor.role, assignedProviderId: await this.assignedHotelId(actor.id) },
-      hotelId,
-    );
-    await this.requireHotel(hotelId);
     const periods = input.periods.map((period) => ({
       startDate: normalizeDate(period.startDate, 'startDate'),
       endDate: normalizeDate(period.endDate, 'endDate'),
@@ -293,22 +305,33 @@ export class HotelRoomsService implements HotelRoomAvailability {
         throw new ConflictException('Availability periods overlap');
       }
     }
-    const result = await rooms.updateOne(
-      {
-        _id: new Types.ObjectId(roomId),
-        hotelId: new Types.ObjectId(hotelId),
-        $nor: sorted.map(period => ({
-          blockedPeriods: { $elemMatch: { startDate: { $lt: period.endDate }, endDate: { $gt: period.startDate } } },
-        })),
-      },
-      { $set: { availabilityPeriods: sorted } },
-    ).exec();
-    if (result.matchedCount === 0) {
-      const exists = await rooms.exists({ _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) }).exec();
-      if (!exists) throw new NotFoundException('Room not found');
-      throw new ConflictException('A submitted availability period overlaps a room block');
-    }
-    return this.availability(actor, hotelId, roomId);
+    const guard = this.requireReservationGuard();
+    return guard.withInventoryLock(roomId, async () => {
+      const { room } = await this.authorizedRoom(actor, hotelId, roomId);
+      const removed = removedAvailabilityRanges(room.availabilityPeriods ?? [], sorted);
+      for (const range of removed) {
+        if (await guard.hasConfirmedReservationOverlap(roomId, range.startDate, range.endDate)) {
+          throw new ConflictException('Availability cannot be removed for dates with a confirmed reservation');
+        }
+      }
+
+      const result = await this.requireRooms().updateOne(
+        {
+          _id: new Types.ObjectId(roomId),
+          hotelId: new Types.ObjectId(hotelId),
+          $nor: sorted.map(period => ({
+            blockedPeriods: { $elemMatch: { startDate: { $lt: period.endDate }, endDate: { $gt: period.startDate } } },
+          })),
+        },
+        { $set: { availabilityPeriods: sorted } },
+      ).exec();
+      if (result.matchedCount === 0) {
+        const exists = await this.requireRooms().exists({ _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) }).exec();
+        if (!exists) throw new NotFoundException('Room not found');
+        throw new ConflictException('A submitted availability period overlaps a room block');
+      }
+      return this.availability(actor, hotelId, roomId);
+    });
   }
 
   async status(
@@ -326,9 +349,12 @@ export class HotelRoomsService implements HotelRoomAvailability {
     const startDate = normalizeDate(query.startDate, 'startDate');
     const endDate = normalizeDate(query.endDate, 'endDate');
     if (startDate >= endDate) throw new BadRequestException('endDate must be after startDate');
+    if (!this.reservations) {
+      throw new ServiceUnavailableException('Hotel reservation status is unavailable because its adapter is not configured');
+    }
     const [roomRecords, bookings] = await Promise.all([
       rooms.find({ hotelId: new Types.ObjectId(hotelId) }).sort({ name: 1, _id: 1 }).lean().exec(),
-      this.reservations?.reservationsForRange(hotelId, startDate, endDate) ?? Promise.resolve([]),
+      this.reservations.reservationsForRange(hotelId, startDate, endDate),
     ]);
     const bookingByRoom = new Map(bookings.map((booking) => [booking.roomId, booking.reservationReference]));
     return {
@@ -375,6 +401,26 @@ function normalizeDate(value: string, field: string): string {
   return value;
 }
 
+function removedAvailabilityRanges(
+  current: readonly { startDate: string; endDate: string }[],
+  replacement: readonly { startDate: string; endDate: string }[],
+): { startDate: string; endDate: string }[] {
+  const removed: { startDate: string; endDate: string }[] = [];
+  for (const existing of current) {
+    let cursor = existing.startDate;
+    for (const next of replacement) {
+      if (next.endDate <= cursor || next.startDate >= existing.endDate) continue;
+      const coveredStart = next.startDate < existing.startDate ? existing.startDate : next.startDate;
+      const coveredEnd = next.endDate > existing.endDate ? existing.endDate : next.endDate;
+      if (coveredStart > cursor) removed.push({ startDate: cursor, endDate: coveredStart });
+      if (coveredEnd > cursor) cursor = coveredEnd;
+      if (cursor >= existing.endDate) break;
+    }
+    if (cursor < existing.endDate) removed.push({ startDate: cursor, endDate: existing.endDate });
+  }
+  return removed;
+}
+
 function toResponse(room: HotelRoomDocument): HotelRoomResponseDto {
   return {
     id: room._id.toString(), hotelId: room.hotelId.toString(), name: room.name, type: room.type,
@@ -385,6 +431,12 @@ function toResponse(room: HotelRoomDocument): HotelRoomResponseDto {
 
 function hotelNotFound(): NotFoundException {
   return new NotFoundException('Hotel not found');
+}
+
+function assertRoomCurrency(roomCurrency: string | undefined, configuredCurrency: string): void {
+  if (roomCurrency !== configuredCurrency) {
+    throw new ServiceUnavailableException('A room price does not use the platform currency');
+  }
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

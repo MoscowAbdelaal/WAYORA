@@ -1,7 +1,8 @@
 import type { HotelSearchQuery } from '../hotels/search-query';
 import { apiClient } from './client';
 import type { ApiError } from '../../types/api';
-import type { DatedStayRooms, HotelDetails, HotelSearchResponse } from '../../types/hotels';
+import { apiFieldErrors } from './field-errors';
+import type { DatedStayRooms, HotelDetails, HotelPublicReviewsPage, HotelSearchResponse } from '../../types/hotels';
 
 export function hotelDetailsPath(hotelId: string, stay?: { checkIn?: string; checkOut?: string }): string {
   const path = `/hotels/${encodeURIComponent(hotelId)}`;
@@ -13,7 +14,7 @@ export function hotelDetailsPath(hotelId: string, stay?: { checkIn?: string; che
 }
 
 export type HotelDetailsResult =
-  | { status: 'found'; hotel: HotelDetails; dateError?: string }
+  | { status: 'found'; hotel: HotelDetails; dateError?: string; dateFieldErrors?: Record<string, string> }
   | { status: 'not-found' };
 
 export interface HotelStayQuery {
@@ -38,7 +39,9 @@ export async function getHotelDetails(hotelId: string, stay: HotelStayQuery = {}
     if (apiError.statusCode === 400 && (stay.checkIn || stay.checkOut)) {
       try {
         const hotel = await apiClient.get<HotelDetails>(path, undefined, { cache: 'no-store' });
-        return { status: 'found', hotel, dateError: errorText(apiError) };
+        const fields = apiFieldErrors(apiError);
+        const dateFieldErrors = Object.fromEntries(Object.entries(fields).filter(([field]) => field === 'checkIn' || field === 'checkOut'));
+        return { status: 'found', hotel, dateError: errorText(apiError), ...(Object.keys(dateFieldErrors).length ? { dateFieldErrors } : {}) };
       } catch (retryError) {
         if ((retryError as ApiError).statusCode === 404) return { status: 'not-found' };
         throw retryError;
@@ -62,6 +65,23 @@ function errorText(error: ApiError): string {
 /** Public search. Prices and availability are whatever the API calculated for these exact dates. */
 export function searchHotels(query: HotelSearchQuery): Promise<HotelSearchResponse> {
   return apiClient.get<HotelSearchResponse>('/hotels/search', { ...query }, { cache: 'no-store' });
+}
+
+/** Public paginated hotel reviews, newest first (HTL-24). */
+export function listHotelReviews(hotelId: string, page = 1, limit = 10, signal?: AbortSignal) {
+  return apiClient.get<HotelPublicReviewsPage>(
+    `/hotels/${encodeURIComponent(hotelId)}/reviews`,
+    { page: String(page), limit: String(limit) },
+    signal ? { cache: 'no-store', signal } : { cache: 'no-store' },
+  );
+}
+
+/** Save the assigned hotel's single public reply to a review (HTL-26). */
+export function replyToHotelReview(reviewId: string, text: string) {
+  return apiClient.post<{ reviewId: string; text: string; createdAt: string }>(
+    `/reviews/${encodeURIComponent(reviewId)}/reply`,
+    { text },
+  );
 }
 
 /** Rooms that are free for every night of this stay. An empty list means none qualify. */

@@ -21,8 +21,11 @@ import { PageHeader } from '../../components/layout/page-header';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
+import { confirmAction } from '../../components/ui/confirm-action';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TextField } from '../../components/ui/text-field';
+import { Combobox } from '../../components/ui/combobox';
+import { apiFieldErrors } from '../../lib/api/field-errors';
 import {
   attachPostImages,
   attachPostItinerary,
@@ -80,6 +83,9 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
   const [fieldErrors, setFieldErrors] = useState<{
     title?: string;
     body?: string;
+    tags?: string;
+    itineraryId?: string;
+    status?: string;
   }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -157,6 +163,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
 
   async function handleRemoveExistingImage(assetId: string) {
     if (!initialPost || isUpdatingImages) return;
+    if (!await confirmAction({ title: 'Remove this image?', description: 'This image will be removed from the post.', confirmLabel: 'Remove image' })) return;
     setIsUpdatingImages(true);
     setImageError(null);
     setSuccessMessage(null);
@@ -253,11 +260,24 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
       if (code === 401 || code === 403) {
         setAuthRequired(true);
       } else {
+        const serverFields = apiFieldErrors(error);
+        const known: typeof fieldErrors = {
+          title: serverFields.title,
+          body: serverFields.body,
+          tags: serverFields.tags,
+          itineraryId: serverFields.itineraryId ?? serverFields.itinerary,
+          status: serverFields.status,
+        };
+        const hasKnownFields = Object.values(known).some(Boolean);
+        setFieldErrors(known);
+        setImageError(serverFields.images ?? serverFields.files ?? null);
         setFormError(
-          extractApiErrorMessage(
-            error,
-            'Could not save post. Please check your inputs and try again.',
-          ),
+          hasKnownFields
+            ? null
+            : extractApiErrorMessage(
+                error,
+                'Could not save post. Please check your inputs and try again.',
+              ),
         );
       }
     } finally {
@@ -389,6 +409,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
               error={fieldErrors.title}
               onChange={(e) => {
                 setTitle(e.target.value);
+                setFieldErrors((current) => ({ ...current, title: undefined }));
                 setIsDirty(true);
               }}
             />
@@ -405,22 +426,24 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                 rows={8}
                 value={body}
                 aria-invalid={fieldErrors.body ? true : undefined}
+                aria-describedby={fieldErrors.body ? 'post-body-error' : undefined}
                 onChange={(e) => {
                   setBody(e.target.value);
+                  setFieldErrors((current) => ({ ...current, body: undefined }));
                   setIsDirty(true);
                 }}
                 placeholder="Write your travel experience, tips, and recommendations..."
                 className="rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
               {fieldErrors.body && (
-                <p role="alert" className="text-xs text-red-700 dark:text-red-300">
+                <p id="post-body-error" role="alert" className="text-xs text-red-700 dark:text-red-300">
                   {fieldErrors.body}
                 </p>
               )}
             </div>
 
             {mode === 'create' && (
-              <fieldset className="space-y-2">
+              <fieldset className="space-y-2" aria-invalid={fieldErrors.status ? true : undefined} aria-describedby={fieldErrors.status ? 'post-status-error' : undefined}>
                 <legend className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
                   Visibility
                 </legend>
@@ -433,6 +456,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                       checked={status === 'Draft'}
                       onChange={() => {
                         setStatus('Draft');
+                        setFieldErrors((current) => ({ ...current, status: undefined }));
                         setIsDirty(true);
                       }}
                     />
@@ -446,12 +470,14 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                       checked={status === 'Published'}
                       onChange={() => {
                         setStatus('Published');
+                        setFieldErrors((current) => ({ ...current, status: undefined }));
                         setIsDirty(true);
                       }}
                     />
                     <span>Published (publicly visible on the blog feed)</span>
                   </label>
                 </div>
+                {fieldErrors.status && <p id="post-status-error" role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">{fieldErrors.status}</p>}
               </fieldset>
             )}
 
@@ -463,9 +489,9 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                   placeholder="e.g. egypt"
                   hint="Lowercase, unique tags up to 30 characters each."
                   value={tagDraft}
-                  error={tagError ?? undefined}
+                  error={tagError ?? fieldErrors.tags ?? undefined}
                   maxLength={30}
-                  onChange={(e) => setTagDraft(e.target.value)}
+                  onChange={(e) => { setTagDraft(e.target.value); setFieldErrors((current) => ({ ...current, tags: undefined })); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -522,6 +548,8 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
                   ref={fileInputRef}
                   id="post-images-input"
                   type="file"
+                  aria-invalid={imageError ? true : undefined}
+                  aria-describedby={imageError ? 'post-images-error' : undefined}
                   accept="image/jpeg,image/png"
                   multiple
                   disabled={
@@ -533,7 +561,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
               </div>
 
               {imageError && (
-                <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+                <p id="post-images-error" role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
                   {imageError}
                 </p>
               )}
@@ -593,32 +621,24 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
 
             {itineraries !== null && (
               <div className="space-y-2 border-t border-zinc-100 pt-5 dark:border-zinc-800">
-                <label
-                  htmlFor="post-itinerary-select"
-                  className="block text-sm font-medium text-zinc-800 dark:text-zinc-200"
-                >
-                  Attach an itinerary (optional)
-                </label>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Link one of your itineraries. Only Public itineraries are shown to readers on published posts.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
+                <div className="flex flex-wrap items-start gap-2">
+                  <Combobox
                     id="post-itinerary-select"
+                    label="Attach an itinerary (optional)"
+                    hint="Link one of your itineraries. Only Public itineraries are shown to readers on published posts."
                     value={selectedItineraryId}
-                    onChange={(e) => {
-                      setSelectedItineraryId(e.target.value);
+                    onChange={(value) => {
+                      setSelectedItineraryId(value);
+                      setFieldErrors((current) => ({ ...current, itineraryId: undefined }));
                       setIsDirty(true);
                     }}
-                    className="min-h-10 flex-1 rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-                  >
-                    <option value="">No itinerary attached</option>
-                    {itineraries.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.title} ({item.visibility})
-                      </option>
-                    ))}
-                  </select>
+                    error={fieldErrors.itineraryId}
+                    placeholder="No itinerary attached"
+                    searchPlaceholder="Search your itineraries"
+                    options={itineraries.map((item) => ({ value: item.id, label: `${item.title} (${item.visibility})` }))}
+                    emptyMessage={() => "No itineraries are available."}
+                    className="min-w-0 flex-1"
+                  />
                   {mode === 'edit' && selectedItineraryId && (
                     <Button
                       type="button"

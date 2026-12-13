@@ -16,6 +16,7 @@ import { RefundBookingType } from '../payments/refund-status';
 import { FLIGHT_CLOCK, systemFlightClock } from '../flights/flight-clock';
 import type { FlightClock } from '../flights/flight-clock';
 import { Flight } from '../flights/schemas/flight.schema';
+import { FlightSeatAssignment } from '../flights/schemas/flight-seat-assignment.schema';
 import { TripType } from '../flights/round-trip';
 import { FlightBookingStatus } from './flight-booking-status';
 import type {
@@ -44,7 +45,28 @@ export class FlightBookingReadService {
     @Inject(FLIGHT_CLOCK)
     private readonly clock: FlightClock = systemFlightClock,
     @Optional() private readonly refunds?: RefundService,
+    @Optional() @InjectModel(FlightSeatAssignment.name) private readonly seatAssignments?: Model<FlightSeatAssignment>,
   ) {}
+
+  async hasUpcomingConfirmedBooking(userId: string, asOf: Date): Promise<boolean> {
+    const bookings = await this.requireBookings()
+      .find({
+        userId: new Types.ObjectId(userId),
+        status: FlightBookingStatus.Confirmed,
+      })
+      .select('flightId returnFlightId')
+      .lean<Array<Pick<StoredBooking, 'flightId' | 'returnFlightId'>>>()
+      .exec();
+    const flightIds = [...new Set(bookings.flatMap(({ flightId, returnFlightId }) => [
+      flightId.toString(),
+      ...(returnFlightId ? [returnFlightId.toString()] : []),
+    ]))].map((id) => new Types.ObjectId(id));
+    if (flightIds.length === 0) return false;
+
+    return Boolean(await this.requireFlights()
+      .exists({ _id: { $in: flightIds }, arrivalTime: { $gt: asOf } })
+      .exec());
+  }
 
   async listOwnBookings(
     actor: AuthenticatedUser,
@@ -215,6 +237,27 @@ export class FlightBookingReadService {
     const airlineById = new Map(
       airlines.map((airline) => [airline._id.toString(), airline]),
     );
+    const assignments = this.seatAssignments
+      ? await this.seatAssignments
+          .find({ bookingId: { $in: bookings.map((booking) => booking._id) } })
+          .select('bookingId passengerId flightId cabinId seatId')
+          .lean<Array<Pick<FlightSeatAssignment, 'bookingId' | 'passengerId' | 'flightId' | 'cabinId' | 'seatId'>>>()
+          .exec()
+      : [];
+    const bookingById = new Map(bookings.map((booking) => [booking._id.toString(), booking]));
+    const passengerSeats = new Map<string, Array<{ direction: 'outbound' | 'return'; seatId: string }>>();
+    for (const assignment of assignments) {
+      const booking = bookingById.get(assignment.bookingId.toString());
+      if (!booking) continue;
+      const direction = assignment.flightId.equals(booking.flightId) && assignment.cabinId.equals(booking.cabinId)
+        ? 'outbound'
+        : booking.returnFlightId?.equals(assignment.flightId) && booking.returnCabinId?.equals(assignment.cabinId)
+          ? 'return'
+          : undefined;
+      if (!direction) continue;
+      const key = `${booking._id.toString()}:${assignment.passengerId.toString()}`;
+      passengerSeats.set(key, [...(passengerSeats.get(key) ?? []), { direction, seatId: assignment.seatId }]);
+    }
 
     return bookings.map((booking) => {
       const segments: FlightBookingSegmentReadDto[] = [
@@ -243,13 +286,19 @@ export class FlightBookingReadService {
         tripType: booking.tripType ?? TripType.OneWay,
         status: booking.status,
         segments,
-        passengers: (booking.passengers ?? []).map((passenger) => ({
-          id: passenger._id.toString(),
-          firstName: passenger.firstName,
-          lastName: passenger.lastName,
-          email: passenger.email,
-          extraBags: passenger.extraBags,
-        })),
+        seats: booking.seats,
+        passengers: (booking.passengers ?? []).map((passenger) => {
+          const seats = passengerSeats.get(`${booking._id.toString()}:${passenger._id.toString()}`) ?? [];
+          return {
+            id: passenger._id.toString(),
+            firstName: passenger.firstName,
+            lastName: passenger.lastName,
+            email: passenger.email,
+            extraBags: passenger.extraBags,
+            extraBagWeightsKg: passenger.extraBagWeightsKg ?? [],
+            ...(seats.length ? { seats } : {}),
+          };
+        }),
         totalAmount: booking.totalAmount,
         createdAt: booking.createdAt.toISOString(),
         holdExpiresAt: booking.holdExpiresAt?.toISOString() ?? null,

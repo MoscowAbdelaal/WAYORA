@@ -12,19 +12,24 @@ import { MediaModule } from './modules/media/media.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import {
   FLIGHT_BOOKING_NOTIFICATION_SOURCE,
+  FLIGHT_BOOKING_EDIT_GUARD,
   FLIGHT_CANCELLATION_HANDLER,
   FLIGHT_SEAT_HOLD_RELEASER,
 } from './modules/flights/flight-booking-integration';
 import { FlightBookingsModule } from './modules/flight-bookings/flight-bookings.module';
 import { FlightBookingCancellationService } from './modules/flight-bookings/flight-booking-cancellation.service';
+import { FlightBookingAdminReadAdapter } from './modules/flight-bookings/flight-booking-admin-read.adapter';
 import { FlightSeatHoldService } from './modules/flight-bookings/flight-seat-hold.service';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
+import { HotelReservationAdminReadAdapter } from './modules/hotel-bookings/hotel-reservation-admin-read.adapter';
+import { FLIGHT_BOOKING_READ_REPOSITORY, HOTEL_RESERVATION_READ_REPOSITORY } from './modules/admin/booking-read-repository';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { BlogModule } from './modules/blog/blog.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { ItinerariesModule } from './itineraries/itineraries.module';
 import { PlatformCurrencyModule } from './common/currency/platform-currency.module';
+import { ReferenceDataModule } from './modules/reference-data/reference-data.module';
 
 // Load environment settings before factories decide whether to register database models.
 const configModule = ConfigModule.forRoot({
@@ -34,8 +39,9 @@ const configModule = ConfigModule.forRoot({
 });
 // Reuse one dynamic module instance so itinerary searches share the booking guard.
 const hotelsModule = HotelsModule.forRoot();
+const flightBookingsModule = FlightBookingsModule.forRoot();
 const flightsModule = FlightsModule.forRoot({
-  imports: [FlightBookingsModule.forRoot()],
+  imports: [flightBookingsModule],
   providers: [
     {
       provide: FLIGHT_CANCELLATION_HANDLER,
@@ -49,6 +55,10 @@ const flightsModule = FlightsModule.forRoot({
       provide: FLIGHT_BOOKING_NOTIFICATION_SOURCE,
       useExisting: FlightSeatHoldService,
     },
+    {
+      provide: FLIGHT_BOOKING_EDIT_GUARD,
+      useExisting: FlightSeatHoldService,
+    },
   ],
 });
 
@@ -59,9 +69,16 @@ const flightsModule = FlightsModule.forRoot({
     // Periodic jobs, e.g. the FLT-30 flight departure job.
     ScheduleModule.forRoot(),
     PlatformCurrencyModule.forRoot(),
-    AuthModule.forRoot(),
+    ReferenceDataModule.forRoot(),
+    AuthModule.forRoot([flightsModule, hotelsModule]),
     AuthorizationModule,
-    AdminModule.forRoot(),
+    AdminModule.forRoot({
+      imports: [flightsModule, hotelsModule],
+      providers: [
+        { provide: FLIGHT_BOOKING_READ_REPOSITORY, useExisting: FlightBookingAdminReadAdapter },
+        { provide: HOTEL_RESERVATION_READ_REPOSITORY, useExisting: HotelReservationAdminReadAdapter },
+      ],
+    }),
     MediaModule.forRoot(),
     flightsModule,
     AirlinesModule.forRoot(),

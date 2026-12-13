@@ -3178,3 +3178,79 @@ Used to:
 - Move the hotel moderator page's session check to the browser so the httpOnly cookie is sent (coordinate with Abu Arab), and document the rendering strategy, the hand-off contract and the unsupported clauses in docs/architecture/m2-ui-02-flights-frontend.md.
 - Add Vitest and React Testing Library tests for every flow; run lint, tests, tsc --noEmit and the production build.
 ================================================
+
+Date: 2026-12-05
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: QA pass for docs/qa/test-cases.csv rows assigned to Sokkary (seed data and QA checklist, docs/qa/README.md)
+Prompt:
+follow the steps thats in the read me and seed the database then see what test is assigned to me an we will go through each test one by one i have to test them manually on the ui and if any bugs are found i tell u and you add them to bugs-found
+
+Follow-up prompts:
+- give me an example to try
+- okay they all passed and from now on give me a detailed way to test all
+- they both pass and if the backend needs testing you can do it but in the ui part i have to do it
+- before i do this one how many tests are backend test from the ones assigned to me?
+- yes start with the backend ones and whenever u finish one if it passes mark it as pass if it fails do the steps of a failing test from the read me and make sure of everything because we are gonna need to pr after am done with like 5 more tests
+- how did u fill bugs found . csv for the failling tests?
+- lets stop here look where i stoped in ui part too and tell me how much is left then start with pr and do add yourself in anything in the pr
+
+How the output was used:
+Used to:
+- Follow docs/qa/README.md: point the seed at a dedicated local wayora_seed database (the seed URI had pointed at the shared Atlas cluster, so seeding was stopped until it was corrected), run seed and seed:verify (PASS), point the local app at the seed database and run the backend and frontend.
+- Walk through the UI route-access and page cases one at a time with concrete URLs, seeded accounts and expected outcomes. Sokkary performed every UI step and reported the result; the assistant ran the backend part of each case.
+- Run the 131 automated API cases assigned to Sokkary against the local API (authorization, ownership, validation, resource handling and success paths), using disposable records and restoring any changed state, and record the results in test-cases.csv.
+- Reference the existing BUG-QA-024 and BUG-QA-025 test-case mismatches for the matching failures, and add BUG-QA-035: the local standalone MongoDB cannot run the transactions that flight holds use, so booking and payment cases cannot run locally.
+- Commit the QA results and open the pull request to develop.
+================================================
+
+Date: 2026-12-07
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: QA pass for docs/qa/test-cases.csv rows assigned to Sokkary (continued; seed data and QA checklist, docs/qa/README.md)
+Prompt:
+cd to develope and make sure we arent behind then tell me how many test case are left for me to do then lets go through them one by one
+
+Follow-up prompts:
+- go one by one wait for me to tell it passed then move on to the next
+- passes and tell me how many are left after each test from now on
+- in step 6 when u log back in it doesnt send you to that page it sends you to profile page every other thing passes
+- 6 didnt end up on forbidden i landed on dashboard but all other pass you should state that most logged out checks doesnt send you to the page you want to be directed to
+- they all pass correctly but whenever you login into any account you get directed to dashboard or account or anything deppending which account you used but theyre all supposed to put you on the main page
+- 2 its empty everything else passes
+- lets stop here and make the branch with all of that the make the pr
+
+How the output was used:
+Used to:
+- Fast-forward local develop to origin/develop and count the remaining assigned cases (33 Not Run).
+- Walk through the remaining UI cases one at a time with concrete URLs, seeded accounts, seeded record IDs and expected outcomes. Sokkary performed every UI step and reported the result; the assistant ran the API part of each case against the local API and checked the seed database.
+- Record 18 more cases in test-cases.csv (14 Pass, 4 Fail): the 15 P0 route-access cases plus QA-0035, QA-0043 and QA-0051.
+- Add BUG-QA-046 (login ignores next/returnTo and opens the role's default home), BUG-QA-047 (owner itinerary APIs accept staff roles) and BUG-QA-048 (editing your own draft loads an empty body and tags). Link the existing BUG-QA-011 for the post-login default page.
+- Commit the QA results and open the pull request to develop; after develop gained BUG-QA-036 to BUG-QA-045, merge develop and renumber these bugs to BUG-QA-046 to BUG-QA-048.
+================================================
+
+Date: 2026-12-08
+Student: Sokkary
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: QA pass for docs/qa/test-cases.csv rows assigned to Sokkary (final batch; seed data and QA checklist, docs/qa/README.md)
+Prompt:
+cd to dev and make sure we are on the same point with it
+
+Follow-up prompts:
+- in step 2 what do i do next
+- nothing happens stays 0 affected
+- mark them as blocked and leave a note saying why
+- how is it a miss match this what happens when i reload
+- QA-0147 why is it a fail it all worked correctly
+- yess mark it as blocked and lets move on to QA-0203
+- 4 it hides it but still show in the picker and when i pick it again i get this message The resource was not found or is not available to your account. all other work fine
+- yes and yes
+
+How the output was used:
+Used to:
+- Fast-forward local develop after PR #284 merged and walk through the last 15 assigned UI cases one at a time, with concrete URLs, seeded accounts and IDs. Sokkary performed every UI step and reported the result; the assistant ran the API part of each case and checked the seed database.
+- Use DevTools request blocking and offline mode to exercise the error and retry states, and add disposable itineraries to exercise pagination. The disposable records were deleted and the hidden post was restored afterwards.
+- Record 15 cases (9 Pass, 2 Fail, 4 Blocked). Mark QA-0083 and QA-0331 Blocked because the local frontend has no Stripe publishable key, and QA-0147 and QA-0235 Blocked because a Registered User cannot open management pages (BUG-QA-026).
+- Add BUG-QA-060 (QA-0107 asks for a search the flight bookings page does not have) and BUG-QA-061 (the moderation picker hides content without resolving the report). Narrow BUG-QA-047 to the itinerary create endpoint.
+- Commit the QA results and open the pull request to develop; after develop gained BUG-QA-051 to BUG-QA-059, merge develop and renumber these bugs to BUG-QA-060 and BUG-QA-061.
+================================================

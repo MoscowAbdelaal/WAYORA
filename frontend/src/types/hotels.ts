@@ -15,10 +15,24 @@ export interface HotelReviewReply {
 
 export interface HotelReview {
   id: string;
+  authorName?: string;
   rating: number;
   text: string;
   createdAt: string;
+  reservationId?: string;
+  hotelId?: string;
+  updatedAt?: string;
   reply?: HotelReviewReply | null;
+}
+
+export interface HotelPublicReviewsPage {
+  averageRating: number | null;
+  reviewCount: number;
+  items: HotelReview[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface AvailableHotelRoom {
@@ -68,6 +82,10 @@ export interface HotelSearchResult {
   starClassification: number;
   amenities: string[];
   availableRoomCount: number;
+  nightlyPrice?: number;
+  currency?: string | null;
+  averageRating?: number | null;
+  reviewCount?: number;
 }
 
 export interface HotelSearchResponse {

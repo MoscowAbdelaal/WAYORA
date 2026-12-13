@@ -5,7 +5,12 @@ import { hotelDetailsFixture } from '../../../features/hotels/hotel-details.fixt
 import { getAvailableRooms, getHotelDetails } from '../../../lib/api/hotels';
 import HotelDetailsPage from './page';
 
-vi.mock('../../../lib/api/hotels', () => ({ getHotelDetails: vi.fn(), getAvailableRooms: vi.fn() }));
+vi.mock('../../../lib/api/hotels', () => ({
+  getHotelDetails: vi.fn(),
+  getAvailableRooms: vi.fn(),
+  listHotelReviews: vi.fn().mockResolvedValue({ averageRating: 4.5, reviewCount: 2, items: [], total: 2, page: 1, limit: 10, totalPages: 1 }),
+}));
+vi.mock('../../../components/auth/auth-provider', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -14,6 +19,9 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+}));
+vi.mock('../../../features/reports/reportable-content-action', () => ({
+  ReportableContentAction: () => null,
 }));
 
 const loadHotel = vi.mocked(getHotelDetails);
@@ -60,8 +68,8 @@ describe('Hotel details page (HTL-02)', () => {
       'href',
       '/hotels/search?cityId=cairo&checkIn=2026-12-01&checkOut=2026-12-04&guests=2&rooms=1&minPrice=10000&sort=price&order=asc',
     );
-    expect(screen.getByText('18000 EGP per night')).toBeInTheDocument();
-    expect(screen.getByText('54000 EGP for the stay')).toBeInTheDocument();
+    expect(screen.getByText(/^EGP\s+180\.00 per night$/)).toBeInTheDocument();
+    expect(screen.getByText(/^EGP\s+540\.00 for the stay$/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Continue to reservation' })).toHaveAttribute(
       'href',
       '/hotel-bookings/new?hotelId=6712f8a64ed426807929a321&checkIn=2026-12-01&checkOut=2026-12-04&guests=2&rooms=1&roomId=room-9',

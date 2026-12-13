@@ -22,6 +22,9 @@ export class HotelModeratorReservationDto {
   @ApiProperty()
   bookingReference!: string;
 
+  @ApiProperty({ description: 'Display name of the account that made the reservation.', nullable: true })
+  guestName!: string | null;
+
   @ApiProperty({ enum: HotelReservationStatus })
   status!: HotelReservationStatus;
 

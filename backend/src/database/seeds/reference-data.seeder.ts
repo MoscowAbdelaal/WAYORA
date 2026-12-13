@@ -94,13 +94,14 @@ export function validateReferenceDatasets({ countries, cities, airports, attract
 export async function seedReferenceData(
   models: ReferenceModels,
   datasets: ReferenceDatasets,
+  options: { preserveExisting?: boolean } = {},
 ): Promise<SeedResult[]> {
   validateReferenceDatasets(datasets);
   return [
-    await upsertAll('countries', models.countries, datasets.countries, 'code'),
-    await upsertAll('cities', models.cities, datasets.cities, 'city_id'),
-    await upsertAll('airports', models.airports, datasets.airports, 'iata_code'),
-    await upsertAll('attractions', models.attractions, datasets.attractions, 'attraction_id'),
+    await upsertAll('countries', models.countries, datasets.countries, 'code', options.preserveExisting),
+    await upsertAll('cities', models.cities, datasets.cities, 'city_id', options.preserveExisting),
+    await upsertAll('airports', models.airports, datasets.airports, 'iata_code', options.preserveExisting),
+    await upsertAll('attractions', models.attractions, datasets.attractions, 'attraction_id', options.preserveExisting),
   ];
 }
 
@@ -120,13 +121,15 @@ async function upsertAll<T extends object>(
   model: Model<T>,
   records: T[],
   key: keyof T & string,
+  preserveExisting = false,
 ): Promise<SeedResult> {
   await model.createIndexes();
   if (records.length === 0) return { dataset, records: 0, inserted: 0, updated: 0 };
   const operations = records.map((record) => ({
     updateOne: {
       filter: { [key]: record[key] },
-      update: { $set: record },
+      update: preserveExisting ? { $setOnInsert: record } : { $set: record },
+      ...(preserveExisting ? { timestamps: false } : {}),
       upsert: true,
     },
   })) as Parameters<Model<T>['bulkWrite']>[0];

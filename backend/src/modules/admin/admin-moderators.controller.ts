@@ -37,7 +37,6 @@ export class AdminModeratorsController {
         status: 'Active',
         assignedProviderId: '6712f8a64ed426807929a456',
         mustChangePassword: true,
-        registrationDate: '2026-11-04T10:30:00.000Z',
       },
     },
   })

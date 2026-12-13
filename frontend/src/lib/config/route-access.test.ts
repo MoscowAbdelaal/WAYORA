@@ -5,11 +5,14 @@ describe('central route access policy', () => {
   it('allows every authenticated role to manage its own account', () => {
     applicationRoles.forEach((role) => expect(canRoleAccessPath({ role }, '/account')).toBe(true));
     applicationRoles.forEach((role) => expect(canRoleAccessPath({ role }, '/account/change-password')).toBe(true));
+    applicationRoles.forEach((role) => expect(canRoleAccessPath({ role }, '/notifications')).toBe(true));
   });
 
   it.each([
     ['Registered User', '/flight-bookings', true],
     ['Registered User', '/flight-bookings/summary', true],
+    ['Registered User', '/favourites', true],
+    ['Administrator', '/favourites', false],
     ['Administrator', '/flight-bookings', false],
     ['Administrator', '/flight-bookings/summary', false],
     ['Airline Moderator', '/flight-bookings', false],
@@ -38,10 +41,16 @@ describe('central route access policy', () => {
 
   it('redirects guests from protected routes and members away from authentication pages', () => {
     expect(decideRouteAccess(null, '/account', false)).toBe('login');
+    expect(decideRouteAccess(null, '/notifications', false)).toBe('login');
     expect(decideRouteAccess(null, '/flight-bookings', false)).toBe('login');
     expect(decideRouteAccess({ role: 'Registered User' }, '/login', false)).toBe('authenticated-home');
     expect(decideRouteAccess({ role: 'Registered User' }, '/register', false)).toBe('authenticated-home');
     expect(decideRouteAccess(null, '/account', true)).toBe('loading');
+  });
+
+  it('keeps hotel search public for guests and registered users', () => {
+    expect(decideRouteAccess(null, '/hotels/search', false)).toBe('allow');
+    expect(decideRouteAccess({ role: 'Registered User' }, '/hotels/search', false)).toBe('allow');
   });
 
   it('forces temporary passwords through the password route and enforces checkout verification', () => {
@@ -52,6 +61,8 @@ describe('central route access policy', () => {
 
   it('accepts only relative app routes for client login redirects', () => {
     expect(isSafeLoginNext('/account')).toBe(true);
+    expect(isSafeLoginNext('/notifications')).toBe(true);
+    expect(isSafeLoginNext('/favourites')).toBe(true);
     expect(isSafeLoginNext('/flights/manage/f1')).toBe(true);
     expect(isSafeLoginNext('//attacker.example')).toBe(false);
     expect(isSafeLoginNext('/\\attacker.example')).toBe(false);

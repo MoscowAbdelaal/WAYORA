@@ -28,6 +28,18 @@ export class HotelSearchResultDto extends HotelResponseDto {
     description: 'Active rooms free for every night of the stay. Reservation holders are not included.',
   })
   availableRoomCount!: number;
+
+  @ApiProperty({ example: 150000, description: 'Cheapest qualifying nightly price in minor currency units.' })
+  nightlyPrice!: number;
+
+  @ApiProperty({ type: String, nullable: true, example: 'EGP' })
+  currency!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 4.5 })
+  averageRating!: number | null;
+
+  @ApiProperty({ example: 12 })
+  reviewCount!: number;
 }
 
 export class HotelSearchFiltersDto {

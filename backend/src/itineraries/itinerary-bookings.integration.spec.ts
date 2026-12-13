@@ -13,7 +13,9 @@ import { AuthSessionService } from '../modules/auth/auth-session.service';
 import { User, UserSchema, UserRole } from '../modules/auth/schemas/user.schema';
 import { AuthorizationModule } from '../modules/authorization/authorization.module';
 import { FlightBooking, FlightBookingSchema } from '../modules/flight-bookings/schemas/flight-booking.schema';
+import { FlightBookingStatus } from '../modules/flight-bookings/flight-booking-status';
 import { HotelReservation, HotelReservationSchema } from '../modules/hotel-bookings/schemas/hotel-reservation.schema';
+import { HotelReservationStatus } from '../modules/hotel-bookings/hotel-reservation-status';
 import { generateBookingReference } from '../modules/flight-bookings/booking-reference';
 import { validationExceptionFactory } from '../common/validation/validation-error.util';
 import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
@@ -35,9 +37,10 @@ describe('ITN-27 booking links and integrated budgets', () => {
   const owner = new Types.ObjectId(), other = new Types.ObjectId();
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create(); connection = await mongoose.createConnection(mongo.getUri(), { dbName: 'wayora-itn27-isolated' }).asPromise();
-    trips = connection.model(Itinerary.name, ItinerarySchema); flights = connection.model(FlightBooking.name, FlightBookingSchema);
-    hotels = connection.model(HotelReservation.name, HotelReservationSchema); users = connection.model(User.name, UserSchema);
-    const countries = connection.model(Country.name, CountrySchema), cities = connection.model(City.name, CitySchema);
+    trips = connection.model<Itinerary>(Itinerary.name, ItinerarySchema) as unknown as Model<Itinerary>; flights = connection.model<FlightBooking>(FlightBooking.name, FlightBookingSchema) as unknown as Model<FlightBooking>;
+    hotels = connection.model<HotelReservation>(HotelReservation.name, HotelReservationSchema) as unknown as Model<HotelReservation>; users = connection.model<User>(User.name, UserSchema) as unknown as Model<User>;
+    const countries = connection.model<Country>(Country.name, CountrySchema) as unknown as Model<Country>;
+    const cities = connection.model<City>(City.name, CitySchema) as unknown as Model<City>;
     await countries.create([{ code: 'US', name: 'United States', currency: 'USD' }, { code: 'FR', name: 'France', currency: 'EUR' }]);
     await cities.create([{ city_id: 'new_york', name: 'New York', country_code: 'US' }, { city_id: 'paris', name: 'Paris', country_code: 'FR' }]);
     const fixture = await Test.createTestingModule({ imports: [AuthorizationModule],
@@ -74,12 +77,12 @@ describe('ITN-27 booking links and integrated budgets', () => {
   }
   async function booking(type: 'flight' | 'hotel', status = 'Confirmed', who = owner, amount = 12550) {
     if (type === 'flight') return flights.create({ userId: who, flightId: new Types.ObjectId(), cabinId: new Types.ObjectId(), seats: 1,
-      passengers: [{ firstName: 'Fixture', lastName: 'Passenger', email: 'private@example.com', extraBags: 0 }], status,
+      passengers: [{ firstName: 'Fixture', lastName: 'Passenger', email: 'private@example.com', extraBags: 0 }], status: status as FlightBookingStatus,
       totalAmount: { value: amount, currency: 'USD' } });
     return hotels.create({ userId: who, hotelId: new Types.ObjectId(), bookingReference: generateBookingReference(), cityId: 'paris', cityName: 'Paris',
       countryCode: 'FR', countryName: 'France', checkIn: '2030-12-01', checkOut: '2030-12-03', nights: 2,
       rooms: [{ roomId: new Types.ObjectId(), name: 'Fixture', type: 'Double', beds: 1, maxOccupancy: 2, adults: 1, children: [], pricePerNight: 10000, totalStayPrice: amount, currency: 'USD' }],
-      status, totalAmount: { value: amount, currency: 'USD' }, holdExpiresAt: new Date('2030-12-01') });
+      status: status as HotelReservationStatus, totalAmount: { value: amount, currency: 'USD' }, holdExpiresAt: new Date('2030-12-01') });
   }
   it.each(['flight', 'hotel'] as const)('links an owned %s booking without copying or changing its source record', async (type) => {
     const t = await trip(), b = await booking(type); const model = type === 'flight' ? flights : hotels;

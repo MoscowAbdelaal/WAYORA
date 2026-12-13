@@ -5,9 +5,9 @@ import type { ItinerariesService } from './itineraries.service';
 
 export type ItineraryPdfData = Awaited<ReturnType<ItinerariesService['detail']>>;
 type FontCoverage = { hasGlyphForCodePoint(code: number): boolean };
-type Fonts = { body: string; arabic: string; coverage: { Body: FontCoverage; Arabic: FontCoverage } };
+type Fonts = { body: string; arabic: string; pageArt: string; coverage: { Body: FontCoverage; Arabic: FontCoverage } };
 
-/** In-memory text-only renderer. No HTML, remote assets, script actions or persisted export files. */
+/** In-memory renderer using bundled artwork and selectable text only; no HTML, remote assets, script actions or persisted export files. */
 @Injectable()
 export class ItineraryPdfRenderer {
   private fonts?: Fonts;
@@ -15,8 +15,9 @@ export class ItineraryPdfRenderer {
     if (!this.fonts) {
       const body = join(__dirname, 'pdf/fonts/NotoSans-Regular.ttf');
       const arabic = join(__dirname, 'pdf/fonts/NotoSansArabic-Regular.ttf');
+      const pageArt = join(__dirname, 'pdf/wayora-itinerary-page-template.jpg');
       const fontkit = require('fontkit') as { openSync(path: string): FontCoverage };
-      this.fonts = { body, arabic, coverage: { Body: fontkit.openSync(body), Arabic: fontkit.openSync(arabic) } };
+      this.fonts = { body, arabic, pageArt, coverage: { Body: fontkit.openSync(body), Arabic: fontkit.openSync(arabic) } };
     }
     return this.fonts;
   }
@@ -45,11 +46,12 @@ export class ItineraryPdfRenderer {
         doc.on('end', () => { if (!failed) resolve(Buffer.concat(chunks)); });
         doc.on('pageAdded', () => {
           if (doc.bufferedPageRange().count > 200) throw new ServiceUnavailableException('Itinerary PDF exceeds the 200-page export limit');
+          doc.image(fonts.pageArt, 0, 0, { width: doc.page.width, height: doc.page.height });
         });
         try {
           doc.registerFont('Body', fonts.body).registerFont('Arabic', fonts.arabic).addPage();
           const width = doc.page.width - 96;
-          const paragraph = (value: unknown, size = 10, color = '#263746') => {
+          const paragraph = (value: unknown, size = 10, color = '#30252D') => {
             // Remove non-printing controls from user text while retaining line breaks.
             // oxlint-disable-next-line no-control-regex
             const text = String(value ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, '   ').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ');
@@ -77,7 +79,7 @@ export class ItineraryPdfRenderer {
           };
           const section = (label: string) => {
             if (doc.y + 48 > doc.page.height - 54) doc.addPage();
-            doc.moveDown(0.5); paragraph(label, 13, '#124E66');
+            doc.moveDown(0.5); paragraph(label, 13, '#6F294F');
           };
           const amount = (value: unknown) => typeof value === 'number' ? value.toFixed(2) : String(value);
           const totals = (rows: NonNullable<ItineraryPdfData['budget']>['byCurrency']) => {
@@ -87,7 +89,7 @@ export class ItineraryPdfRenderer {
               paragraph(`  Intercity Transport: ${row.intercityTransport} ${row.currency}`, 9);
             }
           };
-          paragraph(itinerary.title, 23, '#124E66');
+          paragraph(itinerary.title, 23, '#6F294F');
           paragraph(`Start: ${new Date(itinerary.startDate).toISOString().slice(0, 10)} | Days: ${itinerary.days.length} | Visibility: ${itinerary.visibility}`, 10);
           paragraph(`Countries: ${itinerary.countries.map((c) => `${c.name} (${c.code})`).join(', ')}`, 10);
           if (itinerary.updatedAt) paragraph(`Last saved (UTC): ${new Date(itinerary.updatedAt).toISOString()}`, 8);
@@ -107,8 +109,8 @@ export class ItineraryPdfRenderer {
           const cityNames = new Map(itinerary.cities.map((c) => [c.city_id, c.name]));
           for (const day of itinerary.days) {
             section(`Day ${day.dayNumber} | ${day.date} | ${day.city.name} (${day.cityId})`);
-            if (day.notes) { paragraph('Notes', 10, '#124E66'); paragraph(day.notes); }
-            paragraph('Activities', 10, '#124E66');
+            if (day.notes) { paragraph('Notes', 10, '#6F294F'); paragraph(day.notes); }
+            paragraph('Activities', 10, '#6F294F');
             if (!day.activities.length) paragraph('No activities recorded.', 9);
             for (const activity of day.activities) {
               paragraph(`${activity.time ? activity.time + ' | ' : ''}${activity.name}`, 11);
@@ -117,21 +119,21 @@ export class ItineraryPdfRenderer {
               if (activity.attractionId) paragraph(`Attraction reference: ${activity.attractionId}`, 8);
             }
             if (day.budgetEntries.length) {
-              paragraph('Manual budget entries', 10, '#124E66');
+              paragraph('Manual budget entries', 10, '#6F294F');
               for (const entry of day.budgetEntries) paragraph(`${entry.category}: ${amount(entry.amount)} ${entry.currency}`, 9);
             }
             const transport = itinerary.transportCosts.filter((entry) => entry.dayId.toString() === day._id.toString());
             for (const entry of transport) paragraph(`Transport: ${entry.mode} | ${cityNames.get(entry.fromCityId) ?? entry.fromCityId} to ${cityNames.get(entry.toCityId) ?? entry.toCityId} | ${amount(entry.amount)} ${entry.currency}`, 9);
             if (day.bookingLinks?.length) paragraph(`Linked bookings: ${day.bookingLinks.length} (eligible costs included in day totals; private booking details omitted)`, 9);
             const budget = itinerary.budget!.days.find((entry) => entry.dayId === day._id.toString());
-            if (budget?.byCurrency.length) { paragraph('Day totals', 10, '#124E66'); totals(budget.byCurrency); }
+            if (budget?.byCurrency.length) { paragraph('Day totals', 10, '#6F294F'); totals(budget.byCurrency); }
           }
           const range = doc.bufferedPageRange();
           for (let page = 0; page < range.count; page++) {
             doc.switchToPage(page);
-            doc.font('Body').fontSize(8).fillColor('#657886').text('WAYORA | ITINERARY', 48, 28, { lineBreak: false });
-            doc.moveTo(48, 45).lineTo(doc.page.width - 48, 45).strokeColor('#D9E3E8').stroke();
-            doc.font('Body').fontSize(8).fillColor('#657886').text(`Page ${page + 1} of ${range.count}`, 48, doc.page.height - 30, { lineBreak: false });
+            doc.font('Body').fontSize(8).fillColor('#FFF8EF').text('WAYORA | ITINERARY', 48, 15, { lineBreak: false });
+            doc.moveTo(48, 45).lineTo(doc.page.width - 48, 45).strokeColor('#C9A66B').stroke();
+            doc.font('Body').fontSize(8).fillColor('#5E5658').text(`Page ${page + 1} of ${range.count}`, 48, doc.page.height - 30, { lineBreak: false });
           }
           doc.end();
         } catch (error) { fail(error); }

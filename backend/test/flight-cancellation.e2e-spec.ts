@@ -37,6 +37,7 @@ import { NotificationService } from '../src/modules/notifications/notification.s
 import { Notification, NotificationSchema } from '../src/modules/notifications/schemas/notification.schema';
 import { RefundService } from '../src/modules/payments/refund.service';
 import { Refund, RefundSchema } from '../src/modules/payments/schemas/refund.schema';
+import { Payment, PaymentSchema, PaymentStatus } from '../src/modules/payments/schemas/payment.schema';
 
 jest.setTimeout(180_000);
 
@@ -68,6 +69,7 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
       [Notification.name]: connection.model(Notification.name, NotificationSchema),
       [FlightBooking.name]: connection.model(FlightBooking.name, FlightBookingSchema),
       [Refund.name]: connection.model(Refund.name, RefundSchema),
+      [Payment.name]: connection.model(Payment.name, PaymentSchema),
     };
     flights = models[Flight.name] as Model<Flight>;
     bookings = models[FlightBooking.name] as Model<FlightBooking>;
@@ -82,7 +84,7 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
   });
 
   beforeEach(async () => {
-    await Promise.all(([flights, bookings, refunds, notifications, models[User.name], models[Airline.name]] as Model<any>[]).map((model) => model.deleteMany({})));
+    await Promise.all(([flights, bookings, refunds, models[Payment.name], notifications, models[User.name], models[Airline.name]] as Model<any>[]).map((model) => model.deleteMany({})));
     sessions = new Map();
     const fixture = await Test.createTestingModule({
       controllers: [FlightsController],
@@ -163,11 +165,17 @@ describe('POST /api/flights/:id/cancel (e2e, FLT-06)', () => {
       passengers: [{ firstName: 'Test', lastName: 'Passenger', email: 'passenger@example.com', extraBags: 0 }],
       totalAmount: { value: 45050, currency: 'EGP' },
     };
-    await bookings.create([
+    const [confirmedBooking] = await bookings.create([
       { ...base, userId: new Types.ObjectId(), status: FlightBookingStatus.Confirmed },
       { ...base, userId: new Types.ObjectId(), status: FlightBookingStatus.PendingPayment, holdExpiresAt: new Date(Date.now() + 600_000) },
       { ...base, userId: new Types.ObjectId(), status: FlightBookingStatus.Expired },
     ]);
+    await models[Payment.name].create({
+      bookingType: 'flight', bookingId: confirmedBooking._id, userId: confirmedBooking.userId,
+      acceptanceId: new Types.ObjectId(), holdExpiresAt: new Date(Date.now() - 60_000),
+      stripePaymentId: `pi_test_${confirmedBooking.id}`, amount: confirmedBooking.totalAmount.value,
+      currency: confirmedBooking.totalAmount.currency, status: PaymentStatus.Succeeded,
+    });
     return flight;
   }
 

@@ -103,7 +103,10 @@ export class FavouritesController {
   }
 
   @Delete('hotels/:hotelId')
-  @ApiOperation({ summary: 'Remove a hotel from favourites (BON-02)' })
+  @ApiOperation({
+    summary: 'Remove a hotel from favourites (BON-02)',
+    description: 'Idempotent: returns { removed: true } whether or not the favourite existed.',
+  })
   @ApiOkResponse({ type: FavouriteRemovalResponseDto })
   @ApiUnauthorizedResponse({
     description: 'Authentication is missing or invalid.',
@@ -119,7 +122,10 @@ export class FavouritesController {
   }
 
   @Delete('itineraries/:itineraryId')
-  @ApiOperation({ summary: 'Remove an itinerary from favourites (BON-02)' })
+  @ApiOperation({
+    summary: 'Remove an itinerary from favourites (BON-02)',
+    description: 'Idempotent: returns { removed: true } whether or not the favourite existed.',
+  })
   @ApiOkResponse({ type: FavouriteRemovalResponseDto })
   @ApiUnauthorizedResponse({
     description: 'Authentication is missing or invalid.',

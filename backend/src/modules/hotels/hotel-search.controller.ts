@@ -43,7 +43,7 @@ export class HotelSearchController {
       'not a whole number of at least 0, minPrice greater than maxPrice, a rating outside 1 to 5, a sort other than ' +
       'price or rating, an order other than asc or desc, or order without sort.',
   })
-  @ApiServiceUnavailableResponse({ description: 'The database or reference data is unavailable.' })
+  @ApiServiceUnavailableResponse({ description: 'The database, reference data, or a stored room price using another currency is unavailable.' })
   find(@Query() query: SearchHotelsQueryDto): Promise<HotelSearchResponseDto> {
     return this.search.search(query);
   }

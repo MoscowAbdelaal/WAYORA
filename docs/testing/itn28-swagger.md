@@ -28,6 +28,18 @@ http://localhost:4000/api/itineraries/{id}/pdf?disposition=inline
 
 Expect **200** with inline disposition; use the PDF viewer's Print action. The server does not operate an OS printer. Browser preferences may download PDFs even with inline disposition.
 
+## Frontend UI smoke test
+
+1. Sign in as the owner of a test itinerary and open **My itineraries** (`/itineraries`).
+2. Open the itinerary editor at `/itineraries/{id}` and select **Download PDF** in the Export card.
+3. Confirm the browser downloads a PDF named from the itinerary title. Open it and compare its saved title, ordered days, activities, and budget with the editor. The pages use the WAYORA field-atlas design: warm paper, a plum route/compass motif, quiet topographic corners, and a ticket-stub edge.
+4. On a multi-page itinerary, inspect the first, a middle, and the last page. Check that the artwork repeats, page numbers are correct, and long notes/budgets remain clearly readable in the open center.
+5. Select and copy a title or activity name from the PDF to confirm itinerary details remain real selectable text, not part of the background image. Try browser Print from the inline preview if desired.
+6. Change a trip field without saving. Confirm **Download PDF** is disabled until the change is saved or reset; the export represents saved itinerary data only.
+7. If the request fails, confirm the editor displays an error and remains usable for retry.
+
+This UI smoke test exercises the frontend download handoff. The API authorization, binary response, parsing, and rendering behavior remain covered separately by the automated tests and Swagger scenarios below.
+
 | Scenario | Action | Expected result | Manual result |
 | --- | --- | --- | --- |
 | Saved contents | Download an owned itinerary | 200; title, countries, ordered days/dates, notes, activities and recorded budgets match current detail/summary | PENDING |

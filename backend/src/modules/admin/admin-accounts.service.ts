@@ -66,7 +66,7 @@ export class AdminAccountsService {
         name: account.name,
         email: account.email,
         role: account.role,
-        status: account.status,
+        status: account.status ?? AccountStatus.Active,
         registrationDate: account.createdAt,
       })),
       pagination: paginationMetadata(page, limit, total),
@@ -83,6 +83,7 @@ export class AdminAccountsService {
 
   private async changeAccountStatus(accountId: string, actorId: string, nextStatus: AccountStatus) {
     const users = this.requireUsers();
+    const auditLog = this.requireAuditLog();
     if (!Types.ObjectId.isValid(accountId)) {
       throw new BadRequestException({
         message: ['id must be a valid account ID'],
@@ -123,7 +124,7 @@ export class AdminAccountsService {
       );
     }
 
-    await this.auditLog?.record(
+    await auditLog.record(
       actorId,
       nextStatus === AccountStatus.Suspended ? AdminAuditAction.AccountSuspended : AdminAuditAction.AccountReactivated,
       AdminAuditTargetType.Account,
@@ -149,6 +150,13 @@ export class AdminAccountsService {
       );
     }
     return this.users;
+  }
+
+  private requireAuditLog(): AdminAuditLogService {
+    if (!this.auditLog) {
+      throw new ServiceUnavailableException('Administrative audit logging is unavailable');
+    }
+    return this.auditLog;
   }
 }
 

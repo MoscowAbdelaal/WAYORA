@@ -195,7 +195,13 @@ export function AuthorProfileView({ authorId }: { authorId: string }) {
                       <Card key={itinerary.id} className="space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                            {itinerary.title}
+                            <Link
+                              href={`/itineraries/explore/${encodeURIComponent(itinerary.id)}`}
+                              className="rounded underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                            >
+                              {itinerary.title}
+                              <span className="sr-only"> public itinerary</span>
+                            </Link>
                           </h3>
                           <StatusBadge status="Public" />
                         </div>
@@ -216,6 +222,13 @@ export function AuthorProfileView({ authorId }: { authorId: string }) {
                             ))}
                           </div>
                         )}
+                        <Link
+                          href={`/itineraries/explore/${encodeURIComponent(itinerary.id)}`}
+                          className="inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline"
+                        >
+                          View public itinerary
+                          <span className="sr-only">: {itinerary.title}</span>
+                        </Link>
                       </Card>
                     ))}
                   </div>

@@ -128,10 +128,11 @@ describe('Round-trip flight search (FLT-12)', () => {
 
       expect(result).toMatchObject({
         tripType: TripType.RoundTrip,
+        currency: 'EGP',
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-10', passengers: 2 },
         compatibility: { rule: ROUND_TRIP_COMPATIBILITY_RULE, description: expect.stringContaining('later than') },
-        outbound: { total: 1, page: 1, limit: 10, totalPages: 1 },
-        return: { total: 1, page: 1, limit: 10, totalPages: 1 },
+        outbound: { currency: 'EGP', total: 1, page: 1, limit: 10, totalPages: 1 },
+        return: { currency: 'EGP', total: 1, page: 1, limit: 10, totalPages: 1 },
       });
       expect(ids(result.outbound)).toEqual([outbound.id]);
       expect(ids(result.return)).toEqual([inbound.id]);
@@ -222,8 +223,8 @@ describe('Round-trip flight search (FLT-12)', () => {
 
       const result = await roundTrip({ returnDate: '2030-12-05' });
 
-      expect(result.outbound).toEqual({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
-      expect(result.return).toEqual({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+      expect(result.outbound).toEqual({ currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+      expect(result.return).toEqual({ currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
     });
 
     it('applies the rule before pagination, so totals and pages only count combinable options', async () => {
@@ -265,11 +266,12 @@ describe('Round-trip flight search (FLT-12)', () => {
       const result = await roundTrip();
       expect(result).toEqual({
         tripType: TripType.RoundTrip,
+        currency: 'EGP',
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', returnDate: '2030-12-10', passengers: 2 },
         filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
         compatibility: { rule: ROUND_TRIP_COMPATIBILITY_RULE, description: expect.any(String) },
-        outbound: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 },
-        return: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 },
+        outbound: { currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0 },
+        return: { currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0 },
       });
     });
   });

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import type { AnchorHTMLAttributes } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flightDetailsFixture } from '../../../features/flights/flight-details.fixture';
 import {
@@ -16,14 +17,27 @@ vi.mock('../../../lib/api/flights', async (importOriginal) => ({
   searchFlights: vi.fn(),
   getFlightDetails: vi.fn(),
 }));
+vi.mock('next/link', async () => {
+  const { createElement } = await import('react');
+  return {
+    default: (props: AnchorHTMLAttributes<HTMLAnchorElement> & { scroll?: boolean }) => {
+      const { href, scroll, children, ...rest } = props;
+      return createElement('a', {
+        ...rest,
+        href,
+        'data-next-scroll': scroll === false ? 'preserve' : undefined,
+      }, children);
+    },
+  };
+});
 vi.mock('next/server', () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('../../../components/auth/auth-provider', () => ({ useAuth: () => ({ user: { id: 'u1', role: 'Registered User' }, loading: false }) }));
 
 const search = vi.mocked(searchFlights);
 const details = vi.mocked(getFlightDetails);
-const oneWay = { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: '2' };
-const roundTrip = { ...oneWay, tripType: 'round-trip', returnDate: '2030-12-05' };
+const oneWay = { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: '2' };
+const roundTrip = { ...oneWay, tripType: 'round-trip', returnDate: '2027-12-05' };
 const renderPage = async (params: Record<string, string> = {}) =>
   render(await FlightSearchPage({ searchParams: Promise.resolve(params) }));
 const query = (href: string | null) => Object.fromEntries(new URL(href ?? '', 'http://x').searchParams);
@@ -51,11 +65,20 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
   it('searches with the exact backend parameters', async () => {
     search.mockResolvedValue(oneWayResponseFixture());
     await renderPage({ ...oneWay, sort: 'price', order: 'desc', page: '2' });
-    expect(search).toHaveBeenCalledWith({ tripType: 'one-way', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 2, sort: 'price', order: 'desc', page: 2 });
+    expect(search).toHaveBeenCalledWith({ tripType: 'one-way', departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2027-12-05', passengers: 2, sort: 'price', order: 'desc', page: 2 });
   });
 
   describe('one-way results', () => {
     beforeEach(() => search.mockResolvedValue(oneWayResponseFixture()));
+
+    it('loads price refinements from cabin currency when the response has no top-level currency', async () => {
+      search.mockResolvedValue(oneWayResponseFixture({ currency: undefined }));
+      await renderPage(oneWay);
+
+      expect(screen.getByLabelText('Minimum price (EGP)')).toBeEnabled();
+      expect(screen.getByLabelText('Maximum price (EGP)')).toBeEnabled();
+      expect(screen.queryByText('Search flights first to load the platform currency.')).not.toBeInTheDocument();
+    });
 
     it('shows airline, flight number, route with cities, local times with zones, duration, fares, seats and baggage', async () => {
       await renderPage(oneWay);
@@ -113,6 +136,16 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
     expect(query(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href'))).toEqual(oneWay);
   });
 
+  it('offers nearby dates only when a live search confirms availability', async () => {
+    search.mockResolvedValueOnce(oneWayResponseFixture({ items: [], total: 0, totalPages: 0 }));
+    search.mockResolvedValue(oneWayResponseFixture());
+    await renderPage(oneWay);
+    const section = screen.getByRole('region', { name: 'Nearby dates with flights' });
+    expect(within(section).getAllByRole('link')).toHaveLength(3);
+    expect(within(section).getByRole('link', { name: 'Dec 4' })).toHaveAttribute('href', expect.stringContaining('departureDate=2027-12-04'));
+    expect(search).toHaveBeenCalledTimes(5);
+  });
+
   it('maps backend field errors onto the form fields (GEN-02)', async () => {
     search.mockRejectedValue({ statusCode: 400, message: ['departureDate cannot be in the past'], errors: [{ field: 'departureDate', messages: ['departureDate cannot be in the past'] }] });
     await renderPage(oneWay);
@@ -145,6 +178,7 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
       expect(within(returns).queryByRole('button')).not.toBeInTheDocument();
       const choose = screen.getByRole('link', { name: 'Choose outbound Economy on MS777' });
       expect(query(choose.getAttribute('href'))).toEqual({ ...roundTrip, outboundFlightId: 'f-out-1', outboundCabinId: 'c-eco' });
+      expect(choose).toHaveAttribute('data-next-scroll', 'preserve');
     });
 
     it('after choosing, only returns departing after the outbound lands can be selected, as one round trip', async () => {
@@ -166,7 +200,7 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
       await renderPage({ ...roundTrip, outboundFlightId: 'f-out-1', outboundCabinId: 'c-eco', sort: 'price', returnPage: '1' });
       const next = within(screen.getByRole('navigation', { name: 'Outbound result pages' })).getByRole('link', { name: 'Next page' });
       expect(query(next.getAttribute('href'))).toEqual({ ...roundTrip, sort: 'price', page: '2', outboundFlightId: 'f-out-1', outboundCabinId: 'c-eco' });
-      expect(search).toHaveBeenCalledWith(expect.objectContaining({ tripType: 'round-trip', returnDate: '2030-12-05', sort: 'price' }));
+      expect(search).toHaveBeenCalledWith(expect.objectContaining({ tripType: 'round-trip', returnDate: '2027-12-05', sort: 'price' }));
     });
 
     it('explains a stale outbound choice and offers to choose again', async () => {
@@ -183,13 +217,13 @@ describe('flight search page (FLT-11, FLT-12, FLT-15, GEN-04/05/06)', () => {
     });
 
     it('shows "no flights found" when either leg has no combinable option', async () => {
-      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 }, return: { items: [], total: 0, page: 1, limit: 10, totalPages: 0 } }));
+      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [], currency: 'EGP', total: 0, page: 1, limit: 10, totalPages: 0 }, return: { items: [], currency: 'EGP', total: 0, page: 1, limit: 10, totalPages: 0 } }));
       await renderPage(roundTrip);
       expect(screen.getByRole('heading', { name: 'No flights found' })).toBeInTheDocument();
     });
 
     it('lays out the two legs side by side on wide screens and stacked on mobile', async () => {
-      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [searchResultFixture()], total: 1, page: 1, limit: 10, totalPages: 1 } }));
+      search.mockResolvedValue(roundTripResponseFixture({ outbound: { items: [searchResultFixture()], currency: 'EGP', total: 1, page: 1, limit: 10, totalPages: 1 } }));
       await renderPage(roundTrip);
       const outbound = screen.getByRole('region', { name: 'Outbound flights' });
       expect(outbound.parentElement).toHaveClass('grid', 'xl:grid-cols-2');

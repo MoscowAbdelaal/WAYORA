@@ -1,11 +1,14 @@
-import mongoose, { Connection, Model, Types } from 'mongoose';
+import mongoose, { Connection, HydratedDocument, Model, Types } from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { ProviderStatus } from '../../common/provider-status';
 import { Airline, AirlineSchema } from '../airlines/schemas/airline.schema';
 import { UserRole } from '../auth/schemas/user.schema';
 import { FlightClock } from '../flights/flight-clock';
+import { FlightStatus } from '../flights/flight-status';
+import { TripType } from '../flights/round-trip';
 import { CabinType } from '../flights/cabin-type';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
+import { FlightSeatAssignment, FlightSeatAssignmentSchema } from '../flights/schemas/flight-seat-assignment.schema';
 import { FlightBookingStatus } from './flight-booking-status';
 import { FlightBookingReadService } from './flight-booking-read.service';
 import {
@@ -21,6 +24,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
   let flights: Model<Flight>;
   let airlines: Model<Airline>;
   let bookings: Model<FlightBooking>;
+  let assignments: Model<FlightSeatAssignment>;
   let service: FlightBookingReadService;
   let now: Date;
   let airlineId: Types.ObjectId;
@@ -48,13 +52,18 @@ describe('FlightBookingReadService (FLT-25)', () => {
       FlightBooking.name,
       FlightBookingSchema,
     ) as unknown as Model<FlightBooking>;
+    assignments = connection.model(
+      FlightSeatAssignment.name,
+      FlightSeatAssignmentSchema,
+    ) as unknown as Model<FlightSeatAssignment>;
     await Promise.all(
-      [flights, airlines, bookings].map((model) => model.createCollection()),
+      [flights, airlines, bookings, assignments].map((model) => model.createCollection()),
     );
     await Promise.all([
       flights.createIndexes(),
       airlines.createIndexes(),
       bookings.createIndexes(),
+      assignments.createIndexes(),
     ]);
   });
 
@@ -63,10 +72,11 @@ describe('FlightBookingReadService (FLT-25)', () => {
       flights.deleteMany({}),
       airlines.deleteMany({}),
       bookings.deleteMany({}),
+      assignments.deleteMany({}),
     ]);
     now = new Date('2040-01-01T00:00:00.000Z');
     const clock: FlightClock = { now: () => new Date(now) };
-    service = new FlightBookingReadService(bookings, flights, airlines, clock);
+    service = new FlightBookingReadService(bookings, flights, airlines, clock, undefined, assignments);
     airlineId = (
       await airlines.create({
         name: 'Wayora Air',
@@ -90,6 +100,21 @@ describe('FlightBookingReadService (FLT-25)', () => {
     });
   });
 
+  it('detects only the caller’s upcoming confirmed flight segments', async () => {
+    const future = await makeFlight('WA200', '2040-02-01T10:00:00.000Z', '2040-02-01T14:00:00.000Z');
+    const past = await makeFlight('WA201', '2039-12-30T10:00:00.000Z', '2039-12-30T14:00:00.000Z');
+    const futureReturn = await makeFlight('WA202', '2040-01-02T10:00:00.000Z', '2040-01-02T14:00:00.000Z');
+    await makeBooking(ownerId, future, FlightBookingStatus.Confirmed);
+    await makeBooking(ownerId, past, FlightBookingStatus.Cancelled);
+    await makeBooking(otherUserId, future, FlightBookingStatus.Confirmed);
+    await makeBooking(ownerId, past, FlightBookingStatus.Confirmed, futureReturn);
+
+    await expect(service.hasUpcomingConfirmedBooking(ownerId.toString(), now)).resolves.toBe(true);
+    await bookings.deleteMany({ userId: ownerId });
+    await makeBooking(ownerId, past, FlightBookingStatus.Confirmed);
+    await expect(service.hasUpcomingConfirmedBooking(ownerId.toString(), now)).resolves.toBe(false);
+  });
+
   it('groups own bookings by persisted status and the arrival time of the final segment', async () => {
     const future = await makeFlight(
       'WA100',
@@ -106,6 +131,11 @@ describe('FlightBookingReadService (FLT-25)', () => {
       '2039-12-01T10:00:00.000Z',
       '2039-12-01T14:00:00.000Z',
     );
+    const olderPast = await makeFlight(
+      'WA104',
+      '2039-11-29T10:00:00.000Z',
+      '2039-11-29T14:00:00.000Z',
+    );
     const cancelledFuture = await makeFlight(
       'WA103',
       '2040-03-01T10:00:00.000Z',
@@ -113,7 +143,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     );
 
     await makeBooking(ownerId, future, FlightBookingStatus.Confirmed);
-    await makeBooking(ownerId, past, FlightBookingStatus.Completed);
+    await makeBooking(ownerId, olderPast, FlightBookingStatus.Completed);
     await makeBooking(ownerId, past, FlightBookingStatus.Confirmed);
     await makeBooking(ownerId, cancelledFuture, FlightBookingStatus.Cancelled);
     await makeBooking(ownerId, future, FlightBookingStatus.Expired);
@@ -129,6 +159,12 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(groups.upcoming).toHaveLength(2);
     expect(groups.past).toHaveLength(2);
     expect(groups.cancelled).toHaveLength(2);
+    expect(
+      groups.upcoming.map((booking) => booking.segments[0].flight.flightNumber),
+    ).toEqual(['WA102', 'WA100']);
+    expect(
+      groups.past.map((booking) => booking.segments[0].flight.flightNumber),
+    ).toEqual(['WA102', 'WA104']);
     expect(
       groups.upcoming.every(
         (booking) => booking.status === FlightBookingStatus.Confirmed,
@@ -187,6 +223,11 @@ describe('FlightBookingReadService (FLT-25)', () => {
       FlightBookingStatus.PendingPayment,
       inbound,
     );
+    const [passenger] = stored.passengers;
+    await assignments.create([
+      { bookingId: stored._id, passengerId: passenger._id, flightId: outbound._id, cabinId: outbound.cabins[0]._id, seatId: '1A', assignedAt: now },
+      { bookingId: stored._id, passengerId: passenger._id, flightId: inbound._id, cabinId: inbound.cabins[0]._id, seatId: '2C', assignedAt: now },
+    ]);
     await bookings.updateOne(
       { _id: stored._id },
       {
@@ -208,9 +249,10 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(result).toMatchObject({
       id: stored._id.toString(),
       bookingReference: expect.stringMatching(/^[A-HJ-NP-Z2-9]{8}$/),
-      tripType: 'round-trip',
+          tripType: TripType.RoundTrip,
       status: FlightBookingStatus.PendingPayment,
       totalAmount: { value: 50000, currency: 'EGP' },
+      seats: 1,
       segments: [
         {
           direction: 'outbound',
@@ -229,6 +271,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
           lastName: 'Hassan',
           email: 'amira@example.test',
           extraBags: 1,
+          seats: [{ direction: 'outbound', seatId: '1A' }, { direction: 'return', seatId: '2C' }],
         },
         {
           firstName: 'Omar',
@@ -267,7 +310,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     expect(first.bookingReference).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect(second.bookingReference).toBe(first.bookingReference);
     expect(
-      (await bookings.findById(booking._id).lean())?.bookingReference,
+      (await bookings.findById(booking._id).lean<FlightBooking>())?.bookingReference,
     ).toBe(first.bookingReference);
   });
 
@@ -320,7 +363,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
     flightNumber: string,
     departure: string,
     arrival: string,
-  ) {
+  ): Promise<HydratedDocument<Flight>> {
     return flights.create({
       flightNumber,
       airlineId,
@@ -329,7 +372,7 @@ describe('FlightBookingReadService (FLT-25)', () => {
       departureTime: new Date(departure),
       arrivalTime: new Date(arrival),
       departureLocalDate: departure.slice(0, 10),
-      status: 'Scheduled',
+      status: FlightStatus.Scheduled,
       cabins: [
         {
           type: CabinType.Economy,
@@ -350,14 +393,14 @@ describe('FlightBookingReadService (FLT-25)', () => {
     flight: Flight & { _id: Types.ObjectId },
     status: FlightBookingStatus,
     returnFlight?: Flight & { _id: Types.ObjectId },
-  ) {
+  ): Promise<HydratedDocument<FlightBooking>> {
     return bookings.create({
       userId,
       flightId: flight._id,
       cabinId: flight.cabins[0]._id,
       ...(returnFlight
         ? {
-            tripType: 'round-trip',
+            tripType: TripType.RoundTrip,
             returnFlightId: returnFlight._id,
             returnCabinId: returnFlight.cabins[0]._id,
           }

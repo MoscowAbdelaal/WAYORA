@@ -114,7 +114,7 @@ describe('FlightSearchService (FLT-11)', () => {
       const result = await search();
 
       expect(result).toEqual({
-        items: [expect.any(Object)], total: 1, page: 1, limit: 10, totalPages: 1,
+        currency: 'EGP', items: [expect.any(Object)], total: 1, page: 1, limit: 10, totalPages: 1,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 1 },
         filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
       });
@@ -160,7 +160,7 @@ describe('FlightSearchService (FLT-11)', () => {
     it('returns 200-shaped empty results when nothing matches', async () => {
       await flight({ arrivalAirport: 'DXB' });
       await expect(search()).resolves.toEqual({
-        items: [], total: 0, page: 1, limit: 10, totalPages: 0,
+        currency: 'EGP', items: [], total: 0, page: 1, limit: 10, totalPages: 0,
         criteria: { departureAirport: 'CAI', arrivalAirport: 'LHR', departureDate: '2030-12-05', passengers: 1 },
         filters: { minPrice: null, maxPrice: null, sort: null, order: null, cabinType: null },
       });

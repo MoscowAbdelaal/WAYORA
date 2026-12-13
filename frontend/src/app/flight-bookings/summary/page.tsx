@@ -5,12 +5,16 @@ import { useRouter } from "next/navigation";
 import { Button } from "../../../components/ui/button";
 import { Spinner } from "../../../components/ui/spinner";
 import { BookingSummaryView } from "../../../features/bookings/booking-summary-view";
+import { listAirports } from "../../../lib/api/flights";
+import { airportTimeZoneMap } from "../../../lib/utils/flight-format";
 import { ProviderPolicyReview } from "../../../features/bookings/provider-policy-review";
+import { PrepaymentSeatSelectionDialog, isSeatSelectionComplete, requiredSeatPassengerIndexes } from "../../../features/bookings/prepayment-seat-selection-dialog";
 import {
   getFlightBookingSummary,
   holdFlightBooking,
 } from "../../../lib/api/bookings";
 import type { FlightBookingHold } from "../../../lib/api/bookings";
+import { getFlightBooking, type FlightBookingRecord } from "../../../lib/api/flight-bookings";
 import {
   loadFlightBookingDraft,
   savePaymentHandoff,
@@ -30,6 +34,7 @@ type SummaryState =
       status: "ready";
       draft: FlightBookingDraft;
       summary: FlightBookingSummary;
+      airportTimeZones: Record<string, string>;
     }
   | { status: "handed-off" };
 
@@ -38,6 +43,8 @@ export default function FlightBookingSummaryPage() {
   const [state, setState] = useState<SummaryState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [hold, setHold] = useState<FlightBookingHold>();
+  const [seatBooking, setSeatBooking] = useState<FlightBookingRecord>();
+  const [showSeatSelection, setShowSeatSelection] = useState(false);
   const [showPolicies, setShowPolicies] = useState(false);
   const [creatingHold, setCreatingHold] = useState(false);
   const [holdError, setHoldError] = useState("");
@@ -57,8 +64,11 @@ export default function FlightBookingSummaryPage() {
         return;
       }
       try {
-        const summary = await getFlightBookingSummary(draft);
-        if (active) setState({ status: "ready", draft, summary });
+        const [summary, airports] = await Promise.all([
+          getFlightBookingSummary(draft),
+          listAirports().catch(() => []),
+        ]);
+        if (active) setState({ status: "ready", draft, summary, airportTimeZones: airportTimeZoneMap(airports) });
       } catch (error) {
         const message =
           (error as { message?: string }).message ??
@@ -77,27 +87,49 @@ export default function FlightBookingSummaryPage() {
     else router.push("/");
   };
 
-  const reviewPolicies = async () => {
+  const continueFromSummary = async () => {
     if (state.status !== "ready" || creatingHold) return;
     if (hold?.holdExpiresAt && Date.parse(hold.holdExpiresAt) > Date.now()) {
-      setShowPolicies(true);
+      if (!seatBooking) {
+        try {
+          setCreatingHold(true);
+          setHoldError("");
+          const existingBooking = await getFlightBooking(hold.id);
+          setSeatBooking(existingBooking);
+          if (isSeatSelectionComplete(state.draft, existingBooking, state.airportTimeZones)) setShowPolicies(true);
+          else setShowSeatSelection(true);
+        } catch (error) {
+          const { message } = error as Partial<ApiError>;
+          setHoldError((Array.isArray(message) ? message.join(" ") : message) || "We could not load your held seats. Try again.");
+        } finally {
+          setCreatingHold(false);
+        }
+        return;
+      }
+      if (isSeatSelectionComplete(state.draft, seatBooking, state.airportTimeZones)) setShowPolicies(true);
+      else setShowSeatSelection(true);
       return;
     }
     if (hold) {
       holdKey.current = null;
       setHold(undefined);
+      setSeatBooking(undefined);
     }
     setCreatingHold(true);
     setHoldError("");
     try {
       holdKey.current ??= window.crypto.randomUUID();
-      setHold(await holdFlightBooking(state.draft, holdKey.current));
-      setShowPolicies(true);
+      const createdHold = await holdFlightBooking(state.draft, holdKey.current);
+      setHold(createdHold);
+      const booking = await getFlightBooking(createdHold.id);
+      setSeatBooking(booking);
+      if (requiredSeatPassengerIndexes(state.draft, booking, state.airportTimeZones).length === 0) setShowPolicies(true);
+      else setShowSeatSelection(true);
     } catch (error) {
       const { message } = error as Partial<ApiError>;
       setHoldError(
         (Array.isArray(message) ? message.join(" ") : message) ||
-          "We could not reserve your seats. Please try again.",
+          "We could not prepare your flight hold and seats. Please try again.",
       );
     } finally {
       setCreatingHold(false);
@@ -120,6 +152,22 @@ export default function FlightBookingSummaryPage() {
   };
 
   if (state.status === "ready") {
+    if (showSeatSelection && seatBooking) {
+      return <PrepaymentSeatSelectionDialog
+        booking={seatBooking}
+        draft={state.draft}
+        airportTimeZones={state.airportTimeZones}
+        onBack={() => setShowSeatSelection(false)}
+        onComplete={(updatedBooking) => { setSeatBooking(updatedBooking); setShowSeatSelection(false); setShowPolicies(true); }}
+        onSeatAssigned={(passengerId, direction, seatId) => setSeatBooking((current) => current ? ({
+          ...current,
+          passengers: current.passengers.map((passenger) => passenger.id !== passengerId ? passenger : ({
+            ...passenger,
+            seats: [...(passenger.seats ?? []).filter((seat) => seat.direction !== direction), { direction, seatId }],
+          })),
+        }) : current)}
+      />;
+    }
     if (hold && showPolicies) {
       return (
         <ProviderPolicyReview
@@ -134,8 +182,10 @@ export default function FlightBookingSummaryPage() {
     return (
       <BookingSummaryView
         summary={state.summary}
+        airportTimeZones={state.airportTimeZones}
         onBack={goBack}
-        onReviewPolicies={reviewPolicies}
+        onReviewPolicies={() => void continueFromSummary()}
+        seatSelectionComplete={Boolean(seatBooking && isSeatSelectionComplete(state.draft, seatBooking, state.airportTimeZones))}
         creatingHold={creatingHold}
         holdError={holdError}
       />
@@ -180,7 +230,7 @@ export default function FlightBookingSummaryPage() {
       {state.status === "handed-off" && (
         <div
           role="status"
-          className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+          className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 dark:border-line dark:bg-surface-muted dark:text-success"
         >
           <p>Your reviewed booking is ready for the payment step.</p>
           <Button type="button" variant="outline" onClick={goBack}>

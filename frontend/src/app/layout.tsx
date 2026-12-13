@@ -15,6 +15,7 @@ const bodyFont = localFont({ src: "../assets/fonts/onest-latin.woff2", variable:
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  alternates: { canonical: "/" },
   title: { default: "WAYORA — Plan the way there", template: "%s · WAYORA" },
   description: "Bring flights, stays, and day-by-day plans together in one place with WAYORA.",
   openGraph: {
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
     description: "Bring flights, stays, and day-by-day plans together in one place.",
     siteName: "WAYORA",
     type: "website",
+    url: "/",
     images: [{ url: "/images/wayora-home.webp", width: 1200, height: 630, alt: "A Mediterranean harbor city at dusk" }],
   },
   twitter: { card: "summary_large_image", title: "WAYORA — Plan the way there", description: "Bring flights, stays, and day-by-day plans together in one place.", images: ["/images/wayora-home.webp"] },

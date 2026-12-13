@@ -30,6 +30,18 @@ export async function register(input: RegisterInput) {
   return apiClient.post<{ id: string; name: string; email: string }>('/auth/register', input);
 }
 
+export function verifyEmail(token: string) {
+  return apiClient.get<{ message: string }>('/auth/verify-email', { token });
+}
+
+export function requestPasswordReset(email: string) {
+  return apiClient.post<{ message: string }>('/auth/forgot-password', { email });
+}
+
+export function resetPassword(input: { token: string; newPassword: string }) {
+  return apiClient.post<{ message: string }>('/auth/reset-password', input);
+}
+
 export function login(input: LoginInput) {
   return apiClient.post<AuthUser>('/auth/login', input);
 }
