@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicItineraryDetailView } from './public-itinerary-detail-view';
 import type { PublicItineraryDetail } from '../../types/itineraries';
@@ -53,6 +53,19 @@ describe('PublicItineraryDetailView reporting', () => {
     expect(action).toHaveAttribute('data-content-type', 'itinerary');
     expect(action).toHaveAttribute('data-content-id', 'itinerary-1');
     expect(action).toHaveAttribute('data-return-path', '/itineraries/explore/itinerary-1');
+  });
+
+  it('keeps the read-only notice compact and places visitor actions below the shared budget', async () => {
+    render(<PublicItineraryDetailView id="itinerary-1" />);
+
+    const notice = await screen.findByRole('note');
+    expect(notice).toHaveTextContent('Public read-only itinerary.');
+    expect(notice).toHaveClass('px-3', 'py-2');
+    const sidebar = screen.getByRole('complementary');
+    expect(sidebar.querySelector('[data-testid="report-itinerary"]')).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'Sign in to save' })).toBeInTheDocument();
+    expect(sidebar.children[0]).toHaveTextContent('Shared budget');
+    expect(sidebar.children[1]).toContainElement(sidebar.querySelector('[data-testid="report-itinerary"]'));
   });
 
   it('lets a signed-in viewer clone the public trip into their private itineraries', async () => {

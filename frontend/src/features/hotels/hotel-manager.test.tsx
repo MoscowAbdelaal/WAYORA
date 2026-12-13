@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getManagedHotel, getRoomDateStatus, listManagedRooms, setHotelCancellationTiers, setHotelTimes } from '../../lib/api/hotel-management';
+import { deleteManagedRoom, getManagedHotel, getRoomDateStatus, listManagedRooms, setHotelCancellationTiers, setHotelTimes } from '../../lib/api/hotel-management';
 import { hotelDetailsFixture } from './hotel-details.fixture';
 import { HotelManager } from './hotel-manager';
 
@@ -73,6 +73,22 @@ describe('Hotel manager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Room 11')).toBeInTheDocument();
     expect(screen.queryByText('Room 1')).not.toBeInTheDocument();
+  });
+
+  it('uses a WAYORA confirmation dialog before deleting a room', async () => {
+    loadHotel.mockResolvedValue(hotelDetailsFixture());
+    loadRooms.mockResolvedValue([{
+      id: 'room-1', hotelId: 'assigned-hotel', name: 'River suite', type: 'Suite',
+      beds: 2, maxOccupancy: 3, pricePerNight: 10000, currency: 'EGP', status: 'Active',
+    }]);
+
+    render(<HotelManager hotelId="assigned-hotel" />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete$/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Delete River suite?' });
+    expect(dialog).toHaveClass('fixed', 'inset-0', 'm-auto');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(vi.mocked(deleteManagedRoom)).not.toHaveBeenCalled();
   });
 
   it('paginates room status results when the range returns more than ten rooms', async () => {

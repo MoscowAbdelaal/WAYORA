@@ -39,16 +39,17 @@ pass. No tests have been run after the user asked to take testing over.
 
 ## Remaining user verification
 
-Mailpit was not listening at `127.0.0.1:8025`, so actual delivery and clicking
-the message as received were not verified. The seeded-browser booking gate and
-verified-account recovery should also be checked manually. The generated link
-must use the actual `FRONTEND_URL` value in the local environment. The
-verification token expires after 24 hours; testing expiry by waiting is not
-practical, so use the automated expiry/service checks or a controlled test
-fixture.
+Moscow reported that the ACC-02 email-verification UI test passed on
+2026-12-13 (recorded as QA-1436). The report did not include step-by-step
+observations, so the seeded-browser booking gate and signed-in session refresh
+are not separately confirmed here. The generated link uses the configured
+`FRONTEND_URL`. The verification token expires after 24 hours; testing expiry
+by waiting is not practical, so use the automated expiry/service checks or a
+controlled test fixture.
 
 ## Outcome
 
 The missing frontend link flow and error-path token echo have been addressed in
-source. ACC-02 remains **partially verified** until the user completes the live
-Mailpit-to-browser and booking-gate checks.
+source. The owner-reported email-verification UI pass is recorded; ACC-02 stays
+**partially verified** until the booking-gate and signed-in session-refresh
+checks are confirmed.
