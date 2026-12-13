@@ -1548,10 +1548,10 @@ const requirements = [
     "req": "The system shall allow a user to export or print an itinerary as PDF.",
     "deps": "ITN-03",
     "complexity": "Medium",
-    "path": "backend/src/itineraries/itinerary-pdf.controller.ts; backend/src/itineraries/itinerary-pdf.renderer.ts; frontend/src/features/itineraries/itinerary-editor-view.tsx",
+    "path": "backend/src/itineraries/itinerary-pdf.controller.ts; backend/src/itineraries/itinerary-pdf.renderer.ts; backend/src/itineraries/pdf/wayora-itinerary-page-template.jpg; frontend/src/features/itineraries/itinerary-editor-view.tsx",
     "test": "backend/src/itineraries/itinerary-pdf.integration.spec.ts; backend/src/itineraries/itinerary-pdf.renderer.spec.ts; frontend/src/features/itineraries/itinerary-editor-view.test.tsx",
     "status": "Implemented and automatically verified; manual QA pending",
-    "finding": "The owner editor downloads the saved itinerary as a PDF through the authenticated API client; the backend enforces owner/Public access and produces a paginated PDF with saved itinerary data and budget. GitHub Actions run 48978812598 passed frontend lint, 604 tests across 91 files, and production build, plus backend lint/build, ITN-16 standalone tests, and 1,405 tests across 119 suites. Earlier backend evidence records 27 focused PDF tests. Owner browser verification remains pending. Manual steps: docs/testing/itn28-swagger.md."
+    "finding": "The owner editor downloads the saved itinerary as a PDF through the authenticated API client; the backend enforces owner/Public access and produces a paginated PDF with saved itinerary data and budget. Each page now layers selectable text over a bundled generated WAYORA field-atlas background, with repeated header and page number. Backend copies the artwork and fonts during build. Focused PDF renderer tests verify the decoration appears on every page while extracted itinerary text and pagination remain intact. Owner browser verification remains pending. Manual steps: docs/testing/itn28-swagger.md and QA-1441 in docs/qa/test-cases.csv."
   },
   {
     "sheet": "Bonus",

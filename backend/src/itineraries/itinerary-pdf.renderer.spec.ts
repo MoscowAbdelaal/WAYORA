@@ -8,13 +8,15 @@ async function parse(bytes: Buffer) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: false });
   const pdf = await task.promise;
-  const pages: string[] = [];
+  const pages: string[] = [], decoratedPages: boolean[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i), content = await page.getTextContent();
     pages.push(content.items.map((item) => 'str' in item ? item.str : '').join(' '));
+    const operators = await page.getOperatorList();
+    decoratedPages.push(operators.fnArray.some((operator) => operator === pdfjs.OPS.paintImageXObject || operator === pdfjs.OPS.paintJpegXObject));
   }
   const actions = await pdf.getJSActions(); await task.destroy();
-  return { pages, text: pages.join('\n'), actions };
+  return { pages, text: pages.join('\n'), actions, decoratedPages };
 }
 
 describe('ITN-28 PDF generation and content', () => {
@@ -24,6 +26,7 @@ describe('ITN-28 PDF generation and content', () => {
     const result = await parse(bytes);
     for (const text of [data.title, 'Cairo', 'Paris', 'Museum visit', '09:30', '360.50', '145.50', '200.00', 'USD', 'Train']) expect(result.text).toContain(text);
     expect(result.text.indexOf('Day 1 |')).toBeLessThan(result.text.indexOf('Day 2 |'));
+    expect(result.text).toContain('WAYORA | ITINERARY'); expect(result.decoratedPages).toEqual(result.pages.map(() => true));
     expect(result.text).not.toContain('6aff00000000000000000006'); expect(JSON.stringify(data)).toBe(before);
     expect(result.actions).toBeNull();
   });
@@ -31,6 +34,7 @@ describe('ITN-28 PDF generation and content', () => {
     const data = fixture(); data.days[0].notes = 'LONGSTART ' + 'A detailed stop on the itinerary. '.repeat(350) + 'X'.repeat(400) + ' LONGEND';
     const result = await parse(await new ItineraryPdfRenderer().render(data));
     expect(result.pages.length).toBeGreaterThan(2); expect(result.text).toContain('LONGSTART'); expect(result.text).toContain('LONGEND');
+    expect(result.decoratedPages).toEqual(result.pages.map(() => true));
     result.pages.forEach((page, index) => expect(page).toContain(`Page ${index + 1} of ${result.pages.length}`));
   });
   it('preserves supported non-Latin text and makes unsupported symbols explicit rather than silently dropping them', async () => {
