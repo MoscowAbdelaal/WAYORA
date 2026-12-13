@@ -18,14 +18,15 @@
 
 1. Select a replacement with the same cabin fare. Confirm the UI reports no fare difference. Request the change and confirm the booking detail refreshes with the replacement flight.
 2. Select a lower-fare replacement. Confirm the refund amount is shown; request the change and confirm the booking updates and a refund status appears when the backend records it.
-3. Select a higher-fare replacement. Confirm the total fare difference is shown and Stripe secure card fields appear. Complete with the project's test payment details; confirm the UI says payment is being verified and the flight only changes after backend webhook confirmation. Use **Refresh booking status** before attempting any repeated action.
-4. Try a declined test payment. Confirm the old booking remains intact, a clear payment error appears, and the UI does not claim the change succeeded.
+3. Select a higher-fare replacement. Confirm the fare difference is shown and **Request flight change** opens Stripe-hosted Checkout. Complete using the project's Stripe test payment details. Confirm WAYORA verifies the Checkout result and updates the flight only after successful payment. A webhook or the booking page's verification request may confirm the payment.
+4. In Checkout, cancel or use a declined test payment. Confirm the original flight remains booked, no fare is charged, and the booking page reports that the change did not complete. Retry the same request only through the page's available retry action; do not create a second payment manually.
+5. For the lower-fare path, run or wait for the refund worker. Confirm the fare-adjustment refund is reconciled against the captured Stripe payment and reaches **Refunded**. For a prior positive fare adjustment, confirm any later cancellation refund is allocated across the captured change payment and original payment without exceeding either amount.
 
 ## Authorization and round-trip segment changes
 
 1. Open the page using a different registered account from the booking owner. The backend must reject a change request; the original booking remains unchanged.
 2. Open a round-trip booking. Choose **Outbound flight**, search and change it using the same-fare path. Confirm the return segment stays unchanged. Repeat with **Return flight** and confirm the outbound segment stays unchanged. For higher and lower fares, verify the selected segment's fare adjustment and confirm no other segment changes.
 3. Attempt to request the same change twice by refreshing/repeating. Confirm the booking is not changed twice and the displayed status is refreshed before another attempt.
-4. After a successful change, use **Check cancellation refund** and confirm the original accepted cancellation policy is evaluated against the replacement outbound flight's departure date. Confirm cancellation remains available when the replacement is offered by a different airline, and that the resulting refund is visible on the booking.
+4. After a successful higher- or lower-fare change, open the cancellation quote and cancel the booking. Confirm cancellation remains available and uses the original accepted policy against the replacement outbound flight's departure date. Repeat with a seat assigned to the replacement flight; confirm the seat assignment does not block cancellation and is removed when the booking is cancelled.
 
 Record browser, role, booking reference (do not share personal data), environment, and result in the QA tracker. Never paste card details or client secrets into chat.

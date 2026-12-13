@@ -77,6 +77,24 @@ export class FlightBookingsController {
     return this.changes.request(request.authUser, id, input.replacementFlightId, input.replacementCabinId, idempotencyKey ?? '', input.direction);
   }
 
+  @Post(':id/change-flight/:changeId/verify')
+  @HttpCode(HttpStatus.OK)
+  @Authorize(UserRole.RegisteredUser)
+  @ApiCookieAuth('accessCookie')
+  @ApiOperation({ summary: 'Verify a hosted Stripe Checkout result for a flight change (FLT-27)' })
+  @ApiOkResponse({ description: 'Returns the current verified flight-change status.' })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  verifyFlightChange(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') bookingId: string,
+    @Param('changeId') changeId: string,
+  ) {
+    return this.changes.verify(request.authUser, bookingId, changeId);
+  }
+
   @Get()
   @Authorize(UserRole.RegisteredUser)
   @ApiCookieAuth('accessCookie')

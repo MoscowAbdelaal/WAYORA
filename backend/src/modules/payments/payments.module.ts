@@ -43,6 +43,7 @@ import {
 import { Refund, RefundSchema } from './schemas/refund.schema';
 import { FlightBookingChange, FlightBookingChangeSchema } from './schemas/flight-booking-change.schema';
 import { FlightBookingChangeService } from './flight-booking-change.service';
+import { RefundIndexMigration } from './refund-index-migration';
 
 @Module({})
 export class PaymentsModule {
@@ -93,6 +94,7 @@ export class PaymentsModule {
         PaymentService,
         RefundExecutionService,
         FlightBookingChangeService,
+        RefundIndexMigration,
       ],
       exports: [RefundService, BookingPolicyService, FlightBookingChangeService],
     };

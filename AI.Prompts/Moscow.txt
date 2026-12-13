@@ -2063,3 +2063,14 @@ Fix the paid flight-change cancellation flow so a traveller can still review and
 How the output was used:
 Updated cancellation to find the accepted outbound policy snapshot independently of the current flight ID, then evaluate its tiers against the replacement flight's departure date. The existing same-airline validation remains strict for unchanged bookings; only a flight ID different from the accepted receipt can reuse its paid terms after FLT-27. Added an end-to-end test that changes the booked flight and airline, verifies the refund quote, cancels the booking, and confirms one pending refund is recorded. Updated the API contract and FLT-27 manual test steps. Backend lint/build passed, all 1,408 backend unit tests and 520 backend e2e tests passed, and frontend lint plus all 619 frontend tests passed. The default Turbopack build hit a worker port permission error; the Webpack production build passed.
 ===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Bug: Fare adjustments and cancellation after flight changes
+Prompt:
+Repair flight-change fare handling. For a lower replacement fare, persist and process a refund against the captured Stripe payment that funded the booking. For a higher fare, send the traveller to Stripe-hosted Checkout, verify the result using the existing webhook and an authenticated return endpoint, and update the flight only after successful payment. Keep cancellation available after fare changes and seat selection, and allocate cancellation refunds across the original payment and captured fare-change payments without exceeding their balances. Preserve idempotency, support multiple refund operations for a booking, migrate the obsolete one-refund-per-booking index, and add backend/frontend regression tests. Update the API contract and FLT-27 UI test steps. Run backend lint, unit/e2e tests and build, plus frontend lint, tests and production build.
+
+How the output was used:
+Added source-attributed refund allocation for flight fare adjustments and cancellations, hosted Stripe Checkout for fare increases, and an authenticated payment-verification endpoint used by the booking page after Checkout. Cancellation now validates the accumulated confirmed fare and remains independent of seat assignments. Added regression coverage for lower and higher fares, refund processing, Checkout verification, and cancellation after a replacement flight has a seat assignment; updated the airline-cancellation test fixtures for captured payment records. Backend lint/build passed; 1,410 unit tests and 522 end-to-end tests passed. Frontend lint passed, all 621 tests passed, and the Webpack production build passed. Default Turbopack build could not spawn its CSS worker in this environment; Webpack build verified compilation and TypeScript.
+===============================================================

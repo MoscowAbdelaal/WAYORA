@@ -38,6 +38,7 @@ import { Payment, PaymentStatus } from './schemas/payment.schema';
 import { PolicyAcceptance } from './schemas/policy-acceptance.schema';
 import { NotificationCategory, NotificationType } from '../notifications/notification.constants';
 import { NotificationService } from '../notifications/notification.service';
+import { FlightBookingChange, FlightBookingChangeStatus } from './schemas/flight-booking-change.schema';
 
 type OwnedBooking =
   | { type: PolicyBookingType.Flight; record: HydratedDocument<FlightBooking> }
@@ -73,6 +74,8 @@ export class PaidBookingCancellationService {
     @InjectModel(PolicyAcceptance.name)
     private readonly acceptances?: Model<PolicyAcceptance>,
     @Optional() private readonly notifications?: NotificationService,
+    @Optional() @InjectModel(FlightBookingChange.name)
+    private readonly flightChanges?: Model<FlightBookingChange>,
   ) {}
 
   async quote(
@@ -141,19 +144,26 @@ export class PaidBookingCancellationService {
 
         let refund: BookingCancellationResultDto['refund'] = null;
         if (quote.refundAmount.value > 0) {
-          const saved = await this.refunds.requestRefund(
-            {
-              bookingId: record._id,
-              bookingType: refundType,
-              userId: record.userId,
-              paidAmount: record.totalAmount,
-              percentage: quote.refundPercentage,
-              reason: RefundReason.UserCancellation,
-            },
-            session,
-          );
+          const saved = booking.type === PolicyBookingType.Flight
+            ? await this.refunds.requestBookingRefundAmount({
+                bookingId: record._id,
+                bookingType: RefundBookingType.Flight,
+                userId: record.userId,
+                amount: quote.refundAmount.value,
+                currency: quote.refundAmount.currency,
+                reason: RefundReason.UserCancellation,
+                operationId: `flight-cancellation:${record._id}`,
+              }, session)
+            : await this.refunds.requestRefund({
+                bookingId: record._id,
+                bookingType: refundType,
+                userId: record.userId,
+                paidAmount: record.totalAmount,
+                percentage: quote.refundPercentage,
+                reason: RefundReason.UserCancellation,
+              }, session);
           refund = {
-            id: String(saved.refund._id),
+            id: saved.refund.id,
             amount: quote.refundAmount,
             status: saved.refund.status,
           };
@@ -355,16 +365,17 @@ export class PaidBookingCancellationService {
     if (record.status !== 'Confirmed')
       throw new ConflictException('Only confirmed bookings can be cancelled');
 
-    const payment = await requireModel(this.payments)
-      .findOne({
+    const paymentFilter: Record<string, unknown> = {
         bookingId: record._id,
         bookingType: type,
         userId: record.userId,
         status: PaymentStatus.Succeeded,
-        amount: record.totalAmount.value,
         currency: record.totalAmount.currency,
         stripePaymentId: { $type: 'string' },
-      })
+      };
+    if (type === PolicyBookingType.Hotel) paymentFilter.amount = record.totalAmount.value;
+    const payment = await requireModel(this.payments)
+      .findOne(paymentFilter)
       .session(session ?? null)
       .select('acceptanceId amount currency')
       .lean()
@@ -373,6 +384,18 @@ export class PaidBookingCancellationService {
       throw new ConflictException(
         'A matching verified payment is required to cancel this booking',
       );
+    if (type === PolicyBookingType.Flight) {
+      const appliedChanges = await this.flightChanges?.find({
+        bookingId: record._id,
+        userId: record.userId,
+        status: FlightBookingChangeStatus.Applied,
+        currency: record.totalAmount.currency,
+      }).session(session ?? null).select('amountDifference').lean().exec();
+      const currentPaidAmount = payment.amount + (appliedChanges ?? []).reduce((total, change) => total + change.amountDifference, 0);
+      if (!Number.isSafeInteger(currentPaidAmount) || currentPaidAmount !== record.totalAmount.value) {
+        throw new ConflictException('The paid amount no longer matches the confirmed flight booking');
+      }
+    }
     await this.currency.assertConfigured(payment.currency);
     const receipt = await requireModel(this.acceptances)
       .findOne({

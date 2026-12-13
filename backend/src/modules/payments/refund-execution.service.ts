@@ -19,6 +19,7 @@ import { RefundBookingType, RefundReason, RefundStatus } from './refund-status';
 import { refundMinorUnits } from './refund.service';
 import { Payment, PaymentStatus } from './schemas/payment.schema';
 import { Refund, RefundDocument } from './schemas/refund.schema';
+import { FlightBookingChange, FlightBookingChangeStatus } from './schemas/flight-booking-change.schema';
 import { StripeTestGateway } from './stripe-test-gateway';
 
 const RETRYABLE = [RefundStatus.Pending, RefundStatus.Failed];
@@ -39,6 +40,8 @@ export class RefundExecutionService {
     @Optional()
     @InjectModel(Payment.name)
     private readonly payments?: Model<Payment>,
+    @Optional() @InjectModel(FlightBookingChange.name)
+    private readonly changes?: Model<FlightBookingChange>,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE, {
@@ -228,6 +231,34 @@ export class RefundExecutionService {
   private async requireCapturedPayment(
     refund: RefundDocument,
   ): Promise<string> {
+    if (refund.sourcePaymentIntentId) {
+      if (!refund.sourceAmount || refundMinorUnits(refund.sourceAmount, refund.percentage) !== refund.amount.value) {
+        throw new ServiceUnavailableException('Captured Stripe payment is unavailable');
+      }
+      const payment = await this.payments?.findOne({
+        bookingId: refund.bookingId,
+        userId: refund.userId,
+        bookingType: refund.bookingType === RefundBookingType.Flight ? PolicyBookingType.Flight : PolicyBookingType.Hotel,
+        currency: refund.amount.currency,
+        status: { $in: [PaymentStatus.Succeeded, PaymentStatus.RefundRequired] },
+        stripePaymentId: refund.sourcePaymentIntentId,
+        amount: refund.sourceAmount,
+      }).select('_id').lean().exec();
+      if (payment) return refund.sourcePaymentIntentId;
+
+      if (refund.bookingType === RefundBookingType.Flight && this.changes) {
+        const paidChange = await this.changes.findOne({
+          bookingId: refund.bookingId,
+          userId: refund.userId,
+          status: FlightBookingChangeStatus.Applied,
+          stripePaymentId: refund.sourcePaymentIntentId,
+          amountDifference: refund.sourceAmount,
+          currency: refund.amount.currency,
+        }).select('_id').lean().exec();
+        if (paidChange) return refund.sourcePaymentIntentId;
+      }
+      throw new ServiceUnavailableException('Captured Stripe payment is unavailable');
+    }
     const payment = await this.payments
       ?.findOne({
         bookingId: refund.bookingId,

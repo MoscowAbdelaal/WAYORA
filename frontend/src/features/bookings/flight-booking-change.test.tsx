@@ -1,17 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FlightBookingChange } from './flight-booking-change';
 import { changeFlightBooking } from '../../lib/api/flight-bookings';
 import { getFlightDetails, searchFlights } from '../../lib/api/flights';
 import type { FlightBookingRecord } from '../../lib/api/flight-bookings';
 
-vi.mock('@stripe/react-stripe-js', () => ({
-  Elements: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  PaymentElement: () => <div>Card details</div>,
-  useElements: () => ({}),
-  useStripe: () => null,
-}));
-vi.mock('@stripe/stripe-js', () => ({ loadStripe: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('../../lib/api/flights', () => ({
   getFlightDetails: vi.fn(),
   searchFlights: vi.fn(),
@@ -21,11 +14,12 @@ vi.mock('../../lib/api/flight-bookings', () => ({ changeFlightBooking: vi.fn() }
 
 describe('FlightBookingChange', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('searches matching same-route, same-cabin options and submits an idempotent fare change', async () => {
     vi.mocked(getFlightDetails).mockResolvedValue({ status: 'found', flight: { cabins: [{ cabinId: 'old-cabin', price: 10000 }] } as never });
     vi.mocked(searchFlights).mockResolvedValue({ items: [{ flightId: 'new-flight', flightNumber: 'WY202', airline: { name: 'WAYORA Air' }, departureAirport: 'CAI', arrivalAirport: 'LHR', departureTime: '2027-12-06T09:00:00Z', departureLocalTime: '2027-12-06T11:00', cabins: [{ cabinId: 'new-cabin', type: 'Economy', currency: 'EGP', price: 10000, availableSeats: 2 }] }], total: 1 } as never);
-    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-1', bookingId: 'booking-1', status: 'Applied', amountDifference: 0, currency: 'EGP', clientSecret: null });
+    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-1', bookingId: 'booking-1', status: 'Applied', amountDifference: 0, currency: 'EGP', checkoutUrl: null, clientSecret: null });
     const onChanged = vi.fn();
     render(<FlightBookingChange booking={booking()} timeZones={{ CAI: 'Africa/Cairo' }} onChanged={onChanged} />);
     fireEvent.click(screen.getByRole('button', { name: 'Find matching flights' }));
@@ -40,7 +34,7 @@ describe('FlightBookingChange', () => {
   it('changes only the selected return segment of a round-trip booking', async () => {
     vi.mocked(getFlightDetails).mockResolvedValue({ status: 'found', flight: { cabins: [{ cabinId: 'return-cabin', price: 10000 }] } as never });
     vi.mocked(searchFlights).mockResolvedValue({ items: [{ flightId: 'new-return-flight', flightNumber: 'WY203', airline: { name: 'WAYORA Air' }, departureAirport: 'LHR', arrivalAirport: 'CAI', departureTime: '2027-12-07T09:00:00Z', departureLocalTime: '2027-12-07T11:00', cabins: [{ cabinId: 'new-return-cabin', type: 'Economy', currency: 'EGP', price: 9000, availableSeats: 2 }] }], total: 1 } as never);
-    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-2', bookingId: 'booking-1', status: 'Applied', amountDifference: -1000, currency: 'EGP', clientSecret: null });
+    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-2', bookingId: 'booking-1', status: 'Applied', amountDifference: -1000, currency: 'EGP', checkoutUrl: null, clientSecret: null });
     render(<FlightBookingChange booking={booking({ tripType: 'round-trip', segments: [
       booking().segments[0],
       { direction: 'return', flight: { id: 'return-flight', flightNumber: 'WY102', airline: { name: 'WAYORA Air', code: 'WA' }, departureAirport: 'LHR', arrivalAirport: 'CAI', departureTime: '2027-12-06T09:00:00Z', arrivalTime: '2027-12-06T13:00:00Z' }, cabin: { id: 'return-cabin', type: 'Economy' } },
@@ -54,6 +48,22 @@ describe('FlightBookingChange', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Request flight change' }));
     expect(await screen.findByRole('heading', { name: 'Flight changed' })).toBeInTheDocument();
     expect(changeFlightBooking).toHaveBeenCalledWith('booking-1', 'new-return-flight', 'new-return-cabin', expect.any(String), 'return');
+  });
+
+  it('redirects to hosted Stripe Checkout when the fare difference is due', async () => {
+    const assign = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, assign } });
+    vi.mocked(getFlightDetails).mockResolvedValue({ status: 'found', flight: { cabins: [{ cabinId: 'old-cabin', price: 10000 }] } as never });
+    vi.mocked(searchFlights).mockResolvedValue({ items: [{ flightId: 'new-flight', flightNumber: 'WY202', airline: { name: 'WAYORA Air' }, departureAirport: 'CAI', arrivalAirport: 'LHR', departureTime: '2027-12-06T09:00:00Z', departureLocalTime: '2027-12-06T11:00', cabins: [{ cabinId: 'new-cabin', type: 'Economy', currency: 'EGP', price: 12000, availableSeats: 2 }] }], total: 1 } as never);
+    vi.mocked(changeFlightBooking).mockResolvedValue({ id: 'change-3', bookingId: 'booking-1', status: 'Pending Payment', amountDifference: 2000, currency: 'EGP', checkoutUrl: 'https://checkout.stripe.com/c/pay/session', clientSecret: null });
+    render(<FlightBookingChange booking={booking()} timeZones={{ CAI: 'Africa/Cairo' }} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Find matching flights' }));
+    fireEvent.click(await screen.findByRole('radio'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Request flight change' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/session'));
+    expect(screen.queryByText('Card details')).not.toBeInTheDocument();
+    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   });
 });
 

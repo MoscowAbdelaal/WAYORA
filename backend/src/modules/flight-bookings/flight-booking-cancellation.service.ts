@@ -118,24 +118,22 @@ export class FlightBookingCancellationService implements FlightCancellationHandl
     const cancelledBookings: FlightCancellationOutcome['cancelledBookings'] =
       [];
     for (const booking of confirmed) {
-      const { refund } = await this.refunds.requestRefund(
+      const { refund } = await this.refunds.requestBookingRefundAmount(
         {
           bookingId: booking._id,
           bookingType: RefundBookingType.Flight,
           userId: booking.userId,
-          paidAmount: {
-            value: booking.totalAmount.value,
-            currency: booking.totalAmount.currency,
-          },
-          percentage: 100,
+          amount: booking.totalAmount.value,
+          currency: booking.totalAmount.currency,
           reason: RefundReason.FlightCancelledByAirline,
+          operationId: `flight-cancelled-by-airline:${booking._id}`,
         },
         session,
       );
       cancelledBookings.push({
         bookingId: booking._id.toString(),
         userId: booking.userId.toString(),
-        refundId: refund._id.toString(),
+        refundId: refund.id,
         refundAmount: {
           value: refund.amount.value,
           currency: refund.amount.currency,

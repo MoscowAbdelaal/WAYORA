@@ -24,6 +24,7 @@ export class FlightBookingChange {
   @Prop({ required: true, uppercase: true, match: /^[A-Z]{3}$/ }) currency!: string;
   @Prop({ type: String, enum: Object.values(FlightBookingChangeStatus), required: true }) status!: FlightBookingChangeStatus;
   @Prop({ type: String, default: null }) stripePaymentId!: string | null;
+  @Prop({ type: String, default: null }) stripeCheckoutSessionId!: string | null;
   @Prop({ required: true }) idempotencyKey!: string;
   @Prop({ type: Date, default: null }) appliedAt!: Date | null;
 }

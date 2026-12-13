@@ -24,6 +24,7 @@ import { AuthorizationModule } from '../src/modules/authorization/authorization.
 import { FlightBookingReadService } from '../src/modules/flight-bookings/flight-booking-read.service';
 import { FlightETicketService } from '../src/modules/flight-bookings/flight-eticket.service';
 import { FlightBookingChangeService } from '../src/modules/payments/flight-booking-change.service';
+import { FlightBookingChange, FlightBookingChangeSchema } from '../src/modules/payments/schemas/flight-booking-change.schema';
 import { FlightBookingSummaryService } from '../src/modules/flight-bookings/flight-booking-summary.service';
 import { FlightBookingService } from '../src/modules/flight-bookings/flight-booking.service';
 import { FlightBookingsController } from '../src/modules/flight-bookings/flight-bookings.controller';
@@ -142,7 +143,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       const id = `cs_${options.idempotencyKey!.replaceAll(':', '_')}`;
       const existing = checkoutSessions.get(id);
       if (existing) return existing;
-      const paymentId = params.metadata!.wayora_payment_id!;
+      const paymentId = params.metadata!.wayora_payment_id ?? params.metadata!.wayora_change_id!;
       const intent = await createIntent(
         {
           ...params.payment_intent_data!,
@@ -181,7 +182,9 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     params: Stripe.RefundCreateParams,
     options: Stripe.RequestOptions,
   ) => {
-    const id = `re_${options.idempotencyKey!.split(':').at(-1)}`;
+    const id = `re_${options.idempotencyKey!.replaceAll(':', '_')}`;
+    const existing = providerRefunds.get(id);
+    if (existing) return existing;
     const refund = {
       id,
       payment_intent: params.payment_intent,
@@ -219,6 +222,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       database.model(Payment.name, PaymentSchema),
       database.model(Refund.name, RefundSchema),
       database.model(Notification.name, NotificationSchema),
+      database.model(FlightBookingChange.name, FlightBookingChangeSchema),
     ];
     await Promise.all(models.map((model) => model.init()));
     await database
@@ -251,7 +255,7 @@ describe('Stripe test-mode payments (PAY-01)', () => {
         { provide: FlightETicketService, useValue: { createTicket: jest.fn() } },
         {
           provide: FlightBookingChangeService,
-          useValue: { request: jest.fn(), handleIntent: jest.fn() },
+          useClass: FlightBookingChangeService,
         },
         HotelReservationReadService,
         { provide: FlightBookingService, useValue: {} },
@@ -1130,6 +1134,103 @@ describe('Stripe test-mode payments (PAY-01)', () => {
       expect(body).toMatchObject({ status: 'Cancelled', refund: { amount: { value: amount, currency: 'EGP' }, status: 'Pending' } });
     });
     expect(await database.collection('refunds').countDocuments({ bookingId, reason: 'user_cancellation' })).toBe(1);
+  });
+
+  it('refunds a lower flight-change fare and still allows cancellation after a seat assignment', async () => {
+    const { bookingId, inventoryId } = await heldBooking('flight');
+    const path = `/api/flight-bookings/${bookingId}`;
+    const original = await database.collection('flights').findOne({ _id: inventoryId });
+    await database.collection('flights').updateOne(
+      { _id: inventoryId },
+      { $set: { 'cabins.0.price': amount, 'cabins.0.currency': 'EGP' } },
+    );
+    await database.collection('airlines').updateOne({ _id: airlineId }, {
+      $set: { cancellationPolicy: { version: 1, tiers: [{ daysBeforeDeparture: 14, refundPercentage: 100 }], updatedAt: new Date() } },
+    });
+    const originalIntent = await confirmHeldBooking('flight', bookingId);
+    const replacementFlightId = new Types.ObjectId();
+    const replacementCabinId = new Types.ObjectId();
+    await database.collection('flights').insertOne({
+      ...original!,
+      _id: replacementFlightId,
+      flightNumber: String(replacementFlightId),
+      departureTime: new Date(Date.now() + 35 * 86_400_000),
+      arrivalTime: new Date(Date.now() + 35 * 86_400_000 + 4 * 3_600_000),
+      cabins: [{ ...original!.cabins[0], _id: replacementCabinId, price: amount - 2_000, currency: 'EGP', bookedSeats: 0, heldSeats: 0 }],
+    });
+
+    const change = await server().patch(`${path}/change-flight`)
+      .set('Cookie', owner)
+      .set('Idempotency-Key', 'refund-lower-fare')
+      .send({ replacementFlightId: String(replacementFlightId), replacementCabinId: String(replacementCabinId) })
+      .expect(200);
+    expect(change.body).toMatchObject({ status: 'Applied', amountDifference: -2_000, checkoutUrl: null });
+    await refundWorker.processDueRefunds();
+    const fareRefund = await database.collection('refunds').findOne({ bookingId, reason: 'fare_adjustment' });
+    expect(fareRefund).toMatchObject({ amount: { value: 2_000, currency: 'EGP' }, sourcePaymentIntentId: originalIntent.id, status: 'Refunded' });
+
+    await database.collection('flight_seat_assignments').insertOne({
+      bookingId,
+      flightId: replacementFlightId,
+      cabinId: replacementCabinId,
+      seatId: '1A',
+      passengerId: new Types.ObjectId(),
+      assignedAt: new Date(),
+    });
+    await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(200).expect(({ body }) => {
+      expect(body.refundAmount).toEqual({ value: amount - 2_000, currency: 'EGP' });
+    });
+    const cancelled = await server().post(`${path}/cancel`).set('Cookie', owner).expect(200);
+    expect(cancelled.body).toMatchObject({ status: 'Cancelled', refund: { amount: { value: amount - 2_000, currency: 'EGP' }, status: 'Pending' } });
+    await refundWorker.processDueRefunds();
+    expect(await database.collection('flight_seat_assignments').countDocuments({ bookingId })).toBe(0);
+    expect(await database.collection('refunds').aggregate([{ $match: { bookingId } }, { $group: { _id: null, total: { $sum: '$amount.value' } } }]).toArray()).toMatchObject([{ total: amount }]);
+  });
+
+  it('uses hosted Checkout for a higher flight-change fare and still allows cancellation after verification', async () => {
+    const { bookingId, inventoryId } = await heldBooking('flight');
+    const path = `/api/flight-bookings/${bookingId}`;
+    const original = await database.collection('flights').findOne({ _id: inventoryId });
+    await database.collection('flights').updateOne({ _id: inventoryId }, { $set: { 'cabins.0.price': amount, 'cabins.0.currency': 'EGP' } });
+    await database.collection('airlines').updateOne({ _id: airlineId }, {
+      $set: { cancellationPolicy: { version: 1, tiers: [{ daysBeforeDeparture: 14, refundPercentage: 100 }], updatedAt: new Date() } },
+    });
+    await confirmHeldBooking('flight', bookingId);
+    const replacementFlightId = new Types.ObjectId();
+    const replacementCabinId = new Types.ObjectId();
+    await database.collection('flights').insertOne({
+      ...original!, _id: replacementFlightId, flightNumber: String(replacementFlightId),
+      departureTime: new Date(Date.now() + 35 * 86_400_000),
+      arrivalTime: new Date(Date.now() + 35 * 86_400_000 + 4 * 3_600_000),
+      cabins: [{ ...original!.cabins[0], _id: replacementCabinId, price: amount + 2_000, currency: 'EGP', bookedSeats: 0, heldSeats: 0 }],
+    });
+    const pending = await server().patch(`${path}/change-flight`).set('Cookie', owner)
+      .set('Idempotency-Key', 'pay-higher-fare')
+      .send({ replacementFlightId: String(replacementFlightId), replacementCabinId: String(replacementCabinId) })
+      .expect(200);
+    expect(pending.body).toMatchObject({ status: 'Pending Payment', amountDifference: 2_000, checkoutUrl: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) });
+    const changeId = pending.body.id as string;
+    const changeRecord = await database.collection('flight_booking_changes').findOne({ _id: new Types.ObjectId(changeId) });
+    const checkout = checkoutSessions.get(changeRecord!.stripeCheckoutSessionId)!;
+    const paymentIntentId = checkout.payment_intent as string;
+    const paidIntent = { ...intents.get(paymentIntentId)!, status: 'succeeded', amount_received: 2_000 } as Stripe.PaymentIntent;
+    intents.set(paymentIntentId, paidIntent);
+    checkout.status = 'complete';
+    checkout.payment_status = 'paid';
+    await server().post(`${path}/change-flight/${changeId}/verify`).set('Cookie', owner).expect(200).expect(({ body }) => {
+      expect(body).toMatchObject({ status: 'Applied', amountDifference: 2_000 });
+    });
+    await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(200).expect(({ body }) => {
+      expect(body.refundAmount).toEqual({ value: amount + 2_000, currency: 'EGP' });
+    });
+    const cancelled = await server().post(`${path}/cancel`).set('Cookie', owner).expect(200);
+    expect(cancelled.body).toMatchObject({ status: 'Cancelled', refund: { amount: { value: amount + 2_000, currency: 'EGP' }, status: 'Pending' } });
+    await refundWorker.processDueRefunds();
+    const cancellationRefunds = await database.collection('refunds').find({ bookingId, reason: 'user_cancellation' }).toArray();
+    expect(cancellationRefunds.reduce((sum, item) => sum + item.amount.value, 0)).toBe(amount + 2_000);
+    const originalPayment = await database.collection('payments').findOne({ bookingId });
+    expect(cancellationRefunds.map((item) => item.sourcePaymentIntentId).sort()).toEqual([paymentIntentId, originalPayment!.stripePaymentId].sort());
+    expect(cancellationRefunds.every((item) => item.status === 'Refunded')).toBe(true);
   });
 
   it('cancels a paid round trip once, releases both cabins and uses the accepted outbound policy', async () => {
