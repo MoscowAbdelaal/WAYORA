@@ -80,7 +80,7 @@ describe("BookingSummaryView (FLT-21)", () => {
       screen.getByRole("button", { name: "Back to passenger details" }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Review provider policies" }),
+      screen.getByRole("button", { name: "Continue to seat selection" }),
     );
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onProceed).toHaveBeenCalledTimes(1);
