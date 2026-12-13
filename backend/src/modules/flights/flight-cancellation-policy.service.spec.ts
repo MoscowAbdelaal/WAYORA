@@ -216,6 +216,29 @@ describe('Cancellation policy (FLT-09)', () => {
       await expect(forFlights.getPolicyForFlight(new Types.ObjectId().toString())).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    it('uses the paid booking policy for a replacement flight only when explicitly allowed', async () => {
+      const originalFlightId = await flight();
+      await policies.setPolicy(moderator, egyptAir.toString(), policy);
+      const accepted = await forFlights.snapshotForFlight(originalFlightId);
+      const replacementAirlineId = await airline('EK');
+      const replacementFlightId = await flight(replacementAirlineId);
+
+      await expect(forFlights.evaluateForFlight(replacementFlightId, accepted))
+        .rejects.toBeInstanceOf(BadRequestException);
+      await expect(forFlights.evaluateForFlight(
+        replacementFlightId,
+        accepted,
+        new Date('2030-12-17T08:00:00Z'),
+        undefined,
+        { allowPriorFlightPolicy: true },
+      )).resolves.toMatchObject({
+        refundPercentage: 50,
+        daysRemaining: 14,
+        policyVersion: 1,
+        beforeDeparture: true,
+      });
+    });
+
     it('does not modify anything when evaluating', async () => {
       const flightId = await flight();
       await policies.setPolicy(moderator, egyptAir.toString(), policy);

@@ -2052,3 +2052,14 @@ Move flight seat selection into the traveller booking flow after passenger detai
 How the output was used:
 Added the pre-payment seat-selection dialog to the flight booking summary flow using the existing temporary Pending Payment hold, seat map, and seat assignment APIs. The dialog requires seats for adults/children on each segment, skips infants, distinguishes cabin layouts, shows live available counts, and disables unavailable seats. Added route/component tests and documented QA-1446. Frontend lint, TypeScript, all 619 tests, and a Webpack production build passed. The default Turbopack build was blocked locally by an OS worker-process permission error; GitHub Actions verification is pending. Owner browser verification remains pending.
 ===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Bug: Cancellation quote after paid flight change
+Prompt:
+Fix the paid flight-change cancellation flow so a traveller can still review and cancel a confirmed booking after changing its flight date. Preserve the cancellation policy snapshot accepted for the original booking, evaluate its refund tiers against the currently booked outbound flight's departure date, and allow a replacement flight from another airline without using that airline's unaccepted policy. Add regression coverage for the changed-flight policy lookup and the cancellation/refund path, update API and manual test documentation, and run backend lint, tests, and build.
+
+How the output was used:
+Updated cancellation to find the accepted outbound policy snapshot independently of the current flight ID, then evaluate its tiers against the replacement flight's departure date. The existing same-airline validation remains strict for unchanged bookings; only a flight ID different from the accepted receipt can reuse its paid terms after FLT-27. Added an end-to-end test that changes the booked flight and airline, verifies the refund quote, cancels the booking, and confirms one pending refund is recorded. Updated the API contract and FLT-27 manual test steps. Backend lint/build passed, all 1,408 backend unit tests and 520 backend e2e tests passed, and frontend lint plus all 619 frontend tests passed. The default Turbopack build hit a worker port permission error; the Webpack production build passed.
+===============================================================

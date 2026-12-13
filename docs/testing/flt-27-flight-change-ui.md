@@ -26,5 +26,6 @@
 1. Open the page using a different registered account from the booking owner. The backend must reject a change request; the original booking remains unchanged.
 2. Open a round-trip booking. Choose **Outbound flight**, search and change it using the same-fare path. Confirm the return segment stays unchanged. Repeat with **Return flight** and confirm the outbound segment stays unchanged. For higher and lower fares, verify the selected segment's fare adjustment and confirm no other segment changes.
 3. Attempt to request the same change twice by refreshing/repeating. Confirm the booking is not changed twice and the displayed status is refreshed before another attempt.
+4. After a successful change, use **Check cancellation refund** and confirm the original accepted cancellation policy is evaluated against the replacement outbound flight's departure date. Confirm cancellation remains available when the replacement is offered by a different airline, and that the resulting refund is visible on the booking.
 
 Record browser, role, booking reference (do not share personal data), environment, and result in the QA tracker. Never paste card details or client secrets into chat.
