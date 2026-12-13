@@ -27,7 +27,7 @@ describe('FlightBookingChangeService (FLT-27)', () => {
     const original = flight(ids.return, 'LHR', 'CAI', ids.returnCabin, 10000);
     const replacement = flight(ids.replacement, 'LHR', 'CAI', ids.replacementCabin, 12000);
     const flightsById = new Map([[String(ids.return), original], [String(ids.replacement), replacement]]);
-    const changeRecord: Record<string, any> = { _id: ids.change, bookingId: ids.booking, userId: ids.user, originalFlightId: ids.return, originalCabinId: ids.returnCabin, replacementFlightId: ids.replacement, replacementCabinId: ids.replacementCabin, direction: FlightBookingSegmentDirection.Return, seats: 2, amountDifference: 4000, currency: 'EGP', status: 'Pending Payment', stripePaymentId: null, idempotencyKey: 'return-change', appliedAt: null };
+    const changeRecord: Record<string, any> = { _id: ids.change, bookingId: ids.booking, userId: ids.user, originalFlightId: ids.return, originalCabinId: ids.returnCabin, replacementFlightId: ids.replacement, replacementCabinId: ids.replacementCabin, direction: FlightBookingSegmentDirection.Return, seats: 2, amountDifference: 4000, currency: 'EGP', status: 'Pending Payment', stripePaymentId: null, stripeCheckoutSessionId: null, idempotencyKey: 'return-change', appliedAt: null };
     const updateBooking = jest.fn((_filter: Record<string, unknown>, _update: { $set: Record<string, unknown> }) => ({ exec: async () => ({}) }));
     const findChange = jest.fn((filter: Record<string, unknown>) => filter.status
       ? { session: () => ({ exec: async () => changeRecord }) }
@@ -36,7 +36,7 @@ describe('FlightBookingChangeService (FLT-27)', () => {
       findOne: findChange,
       findById: jest.fn(() => ({ exec: async () => changeRecord })),
       create: jest.fn(async () => changeRecord),
-      updateOne: jest.fn((_filter: Record<string, unknown>, update: { $set?: Record<string, unknown> }) => ({ exec: async () => { if (update.$set?.stripePaymentId) changeRecord.stripePaymentId = update.$set.stripePaymentId; } })),
+      updateOne: jest.fn((_filter: Record<string, unknown>, update: { $set?: Record<string, unknown> }) => ({ exec: async () => { Object.assign(changeRecord, update.$set); } })),
     };
     const session = { withTransaction: async (run: () => Promise<void>) => run(), endSession: async () => undefined };
     const bookingsModel = {
@@ -47,12 +47,13 @@ describe('FlightBookingChangeService (FLT-27)', () => {
       updateOne: updateBooking,
     };
     const inventory = { reserveSeats: jest.fn(), confirmHeldSeats: jest.fn(), releaseBookedSeats: jest.fn() };
-    const stripe = { client: { paymentIntents: { create: jest.fn(async () => ({ id: 'pi_change', client_secret: 'secret' })) } } };
+    const stripe = { client: { checkout: { sessions: { create: jest.fn(async () => ({ id: 'cs_change', url: 'https://checkout.stripe.com/c/pay/cs_change' })) } }, paymentIntents: { retrieve: jest.fn() } } };
     const changeService = new FlightBookingChangeService(
       inventory as any,
       {} as any,
       { assertConfigured: jest.fn() } as any,
       stripe as any,
+      { get: () => 'http://localhost:3000' } as any,
       bookingsModel as any,
       { findById: (id: Types.ObjectId) => ({ lean: () => ({ exec: async () => flightsById.get(String(id)) }) }) } as any,
       changesModel as any,

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlightBookingDetails, MyFlightBookings } from './flight-booking-records';
-import { downloadFlightETicket, getFlightBooking, listFlightBookings, type FlightBookingRecord } from '../../lib/api/flight-bookings';
+import { downloadFlightETicket, getFlightBooking, listFlightBookings, verifyFlightBookingChange, type FlightBookingRecord } from '../../lib/api/flight-bookings';
 
 vi.mock('../../components/auth/protected-route', () => ({
   ProtectedRoute: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -13,6 +13,7 @@ vi.mock('../../lib/api/flight-bookings', () => ({
   getFlightBooking: vi.fn(),
   listFlightBookings: vi.fn(),
   quoteFlightCancellation: vi.fn(),
+  verifyFlightBookingChange: vi.fn(),
 }));
 vi.mock('../../lib/api/flights', () => ({
   getFlightSeatMap: vi.fn().mockResolvedValue({ flightId: 'flight-1', cabins: [{ cabinId: 'cabin-1', type: 'Economy', seatLetters: ['A', 'B', 'C', 'D', 'E', 'F'], rows: 1, seats: [{ seatId: '1A', row: 1, letter: 'A', available: true }] }] }),
@@ -144,6 +145,26 @@ describe('flight booking list links', () => {
     render(<FlightBookingDetails id="booking-1" />);
     await screen.findByText('Booking reference');
     expect(screen.queryByRole('button', { name: 'Download e-ticket (PDF)' })).not.toBeInTheDocument();
+  });
+
+  it('verifies a hosted flight-change checkout return and refreshes booking details', async () => {
+    const changeId = '507f1f77bcf86cd799439099';
+    window.history.replaceState({}, '', `/flight-bookings/booking-1?flightChange=${changeId}`);
+    vi.mocked(getFlightBooking).mockResolvedValue(booking());
+    let resolveVerification!: (value: Awaited<ReturnType<typeof verifyFlightBookingChange>>) => void;
+    vi.mocked(verifyFlightBookingChange).mockReturnValue(new Promise((resolve) => { resolveVerification = resolve; }));
+    render(<FlightBookingDetails id="booking-1" />);
+    await screen.findByText('Booking reference');
+    const bookingCallsBeforeVerification = vi.mocked(getFlightBooking).mock.calls.length;
+    await vi.waitFor(() => expect(verifyFlightBookingChange).toHaveBeenCalledWith('booking-1', changeId));
+    resolveVerification({
+      id: changeId, bookingId: 'booking-1', status: 'Applied', amountDifference: 2000,
+      currency: 'EGP', checkoutUrl: null, clientSecret: null,
+    });
+    expect(await screen.findByText('Payment confirmed. Your replacement flight is now booked.')).toBeInTheDocument();
+    await vi.waitFor(() => expect(vi.mocked(getFlightBooking).mock.calls.length).toBeGreaterThan(bookingCallsBeforeVerification));
+    expect(window.location.search).toBe('');
+    window.history.replaceState({}, '', '/');
   });
 });
 

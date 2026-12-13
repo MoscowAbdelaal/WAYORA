@@ -19,8 +19,8 @@ export class RefundAmount {
  */
 @Schema({ collection: 'refunds', timestamps: true, versionKey: false })
 export class Refund {
-  /** At most one refund per booking: enforced by this unique index. */
-  @Prop({ type: Types.ObjectId, required: true, unique: true })
+  /** A booking may have multiple refund operations (fare adjustments and cancellation). */
+  @Prop({ type: Types.ObjectId, required: true, index: true })
   bookingId!: Types.ObjectId;
 
   @Prop({ type: String, enum: Object.values(RefundBookingType), required: true })
@@ -49,6 +49,18 @@ export class Refund {
   @Prop({ type: String, default: null })
   stripeRefundId!: string | null;
 
+  /** Stripe PaymentIntent this part-refund is charged back against. Null on legacy records. */
+  @Prop({ type: String, default: null })
+  sourcePaymentIntentId!: string | null;
+
+  /** Captured amount on sourcePaymentIntentId when this refund was allocated. */
+  @Prop({ type: Number, default: null, min: 1 })
+  sourceAmount!: number | null;
+
+  /** Stable operation identifier shared by all payment-intent parts of one refund operation. */
+  @Prop({ type: String, default: null, index: true })
+  operationId!: string | null;
+
   @Prop({ type: String, default: null })
   failureReason!: string | null;
 
@@ -65,4 +77,5 @@ export class Refund {
 
 export const RefundSchema = SchemaFactory.createForClass(Refund);
 RefundSchema.index({ status: 1, nextAttemptAt: 1 });
+RefundSchema.index({ bookingId: 1, operationId: 1 });
 RefundSchema.index({ stripeRefundId: 1 }, { unique: true, partialFilterExpression: { stripeRefundId: { $type: 'string' } } });

@@ -234,6 +234,10 @@ export class PaymentService {
   }
 
   async handleCheckoutSession(session: Stripe.Checkout.Session): Promise<void> {
+    if (session.metadata?.wayora_change_id) {
+      await this.changes.handleCheckoutSession(session);
+      return;
+    }
     const paymentId = session.metadata?.wayora_payment_id;
     if (
       session.livemode !== false ||
