@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "../../components/ui/button";
 import { Combobox } from "../../components/ui/combobox";
 import { FeedbackMessage } from "../../components/ui/feedback-message";
+import { confirmAction } from "../../components/ui/confirm-action";
 import {
   downloadFlightPassengersCsv,
   listFlightBookings,
@@ -85,7 +86,7 @@ export function ProviderRecords({
   }
   async function cancelHotelReservation(reservation: HotelReservations["items"][number]) {
     if (reservation.status !== "Confirmed" || cancellingReservationId) return;
-    if (!window.confirm(`Cancel reservation ${reservation.bookingReference}? The guest will receive a full refund.`)) return;
+    if (!await confirmAction({ title: `Cancel reservation ${reservation.bookingReference}?`, description: 'The guest will receive a full refund.', confirmLabel: 'Cancel reservation' })) return;
     setCancellationError("");
     setCancellationNotice("");
     setCancellingReservationId(reservation.id);

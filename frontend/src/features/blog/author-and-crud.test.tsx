@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthorProfileView } from './author-profile-view';
 import { BlogPostForm } from './blog-post-form';
@@ -32,6 +32,8 @@ vi.mock('../../lib/api/blog', () => ({
 
 describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
   beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
     vi.restoreAllMocks();
     vi.clearAllMocks();
     mockListOwnedItineraries.mockResolvedValue(null);
@@ -241,12 +243,10 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
       createdAt: '2026-12-01T00:00:00.000Z', likeCount: 0, commentCount: 0,
     };
     mockRemovePostImage.mockResolvedValue({ images: [] });
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<BlogPostForm mode="edit" initialPost={post} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove image' }));
-
-    expect(window.confirm).toHaveBeenCalledWith('Remove this image from the post?');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(mockRemovePostImage).not.toHaveBeenCalled();
   });
 
@@ -257,12 +257,10 @@ describe('AuthorProfileView, MyPostsView, and BlogPostForm (M2-UI-06)', () => {
       createdAt: '2026-12-01T00:00:00.000Z', likeCount: 0, commentCount: 0,
     };
     mockRemovePostImage.mockResolvedValue({ images: [] });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<BlogPostForm mode="edit" initialPost={post} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove image' }));
-
-    expect(window.confirm).toHaveBeenCalledWith('Remove this image from the post?');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove image' }));
     await waitFor(() => expect(mockRemovePostImage).toHaveBeenCalledWith('post-1', 'image-1'));
   });
 

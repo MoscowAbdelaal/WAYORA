@@ -2007,3 +2007,15 @@ Revalidate every requirement in the official WAYORA requirements workbook agains
 How the output was used:
 Compared all 115 workbook IDs with the traceability canvas, verified every referenced source, test, and evidence path exists, and categorized special follow-up statuses instead of counting them as unfinished features. Revalidated the current develop build with frontend 91 files/611 tests, backend 119 unit suites/1,407 tests and 35 e2e suites/519 tests, plus frontend/backend lint and production builds. Updated HTL-26 automated evidence after focused frontend 6/6 and backend 5/5 tests passed; owner UI verification remains pending. No confirmed unimplemented code gap was found in this pass. Current develop GitHub Actions checks passed. Manual UI and external-service checks remain for the project owner.
 ===============================================================
+
+===============================================================
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Issue: BUG-QA-087 — Itinerary layout and themed confirmations
+Prompt:
+Tighten the public itinerary view so its read-only notice is compact, itinerary content follows it immediately, and report/save actions sit below the Shared budget. Replace browser-native destructive-action confirmation prompts throughout the frontend with the shared WAYORA-themed accessible dialog. Add focused regression coverage and update the QA bug and test records. Run frontend lint, tests, and production build. Do not perform manual browser verification; provide owner UI steps.
+
+How the output was used:
+Reduced the public notice spacing and moved report/save actions into the Shared budget sidebar. Added a shared confirmation action using the WAYORA ConfirmDialog and replaced native confirmations in itinerary editing, hotel room management, blog image removal, and provider reservation cancellation. Updated confirmation-dialog title IDs to remain unique. Focused frontend tests passed; full frontend lint, tests, build, and manual owner verification remain pending.
+===============================================================

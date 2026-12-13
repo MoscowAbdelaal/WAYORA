@@ -87,6 +87,8 @@ describe('itinerary budget editing', () => {
   afterEach(() => vi.restoreAllMocks());
 
   beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
     vi.resetAllMocks();
     mocks.getItinerary.mockResolvedValue(itinerary);
     mocks.updateItinerary.mockResolvedValue(itinerary);
@@ -178,20 +180,28 @@ describe('itinerary budget editing', () => {
   });
 
   it('does not delete a day when the user cancels the confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<ItineraryEditorView id="trip-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete day' }));
-
-    expect(window.confirm).toHaveBeenCalledWith('Delete Day 1 and its activities and budget entries?');
+    expect(await screen.findByRole('dialog', { name: 'Delete Day 1?' })).toBeInTheDocument();
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(mocks.deleteItineraryDay).not.toHaveBeenCalled();
   });
 
+  it('shows a centered WAYORA confirmation before deleting the itinerary', async () => {
+    render(<ItineraryEditorView id="trip-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete itinerary' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete this itinerary?' });
+    expect(dialog).toHaveClass('fixed', 'inset-0', 'm-auto');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  });
+
   it('deletes a day only after confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<ItineraryEditorView id="trip-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete day' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete day' }));
 
     await waitFor(() => expect(mocks.deleteItineraryDay).toHaveBeenCalledWith('trip-1', 'day-1'));
     expect(await screen.findByText('Day deleted.')).toBeInTheDocument();
@@ -251,13 +261,13 @@ describe('itinerary budget editing', () => {
   });
 
   it('removes a day budget entry after confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     mocks.getItinerary.mockResolvedValue({
       ...itinerary,
       days: [{ ...itinerary.days[0], budgetEntries: [budgetEntry] }],
     });
     render(<ItineraryEditorView id="trip-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove item' }));
 
     await waitFor(() => expect(mocks.deleteBudgetEntry).toHaveBeenCalledWith('budget-1'));
     expect(await screen.findByText('Budget item removed.')).toBeInTheDocument();
@@ -383,12 +393,10 @@ describe('itinerary budget editing', () => {
     const activity = { _id: 'activity-1', name: 'Museum visit', description: '', time: null, cost: null, activities: [], attractionId: null };
     mocks.getItinerary.mockResolvedValue({ ...itinerary, days: [{ ...itinerary.days[0], activities: [activity] }] });
     mocks.listActivityImages.mockResolvedValue({ images: [{ id: 'image-1', url: '/api/media/files/image.png', size: 5 }] });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<ItineraryEditorView id="trip-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove image' }));
-
-    expect(window.confirm).toHaveBeenCalledWith('Remove this image from Museum visit?');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove image' }));
     await waitFor(() => expect(mocks.removeActivityImage).toHaveBeenCalledWith('activity-1', 'image-1'));
   });
 
@@ -396,12 +404,10 @@ describe('itinerary budget editing', () => {
     const activity = { _id: 'activity-1', name: 'Museum visit', description: '', time: null, cost: null, activities: [], attractionId: null };
     mocks.getItinerary.mockResolvedValue({ ...itinerary, days: [{ ...itinerary.days[0], activities: [activity] }] });
     mocks.listActivityImages.mockResolvedValue({ images: [{ id: 'image-1', url: '/api/media/files/image.png', size: 5 }] });
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<ItineraryEditorView id="trip-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove image' }));
-
-    expect(window.confirm).toHaveBeenCalledWith('Remove this image from Museum visit?');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(mocks.removeActivityImage).not.toHaveBeenCalled();
   });
 
@@ -498,7 +504,6 @@ describe('itinerary budget editing', () => {
   });
 
   it('removes an intercity transport cost after confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     mocks.getItinerary.mockResolvedValue({
       ...itinerary,
       transportCosts: [{ _id: 'transport-1', mode: 'Train', fromCityId: 'cairo', toCityId: 'dubai', amount: 18.5, currency: 'EGP', dayId: 'day-1' }],
@@ -506,6 +511,7 @@ describe('itinerary budget editing', () => {
     render(<ItineraryEditorView id="trip-1" />);
     const transportCard = (await screen.findByRole('heading', { name: 'Intercity transport' })).parentElement?.parentElement;
     fireEvent.click(within(transportCard!).getByRole('button', { name: 'Remove' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove cost' }));
 
     await waitFor(() => expect(mocks.deleteTransportCost).toHaveBeenCalledWith('transport-1'));
     expect(await screen.findByText('Transport cost removed.')).toBeInTheDocument();

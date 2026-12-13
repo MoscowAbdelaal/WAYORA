@@ -21,6 +21,7 @@ import { PageHeader } from '../../components/layout/page-header';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
+import { confirmAction } from '../../components/ui/confirm-action';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TextField } from '../../components/ui/text-field';
 import { Combobox } from '../../components/ui/combobox';
@@ -162,7 +163,7 @@ export function BlogPostForm({ mode, initialPost }: BlogPostFormProps) {
 
   async function handleRemoveExistingImage(assetId: string) {
     if (!initialPost || isUpdatingImages) return;
-    if (!window.confirm('Remove this image from the post?')) return;
+    if (!await confirmAction({ title: 'Remove this image?', description: 'This image will be removed from the post.', confirmLabel: 'Remove image' })) return;
     setIsUpdatingImages(true);
     setImageError(null);
     setSuccessMessage(null);

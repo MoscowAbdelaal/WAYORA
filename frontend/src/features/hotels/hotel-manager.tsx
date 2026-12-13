@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { FeedbackMessage } from '../../components/ui/feedback-message';
 import { StatusBadge } from '../../components/ui/status-badge';
+import { confirmAction } from '../../components/ui/confirm-action';
 import { Skeleton } from '../../components/ui/skeleton';
 import { PaginationControls } from '../blog/pagination-controls';
 import { TextField } from '../../components/ui/text-field';
@@ -441,12 +442,12 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
   }
 
   async function deactivate(room: ManagedHotelRoom) {
-    if (!window.confirm(`Deactivate ${room.name}? Guests will no longer see it as available.`)) return;
+    if (!await confirmAction({ title: `Deactivate ${room.name}?`, description: 'Guests will no longer see this room as available.', confirmLabel: 'Deactivate room' })) return;
     await run(() => deactivateManagedRoom(hotelId, room.id), 'Room deactivated.');
   }
 
   async function remove(room: ManagedHotelRoom) {
-    if (!window.confirm(`Delete ${room.name}? This cannot be undone. A room with reservation history cannot be deleted.`)) return;
+    if (!await confirmAction({ title: `Delete ${room.name}?`, description: 'This cannot be undone. A room with reservation history cannot be deleted.', confirmLabel: 'Delete room' })) return;
     await run(() => deleteManagedRoom(hotelId, room.id), 'Room deleted.');
   }
 

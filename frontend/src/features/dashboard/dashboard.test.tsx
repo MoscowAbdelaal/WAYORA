@@ -916,20 +916,16 @@ describe("Provider-scoped views", () => {
     vi.mocked(api.listHotelReservations)
       .mockResolvedValueOnce({ items: [reservation] })
       .mockResolvedValueOnce({ items: [{ ...reservation, status: "Cancelled" }] });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await open("hotel-reservations");
     fill("Assigned hotel ID", target);
     fireEvent.click(screen.getByRole("button", { name: "Load hotel reservations" }));
     await screen.findByText("HOTEL-CANCEL-1");
     fireEvent.click(screen.getByRole("button", { name: "Cancel · full refund" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel reservation" }));
     await screen.findByText(/A full refund has been requested for the guest/);
-    expect(confirm).toHaveBeenCalledWith(
-      "Cancel reservation HOTEL-CANCEL-1? The guest will receive a full refund.",
-    );
     expect(api.cancelHotelReservationByProvider).toHaveBeenCalledWith(target);
     await waitFor(() => expect(screen.getByText("Cancelled")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Cancel · full refund" })).not.toBeInTheDocument();
-    confirm.mockRestore();
   });
   it("keeps the confirmed reservation visible when the backend rejects cancellation", async () => {
     vi.mocked(api.getDashboardUser).mockResolvedValue({
@@ -949,15 +945,14 @@ describe("Provider-scoped views", () => {
       statusCode: 409,
       message: "Only confirmed reservations can be cancelled by the hotel",
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await open("hotel-reservations");
     fill("Assigned hotel ID", target);
     fireEvent.click(screen.getByRole("button", { name: "Load hotel reservations" }));
     await screen.findByText("HOTEL-CANCEL-2");
     fireEvent.click(screen.getByRole("button", { name: "Cancel · full refund" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel reservation" }));
     expect(await screen.findByText("Only confirmed reservations can be cancelled by the hotel")).toBeInTheDocument();
     expect(screen.getByText("Confirmed")).toBeInTheDocument();
     expect(api.listHotelReservations).toHaveBeenCalledTimes(1);
-    confirm.mockRestore();
   });
 });
