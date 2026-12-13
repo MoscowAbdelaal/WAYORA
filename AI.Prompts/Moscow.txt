@@ -2098,3 +2098,14 @@ Prepare WAYORA's evaluation data and local testing guidance from the supplied ev
 How the output was used:
 Added seven compressed city hotel images and connected them to the 250-stay demo seed, reusing Cairo evaluation images. Existing local demo hotel records now refresh their photo and media-asset URLs when the seeder reruns; the official evaluation hotel albums remain unchanged. Added a role-by-role manual evaluation plan and documented the production cookie-domain constraint. The focused demo seeder test passed (3 tests), related hotel/recommendation frontend tests passed (10 tests), backend and frontend lint passed, backend build passed, and the frontend Webpack production build passed.
 ===============================================================
+
+Date: 2026-12-14
+Student: Moscow
+Tool: Codex
+Related Bug: Production sign-in fails across Vercel and Render origins
+Prompt:
+Fix production cookie authentication when the WAYORA Next.js frontend is hosted on Vercel and the NestJS API is hosted on Render. Preserve the existing HttpOnly, Secure, SameSite=Strict cookie policy. Use a tightly configured same-origin `/api/*` proxy from the frontend deployment to the backend origin, keep local API behavior unchanged when the proxy is not configured, validate the proxy origin, and document the exact Vercel/Render environment variables and deployment verification steps. Add focused tests for rewrite configuration and run frontend lint, tests, and production build.
+
+How the output was used:
+Added a server-side Next.js external rewrite for `/api/:path*`, configured by `WAYORA_API_ORIGIN`, and a production API-base selection that uses the frontend origin. Added validation/tests for the proxy target and documented Vercel/Render setup and cookie verification. Frontend lint passed, all 629 tests passed, and a Webpack production build passed using the deployment origins. GitHub CI and live login verification remain pending.
+===============================================================
