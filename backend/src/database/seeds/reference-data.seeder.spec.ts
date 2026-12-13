@@ -62,7 +62,7 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
       .map(([iata_code, name, city_id, country_code, time_zone]) => ({ iata_code, name, city_id, country_code, time_zone }))
       .sort((a, b) => a.iata_code.localeCompare(b.iata_code));
 
-    expect(officialAirportRows).toHaveLength(8);
+    expect(officialAirportRows).toHaveLength(9);
     expect(stored).toEqual(expected);
     expect(stored.find((airport) => airport.iata_code === 'FRA')?.time_zone).toBe('Europe/Berlin');
     const storedCountries = await models.countries.find({}, { _id: 0, code: 1, name: 1, currency: 1 }).sort({ code: 1 }).lean();
@@ -84,10 +84,10 @@ describe('Reference data seeder (GEN-12, FLT-02)', () => {
     const first = await seedReferenceData(models, datasets);
     const second = await seedReferenceData(models, await loadReferenceDatasets());
 
-    expect(first.find((result) => result.dataset === 'airports')).toMatchObject({ records: 8, inserted: 8 });
+    expect(first.find((result) => result.dataset === 'airports')).toMatchObject({ records: 9, inserted: 9 });
     expect(second.every((result) => result.inserted === 0 && result.updated === 0)).toBe(true);
-    expect(await models.airports.countDocuments()).toBe(8);
-    expect(await models.cities.countDocuments()).toBe(8);
+    expect(await models.airports.countDocuments()).toBe(9);
+    expect(await models.cities.countDocuments()).toBe(9);
     expect(await models.countries.countDocuments()).toBe(8);
     expect(await models.attractions.countDocuments()).toBe(8);
   });

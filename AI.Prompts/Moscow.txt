@@ -2087,3 +2087,14 @@ Keep fare-difference payments for flight date changes inside WAYORA's existing S
 How the output was used:
 Replaced hosted Checkout Sessions for new flight-change fare differences with Stripe PaymentIntents and embedded the shared WAYORA Stripe Elements card form in the flight-change UI. Payment verification remains server-side, required card authentication returns to the booking page and is verified there, and the replacement flight is applied only after success. Updated the e2e payment and cancellation coverage and the FLT-27 API/manual test docs. Backend lint/build passed; 1,410 unit and 522 e2e tests passed; frontend lint, all 621 tests, and the Webpack production build passed.
 ===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Feature: Evaluation dataset and hotel photo coverage
+Prompt:
+Prepare WAYORA's evaluation data and local testing guidance from the supplied evaluation workbook. Ensure seeded stays have locally served destination-appropriate photos, reusing saved evaluation galleries where appropriate and generating only missing city imagery. Keep evaluation data isolated from production, document safe local startup and seeding, and provide role-based manual scenarios for guests, travellers, hotel moderators, airline moderators, and administrators. Verify affected seeding behavior, lint, and builds; document deployment prerequisites and any authentication or environment blockers.
+
+How the output was used:
+Added seven compressed city hotel images and connected them to the 250-stay demo seed, reusing Cairo evaluation images. Existing local demo hotel records now refresh their photo and media-asset URLs when the seeder reruns; the official evaluation hotel albums remain unchanged. Added a role-by-role manual evaluation plan and documented the production cookie-domain constraint. The focused demo seeder test passed (3 tests), related hotel/recommendation frontend tests passed (10 tests), backend and frontend lint passed, backend build passed, and the frontend Webpack production build passed.
+===============================================================

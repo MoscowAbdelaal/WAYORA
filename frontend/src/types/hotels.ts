@@ -82,6 +82,10 @@ export interface HotelSearchResult {
   starClassification: number;
   amenities: string[];
   availableRoomCount: number;
+  nightlyPrice?: number;
+  currency?: string | null;
+  averageRating?: number | null;
+  reviewCount?: number;
 }
 
 export interface HotelSearchResponse {

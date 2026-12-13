@@ -63,6 +63,15 @@ describe('HotelDetailsView reporting', () => {
     expect(screen.queryByText('Room 1')).not.toBeInTheDocument();
   });
 
+  it('formats the per-night and full-stay prices before room selection', () => {
+    const rooms = [{ id: 'room-1', name: 'River room', type: 'Suite', beds: 1, maxOccupancy: 2,
+      pricePerNight: 245050, currency: 'EGP', totalStayPrice: 490100 }];
+    render(<HotelDetailsView hotel={hotelDetailsFixture()} stayRooms={{ checkIn: '2027-01-01', checkOut: '2027-01-03', nights: 2, rooms }} />);
+    expect(screen.getByText(/From EGP\s+2,450\.50 per night for these dates/)).toBeInTheDocument();
+    expect(screen.getByText(/^EGP\s+2,450\.50 per night$/)).toBeInTheDocument();
+    expect(screen.getByText(/4,901\.00 for the stay/)).toBeInTheDocument();
+  });
+
   it('paginates more than ten dated room offers', async () => {
     const rooms = Array.from({ length: 11 }, (_, index) => ({ id: `room-${index + 1}`, name: `Room ${index + 1}`, type: 'Suite', beds: 2, maxOccupancy: 3, pricePerNight: 1000, currency: 'EGP', totalStayPrice: 1000 }));
     render(<HotelDetailsView hotel={hotelDetailsFixture()} stayRooms={{ checkIn: '2027-01-01', checkOut: '2027-01-02', nights: 1, rooms }} />);
