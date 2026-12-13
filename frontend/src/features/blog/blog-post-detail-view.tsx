@@ -301,10 +301,10 @@ export function BlogPostDetailView({ postId }: { postId: string }) {
                 </div>
 
                 {post.itinerary && post.itinerary.visibility === 'Public' && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-line dark:bg-surface-muted">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-success">
                           Attached Public Itinerary
                         </p>
                         <h3 className="mt-1 text-base font-semibold text-zinc-900 dark:text-zinc-50">

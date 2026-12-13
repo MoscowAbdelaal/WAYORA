@@ -187,7 +187,7 @@ export default function FlightBookingSummaryPage() {
       {state.status === "handed-off" && (
         <div
           role="status"
-          className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+          className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 dark:border-line dark:bg-surface-muted dark:text-success"
         >
           <p>Your reviewed booking is ready for the payment step.</p>
           <Button type="button" variant="outline" onClick={goBack}>

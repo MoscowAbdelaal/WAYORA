@@ -49,6 +49,14 @@ describe('flight search form (FLT-11, FLT-12(a), GEN-02, GEN-16)', () => {
     expect(screen.getByText('Local date at CAI (Africa/Cairo).')).toBeInTheDocument();
   });
 
+  it('uses the semantic WAYORA surface tokens for the search panel and trip-type controls', () => {
+    renderForm();
+    const form = screen.getByRole('form', { name: 'Flight search' });
+    expect(form).toHaveClass('bg-surface', 'border-line');
+    expect(form.className).not.toContain('dark:bg-zinc-900');
+    expect(screen.getByLabelText('One-way')).toHaveClass('accent-brand');
+  });
+
   it('blocks submission and shows field errors for missing fields and identical airports', () => {
     renderForm({ departureAirport: 'CAI', arrivalAirport: 'CAI', passengers: '0' });
     fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));

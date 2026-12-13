@@ -17,5 +17,7 @@ describe('FeedbackMessage', () => {
   it('announces successful completion as a status', () => {
     render(<FeedbackMessage tone="success" title="Payment verified" />);
     expect(screen.getByRole('status')).toHaveTextContent('Payment verified');
+    expect(screen.getByRole('status').className).toContain('dark:bg-surface-muted');
+    expect(screen.getByRole('status').className).not.toContain('dark:bg-emerald');
   });
 });

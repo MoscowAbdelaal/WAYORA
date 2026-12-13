@@ -77,7 +77,7 @@ export function FlightSearchForm({
   }
 
   return (
-    <form method="get" action="/flights/search" onSubmit={submit} noValidate aria-label="Flight search" className="space-y-5 rounded-xl border border-zinc-200 bg-surface p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <form method="get" action="/flights/search" onSubmit={submit} noValidate aria-label="Flight search" className="space-y-5 rounded-card border border-line bg-surface p-5 shadow-[var(--shadow-soft)]">
       <fieldset className="flex flex-wrap gap-4">
         <legend className="sr-only">Trip type</legend>
         {(['one-way', 'round-trip'] as const).map((type) => (
@@ -88,7 +88,7 @@ export function FlightSearchForm({
               value={type}
               checked={form.tripType === type}
               onChange={() => update('tripType', type)}
-              className="h-4 w-4 accent-blue-600"
+              className="h-4 w-4 accent-brand"
             />
             {type === 'one-way' ? 'One-way' : 'Round trip'}
           </label>
