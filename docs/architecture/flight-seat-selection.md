@@ -8,7 +8,8 @@ It is delivered in three parts:
 | --- | --- | --- |
 | 1 (PR #165) | Seat layouts, the seat-assignment model and its indexes, `GET /api/flights/:id/seats`, the FLT-05 seat-count guard, and release on FLT-06 cancellation | Implemented |
 | 2 | Passenger IDs on bookings, `PATCH /api/flight-bookings/:id/seat`, and the FLT-05 resize race fix | Implemented |
-| 3 (FLT-28) | Traveller seat picker in booking details, saved-seat reads, and outbound/return selection | Implemented; GitHub CI passed; manual QA pending |
+| 3 (FLT-28) | Traveller seat picker with saved-seat reads and outbound/return selection | Implemented; GitHub CI passed; manual QA pending |
+| 4 (pre-payment booking flow) | Required seat selection for adults and children after passenger details and before policy acceptance/payment; infants are exempt | Implemented on the feature branch; frontend verification passed; manual UI QA pending |
 
 ## Seat data contract (approved)
 
@@ -89,3 +90,7 @@ The unique `(flightId, cabinId, seatId)` index turns a seat taken concurrently i
 - Whether airlines may block or price specific seats (not supported; every seat in the layout is selectable).
 - Whether a seat can be chosen after the booking is Confirmed close to departure (allowed until departure).
 - Behaviour of FLT-27 booking changes (optional) for selected seats: changing flights or cabins should drop the old assignments.
+
+## Pre-payment seat selection
+
+The traveller enters passenger details, reviews the server-calculated summary, then chooses seats in a WAYORA dialog before provider-policy acceptance and payment. The dialog creates the existing short-lived Pending Payment hold first because `PATCH /api/flight-bookings/:id/seat` requires a booking ID and an active hold. This hold is not a confirmed reservation; existing expiry and seat-release rules apply if checkout is abandoned. The dialog requires one seat for each adult/child on each segment and skips infants under 2 on the outbound local departure date. Availability and seat claims remain backend-authoritative. The map displays the configured cabin layout; unavailable seats remain visible and disabled, and its available count reflects current assignments.

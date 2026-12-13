@@ -2041,3 +2041,14 @@ Create a distinctive, neat WAYORA-themed design for downloaded itinerary PDFs us
 How the output was used:
 Generated a text-free field-atlas/boarding-pass-inspired A4 page background using the built-in image generation tool. Converted it to a compact JPEG and layered it behind each itinerary PDF page while retaining selectable itinerary text, page numbers, pagination, authorization, and export limits. Added build asset copying, focused per-page artwork tests, and updated ITN-28 design documentation and manual QA. The focused 27-test PDF suites, all 1,407 backend tests, backend lint and build passed locally. Owner visual review is tracked as QA-1441; GitHub Actions run on the PR.
 ===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Requirement: FLT-28 — Flight seat selection
+Prompt:
+Move flight seat selection into the traveller booking flow after passenger details and before provider policy acceptance and payment. Require a seat for each adult or child on every trip segment, exempt infants under 2 according to the outbound airport-local departure date, and use the existing server seat map and atomic seat assignment endpoints. Present the map in a centered, accessible WAYORA dialog with an aircraft-style layout, cabin-specific seat shapes and 3+3 or 2+2 rows, current availability counts, visible disabled unavailable seats, and separate outbound/return choices. Prevent continuation until the required seats are assigned, preserve choices when returning to the summary, add focused frontend regression tests, update FLT-28 architecture/manual QA documentation, and record a manual UI case. Do not change backend code or payment behavior.
+
+How the output was used:
+Added the pre-payment seat-selection dialog to the flight booking summary flow using the existing temporary Pending Payment hold, seat map, and seat assignment APIs. The dialog requires seats for adults/children on each segment, skips infants, distinguishes cabin layouts, shows live available counts, and disables unavailable seats. Added route/component tests and documented QA-1446. Frontend lint, TypeScript, all 619 tests, and a Webpack production build passed. The default Turbopack build was blocked locally by an OS worker-process permission error; GitHub Actions verification is pending. Owner browser verification remains pending.
+===============================================================

@@ -11,6 +11,7 @@ interface BookingSummaryViewProps {
   onReviewPolicies: () => void;
   creatingHold?: boolean;
   holdError?: string;
+  seatSelectionComplete?: boolean;
   airportTimeZones?: Readonly<Record<string, string>>;
 }
 export function BookingSummaryView({
@@ -19,6 +20,7 @@ export function BookingSummaryView({
   onReviewPolicies,
   creatingHold,
   holdError,
+  seatSelectionComplete = false,
   airportTimeZones = {},
 }: BookingSummaryViewProps) {
   return (
@@ -196,7 +198,7 @@ export function BookingSummaryView({
           onClick={onReviewPolicies}
           isLoading={creatingHold}
         >
-          Review provider policies
+          {seatSelectionComplete ? "Review provider policies" : "Continue to seat selection"}
         </Button>
       </div>
     </div>

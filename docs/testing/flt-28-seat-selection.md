@@ -7,6 +7,21 @@
 3. Create or use a confirmed one-way flight booking. To test the return leg, use a confirmed round-trip booking with both segments scheduled and active airlines.
 4. Open **My flight bookings**, then open the booking details.
 
+## Pre-payment seat step
+
+This flow starts after passenger details and before provider-policy acceptance and payment. Continue from the flight booking summary to create the temporary Pending Payment hold, then choose seats in the WAYORA cabin dialog. A hold is not a confirmed booking; it expires under the existing hold rules if the traveller leaves checkout.
+
+| Scenario | Steps | Expected result |
+| --- | --- | --- |
+| Seat selection is required before payment | Enter passenger details for a seat-taking passenger, review the summary, and continue. | The cabin dialog opens before provider policies and payment. Payment/policy steps remain unavailable until each adult/child has a seat for each segment. |
+| Infant does not need a seat | Include an infant under 2 on the outbound local departure date. | The infant is labelled as not needing a seat and is excluded from required seat count. |
+| Cabin layout and availability | Inspect Economy/Premium Economy and Business/First; compare available and unavailable seats. | Layout uses the cabin's configured seat count and 3+3 or 2+2 arrangement. Unavailable seats remain visible, disabled, and excluded from the available-seat count. |
+| Round-trip seat selection | Select outbound and return separately for each seat-taking passenger. | The progress count includes both segments; one seat is saved per passenger per segment before policy review. |
+| Seat becomes unavailable | Use another session to take a seat after opening the map, then select it in the first session. | The backend rejects the stale selection, the UI explains it, and the map can be refreshed to choose another seat. |
+| Return from seat selection | Use Back or Escape before all required seats are selected, then continue again from the summary. | The booking remains a temporary hold, existing seat choices remain saved, and the traveller can resume the selection before policies/payment. |
+
+After provider-policy acceptance and payment, the existing booking-details seat picker remains available for changing a seat where the booking is eligible.
+
 ## Scenarios
 
 | Scenario | Steps | Expected result |
