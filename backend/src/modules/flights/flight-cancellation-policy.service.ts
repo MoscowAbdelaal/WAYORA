@@ -69,9 +69,10 @@ export class FlightCancellationPolicyService {
     snapshot: CancellationPolicySnapshot,
     cancelledAt = new Date(),
     session?: ClientSession,
+    options: { allowPriorFlightPolicy?: boolean } = {},
   ): Promise<CancellationRefundEvaluation & { policyVersion: number }> {
     const flight = await this.findFlight(flightId, session);
-    if (!flight.airlineId.equals(snapshot.airlineId)) {
+    if (!options.allowPriorFlightPolicy && !flight.airlineId.equals(snapshot.airlineId)) {
       throw new BadRequestException("The policy snapshot does not belong to this flight's airline");
     }
     const evaluation = evaluateCancellationRefund(snapshot.tiers, flight.departureTime, cancelledAt, await this.departureTimeZone(flight));

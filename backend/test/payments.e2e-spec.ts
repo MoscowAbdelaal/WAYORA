@@ -1092,6 +1092,46 @@ describe('Stripe test-mode payments (PAY-01)', () => {
     expect(payment?.status).toBe('Cancelled');
   });
 
+  it('cancels a paid booking after its flight is changed and refunds using the accepted policy', async () => {
+    const { bookingId, inventoryId } = await heldBooking('flight');
+    await database.collection('airlines').updateOne(
+      { _id: airlineId },
+      { $set: { cancellationPolicy: { version: 1, tiers: [{ daysBeforeDeparture: 14, refundPercentage: 100 }], updatedAt: new Date() } } },
+    );
+    await confirmHeldBooking('flight', bookingId);
+
+    const original = await database.collection('flights').findOne({ _id: inventoryId });
+    const replacementFlightId = new Types.ObjectId();
+    const replacementAirlineId = new Types.ObjectId();
+    await database.collection('airlines').insertOne({ _id: replacementAirlineId, code: 'NX', name: 'New Route Air' });
+    await database.collection('flights').insertOne({
+      ...original!,
+      _id: replacementFlightId,
+      airlineId: replacementAirlineId,
+      flightNumber: String(replacementFlightId),
+      departureTime: new Date(Date.now() + 35 * 86_400_000),
+      arrivalTime: new Date(Date.now() + 35 * 86_400_000 + 4 * 3_600_000),
+      cabins: original!.cabins.map((cabin) => ({ ...cabin, bookedSeats: 1, heldSeats: 0 })),
+    });
+    await database.collection('flights').updateOne(
+      { _id: inventoryId },
+      { $set: { 'cabins.0.bookedSeats': 0 } },
+    );
+    await database.collection('flight_bookings').updateOne(
+      { _id: bookingId },
+      { $set: { flightId: replacementFlightId } },
+    );
+
+    const path = `/api/flight-bookings/${bookingId}`;
+    await server().get(`${path}/cancellation-quote`).set('Cookie', owner).expect(200).expect(({ body }) => {
+      expect(body).toEqual({ refundPercentage: 100, refundAmount: { value: amount, currency: 'EGP' } });
+    });
+    await server().post(`${path}/cancel`).set('Cookie', owner).expect(200).expect(({ body }) => {
+      expect(body).toMatchObject({ status: 'Cancelled', refund: { amount: { value: amount, currency: 'EGP' }, status: 'Pending' } });
+    });
+    expect(await database.collection('refunds').countDocuments({ bookingId, reason: 'user_cancellation' })).toBe(1);
+  });
+
   it('cancels a paid round trip once, releases both cabins and uses the accepted outbound policy', async () => {
     const { bookingId, inventoryId } = await heldBooking('flight');
     const path = `/api/flight-bookings/${bookingId}`;

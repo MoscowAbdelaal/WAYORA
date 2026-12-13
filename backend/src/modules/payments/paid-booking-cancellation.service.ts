@@ -395,10 +395,11 @@ export class PaidBookingCancellationService {
       receipt.snapshot.bookingType === PolicyBookingType.Flight
     ) {
       const flightId = String(record.flightId);
+      // FLT-27 can replace a confirmed booking's flight after its original policy receipt
+      // was accepted. Keep those accepted refund terms, but evaluate them against the
+      // current outbound flight's departure date.
       const outbound = receipt.snapshot.segments.find(
-        (segment) =>
-          segment.direction === 'outbound' &&
-          segment.baggagePolicy.flightId === flightId,
+        (segment) => segment.direction === 'outbound',
       );
       if (!outbound)
         throw new ConflictException(
@@ -415,6 +416,7 @@ export class PaidBookingCancellationService {
         },
         now,
         session,
+        { allowPriorFlightPolicy: outbound.baggagePolicy.flightId !== flightId },
       );
       if (!result.beforeDeparture)
         throw new ConflictException(
