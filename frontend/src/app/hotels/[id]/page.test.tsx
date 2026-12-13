@@ -68,8 +68,8 @@ describe('Hotel details page (HTL-02)', () => {
       'href',
       '/hotels/search?cityId=cairo&checkIn=2026-12-01&checkOut=2026-12-04&guests=2&rooms=1&minPrice=10000&sort=price&order=asc',
     );
-    expect(screen.getByText('18000 EGP per night')).toBeInTheDocument();
-    expect(screen.getByText('54000 EGP for the stay')).toBeInTheDocument();
+    expect(screen.getByText(/^EGP\s+180\.00 per night$/)).toBeInTheDocument();
+    expect(screen.getByText(/^EGP\s+540\.00 for the stay$/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Continue to reservation' })).toHaveAttribute(
       'href',
       '/hotel-bookings/new?hotelId=6712f8a64ed426807929a321&checkIn=2026-12-01&checkOut=2026-12-04&guests=2&rooms=1&roomId=room-9',

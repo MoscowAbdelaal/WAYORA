@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { formatMinorUnits } from '../../lib/utils/flight-format';
 import Image from 'next/image';
 import { useState } from 'react';
 import { Card } from '../../components/ui/card';
@@ -35,6 +36,12 @@ export function HotelDetailsView({
 }) {
   const stay = hotel.roomAvailability;
   const preserved = criteria ?? null;
+  const pricedRooms = stayRooms
+    ? stayRooms.rooms.map((room) => ({ amount: room.pricePerNight, currency: room.currency }))
+    : (stay.rooms ?? []).flatMap((room) => room.price != null && room.currency ? [{ amount: room.price, currency: room.currency }] : []);
+  const startingPrice = stayRoomError ? undefined : pricedRooms.reduce<(typeof pricedRooms)[number] | undefined>(
+    (lowest, room) => !lowest || room.amount < lowest.amount ? room : lowest, undefined,
+  );
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
       <nav aria-label="Breadcrumb">
@@ -52,6 +59,11 @@ export function HotelDetailsView({
           {hotel.starClassification}-star hotel
         </p>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{hotel.address}</p>
+        {startingPrice && (
+          <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            From {formatMinorUnits(startingPrice.amount, startingPrice.currency)} per night for these dates
+          </p>
+        )}
       </header>
 
       <FavouriteToggle type="hotel" itemId={hotel.id} itemName="this hotel" />
@@ -234,7 +246,7 @@ function RoomResults({
           </div>
           {room.price !== undefined && room.currency && (
             <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-              {room.price} {room.currency} per night
+              {formatMinorUnits(room.price, room.currency)} per night
             </p>
           )}
         </li>
@@ -282,8 +294,8 @@ function DatedRooms({
               </p>
             </div>
             <div className="text-sm">
-              <p className="font-medium text-zinc-900 dark:text-zinc-100">{room.pricePerNight} {room.currency} per night</p>
-              <p className="text-zinc-500 dark:text-zinc-400">{room.totalStayPrice} {room.currency} for the stay</p>
+              <p className="font-medium text-zinc-900 dark:text-zinc-100">{formatMinorUnits(room.pricePerNight, room.currency)} per night</p>
+              <p className="text-zinc-500 dark:text-zinc-400">{formatMinorUnits(room.totalStayPrice, room.currency)} for the stay</p>
               <Link
                 href={hotelReservationHref({ hotelId, roomId: room.id, checkIn: stay.checkIn, checkOut: stay.checkOut, guests, rooms: roomsRequested })}
                 className="mt-1 inline-flex font-medium text-blue-600 underline dark:text-blue-400"

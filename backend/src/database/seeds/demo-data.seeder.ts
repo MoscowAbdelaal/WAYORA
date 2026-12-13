@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Model, Types } from 'mongoose';
 import { Airport } from '../../common/reference/airport.schema';
@@ -91,6 +91,20 @@ export const DEMO_REFERENCE_DATE = new Date('2026-12-01T12:00:00.000Z');
 export const DEMO_LAST_SERVICE_DATE = '2027-12-31';
 const DAYS_MS = 24 * 60 * 60 * 1000;
 const DEMO_CITIES = ['cairo', 'dubai', 'london', 'new_york', 'paris', 'tokyo', 'riyadh', 'frankfurt'];
+const DEMO_HOTEL_PHOTOS: Readonly<Record<string, readonly string[]>> = {
+  cairo: [
+    '/seed/evaluation/courtyard-cairo/exterior.jpg',
+    '/seed/evaluation/courtyard-cairo/room.jpg',
+    '/seed/evaluation/courtyard-cairo/breakfast.jpg',
+  ],
+  dubai: ['/seed/demo-hotels/dubai.jpg'],
+  london: ['/seed/demo-hotels/london.jpg'],
+  new_york: ['/seed/demo-hotels/new-york.jpg'],
+  paris: ['/seed/demo-hotels/paris.jpg'],
+  tokyo: ['/seed/demo-hotels/tokyo.jpg'],
+  riyadh: ['/seed/demo-hotels/riyadh.jpg'],
+  frankfurt: ['/seed/demo-hotels/frankfurt.jpg'],
+};
 const AIRLINE_FIXTURES = [
   ['EgyptAir', 'MS'], ['Emirates', 'EK'], ['British Airways', 'BA'], ['Lufthansa', 'LH'],
   ['Air France', 'AF'], ['All Nippon Airways', 'NH'], ['Saudia', 'SV'], ['American Airlines', 'AA'],
@@ -103,6 +117,17 @@ const AMENITY_SETS = [
   ['Wi-Fi', 'Pool', 'Fitness centre'],
   ['Wi-Fi', 'Family rooms', '24-hour reception'],
 ];
+/** Representative per-day planning estimates, not live travel quotes. */
+const ITINERARY_DAILY_COSTS: Readonly<Record<string, readonly [string, number, number, number, number]>> = {
+  cairo: ['EGP', 600, 2500, 300, 700],
+  dubai: ['AED', 75, 420, 35, 90],
+  london: ['GBP', 24, 110, 12, 28],
+  new_york: ['USD', 32, 180, 18, 45],
+  paris: ['EUR', 28, 125, 14, 35],
+  tokyo: ['JPY', 3000, 12000, 900, 2500],
+  riyadh: ['SAR', 55, 300, 25, 70],
+  frankfurt: ['EUR', 25, 115, 13, 30],
+};
 
 export function deterministicId(namespace: string, key: string): Types.ObjectId {
   return new Types.ObjectId(createHash('sha256').update(`${namespace}:${key}`).digest('hex').slice(0, 24));
@@ -146,7 +171,6 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
   increment('users', adminInserted);
   accountByEmail.set(admin.email, adminId);
 
-  const assetUrl = '/seed/wayora-placeholder.svg';
   const assetIdFor = (type: MediaEntityType, entityId: string, slot = 0) =>
     deterministicId('media', `${type}:${entityId}:${slot}`);
 
@@ -155,6 +179,11 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
     const [name, code] = AIRLINE_FIXTURES[i];
     const id = airlineIds[i];
     const logoId = assetIdFor(MediaEntityType.AirlineLogo, id.toString());
+    const logoFilename = `airline-${code.toLowerCase()}.jpg`;
+    const logoUrl = `/seed/evaluation/${logoFilename}`;
+    const logoPath = resolve(process.cwd(), `../frontend/public${logoUrl}`);
+    if (!existsSync(logoPath)) throw new Error(`Seed airline image is missing: ${logoFilename}`);
+    const logoSize = statSync(logoPath).size;
     const status = i === 1 ? ProviderStatus.Deactivated : ProviderStatus.Active;
     const cancellationPolicy = {
       version: 1,
@@ -167,13 +196,13 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
     };
     const baggagePolicy = { extraBagPrice: 5000, currency: options.currency, maxExtraBagsPerPassenger: 2 };
     increment('airlines', await seedDocument(models.airlines, 'airline', code, {
-      _id: id, name, code, logo: { assetId: logoId.toString(), url: assetUrl }, status,
+      _id: id, name, code, logo: { assetId: logoId.toString(), url: logoUrl }, status,
       cancellationPolicy, baggagePolicy, createdAt: new Date(referenceDate.getTime() - 365 * DAYS_MS),
       updatedAt: new Date(referenceDate.getTime() - 180 * DAYS_MS),
     }));
     increment('media_assets', await seedMediaAsset(models.mediaAssets, {
       _id: logoId, entityType: MediaEntityType.AirlineLogo, entityId: id.toString(), ownerId: adminId.toString(),
-      storageName: `seed-airline-${code}.svg`, mimeType: 'image/svg+xml', size: 850, url: assetUrl, slot: 0,
+      storageName: logoFilename, mimeType: 'image/jpeg', size: logoSize, url: logoUrl, slot: 0,
       status: MediaAssetStatus.Ready,
     }, referenceDate));
   }
@@ -185,6 +214,13 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
     const country = countries.get(city.country_code)!;
     const id = hotelIds[i];
     const photoId = assetIdFor(MediaEntityType.Hotel, id.toString());
+    const photoUrls = DEMO_HOTEL_PHOTOS[city.city_id];
+    if (!photoUrls?.length) throw new Error(`No demo hotel photo is configured for ${city.city_id}`);
+    const photoUrl = photoUrls[i % photoUrls.length];
+    const photoFilename = photoUrl.split('/').at(-1)!;
+    const photoPath = resolve(process.cwd(), `../frontend/public${photoUrl}`);
+    if (!existsSync(photoPath)) throw new Error(`Demo hotel image is missing: ${photoFilename}`);
+    const photoSize = statSync(photoPath).size;
     const cityName = city.name;
     const rating = reviewHotelIndexes.has(i) ? 1 + (i % 5) : null;
     const reviewCount = reviewHotelIndexes.has(i) ? 1 : 0;
@@ -194,8 +230,8 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
       address: `${10 + (i % 80)} ${['Garden', 'Market', 'River', 'Station', 'Museum'][i % 5]} Street, ${cityName}`,
       cityId: city.city_id,
       countryCode: city.country_code,
-      description: `A fictional sample stay in ${cityName}, created for local WAYORA testing. The listing uses the canonical city and country references and a locally served placeholder image.`,
-      photos: [{ assetId: photoId.toString(), url: assetUrl }],
+      description: `A fictional sample stay in ${cityName}, created for local WAYORA testing. The listing uses the canonical city and country references and a locally served destination photo.`,
+      photos: [{ assetId: photoId.toString(), url: photoUrl }],
       starClassification: 2 + (i % 4),
       amenities: AMENITY_SETS[i % AMENITY_SETS.length],
       checkInTime: '15:00',
@@ -211,11 +247,18 @@ export async function seedDemoData(models: DemoSeedModels, options: DemoSeedOpti
       createdAt: new Date(referenceDate.getTime() - 365 * DAYS_MS),
       updatedAt: new Date(referenceDate.getTime() - 30 * DAYS_MS),
     }));
+    // Refresh the seeded media fields too, so an existing local demo database stops
+    // serving the old placeholder after the photo fixtures are upgraded.
+    await models.hotels.updateOne({ _id: id }, { $set: { photos: [{ assetId: photoId.toString(), url: photoUrl }] } });
     increment('media_assets', await seedMediaAsset(models.mediaAssets, {
       _id: photoId, entityType: MediaEntityType.Hotel, entityId: id.toString(), ownerId: adminId.toString(),
-      storageName: `seed-hotel-${String(i + 1).padStart(3, '0')}.svg`, mimeType: 'image/svg+xml', size: 850,
-      url: assetUrl, slot: 0, status: MediaAssetStatus.Ready,
+      storageName: `seed-hotel-${String(i + 1).padStart(3, '0')}.jpg`, mimeType: 'image/jpeg', size: photoSize,
+      url: photoUrl, slot: 0, status: MediaAssetStatus.Ready,
     }, referenceDate));
+    await models.mediaAssets.updateOne({ _id: photoId }, { $set: {
+      storageName: `seed-hotel-${String(i + 1).padStart(3, '0')}.jpg`, mimeType: 'image/jpeg', size: photoSize,
+      url: photoUrl, slot: 0, status: MediaAssetStatus.Ready,
+    } });
     if (!country) throw new Error(`Hotel city ${city.city_id} references a missing country`);
   }
 
@@ -628,7 +671,7 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
   for (const hotel of hotels) {
     if (!Object.values(ProviderStatus).includes(hotel.status)) failures.push(`Hotel ${hotel._id} has an invalid provider status`);
     if (!cityIds.has(hotel.cityId) || !countryCodes.has(hotel.countryCode)) failures.push(`Hotel ${hotel._id} has an invalid canonical city/country reference`);
-    if (hotel.photos.some((photo) => !photo.assetId || photo.url !== '/seed/wayora-placeholder.svg')) failures.push(`Hotel ${hotel._id} has a missing/non-local image fixture`);
+    if (!hotel.photos.length || hotel.photos.some((photo) => !photo.assetId || !photo.url.startsWith('/seed/'))) failures.push(`Hotel ${hotel._id} has a missing/non-local image fixture`);
     if (hotel.reviewCount === 0 && hotel.averageRating !== null) failures.push(`Hotel ${hotel._id} with no reviews must have a null average rating`);
   }
   const flights = await models.flights.find({}).lean().exec();
@@ -768,7 +811,16 @@ export async function verifyDemoData(models: DemoSeedModels, password: string): 
     if (!payment?.acceptanceId || !(await models.policyAcceptances.exists({ _id: payment.acceptanceId, bookingId: booking.id, userId: booking.userId }))) failures.push(`Payment ${payment?._id ?? booking.id} has no matching policy acceptance`);
   }
   const mediaAssets = await models.mediaAssets.find({}).lean().exec();
-  for (const asset of mediaAssets) if (asset.url !== '/seed/wayora-placeholder.svg' || !existsSync(resolve(process.cwd(), '../frontend/public', asset.url.replace(/^\//, '')))) failures.push(`Media asset ${asset._id} has a missing or non-local URL`);
+  const publicRoot = resolve(process.cwd(), '../frontend/public');
+  for (const asset of mediaAssets) {
+    const relativePath = asset.url.replace(/^\//, '');
+    const localPath = resolve(publicRoot, relativePath);
+    const isLocalStaticSeedAsset = asset.url.startsWith('/seed/') &&
+      !relativePath.split(/[\\/]/).includes('..') &&
+      (localPath === publicRoot || localPath.startsWith(publicRoot + '/')) &&
+      existsSync(localPath);
+    if (!isLocalStaticSeedAsset) failures.push(`Media asset ${asset._id} has a missing or non-local URL`);
+  }
   const refunds = await models.refunds.find({}).lean().exec();
   for (const refund of refunds) {
     if (!Object.values(RefundStatus).includes(refund.status)) failures.push(`Refund ${refund._id} has an invalid status`);
@@ -1117,6 +1169,7 @@ async function seedItineraries(models: DemoSeedModels, input: {
     const dayCount = index === 23 ? 60 : 1 + index % 5;
     const days = Array.from({ length: dayCount }, (_, dayIndex) => {
       const selectedCityId = DEMO_CITIES[(index + dayIndex) % DEMO_CITIES.length];
+      const [costCurrency, food, accommodation, localTransport, activities] = ITINERARY_DAILY_COSTS[selectedCityId];
       const attraction = input.attractions.find((item) => item.city_id === selectedCityId);
       const dayId = deterministicId('itinerary-day', `${index}:${dayIndex}`);
       const activityId = deterministicId('itinerary-activity', `${index}:${dayIndex}`);
@@ -1131,16 +1184,23 @@ async function seedItineraries(models: DemoSeedModels, input: {
           description: index === 22 && dayIndex === 0
             ? 'A full-day walk through the historic district with time for a market visit, a local lunch, and a relaxed evening. Special details: Café, Straße, القاهرة, 東京, and ✨.'
             : `Visit ${attraction?.name ?? 'a local neighbourhood'} and leave time to explore at your own pace.`,
-          time: '10:00', cost: Types.Decimal128.fromString('25.00'), costCurrency: input.currency,
+          time: '10:00', cost: Types.Decimal128.fromString(String(activities)), costCurrency,
           ...(attraction ? { attractionId: attraction.attraction_id } : {}) }] : [],
-        budgetEntries: dayIndex === 0 ? [{ _id: budgetId, category: BUDGET_CATEGORIES[index % BUDGET_CATEGORIES.length],
-          amount: Types.Decimal128.fromString(String(50 + index)), currency: input.currency }] : [],
+        budgetEntries: [
+          { _id: budgetId, category: BUDGET_CATEGORIES[0], amount: Types.Decimal128.fromString(String(food)), currency: costCurrency },
+          ...(dayCount > 1 && dayIndex < dayCount - 1 ? [{
+            _id: deterministicId('itinerary-budget', `${index}:${dayIndex}:accommodation`),
+            category: BUDGET_CATEGORIES[1], amount: Types.Decimal128.fromString(String(accommodation)), currency: costCurrency,
+          }] : []),
+          { _id: deterministicId('itinerary-budget', `${index}:${dayIndex}:transport`), category: BUDGET_CATEGORIES[2], amount: Types.Decimal128.fromString(String(localTransport)), currency: costCurrency },
+          { _id: deterministicId('itinerary-budget', `${index}:${dayIndex}:activities`), category: BUDGET_CATEGORIES[3], amount: Types.Decimal128.fromString(String(activities)), currency: costCurrency },
+        ],
       };
     });
     const transportCosts: TransportCost[] = dayCount >= 2 ? [{
       _id: deterministicId('transport-cost', String(index)), mode: 'Train', fromCityId: cityId,
       toCityId: DEMO_CITIES[(index + 1) % DEMO_CITIES.length], amount: Types.Decimal128.fromString('45.00'),
-      currency: input.currency, dayId: days[0]._id,
+      currency: ITINERARY_DAILY_COSTS[cityId][0], dayId: days[0]._id,
     } as TransportCost] : [];
     const publicVisibility = index % 3 === 0;
     const flight = input.flightRecords.find((record) => record.userId.equals(user.id));

@@ -30,6 +30,7 @@ import {
   updateHotelProfile,
   updateManagedRoom,
 } from '../../lib/api/hotel-management';
+import { formatMinorUnits } from '../../lib/utils/flight-format';
 import { describeCancellationTiers } from '../../lib/utils/hotel-format';
 import type { HotelDetails, ManagedHotelRoom, RoomAvailabilityPlan, RoomDateStatus } from '../../types/hotels';
 import type { ReferenceCatalog } from '../../types/reference-data';
@@ -238,7 +239,7 @@ export function HotelManager({ hotelId }: { hotelId: string }) {
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">{room.name}</p>
-                    <p className="text-sm text-zinc-500">{room.type} · {room.beds} beds · up to {room.maxOccupancy} guests · {room.pricePerNight} {room.currency} per night</p>
+                    <p className="text-sm text-zinc-500">{room.type} · {room.beds} beds · up to {room.maxOccupancy} guests · {formatMinorUnits(room.pricePerNight, room.currency)} per night</p>
                   </div>
                   <StatusBadge status={room.status} />
                 </div>

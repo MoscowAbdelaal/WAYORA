@@ -111,6 +111,10 @@ describe('HotelSearchService (HTL-11)', () => {
       city: { city_id: 'cairo', name: 'Cairo' },
       country: { code: 'EG', name: 'Egypt' },
       availableRoomCount: 1,
+      nightlyPrice: 10000,
+      currency: 'EGP',
+      averageRating: null,
+      reviewCount: 0,
     });
     expect(result).toMatchObject({
       total: 1,

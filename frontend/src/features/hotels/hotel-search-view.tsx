@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { formatMinorUnits } from '../../lib/utils/flight-format';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -135,9 +136,10 @@ export function HotelSearchView({
                         {hotel.description && <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-300">{hotel.description}</p>}
                       </div>
                     </div>
-                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                      {hotel.availableRoomCount} {hotel.availableRoomCount === 1 ? 'room' : 'rooms'} free for these dates
-                    </p>
+                    <div className="shrink-0 text-sm sm:text-right">
+                      {hotel.nightlyPrice != null && hotel.currency && <p className="font-semibold text-fg">From {formatMinorUnits(hotel.nightlyPrice, hotel.currency)} per night</p>}
+                      <p className="text-muted">{hotel.availableRoomCount} {hotel.availableRoomCount === 1 ? 'room' : 'rooms'} free for these dates</p>
+                    </div>
                   </div>
                 </Link>
               </li>

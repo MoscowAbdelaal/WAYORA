@@ -14,6 +14,7 @@ import { Hotel, HotelPhoto } from './schemas/hotel.schema';
 interface QualifyingHotel {
   id: string;
   nightlyPrice: number;
+  currency: string | null;
   availableRoomCount: number;
 }
 
@@ -81,7 +82,7 @@ export class HotelSearchService {
       if (nightlyPrice === null) return [];
       if (query.minPrice !== undefined && nightlyPrice < query.minPrice) return [];
       if (query.maxPrice !== undefined && nightlyPrice > query.maxPrice) return [];
-      return [{ id, nightlyPrice, availableRoomCount: available.length }];
+      return [{ id, nightlyPrice, currency: available.find((room) => room.price === nightlyPrice)?.currency ?? null, availableRoomCount: available.length }];
     });
 
     const pageItems = await this.orderedPage(fitting, query.sort, query.order ?? HotelSearchOrder.Asc, page, limit);
@@ -90,7 +91,7 @@ export class HotelSearchService {
       : await hotels.find({ _id: { $in: pageItems.map((item) => new Types.ObjectId(item.id)) } }).lean().exec();
     const byId = new Map(docs.map((hotel) => [hotel._id.toString(), hotel]));
     return {
-      items: await Promise.all(pageItems.map((item) => this.toResult(byId.get(item.id)!, item.availableRoomCount))),
+      items: await Promise.all(pageItems.map((item) => this.toResult(byId.get(item.id)!, item))),
       total: fitting.length,
       page,
       limit,
@@ -177,7 +178,7 @@ export class HotelSearchService {
     };
   }
 
-  private async toResult(hotel: Hotel & { _id: { toString(): string } }, availableRoomCount: number): Promise<HotelSearchResultDto> {
+  private async toResult(hotel: Hotel & { _id: { toString(): string } }, availability: QualifyingHotel): Promise<HotelSearchResultDto> {
     const { cities, countries } = this.requireReferenceData();
     const [city, country] = await Promise.all([
       cities.findOne({ city_id: hotel.cityId }).lean(),
@@ -196,7 +197,11 @@ export class HotelSearchService {
       photos: (hotel.photos ?? []).map((photo: HotelPhoto) => ({ assetId: photo.assetId, url: photo.url })),
       starClassification: hotel.starClassification,
       amenities: [...(hotel.amenities ?? [])],
-      availableRoomCount,
+      availableRoomCount: availability.availableRoomCount,
+      nightlyPrice: availability.nightlyPrice,
+      currency: availability.currency,
+      averageRating: hotel.averageRating ?? null,
+      reviewCount: hotel.reviewCount ?? 0,
     };
   }
 

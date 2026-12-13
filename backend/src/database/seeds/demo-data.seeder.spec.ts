@@ -86,6 +86,37 @@ describe('demo data seeder', () => {
       status: HotelReservationStatus.Completed,
     });
     expect(await models.hotelReviews.exists({ reservationId: reviewFixtureId })).toBeNull();
+
+    const airlineLogos = await models.airlines.find({}).select('code logo').lean().exec();
+    expect(airlineLogos).toHaveLength(8);
+    expect(new Set(airlineLogos.map((airline) => airline.logo.url)).size).toBe(8);
+    expect(airlineLogos.every((airline) => airline.logo.url.endsWith('.jpg'))).toBe(true);
+
+    const seededHotels = await models.hotels.find({}).select('cityId photos').lean().exec();
+    const expectedPhotoDirectory: Record<string, string> = {
+      cairo: '/seed/evaluation/courtyard-cairo/',
+      dubai: '/seed/demo-hotels/dubai.jpg',
+      london: '/seed/demo-hotels/london.jpg',
+      new_york: '/seed/demo-hotels/new-york.jpg',
+      paris: '/seed/demo-hotels/paris.jpg',
+      tokyo: '/seed/demo-hotels/tokyo.jpg',
+      riyadh: '/seed/demo-hotels/riyadh.jpg',
+      frankfurt: '/seed/demo-hotels/frankfurt.jpg',
+    };
+    expect(seededHotels).toHaveLength(250);
+    expect(seededHotels.every((hotel) => {
+      const expected = expectedPhotoDirectory[hotel.cityId];
+      const url = hotel.photos[0]?.url ?? '';
+      return hotel.photos.length > 0 && (hotel.cityId === 'cairo' ? url.startsWith(expected) : url === expected);
+    })).toBe(true);
+    expect(new Set(seededHotels.map((hotel) => hotel.photos[0]?.url)).size).toBeGreaterThanOrEqual(10);
+
+    const itinerary = await models.itineraries.findById(deterministicId('itinerary', '002')).lean().exec();
+    expect(itinerary?.days[0].budgetEntries?.map((entry) => entry.category).sort()).toEqual(
+      ['Accommodation', 'Activities', 'Food', 'In-city Transport'].sort(),
+    );
+    expect(itinerary?.days[0].budgetEntries?.every((entry) => Number(entry.amount.toString()) >= 12)).toBe(true);
+    expect(itinerary?.days[0].activities?.[0].cost.toString()).not.toBe('25');
   }, 120_000);
 
   it('treats an absent legacy activities field as empty and reports malformed values', async () => {
