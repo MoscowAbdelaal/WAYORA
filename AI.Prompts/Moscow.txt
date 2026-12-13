@@ -2030,3 +2030,14 @@ Review the WAYORA frontend for conspicuous green panels in dark mode, especially
 How the output was used:
 Updated shared success feedback and status badges, itinerary callouts, and the flight payment handoff panel to use neutral dark surfaces with restrained success accents. Standardized the flight search panel on semantic surface, border, radius, and shadow tokens. Replaced the footer's institutional/course line with “WAYORA · A good trip starts before takeoff.” Added focused tests, recorded the owner-reported QA-1439 pass, and added QA-1440 for manual review of dark-mode surfaces and footer copy. Automated verification and PR checks are pending.
 ===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Requirement: ITN-28 — Export or print itinerary as PDF
+Prompt:
+Create a distinctive, neat WAYORA-themed design for downloaded itinerary PDFs using ImageGen, like the branded flight ticket. Preserve the existing itinerary export and make sure itinerary details remain readable.
+
+How the output was used:
+Generated a text-free field-atlas/boarding-pass-inspired A4 page background using the built-in image generation tool. Converted it to a compact JPEG and layered it behind each itinerary PDF page while retaining selectable itinerary text, page numbers, pagination, authorization, and export limits. Added build asset copying, focused per-page artwork tests, and updated ITN-28 design documentation and manual QA. The focused 27-test PDF suites, all 1,407 backend tests, backend lint and build passed locally. Owner visual review is tracked as QA-1441; GitHub Actions run on the PR.
+===============================================================
