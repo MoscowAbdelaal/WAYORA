@@ -84,7 +84,7 @@ export function BlogPostCard({
         )}
 
         {post.itinerary && post.itinerary.visibility === 'Public' && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 dark:border-line dark:bg-surface-muted/70 dark:text-success">
             <span className="font-semibold">Attached itinerary:</span>{' '}
             {post.itinerary.title} ({post.itinerary.numberOfDays}{' '}
             {post.itinerary.numberOfDays === 1 ? 'day' : 'days'})

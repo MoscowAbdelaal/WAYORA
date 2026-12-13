@@ -2019,3 +2019,14 @@ Tighten the public itinerary view so its read-only notice is compact, itinerary 
 How the output was used:
 Reduced the public notice spacing and moved report/save actions into the Shared budget sidebar. Added a shared confirmation action using the WAYORA ConfirmDialog and replaced native confirmations in itinerary editing, hotel room management, blog image removal, and provider reservation cancellation. Updated confirmation-dialog title IDs to remain unique. All 614 frontend tests and frontend lint passed. The Webpack production build passed after the default Turbopack build was blocked by sandbox process/port binding. PR #328 merged to develop after both frontend and backend GitHub Actions jobs passed. Manual owner UI retest remains pending (QA-1439).
 ===============================================================
+
+Date: 2026-12-13
+Student: Moscow
+Tool: Codex
+Related Issue: Dark-mode surface consistency and footer branding
+Prompt:
+Review the WAYORA frontend for conspicuous green panels in dark mode, especially while editing a cloned itinerary. Replace large dark emerald backgrounds with the existing neutral surface tokens while keeping success states understandable. Also simplify the footer to show WAYORA with a short tagline instead of the university and course text, and align the flight search form with shared theme tokens. Add focused regression tests and QA records, then run frontend lint, tests, and production build. Do not perform manual browser verification; provide owner UI steps.
+
+How the output was used:
+Updated shared success feedback and status badges, itinerary callouts, and the flight payment handoff panel to use neutral dark surfaces with restrained success accents. Standardized the flight search panel on semantic surface, border, radius, and shadow tokens. Replaced the footer's institutional/course line with “WAYORA · A good trip starts before takeoff.” Added focused tests, recorded the owner-reported QA-1439 pass, and added QA-1440 for manual review of dark-mode surfaces and footer copy. Automated verification and PR checks are pending.
+===============================================================
