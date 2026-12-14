@@ -227,7 +227,7 @@ function Overview({ user }: { user: DashboardUser }) {
           </Card>
         ))}
       </div>
-      {user.role === "Airline Moderator" ? (
+      {user.role === "Airline Moderator" && (
         <Card title="Flight management">
           {/* #236 owns flight CRUD; the dashboard links to it instead of duplicating it. */}
           <ul className="space-y-2">
@@ -249,12 +249,16 @@ function Overview({ user }: { user: DashboardUser }) {
             </li>
           </ul>
         </Card>
-      ) : (
-        <FeedbackMessage tone="info" title="Management screens coming soon">
-          Flight and hotel/room management screens are not available in this
-          release. Your permitted booking and reservation views are available
-          through the navigation above.
-        </FeedbackMessage>
+      )}
+      {user.role === "Hotel Moderator" && (
+        <Card title="Hotel management">
+          <Link
+            className="rounded text-blue-700 underline focus:ring-2 focus:ring-blue-600 dark:text-blue-300"
+            href="/hotels/manage"
+          >
+            Manage your hotel
+          </Link>
+        </Card>
       )}
       <p className="text-sm text-zinc-500">
         Current record counts appear alongside each list after it loads.
