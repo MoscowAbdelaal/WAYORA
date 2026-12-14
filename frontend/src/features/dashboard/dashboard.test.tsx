@@ -200,6 +200,27 @@ describe("Server-session dashboard boundaries", () => {
     expect(within(nav).queryByText("Accounts")).not.toBeInTheDocument();
     expect(api.listAccounts).not.toHaveBeenCalled();
   });
+  it("shows hotel management to hotel moderators instead of a coming-soon notice", async () => {
+    vi.mocked(api.getDashboardUser).mockResolvedValue({
+      ...admin,
+      role: "Hotel Moderator",
+    });
+    await open("overview");
+
+    expect(
+      screen.getByRole("link", { name: "Manage your hotel" }),
+    ).toHaveAttribute("href", "/hotels/manage");
+    expect(
+      screen.queryByText("Management screens coming soon"),
+    ).not.toBeInTheDocument();
+  });
+  it("does not show a false management coming-soon notice to administrators", async () => {
+    await open("overview");
+
+    expect(
+      screen.queryByText("Management screens coming soon"),
+    ).not.toBeInTheDocument();
+  });
   it("shows no staff content before the real session response resolves", async () => {
     let resolve!: (user: DashboardUser) => void;
     vi.mocked(api.getDashboardUser).mockReturnValue(

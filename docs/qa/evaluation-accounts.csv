@@ -1,0 +1,18 @@
+fixture_id,email,role,assigned_provider,password_handling
+A1,sp1.a1@example.test,Administrator,,Use the local EVALUATION_PASSCODE; never store it in this CSV
+U1,sp1.u1@example.test,Registered User,,Use the local EVALUATION_PASSCODE; never store it in this CSV
+U2,sp1.u2@example.test,Registered User,,Use the local EVALUATION_PASSCODE; never store it in this CSV
+U3,sp1.u3@example.test,Registered User,,Use the local EVALUATION_PASSCODE; this account is intentionally rejected by evaluation checks
+U4,sp1.u4@example.test,Registered User,,Use the local EVALUATION_PASSCODE; never store it in this CSV
+U5,sp1.u5@example.test,Registered User,,Use the local EVALUATION_PASSCODE; never store it in this CSV
+U6,sp1.u6@example.test,Registered User,,Use the local EVALUATION_PASSCODE; never store it in this CSV
+U7,sp1.u7@example.test,Registered User,,Use the local EVALUATION_PASSCODE; never store it in this CSV
+M1,sp1.m1@example.test,Airline Moderator,AL1,Use the local EVALUATION_PASSCODE; never store it in this CSV
+M2,sp1.m2@example.test,Airline Moderator,AL2,Use the local EVALUATION_PASSCODE; never store it in this CSV
+M3,sp1.m3@example.test,Hotel Moderator,H1,Use the local EVALUATION_PASSCODE; never store it in this CSV
+M4,sp1.m4@example.test,Hotel Moderator,H2,Use the local EVALUATION_PASSCODE; never store it in this CSV
+M5,sp1.m5@example.test,Airline Moderator,AL4,Use the local EVALUATION_PASSCODE; never store it in this CSV
+DEMO-M1,sp1.demo.m1@example.test,Hotel Moderator,DEMO-RIVER,Use the local EVALUATION_PASSCODE; showcase seed only
+DEMO-M2,sp1.demo.m2@example.test,Hotel Moderator,DEMO-TERRACE,Use the local EVALUATION_PASSCODE; showcase seed only
+DEMO-U1,sp1.demo.u1@example.test,Registered User,,Use the local EVALUATION_PASSCODE; showcase seed only
+DEMO-U2,sp1.demo.u2@example.test,Registered User,,Use the local EVALUATION_PASSCODE; showcase seed only
